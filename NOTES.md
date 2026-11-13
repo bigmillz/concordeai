@@ -23703,3 +23703,30 @@ model kept) the model is conservative and the text goes back less clean, never w
 - Windows/Linux keep their recognizers. The cleanup runs only on the Mac (MLX), and only on the refinement's text.
 - Copy, old -> new: new row "Clean up dictation" (General > Microphone, default on; hover text "Takes out the ums and repeats and fixes the punctuation, on
   this computer."). Nothing else on screen changed.
+
+**6b700 addendum (Patrick's decision: ship Parakeet and the cleanup model, fetched on first use, quietly).** Supersedes the "shipping needs" items above.
+- **Trigger**: the first dictation on an Apple-silicon Mac (the shell's refine post at the stop; a warm never starts it). One thread (`_dict_dl_run`): (1)
+  `parakeet-mlx==0.7.0` and `dacite==1.9.2`, pure-Python wheels, **hash-pinned, `--no-deps`, downloaded then installed from that folder** the way the MLX engine
+  comes (`_mlx_engine_pip`, one pip in the venv at a time, only this copy's own venv); (2) Parakeet's weights, 2.5 GB on disk; (3) the cleanup model's (Qwen2.5-1.5B,
+  0.88 GB), unless Clean up dictation is off. Until it is done Apple's live words and the cleanup by rule work as before.
+- **librosa is gone**: `_pk_mel` is librosa's Slaney mel filterbank in numpy (equal to librosa 1.0.1 to 4e-9 for 128/80/64 mels), and `_pk_import` stands it in for
+  `librosa` only while `parakeet_mlx` is imported (the package keeps its own reference), then takes it out of `sys.modules` again: left in, transformers'
+  `find_spec("librosa")` raised ("librosa.__spec__ is None") and killed the engine start (seen in the first real run).
+- **Resumable**: huggingface_hub (2.4) names every attempt's partial anew and never resumes one (6b304 says the same), so a killed run restarted from zero and left
+  1.8 GB of carcass. `_dict_dl_resume` fetches each big file by HTTP Range into `<sha256>.dictdl.partial` (not `*.incomplete`: the app's sweep would take it),
+  checks the hub's sha256, moves it to the cache's name, and `snapshot_download` then only links it. Killed at 48%, restarted: continued from 1.68 GB, disk total
+  3246 MB for both models (no carcass), sha256 verified. Readiness no longer looks at `*.incomplete` (a stale one beside a whole blob made `_pk_ready` false).
+- **Disk**: free space must cover what is still to fetch x1.25 + 1 GB (what is on disk counts), else state `lowdisk`, nothing asked of the network, again after 5 min.
+  A failed pip or fetch: state `failed`, Apple's words as before, again after 10 min; a venv that is not the app's own: left alone (`skipped`).
+- **The one line** (Settings > General, under the Microphone group; `GET /api/dictate/models` polled every 3 s only while Settings is open): never a dialog.
+  Copy, new: "Getting the faster dictation model… 41%" (while it goes; no percent while pip runs; never over 99); "Couldn't get the faster dictation model.
+  Dictation works as before." (failed); "Not enough free space for the faster dictation model (about 4.2 GB needed)." (full disk, the figure computed); hidden otherwise.
+  Also approved: "Clean up dictation" with hover text "Takes out the ums and repeats and fixes the punctuation, on this computer."
+- **Proved**: a fresh venv (python -m venv inside a dev copy's own folder; mlx, mlx-lm, mlx-whisper, huggingface_hub; no librosa, no parakeet; HF_HOME a scratch folder;
+  windowless dev copy on 9981, **without** MILLENAI_SEARCH_STUB, since the stub refuses every public host and Hugging Face with it): the first refine post started the
+  fetch, pip installed both wheels from their hashes, the weights came in (progress 0 -> 99% -> done), `parakeet` and `cleaner` both true, and `live_bench.py` then
+  streamed clips through Parakeet from that venv. Trimmed gauntlet (preamble, 6b338/345/543/641/693 and 6b700): **105/105** (new: the mel numbers and the import shim with
+  4 mutants, the fetch's rules on stand-ins with 9 mutants, the resume against a local Range server with 3 mutants, the route, the line in node with 3 mutants).
+  Settings in headless Chromium: the line sits under the Microphone group, 20 px high, hidden until a state says otherwise, and the poll hides it again.
+- **Open**: the 2.5 GB + 0.9 GB land in the user's Hugging Face cache on first dictation; the Windows/Linux paths and a Mac whose venv is not the app's own never fetch.
+  The first dictation still runs on Apple's words (and the rule-only cleanup); Parakeet and the cleanup model are in from the next one after they load (about 1.5 s).

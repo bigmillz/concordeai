@@ -29820,9 +29820,9 @@ check("dictation Parakeet: /api/dictate/live warm, start, audio (the reply carri
       and _pk_a.get("partial") == "heard 0.2 seconds" and _pk_e.get("ok") is True and _pk_e.get("text") == "heard 0.2 seconds"
       and _pk_x[0] == 404 and _pk_n == 403, "%r %r %r %r %r %r" % (_pk_w, _pk_s, _pk_a, _pk_e, _pk_x[0], _pk_n))
 check("dictation Parakeet: it is optional and local: the package is imported inside functions only (the app starts without it), nothing is downloaded or "
-      "opened to the network here, and the model is a Hugging Face cache read like whisper's",
+      "opened to the network in the dictation region, and the model is a Hugging Face cache read like whisper's",
       "\nimport parakeet_mlx" not in _MILLENAI_SRC and "snapshot_download" not in _PK_SRC and "urlopen" not in _PK_SRC
-      and "from parakeet_mlx import from_pretrained" in _PK_SRC and _PK_SRC.count("import parakeet_mlx") == 1, "")
+      and "_pk_import().from_pretrained" in _PK_SRC and "import librosa" not in _PK_SRC and "\nimport librosa" not in _MILLENAI_SRC, "")
 
 # ---- the shell: the pump posts the captured PCM to the loopback door only, holds Apple's partials back while Parakeet answers, gives them back on failure
 _PK_VM = open("cpp/src/mac/voice.mm", encoding="utf-8").read()
@@ -29862,6 +29862,309 @@ check("dictation cleanup (page): a cleaned text is taken at half of Apple's word
       "the shell's refined event carries 'cleaned'",
       _pk_pg.get("a") is True and _pk_pg.get("b") is False and _pk_pg.get("c") is False and _pk_pg.get("d") is False and _pk_pg.get("e") is True
       and "r.cleaned=ev.cleaned===true;" in _MILLENAI_SRC and '@"cleaned" : @(cleaned)' in open("cpp/src/mac/voice.mm", encoding="utf-8").read(), "%r" % _pk_pg)
+
+# ---- first use (6b700 addendum): the faster models are fetched quietly on the first dictation; Settings has one grey line; nothing else changes
+# Pat: "ship it, downloaded on first use... Apple's live words work until it's ready... progress only as a small line under Microphone in Settings,
+# never a dialog... vendor a small numpy mel filterbank and drop librosa... resumable download, a disk-space check first, a clean fallback."
+_MEL_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("def _pk_mel("):_MILLENAI_SRC.index("def _pk_ready()")]
+_DL_A = _MILLENAI_SRC.index("DICT_DL_PINS = r")
+_DL_E = _MILLENAI_SRC.index("\n\n\n", _MILLENAI_SRC.index("def _dict_dl_ensure("))
+_DL_SRC = _MILLENAI_SRC[_DL_A:_DL_E] + "\n"
+
+
+def _mel_run(src=None):
+    r = {}
+    try:
+        import numpy as _np
+        import types as _ty
+        import importlib as _il
+        ns = {"sys": sys}
+        exec(src or _MEL_SRC, ns)
+        w = ns["_pk_mel"](sr=16000, n_fft=512, n_mels=128, fmin=0, fmax=8000.0, norm="slaney")
+        # the numbers librosa 1.0.1 gives for the same call (checked to 4e-9 on 2026-11-13)
+        r["mel"] = (w.shape == (128, 257) and w.dtype == _np.float32 and abs(float(w.sum()) - 4.0904875) < 1e-3
+                    and int(w[7].argmax()) == 6 and float(w.min()) >= 0 and abs(float(w[127].max()) - 0.0054) < 0.002)
+        # a stand-in parakeet_mlx that, like the real one, imports librosa and uses filters.mel later: it works, and nothing else sees a librosa
+        d = tempfile.mkdtemp(prefix="pkmel-")
+        os.makedirs(os.path.join(d, "fakepk700"))
+        open(os.path.join(d, "fakepk700", "__init__.py"), "w").write("import librosa\ndef mel():\n    return librosa.filters.mel(sr=16000, n_fft=512, n_mels=8, fmin=0, fmax=8000.0, norm='slaney')\n")
+        sys.path.insert(0, d)
+        src2 = (src or _MEL_SRC).replace('importlib.import_module("parakeet_mlx")', 'importlib.import_module("fakepk700")')
+        ns2 = {"sys": sys}
+        exec(src2, ns2)
+        sys.modules.pop("librosa", None)
+        m = ns2["_pk_import"]()
+        r["shim"] = (m.mel().shape == (8, 257) and "librosa" not in sys.modules and "librosa.filters" not in sys.modules)
+        # a real librosa is left alone
+        sys.modules.pop("fakepk700", None)
+        sys.modules["librosa"] = _ty.ModuleType("librosa")
+        sys.modules["librosa"].filters = _ty.SimpleNamespace(mel=lambda **k: _np.zeros((3, 3)))
+        m2 = ns2["_pk_import"]()
+        r["real"] = sys.modules.get("librosa") is not None and m2.mel().shape == (3, 3)
+        sys.modules.pop("librosa", None)
+        sys.modules.pop("fakepk700", None)
+        sys.path.remove(d)
+        shutil.rmtree(d, ignore_errors=True)
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_MEL = _mel_run()
+_mel_ok = lambda *ns_: all(_MEL.get(n_) is True for n_ in ns_)
+check("dictation first use: librosa is not needed: a numpy mel filterbank (Slaney) gives librosa's numbers; parakeet_mlx imports and works with a stand-in for it "
+      "that is taken out of sys.modules again (transformers asks find_spec('librosa')); a real librosa is left alone",
+      _mel_ok("mel", "shim", "real") and _MEL.get("err") is None, "%r" % _MEL)
+_MEL_MUT = [("mel", '        w *= (2.0 / (mf[2:n_mels + 2] - mf[:n_mels]))[:, None]\n', ''),
+            ("mel", 'np.where(m >= 15.0, 1000.0', 'np.where(m >= 30.0, 1000.0'),
+            ("shim", '    finally:\n        sys.modules.pop("librosa", None)\n        sys.modules.pop("librosa.filters", None)', '    finally:\n        pass'),
+            ("real", '        importlib.import_module("librosa")\n        return importlib.import_module("parakeet_mlx")\n    except ImportError:\n        pass', '        pass\n    except ImportError:\n        pass')]
+_mel_bad = []
+for _nm, _a, _b in _MEL_MUT:
+    if _MEL_SRC.count(_a) != 1:
+        _mel_bad.append("anchor %r x%d" % (_a[:40], _MEL_SRC.count(_a)))
+        continue
+    if _mel_run(_MEL_SRC.replace(_a, _b)).get(_nm) is True:
+        _mel_bad.append("%s survived" % _nm)
+check("dictation first use: every mutation of the mel filterbank and the import shim is caught (%d mutants)" % len(_MEL_MUT), not _mel_bad and _MEL.get("err") is None, "%r %r" % (_mel_bad, _MEL))
+
+
+def _dl_ns(src=None, **over):
+    import threading as _t
+    import types as _ty
+    log = {"pip": [], "fetch": [], "warm": 0, "threads": 0}
+    st = {"free": 50 * 10 ** 9}
+    ns = {"os": os, "sys": sys, "time": time, "threading": _t, "tempfile": tempfile, "shutil": shutil, "glob": __import__("glob"),
+          "IS_MAC": True, "IS_ARM": True, "TEST_HOOKS": frozenset(), "DICT_PK_REPO": "r/pk", "DICT_CLEAN_MODELS": ("r/clean", "r/other"),
+          "_pk_ready": lambda: False, "_clean_ready": lambda: False, "_pk_import": None,
+          "_pk_weights_missing": lambda: True, "_dir_bytes_real": lambda p: 0, "_hf_model_dir": lambda r: os.path.join(tempfile.gettempdir(), "nohf-" + r.replace("/", "-")),
+          "_crypto_install_blocker": lambda: "", "_crypto_install": {"state": "idle"}, "_mlx_engine": {"state": "idle"},
+          "_pk_warm": lambda: log.__setitem__("warm", log["warm"] + 1), "_clean_warm": lambda: log.__setitem__("warm", log["warm"] + 10),
+          "_mlx_engine_pip": lambda a, r: (True, ""), "ctx_thread": lambda target, **kw: _ty.SimpleNamespace(start=lambda: log.__setitem__("threads", log["threads"] + 1)),
+          "_snap_dir": lambda r: ""}
+    def _imp():
+        if not any(a == "install" for a, _ in log["pip"]):
+            raise ImportError("no parakeet_mlx")
+        return object()
+    ns["_pk_import"] = _imp
+    ns.update(over)
+    ns["__log"] = log
+    ns["__st"] = st
+    exec(src or _DL_SRC.replace("DICT_DL_SIZES = {DICT_PK_REPO: 2_509_044_141, DICT_CLEAN_MODELS[0]: 880_172_064}", "DICT_DL_SIZES = {DICT_PK_REPO: 2_509_044_141, DICT_CLEAN_MODELS[0]: 880_172_064}"), ns)
+    return ns, log, st
+
+
+def _dl_run(src=None):
+    r = {}
+    try:
+        def pip_ok(log):
+            return lambda args, reqs: (log["pip"].append((args[0], reqs)) or (True, ""))
+        # 1. nothing here, room: wheels (download first, then install from that folder), then the weights of both repos in order
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        d = ns["_dict_dl"]
+        r["all"] = ([a for a, _ in log["pip"]] == ["download", "install"] and log["fetch"] == ["r/pk", "r/clean"] and d["state"] == "done" and d["pct"] == 100
+                    and "--hash=sha256:" in log["pip"][0][1] and "parakeet-mlx==0.7.0" in log["pip"][0][1] and "dacite==1.9.2" in log["pip"][0][1] and "librosa" not in log["pip"][0][1])
+        # 2. cleanup switched off: only Parakeet's
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](False, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        r["noclean"] = log["fetch"] == ["r/pk"] and ns["_dict_dl"]["state"] == "done"
+        # 3. a full disk: a line, nothing asked of the network, tried again in minutes
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 3 * 10 ** 9)
+        d = ns["_dict_dl"]
+        r["disk"] = (d["state"] == "lowdisk" and "free space" in d["note"] and log["pip"] == [] and log["fetch"] == []
+                     and 200 < d["next"] - time.time() <= 320 and d["running"] is False)
+        # what is on disk already counts (a part-fetched file needs less room)
+        ns, log, st = _dl_ns(src, _dir_bytes_real=lambda p: 2_300_000_000)
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 4 * 10 ** 9)
+        r["part"] = ns["_dict_dl"]["state"] == "done"
+        # 4. pip fails: Apple's words as before, a line, no weights fetched, tried again in ten minutes
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](True, pip=lambda a, q: (log["pip"].append((a[0], q)) or (a[0] == "download", "no network")), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        d = ns["_dict_dl"]
+        r["pipfail"] = d["state"] == "failed" and "Dictation works as before" in d["note"] and log["fetch"] == [] and 500 < d["next"] - time.time() <= 620 and d["running"] is False
+        # 5. a weights fetch that raises
+        ns, log, st = _dl_ns(src)
+
+        def boom(repo):
+            raise RuntimeError("stopped")
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=boom, free=lambda p: 50 * 10 ** 9)
+        r["fetchfail"] = ns["_dict_dl"]["state"] == "failed" and ns["_dict_dl"]["running"] is False and log["warm"] == 0
+        # 6. a venv that is not this copy's own: nothing is installed
+        ns, log, st = _dl_ns(src, _crypto_install_blocker=lambda: "the venv isn't this copy's own")
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        r["ownvenv"] = ns["_dict_dl"]["state"] == "skipped" and log["pip"] == [] and log["fetch"] == []
+        # 7. the package is here (a venv that has it) and the weights are not: no pip, weights only; all here: done at once
+        ns, log, st = _dl_ns(src, _pk_import=lambda: object())
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        r["nopip"] = log["pip"] == [] and log["fetch"] == ["r/pk", "r/clean"]
+        ns, log, st = _dl_ns(src, _pk_ready=lambda: True, _clean_ready=lambda: True, _pk_import=lambda: object())
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 1)
+        r["here"] = ns["_dict_dl"]["state"] == "done" and log["fetch"] == [] and log["pip"] == []
+        # 8. who may start it: an Apple-silicon Mac, once, when its time has come, never while one runs
+        ns, log, st = _dl_ns(src)
+        a = ns["_dict_dl_ensure"](True)
+        r["ensure"] = a is True and log["threads"] == 1 and ns["_dict_dl"]["running"] is True and ns["_dict_dl_ensure"](True) is False and log["threads"] == 1
+        ns, log, st = _dl_ns(src, IS_ARM=False)
+        r["intel"] = ns["_dict_dl_ensure"](True) is False and log["threads"] == 0
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl"]["next"] = time.time() + 100
+        r["wait"] = ns["_dict_dl_ensure"](True) is False and log["threads"] == 0
+        ns, log, st = _dl_ns(src, TEST_HOOKS=frozenset({"dict-fake"}))
+        r["fake"] = ns["_dict_dl_ensure"](True) is False and log["threads"] == 0
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl"]["state"] = "done"
+        r["done"] = ns["_dict_dl_ensure"](True) is False
+        ns, log, st = _dl_ns(src, _pk_ready=lambda: True, _clean_ready=lambda: True)
+        r["has"] = ns["_dict_dl_ensure"](True) is False and ns["_dict_dl"]["state"] == "done" and log["threads"] == 0
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_DL = _dl_run()
+_dl_ok = lambda *ns_: all(_DL.get(n_) is True for n_ in ns_)
+check("dictation first use: on the first dictation the wheels (hash-pinned, no librosa, downloaded then installed) and both models are fetched in a thread of "
+      "their own; without the cleanup only Parakeet's; the package already here means no pip", _dl_ok("all", "noclean", "nopip", "here") and _DL.get("err") is None, "%r" % _DL)
+check("dictation first use: a full disk says so in a line and asks nothing of the network (what is on disk counts); a failed pip or fetch leaves Apple's words, says so in "
+      "one line and tries again later; a venv that isn't the app's own is left alone",
+      _dl_ok("disk", "part", "pipfail", "fetchfail", "ownvenv") and _DL.get("err") is None, "%r" % _DL)
+check("dictation first use: only an Apple-silicon Mac starts it, once, when its time has come, never on the test engine or when everything is here",
+      _dl_ok("ensure", "intel", "wait", "fake", "done", "has") and _DL.get("err") is None, "%r" % _DL)
+_DL_MUT = [
+    ("disk", '        if need and room < need * 1.25 + 1_000_000_000:', '        if False:'),
+    ("part", '        n += max(0, DICT_DL_SIZES.get(r, 0) - _dir_bytes_real(_hf_model_dir(r)))', '        n += DICT_DL_SIZES.get(r, 0)'),
+    ("all", '                ok, why = pip(["download", "--dest", d], DICT_DL_PINS)\n                if ok:\n                    ok, why = pip(["install", "--no-index", "--find-links", d], DICT_DL_PINS)', '                ok, why = pip(["install", "--no-index", "--find-links", d], DICT_DL_PINS)'),
+    ("noclean", '        if want_clean and not (_clean_ready() if have_clean is None else have_clean):', '        if not (_clean_ready() if have_clean is None else have_clean):'),
+    ("pipfail", '            if not ok:\n                raise RuntimeError(why or "pip failed")', '            if False:\n                raise RuntimeError(why or "pip failed")'),
+    ("fetchfail", '    except Exception as exc:\n        st.update(state="failed"', '    except ZeroDivisionError as exc:\n        st.update(state="failed"'),
+    ("ownvenv", '            why = _crypto_install_blocker()\n            if why:', '            why = ""\n            if why:'),
+    ("intel", '        if not (IS_MAC and IS_ARM) or "dict-fake" in TEST_HOOKS or _dict_dl["running"]:', '        if "dict-fake" in TEST_HOOKS or _dict_dl["running"]:'),
+    ("wait", '        if time.time() < _dict_dl["next"] or _dict_dl["state"] == "done":', '        if _dict_dl["state"] == "done":'),
+]
+_dl_bad = []
+_DL_FULL = _DL_SRC
+for _nm, _a, _b in _DL_MUT:
+    if _DL_FULL.count(_a) != 1:
+        _dl_bad.append("anchor %r x%d" % (_a[:40], _DL_FULL.count(_a)))
+        continue
+    if _dl_run(_DL_FULL.replace(_a, _b)).get(_nm) is True:
+        _dl_bad.append("%s survived" % _nm)
+check("dictation first use: every mutation of the fetch's rules is caught (%d mutants)" % len(_DL_MUT), not _dl_bad and _DL.get("err") is None, "%r %r" % (_dl_bad, _DL))
+
+
+# ---- the resumable download, against a local server that honours Range
+def _rs_run(src=None):
+    import hashlib
+    import http.server
+    import threading as _t
+    r = {}
+    try:
+        data = os.urandom(3_000_000)
+        sha = hashlib.sha256(data).hexdigest()
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                rg = self.headers.get("Range", "")
+                start = int(rg.split("=")[1].split("-")[0]) if rg.startswith("bytes=") else 0
+                seen.append(start)
+                self.send_response(206 if rg else 200)
+                self.send_header("Content-Length", str(len(data) - start))
+                self.end_headers()
+                self.wfile.write(data[start:])
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        _t.Thread(target=srv.serve_forever, daemon=True).start()
+        url = "http://127.0.0.1:%d/f" % srv.server_address[1]
+        d = tempfile.mkdtemp(prefix="rs-")
+        gl = {"os": os, "time": time, "threading": _t, "tempfile": tempfile, "shutil": shutil, "glob": __import__("glob"), "sys": sys,
+              "DICT_PK_REPO": "r/pk", "DICT_CLEAN_MODELS": ("r/c",), "_mlx_engine_pip": None, "IS_MAC": True, "IS_ARM": True, "TEST_HOOKS": frozenset()}
+        exec(src or _DL_SRC, gl)
+        fn = gl["_dict_dl_resume"]
+        # a part-fetched file (1.2 MB of it, from an earlier run) is continued, not started again
+        final = os.path.join(d, sha)
+        open(final + ".dictdl.partial", "wb").write(data[:1_200_000])
+        fn(url, final, len(data), sha)
+        r["resume"] = open(final, "rb").read() == data and seen == [1_200_000] and not os.path.exists(final + ".dictdl.partial")
+        # a wrong checksum is refused and the partial is thrown away
+        final2 = os.path.join(d, "bad")
+        try:
+            fn(url, final2, len(data), "0" * 64)
+            r["check"] = False
+        except RuntimeError as e_:
+            r["check"] = "check" in str(e_) and not os.path.exists(final2) and not os.path.exists(final2 + ".dictdl.partial")
+        # a partial longer than the file starts again; the carcass name is not the hub's
+        final3 = os.path.join(d, "long")
+        open(final3 + ".dictdl.partial", "wb").write(data + b"x")
+        fn(url, final3, len(data), sha)
+        r["long"] = open(final3, "rb").read() == data and ".incomplete" not in _DL_SRC.split("def _dict_dl_resume")[1].split("def _dict_dl_fetch")[0].replace('*.incomplete', '')
+        srv.shutdown()
+        shutil.rmtree(d, ignore_errors=True)
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_RS = _rs_run()
+check("dictation first use: the weights download resumes (a part-fetched file is continued from its last byte by HTTP Range, kept between runs under a name the app's "
+      "carcass sweep does not take), is checked against the hub's sha256 and only then moved to the cache's name",
+      _RS.get("resume") is True and _RS.get("check") is True and _RS.get("long") is True and _RS.get("err") is None, "%r" % _RS)
+_RS_MUT = [("resume", '"Range": "bytes=%d-" % have', '"Range": "bytes=0-"'), ("check", '    if h.hexdigest() != sha:\n        os.remove(part)\n        raise RuntimeError("download failed its check")\n', ''),
+           ("long", '            if have > size:\n                os.remove(part)\n                have = 0\n', '')]
+_rs_bad = []
+for _nm, _a, _b in _RS_MUT:
+    if _DL_SRC.count(_a) != 1:
+        _rs_bad.append("anchor %r x%d" % (_a[:40], _DL_SRC.count(_a)))
+        continue
+    if _rs_run(_DL_SRC.replace(_a, _b)).get(_nm) is True:
+        _rs_bad.append("%s survived" % _nm)
+check("dictation first use: every mutation of the resume is caught (%d mutants)" % len(_RS_MUT), not _rs_bad and _RS.get("err") is None, "%r %r" % (_rs_bad, _RS))
+
+# ---- the route Settings reads, and the one line (node)
+_dl_g = json.loads(req("/api/dictate/models")[2] or b"{}")
+_dl_n = req("/api/dictate/models", token=False)[0]
+check("dictation first use: GET /api/dictate/models answers {state, pct, note, parakeet, cleaner} (idle on the test engine); no token is refused",
+      _dl_g.get("state") == "idle" and _dl_g.get("pct") == 0 and _dl_g.get("note") == "" and _dl_g.get("parakeet") is True and "cleaner" in _dl_g and _dl_n == 403, "%r %r" % (_dl_g, _dl_n))
+_DL_JS = ("const o={};const els={};const $=(s)=>els[s]||(els[s]={hidden:true,textContent:''});" + _MILLENAI_SRC[_MILLENAI_SRC.index("function dictDlLine(s){"):_MILLENAI_SRC.index("function dictDlPoll(){")]
+          + "const run=(s)=>{dictDlLine(s);const n=$('#dictdl-note');return [n.hidden,n.textContent];};"
+            "o.dl=JSON.stringify(run({state:'downloading',pct:41}));o.ins=JSON.stringify(run({state:'installing',pct:0}));"
+            "o.hi=JSON.stringify(run({state:'downloading',pct:250}));o.fail=JSON.stringify(run({state:'failed',note:'Could not get it.'}));"
+            "o.disk=JSON.stringify(run({state:'lowdisk',note:'Not enough free space.'}));o.done=JSON.stringify(run({state:'done',pct:100}));"
+            "o.idle=JSON.stringify(run({state:'idle'}));o.skip=JSON.stringify(run({state:'skipped',note:'x'}));o.none=JSON.stringify(run(null));"
+            "process.stdout.write(JSON.stringify(o));")
+try:
+    _dl_pg = _node_json(_DL_JS, "dictdl700.js")
+except Exception as _e:
+    _dl_pg = {"err": str(_e)}
+check("dictation first use (page): Settings' one grey line says 'Getting the faster dictation model… 41%' while it goes (no percent before the weights start, never over 99), "
+      "says why in the server's own words when it failed or the disk is full, and is hidden otherwise (idle, done, skipped, nothing)",
+      _dl_pg.get("dl") == '[false,"Getting the faster dictation model\N{HORIZONTAL ELLIPSIS} 41%"]' and _dl_pg.get("ins") == '[false,"Getting the faster dictation model\N{HORIZONTAL ELLIPSIS}"]'
+      and _dl_pg.get("hi") == '[false,"Getting the faster dictation model\N{HORIZONTAL ELLIPSIS} 99%"]' and _dl_pg.get("fail") == '[false,"Could not get it."]'
+      and _dl_pg.get("disk") == '[false,"Not enough free space."]' and all(_dl_pg.get(k) == '[true,""]' for k in ("done", "idle", "skip", "none")), "%r" % _dl_pg)
+check("dictation first use (page): the line sits under the Microphone group, is polled only while Settings is open, and the page has no dialog for it; the first "
+      "dictation (the refine post) is what starts the fetch, a warm never does",
+      'id="dictdl-note" class="sx-sub2" hidden' in _MILLENAI_SRC and 'gm.after(dn)' in _MILLENAI_SRC and "setInterval(dictDlPoll,3000);" in _MILLENAI_SRC
+      and "getComputedStyle(v).display===\"none\"" in _MILLENAI_SRC
+      and '                if not urllib.parse.parse_qs(_q).get("warm", [""])[0]:\n                    _dict_dl_ensure(_clean_on)' in _MILLENAI_SRC
+      and "_dict_dl_ensure" not in _MILLENAI_SRC[_MILLENAI_SRC.index('if _act == "warm":'):_MILLENAI_SRC.index('if _act == "start":')], "")
+_DLP_MUT = [("dl", '"Getting the faster dictation model\\u2026 "+Math.max(0,Math.min(99,s.pct|0))+"%"', '"Getting the faster dictation model\\u2026 "+(s.pct|0)+"%"'),
+            ("fail", '(s.state==="failed"||s.state==="lowdisk")', '(s.state==="failed")'), ("idle", 'n.textContent=t;n.hidden=!t;', 'n.textContent=t;n.hidden=false;')]
+_dlp_bad = []
+for _nm, _a, _b in _DLP_MUT:
+    if _DL_JS.count(_a) != 1:
+        _dlp_bad.append("anchor %r x%d" % (_a[:40], _DL_JS.count(_a)))
+        continue
+    try:
+        _r = _node_json(_DL_JS.replace(_a, _b), "dictdl700m.js")
+    except Exception:
+        _r = {}
+    if _r == _dl_pg:
+        _dlp_bad.append("%s survived" % _nm)
+check("dictation first use (page): every mutation of the line's rules changes what it shows (%d mutants)" % len(_DLP_MUT), not _dlp_bad, "%r" % _dlp_bad)
 # ==== 6b700 dictation maximum: end ====
 
 

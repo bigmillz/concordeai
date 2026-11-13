@@ -20678,6 +20678,61 @@ _pk = {"model": None, "loading": False, "last": 0.0, "sess": None}
 _pk_lock = threading.Lock()    # one reading at a time; also guards the model swap
 
 
+def _pk_mel(sr, n_fft, n_mels, fmin=0.0, fmax=None, norm="slaney", **_kw):
+    """librosa.filters.mel (Slaney scale and norm, the only call parakeet-mlx
+    makes of librosa) in numpy alone: librosa drags in scipy, scikit-learn,
+    numba and llvmlite, about 250 MB, for this one function (6b700)."""
+    import numpy as np
+    fmax = sr / 2.0 if fmax is None else fmax
+
+    def hz2mel(f):
+        f = np.asanyarray(f, dtype=np.float64)
+        m = f / (200.0 / 3)
+        lg = np.log(6.4) / 27.0
+        return np.where(f >= 1000.0, 15.0 + np.log(np.maximum(f, 1e-10) / 1000.0) / lg, m)
+
+    def mel2hz(m):
+        m = np.asanyarray(m, dtype=np.float64)
+        lg = np.log(6.4) / 27.0
+        return np.where(m >= 15.0, 1000.0 * np.exp(lg * (m - 15.0)), (200.0 / 3) * m)
+    freqs = np.linspace(0, sr / 2.0, 1 + n_fft // 2)
+    mf = mel2hz(np.linspace(hz2mel(fmin), hz2mel(fmax), n_mels + 2))
+    fdiff = np.diff(mf)
+    ramps = np.subtract.outer(mf, freqs)
+    lower = -ramps[:-2] / fdiff[:-1, None]
+    upper = ramps[2:] / fdiff[1:, None]
+    w = np.maximum(0, np.minimum(lower, upper))
+    if norm == "slaney":
+        w *= (2.0 / (mf[2:n_mels + 2] - mf[:n_mels]))[:, None]
+    return w.astype(np.float32)
+
+
+def _pk_import():
+    """parakeet_mlx, importable with or without librosa: with none, a module
+    of that name carrying only filters.mel (_pk_mel) stands in for it WHILE the
+    package is imported (it keeps its own reference) and is taken out again,
+    so nothing else (transformers asks find_spec("librosa")) sees a half
+    librosa."""
+    import importlib
+    try:
+        importlib.import_module("librosa")
+        return importlib.import_module("parakeet_mlx")
+    except ImportError:
+        pass
+    import types
+    lib = types.ModuleType("librosa")
+    flt = types.ModuleType("librosa.filters")
+    flt.mel = _pk_mel
+    lib.filters = flt
+    sys.modules["librosa"] = lib
+    sys.modules["librosa.filters"] = flt
+    try:
+        return importlib.import_module("parakeet_mlx")
+    finally:
+        sys.modules.pop("librosa", None)
+        sys.modules.pop("librosa.filters", None)
+
+
 def _pk_ready() -> bool:
     """The package imports and the weights are here, whole."""
     if "dict-fake" in TEST_HOOKS:
@@ -20685,12 +20740,12 @@ def _pk_ready() -> bool:
     if not IS_ARM:
         return False
     try:
-        import parakeet_mlx  # noqa: F401
-    except ImportError:
+        _pk_import()
+    except Exception:
         return False
     snap = _snap_dir(DICT_PK_REPO)
-    return bool(snap and glob.glob(os.path.join(snap, "*.safetensors"))
-                and not glob.glob(os.path.join(_hf_model_dir(DICT_PK_REPO), "blobs", "*.incomplete")))
+    # the snapshot's weights link appears only when its blob is whole; a stale *.incomplete beside it means nothing
+    return bool(snap and glob.glob(os.path.join(snap, "*.safetensors")))
 
 
 def _pk_release():
@@ -20724,7 +20779,7 @@ def _pk_warm():
     def work():
         try:
             import numpy as np
-            from parakeet_mlx import from_pretrained
+            from_pretrained = _pk_import().from_pretrained
             m = from_pretrained(DICT_PK_REPO)
             with _pk_lock:
                 for _n in (8000, 24000, 48000):      # the kernels for the shapes a reading takes
@@ -21129,8 +21184,7 @@ def _clean_repo() -> str:
     """The first of DICT_CLEAN_MODELS whose weights are here, whole; "" if none."""
     for repo in DICT_CLEAN_MODELS:
         snap = _snap_dir(repo)
-        if snap and glob.glob(os.path.join(snap, "*.safetensors")) \
-                and not glob.glob(os.path.join(_hf_model_dir(repo), "blobs", "*.incomplete")):
+        if snap and glob.glob(os.path.join(snap, "*.safetensors")):
             return repo
     return ""
 
@@ -21185,6 +21239,220 @@ def dict_clean_apply(text: str):
     out = dict_clean_text(text, gen, DICT_VOCAB)
     return out, out != text
 # @dictate-end
+
+
+# THE DICTATION MODELS, ON FIRST USE (6b700, per Patrick: "ship it, downloaded on first use... quiet in the background;
+# progress only as a small line under Microphone in Settings, never a dialog"). The first time someone dictates on an
+# Apple-silicon Mac, a thread of its own (1) brings in parakeet-mlx and dacite, pure-Python wheels, hash-pinned, no other
+# dependency (librosa is not needed: _pk_mel), the way the MLX engine and PyNaCl come (one pip in the venv at a time,
+# _crypto_install_blocker: only this copy's own venv); (2) fetches Parakeet's weights (2.3 GB) and (3) the cleanup
+# model's (0.8 GB, unless the cleanup is switched off) with huggingface_hub, which resumes a part-fetched file. A disk-space
+# check comes first. Until it is done Apple's live words and the cleanup by rule work, as they always did; a failure of any
+# step leaves them in place, says why in one line, and is tried again at a later dictation (10 minutes on, 5 minutes for
+# a full disk). The app itself never opens a socket here: pip and the hub's client do, as for every other model.
+DICT_DL_PINS = r"""parakeet-mlx==0.7.0 \
+    --hash=sha256:768552ddc362af86e0a5911585f8e151cec48d40035193b077af91513b8e56e3
+dacite==1.9.2 \
+    --hash=sha256:053f7c3f5128ca2e9aceb66892b1a3c8936d02c686e707bee96e19deef4bc4a0
+"""
+DICT_DL_SIZES = {DICT_PK_REPO: 2_509_044_141, DICT_CLEAN_MODELS[0]: 880_172_064}   # bytes on disk, checked 2026-11-13
+DICT_DL_RETRY_S = 600
+DICT_DL_RETRY_DISK_S = 300
+_dict_dl = {"state": "idle", "pct": 0, "note": "", "next": 0.0, "running": False}
+
+
+def _dict_dl_state() -> dict:
+    """What Settings shows: {"state": idle|installing|downloading|done|failed|lowdisk|skipped, "pct", "note"}."""
+    return {"state": _dict_dl["state"], "pct": _dict_dl["pct"], "note": _dict_dl["note"],
+            "parakeet": bool(_pk_ready()) if "dict-fake" not in TEST_HOOKS else True, "cleaner": bool(_clean_ready())}
+
+
+def _dict_dl_need(repos) -> int:
+    """Bytes still to fetch for these repos (what is on disk already counts)."""
+    n = 0
+    for r in repos:
+        n += max(0, DICT_DL_SIZES.get(r, 0) - _dir_bytes_real(_hf_model_dir(r)))
+    return n
+
+
+def _dict_dl_free(path: str) -> int:
+    d = path
+    while d and not os.path.isdir(d):
+        d = os.path.dirname(d)
+    return shutil.disk_usage(d or os.path.expanduser("~")).free
+
+
+def _dict_dl_pip(args, reqs):
+    return _mlx_engine_pip(args, reqs)
+
+
+def _dict_dl_resume(url, final, size, sha, attempts=6):
+    """One big file by HTTP Range into a partial of its own, kept between
+    attempts and between runs (huggingface_hub names each attempt's partial
+    anew and never resumes one), checked against the hub's sha256, then moved
+    to the name the hub's cache looks for. The partial is NOT called
+    *.incomplete: the app's carcass sweep would delete it."""
+    import hashlib
+    import urllib.request
+    part = final + ".dictdl.partial"
+    last = None
+    for _ in range(attempts):
+        try:
+            have = os.path.getsize(part) if os.path.exists(part) else 0
+            if have > size:
+                os.remove(part)
+                have = 0
+            if have < size:
+                req = urllib.request.Request(url, headers={"Range": "bytes=%d-" % have, "User-Agent": "ConcordeAI"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    mode = "ab" if (r.status == 206 and have) else "wb"
+                    with open(part, mode) as f:
+                        while True:
+                            chunk = r.read(1 << 20)
+                            if not chunk:
+                                break
+                            f.write(chunk)
+            if os.path.getsize(part) == size:
+                break
+        except Exception as exc:
+            last = exc
+            time.sleep(2)
+    if not os.path.exists(part) or os.path.getsize(part) != size:
+        raise RuntimeError("download stopped (%s)" % (type(last).__name__ if last else "short"))
+    h = hashlib.sha256()
+    with open(part, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 22), b""):
+            h.update(blk)
+    if h.hexdigest() != sha:
+        os.remove(part)
+        raise RuntimeError("download failed its check")
+    os.replace(part, final)
+
+
+def _dict_dl_fetch(repo):
+    """A repo into the hub's cache: its big files resumably (_dict_dl_resume),
+    then snapshot_download, which finds those blobs already there and only links
+    them and fetches the small files."""
+    from huggingface_hub import HfApi, hf_hub_url, snapshot_download
+    info = HfApi().model_info(repo, files_metadata=True)
+    blobs = os.path.join(_hf_model_dir(repo), "blobs")
+    os.makedirs(blobs, exist_ok=True)
+    for sb in info.siblings or []:
+        sha = getattr(getattr(sb, "lfs", None), "sha256", None)
+        if not sha or (sb.size or 0) < 50_000_000:
+            continue
+        final = os.path.join(blobs, sha)
+        if not os.path.exists(final):
+            _dict_dl_resume(hf_hub_url(repo, sb.rfilename, revision=info.sha), final, int(sb.size), sha)
+    snapshot_download(repo)
+
+
+def _dict_dl_run(want_clean=True, pip=None, fetch=None, free=None, have_pk=None, have_clean=None):
+    """The whole first-use fetch, on this thread. The arguments stand in for
+    this machine's in the gauntlet."""
+    pip = pip or _dict_dl_pip
+    fetch = fetch or _dict_dl_fetch
+    st = _dict_dl
+    try:
+        pk_here = (_pk_ready() if have_pk is None else have_pk)
+        pk_pkg = True
+        try:
+            _pk_import()
+        except Exception:
+            pk_pkg = False
+        repos = []
+        if not (pk_here or (pk_pkg and not _pk_weights_missing())):
+            repos.append(DICT_PK_REPO)
+        if want_clean and not (_clean_ready() if have_clean is None else have_clean):
+            repos.append(DICT_CLEAN_MODELS[0])
+        if pk_pkg and not repos:
+            st.update(state="done", pct=100, note="")
+            return
+        need = _dict_dl_need(repos)
+        base = os.path.join(os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
+        room = (free or _dict_dl_free)(base)
+        if need and room < need * 1.25 + 1_000_000_000:
+            st.update(state="lowdisk", pct=0, note="Not enough free space for the faster dictation model (about %.1f GB needed)."
+                      % ((need * 1.25 + 1e9) / 1e9), next=time.time() + DICT_DL_RETRY_DISK_S)
+            return
+        if not pk_pkg:
+            why = _crypto_install_blocker()
+            if why:
+                st.update(state="skipped", pct=0, note="", next=time.time() + 86400)
+                return
+            st.update(state="installing", pct=0, note="")
+            for _ in range(300):                    # PyNaCl's and the MLX engine's pip first: one pip in the venv at a time
+                if _crypto_install.get("state") != "installing" and _mlx_engine.get("state") != "installing":
+                    break
+                time.sleep(1)
+            d = tempfile.mkdtemp(prefix="dict-dl-")
+            try:
+                ok, why = pip(["download", "--dest", d], DICT_DL_PINS)
+                if ok:
+                    ok, why = pip(["install", "--no-index", "--find-links", d], DICT_DL_PINS)
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+            import importlib
+            importlib.invalidate_caches()
+            if not ok:
+                raise RuntimeError(why or "pip failed")
+            _pk_import()
+        total = sum(DICT_DL_SIZES.get(r, 1) for r in repos) or 1
+        done0 = sum(_dir_bytes_real(_hf_model_dir(r)) for r in repos)
+        st.update(state="downloading", pct=min(99, int(done0 * 100 / total)), note="")
+        for r in repos:
+            stop = threading.Event()
+
+            def watch(r=r):
+                while not stop.wait(1.5):
+                    have = sum(_dir_bytes_real(_hf_model_dir(x)) for x in repos)
+                    st["pct"] = min(99, int(have * 100 / total))
+            w = threading.Thread(target=watch, daemon=True)
+            w.start()
+            try:
+                for _p in glob.glob(os.path.join(_hf_model_dir(r), "blobs", "*.incomplete")):
+                    try:                            # a killed hub attempt's carcass: it is never resumed, only in the way
+                        os.remove(_p)
+                    except OSError:
+                        pass
+                fetch(r)
+            finally:
+                stop.set()
+        st.update(state="done", pct=100, note="", next=0.0)
+        if "dict-fake" not in TEST_HOOKS:
+            _pk_warm()
+            _clean_warm()
+    except Exception as exc:
+        st.update(state="failed", pct=0, note="Couldn't get the faster dictation model. Dictation works as before.",
+                  next=time.time() + DICT_DL_RETRY_S)
+        print("  (dictation models: %s)" % str(exc)[:160])
+    finally:
+        st["running"] = False
+
+
+def _pk_weights_missing() -> bool:
+    snap = _snap_dir(DICT_PK_REPO)
+    return not (snap and glob.glob(os.path.join(snap, "*.safetensors")))
+
+
+def _dict_dl_ensure(want_clean=True) -> bool:
+    """A dictation happened: start the fetch if there is something to fetch,
+    this is an Apple-silicon Mac, nothing is running and its time has come.
+    Never waits, never raises."""
+    try:
+        if not (IS_MAC and IS_ARM) or "dict-fake" in TEST_HOOKS or _dict_dl["running"]:
+            return False
+        if time.time() < _dict_dl["next"] or _dict_dl["state"] == "done":
+            return False
+        if _pk_ready() and (not want_clean or _clean_ready()):
+            _dict_dl.update(state="done", pct=100, note="")
+            return False
+        _dict_dl["running"] = True
+        ctx_thread(target=_dict_dl_run, kwargs={"want_clean": want_clean}, daemon=True, bind=False).start()
+        return True
+    except Exception:
+        _dict_dl["running"] = False
+        return False
 
 
 _say_lock = threading.RLock()
@@ -47182,6 +47450,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 # shipped app's reply is unchanged
                 _acc["window"] = True
             self._send_json({"kind": "owner", "accounts": _acc})
+        elif self.path == "/api/dictate/models":            # 6b700: the first-use fetch, for Settings' one line
+            self._send_json(_dict_dl_state())
         elif self.path == "/api/voice/status":
             with _setup_lock:
                 job = dict(_setup_jobs.get(VOICE_ROW, {}))
@@ -49058,6 +49328,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 return
             if _route == "/api/dictate/refine":      # 6b693: whisper over the whole utterance
                 _clean_on = prefs_view(self.ctx, strict=False).get("dict_clean") is not False   # 6b700: on unless turned off
+                if not urllib.parse.parse_qs(_q).get("warm", [""])[0]:
+                    _dict_dl_ensure(_clean_on)                 # the first dictation: the faster models, quietly
                 if urllib.parse.parse_qs(_q).get("warm", [""])[0]:
                     _refine_warm()
                     if _clean_on:
@@ -59591,6 +59863,7 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz #about-veil #p-servers .srv-about{margin:-14px 0 18px}
 .hz #about-veil .sx-glab{margin:16px 0 6px 14px;font:500 12px/16px var(--hz-font-ui);color:rgba(255,255,255,.5)}
 .hz #about-veil .sx-sub2+.sx-glab{margin-top:0}
+.hz #about-veil #dictdl-note{margin:8px 0 0;padding:0 4px}
 /* the group: rows 40 high, 14 in from each side, a hairline between them inset from the left */
 .hz #about-veil .sx-group{display:flex;flex-direction:column;margin:0 0 12px;padding:0;border-radius:12px;border:var(--sx-hl) solid rgba(255,255,255,.07);background:rgba(255,255,255,.045);overflow:hidden}
 .hz #about-veil .sx-group[hidden]{display:none}
@@ -60943,6 +61216,7 @@ __CODE_ROWS__
            repeats out of what you said and mends the punctuation; on unless turned off. -->
       <div class="toggle-row" id="dictclean-toggle" title="Takes out the ums and repeats and fixes the punctuation, on this computer.">
         <div class="switch"></div><span>Clean up dictation</span></div>
+      <p id="dictdl-note" class="sx-sub2" hidden></p>
     </section>
     <!-- ACCOUNT sits directly under About (6b260, per Patrick):
          identity reads as part of the front matter, not a footnote. -->
@@ -70200,6 +70474,23 @@ function dictCleanPaint(){const t=$("#dictclean-toggle");if(t)t.classList.toggle
   dictCleanPaint();setTimeout(dictCleanPaint,1500);
   t.addEventListener("click",()=>{const on=!dictCleanOn();prefSet({dict_clean:on});P.dict_clean=on;dictCleanPaint();});
 })();
+// 6b700: the faster dictation models are fetched on the first dictation, quietly; Settings shows one grey line while it
+// goes (or when it could not), never a dialog. Polled only while Settings is open.
+function dictDlLine(s){
+  const n=$("#dictdl-note");if(!n)return;
+  let t="";
+  if(s&&s.state==="downloading")t="Getting the faster dictation model\u2026 "+Math.max(0,Math.min(99,s.pct|0))+"%";
+  else if(s&&s.state==="installing")t="Getting the faster dictation model\u2026";
+  else if(s&&(s.state==="failed"||s.state==="lowdisk"))t=String(s.note||"");
+  n.textContent=t;n.hidden=!t;
+}
+function dictDlPoll(){
+  const v=$("#about-veil");
+  if(!v||v.hidden||getComputedStyle(v).display==="none")return;
+  api("/api/dictate/models").then(r=>r.json()).then(dictDlLine).catch(()=>{});
+}
+setInterval(dictDlPoll,3000);
+(function(){const b=$("#settings-btn");if(b)b.addEventListener("click",()=>setTimeout(dictDlPoll,400));})();
 function micWarmPaint(){
   const t=$("#micwarm-toggle");if(t)t.classList.toggle("on",micWarmOn());
 }
@@ -78368,7 +78659,8 @@ function sxNight(v,g){
   if(gen){const h=gen.querySelector(".set-h"),sub=document.createElement("p");sub.className="sx-sub2";sub.textContent="Updates and the microphone.";if(h)h.after(sub);
     const g1=sxGroup([g("#sx-ver-row"),g("#beta-row"),g("#autochk-toggle")],"Updates","sx-g-updates");
     const n=g("#up-notes");if(g1&&n)g1.after(n);
-    sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")],"Microphone","sx-g-mic");}   // the dictation language too (6b641)
+    sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")],"Microphone","sx-g-mic");
+    {const dn=g("#dictdl-note"),gm=g("#sx-g-mic");if(dn&&gm)gm.after(dn);}}   // the dictation language too (6b641)
   sxGroup([g("#look-row"),g("#fx-level-row")],"","sx-g-look");
   sxGroup([g("#sx-aboutline"),g("#p-about .sx-site")],"","sx-g-about");
   // You: the two fields in one group; your chats and folders in another; Save under the first
