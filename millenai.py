@@ -54624,11 +54624,11 @@ body.novideo #composer-wrap{background:var(--bg);padding-top:14px}
 #jumpdown[hidden]{display:none}
 /* the box sits IN FLOW under the greeting — a pinned percentage
    collided with two-line greetings (seen live) */
-#main:has(#hero) #chat-scroll{flex:0 0 auto;overflow:visible}
-#main:has(#hero) #chat-inner{padding-bottom:0}
-#main:has(#hero) #composer-wrap{
+#main:where(.home):not(#_) #chat-scroll{flex:0 0 auto;overflow:visible}
+#main:where(.home):not(#_) #chat-inner{padding-bottom:0}
+#main:where(.home):not(#_) #composer-wrap{
   position:static;background:none;padding:26px 24px 0}
-#main:has(#hero) #hero{min-height:0;padding-top:23vh;
+#main:where(.home):not(#_) #hero{min-height:0;padding-top:23vh;
   justify-content:flex-start}
 #skyline video{transition:transform 1.1s cubic-bezier(.22,.61,.36,1),
   opacity .9s ease;will-change:transform,opacity}
@@ -56249,10 +56249,10 @@ body.gen #chip-model{color:var(--accent)}
   .hz #hz-top{padding:0 12px;gap:10px}
   .hz .hz-rig b{display:none}
   .hz .hz-rig{padding:0 8px}
-  .hz #main:has(#hero) #chat-inner{padding-top:120px}
-  .hz #main:has(#hero) #composer-wrap{padding:0 12px 24px}
+  .hz #main:where(.home):not(#_) #chat-inner{padding-top:120px}
+  .hz #main:where(.home):not(#_) #composer-wrap{padding:0 12px 24px}
   .hz #composer{padding:16px 12px 12px 18px}
-  .hz #main:not(:has(#hero)) #composer{margin-left:auto}
+  .hz #main:not(:where(.home)):not(#_) #composer{margin-left:auto}
 }
 
 /* ================================================================================
@@ -56818,12 +56818,12 @@ __HZ_FONTS__
 .hz.hz-full.hz-ultra:not(.hz-busy) #hz-aurw{opacity:.59;transition:opacity 1s var(--hz-ease-out)}   /* Ultra: +40 %, eased (6b555) */
 @keyframes hzPulse{0%{opacity:1}30%{opacity:1.35}100%{opacity:1}}
 .hz #hz-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,4,10,.1),rgba(3,4,10,.34) 55%,rgba(3,4,10,.5));opacity:0;transition:opacity 1s ease}
-.hz #main:not(:has(#hero)) #hz-scrim{opacity:1}
+.hz #main:not(:where(.home)):not(#_) #hz-scrim{opacity:1}
 .hz-tracefx{position:fixed;z-index:8;pointer-events:none;transition:opacity .6s var(--hz-ease-out)}
 /* ---- the header (72px on the home, 56px in a conversation) */
 #hz-top{display:none}
 .hz #hz-top{display:flex;align-items:center;gap:18px;position:absolute;left:0;right:0;top:0;z-index:5;height:72px;padding:0 28px;pointer-events:none}
-.hz #main:not(:has(#hero)) #hz-top{height:56px;padding:0 32px;gap:16px}
+.hz #main:not(:where(.home)):not(#_) #hz-top{height:56px;padding:0 32px;gap:16px}
 .hz #hz-top>*{pointer-events:auto}
 .hz .hz-ib{width:40px;height:40px;border-radius:12px;border:0;background:transparent;color:var(--hz-ink-2);display:flex;align-items:center;justify-content:center;
   cursor:pointer;padding:0;transition:background var(--hz-t-fast) ease,transform var(--hz-t-fast) ease}
@@ -56835,9 +56835,9 @@ __HZ_FONTS__
    logo was "kind of tacky"): no glow, no glint, no animation, at any Effects level */
 .hz #hz-mark{margin-right:0;position:relative;overflow:visible}
 .hz #hz-vmark,.hz #hz-vmark2{width:12.4px;height:10.4px;margin-right:4px;vertical-align:-.8px}
-.hz.hz-sbopen #main:has(#hero) #hz-mark,.hz:not(.sbhide) #main:not(:has(#hero)) #hz-mark{display:none}
+.hz.hz-sbopen #main:where(.home):not(#_) #hz-mark,.hz:not(.sbhide) #main:not(:where(.home)):not(#_) #hz-mark{display:none}
 .hz #hz-title{font-size:15px;color:var(--hz-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:none}
-.hz #main:not(:has(#hero)) #hz-title{display:block}
+.hz #main:not(:where(.home)):not(#_) #hz-title{display:block}
 .hz .hz-sp{flex:1}
 .hz #hz-right{display:flex;align-items:center;gap:14px}
 /* the machines: a die per machine in its maker's colour; asleep is hollow; the
@@ -56875,17 +56875,17 @@ __HZ_FONTS__
 .hz .hz-rig .tip .st::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ag);box-shadow:0 0 8px var(--ag)}
 .hz .hz-rig.asleep .tip .st::before{background:transparent;box-shadow:inset 0 0 0 1px var(--ac)}
 .hz #hz-effort-slot{display:none;align-items:center}
-.hz #main:not(:has(#hero)) #hz-effort-slot{display:flex}
+.hz #main:not(:where(.home)):not(#_) #hz-effort-slot{display:flex}
 /* ---- the sidebar on the home: closed unless opened; in a conversation open unless hidden */
-.hz body:has(#main #hero):not(.sbopen) #sidebar{display:none}
-.hz.hz-sbopen body:has(#main #hero):not(.sbopen) #sidebar{display:flex}
-.hz.sbhide body:not(:has(#main #hero)):not(.sbopen) #sidebar{display:none}   /* the drawer under 760 opens even when the sidebar was shut (beta 4) */
+.hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:none}
+.hz.hz-sbopen body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:flex}
+.hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #sidebar{display:none}   /* the drawer under 760 opens even when the sidebar was shut (beta 4) */
 .hz #mburger{display:none!important}
 /* ---- the home: the headline centred in the room above the composer, the
    composer floating mid-page, recent chats as hairline rows under it */
-.hz #main:has(#hero) #chat-scroll{flex:1 1 auto;overflow:visible;min-height:0;display:flex}
-.hz #main:has(#hero) #chat-inner{max-width:none;width:100%;padding:72px 24px 0;margin:0;display:flex;align-items:center;justify-content:center}
-.hz #main:has(#hero) #hero{min-height:0;padding:0;align-items:center;text-align:center;gap:14px;justify-content:center;width:100%}
+.hz #main:where(.home):not(#_) #chat-scroll{flex:1 1 auto;overflow:visible;min-height:0;display:flex}
+.hz #main:where(.home):not(#_) #chat-inner{max-width:none;width:100%;padding:72px 24px 0;margin:0;display:flex;align-items:center;justify-content:center}
+.hz #main:where(.home):not(#_) #hero{min-height:0;padding:0;align-items:center;text-align:center;gap:14px;justify-content:center;width:100%}
 /* THE GREETING (6b555, per Patrick: the preview's look in the app; replaces 6b552's three layers): ONE text node in one
    box at every level, crisp #f8faff, the display voice (Source Serif 4 450, 500 in Full, optical size on, -0.02em; -0.015em on a phone; the face moved from Space Grotesk in 6b692).
    Balanced and Full trace it in light once (hzHeadlineShow), then its afterglow rises over 2 s on --out and is still:
@@ -56907,8 +56907,8 @@ __HZ_FONTS__
 @media (prefers-reduced-motion:reduce){.hz #hero .greet{text-shadow:none!important;transition:none}.hz #hero .greet::before{display:none}}
 @media (max-width:600px){.hz #hero .greet{font-size:clamp(40px,11.5vw,56px);letter-spacing:-.015em}}
 .hz-status{display:none}
-.hz #main:has(#hero) #composer-wrap{position:static;background:none;padding:0 24px 44px;max-width:848px;margin:0 auto;width:100%}   /* the home column: 800 (6b555) */
-.hz #main:not(:has(#hero)) #composer-wrap{background:linear-gradient(transparent,rgba(3,4,10,.5) 70%);padding:0 24px 22px}
+.hz #main:where(.home):not(#_) #composer-wrap{position:static;background:none;padding:0 24px 44px;max-width:848px;margin:0 auto;width:100%}   /* the home column: 800 (6b555) */
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:linear-gradient(transparent,rgba(3,4,10,.5) 70%);padding:0 24px 22px}
 .hz .novideo #composer-wrap{background:none}
 /* the glass (NORTHSTAR 12): lit from below; its glow a separate breathing layer */
 .hz #composer{position:relative;max-width:none;margin:0}   /* the glass, its size and its states: BETA 3 CHROME (6b555) */
@@ -56919,7 +56919,7 @@ __HZ_FONTS__
 .hz #input{font:17px/26px var(--hz-font-ui);color:var(--hz-ink);padding:0 2px;min-height:26px;max-height:156px;overflow-y:auto}   /* one line at rest; typed text grows it to 156 px, then it scrolls (6b555) */
 .hz #input::placeholder{color:var(--hz-ink-2);opacity:1}
 .hz #input:focus,.hz #input:focus-visible{outline:0;box-shadow:none}
-.hz #main:not(:has(#hero)) #input{min-height:40px;font-size:15px;padding:9px 6px}
+.hz #main:not(:where(.home)):not(#_) #input{min-height:40px;font-size:15px;padding:9px 6px}
 .hz #crow{display:flex;align-items:center;gap:8px;margin-top:0;justify-content:flex-start;flex-wrap:wrap}
 .hz #cbtns{display:contents}
 .hz #attach{order:1}.hz #hz-effort{order:2}.hz #model-chip{order:3}.hz #mic{order:6;margin-left:auto}.hz #voicebtn{order:7}.hz #send{order:8}
@@ -57040,7 +57040,7 @@ __HZ_FONTS__
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
           mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
   animation:hzRing 4s linear infinite}
-.hz #main:not(:has(#hero)) #composer::before{border-radius:22px}
+.hz #main:not(:where(.home)):not(#_) #composer::before{border-radius:22px}
 .hz.hz-maxe #composer::before{opacity:.35;animation-duration:7s}
 @keyframes hzRing{to{--hz-ang:360deg}}
 .hz.hz-ring-static #composer::before{animation:none;background:linear-gradient(135deg,rgba(220,232,255,.8),#fff,rgba(220,232,255,.8))}
@@ -57065,17 +57065,17 @@ __HZ_FONTS__
   background:linear-gradient(90deg,rgba(207,224,255,0),rgba(207,224,255,.95) 50%,rgba(207,224,255,0));box-shadow:0 0 10px rgba(159,192,255,.7)}
 .hz .hz-sweep[hidden]{display:none}
 /* ---- the conversation: the reply bar at the foot, the reading column's width and edge */
-.hz #main:not(:has(#hero)) #chat-inner{padding-top:72px}
+.hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:72px}
 /* what scrolls up fades under the 56px header instead of meeting it; at rest nothing is dimmed (integration) */
-.hz #main:not(:has(#hero)) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent 34px,#000 104px);mask-image:linear-gradient(180deg,transparent 34px,#000 104px)}
-.hz #main:not(:has(#hero)) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2);
+.hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent 34px,#000 104px);mask-image:linear-gradient(180deg,transparent 34px,#000 104px)}
+.hz #main:not(:where(.home)):not(#_) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2);
   border-radius:22px;padding:8px 8px 8px 10px;flex-direction:row;align-items:flex-end;gap:6px}
-@media (max-width:860px){.hz #main:not(:has(#hero)) #composer{margin:0 auto;max-width:none}}   /* the marginalia has stacked: centre it (integration) */
-.hz #main:not(:has(#hero)) #crow{display:contents}
-.hz #main:not(:has(#hero)) #attach{order:-1}.hz #main:not(:has(#hero)) #input{order:0;flex:1 1 auto;min-width:0}
-.hz #main:not(:has(#hero)) #model-chip{order:2}.hz #main:not(:has(#hero)) #mic{order:3;margin-left:0}.hz #main:not(:has(#hero)) #send{order:4}
-.hz #main:not(:has(#hero)) #hz-effort:not(.compact){display:none}
-@media (max-width:1100px){.hz #main:not(:has(#hero)) #composer{margin-left:auto}}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #composer{margin:0 auto;max-width:none}}   /* the marginalia has stacked: centre it (integration) */
+.hz #main:not(:where(.home)):not(#_) #crow{display:contents}
+.hz #main:not(:where(.home)):not(#_) #attach{order:-1}.hz #main:not(:where(.home)):not(#_) #input{order:0;flex:1 1 auto;min-width:0}
+.hz #main:not(:where(.home)):not(#_) #model-chip{order:2}.hz #main:not(:where(.home)):not(#_) #mic{order:3;margin-left:0}.hz #main:not(:where(.home)):not(#_) #send{order:4}
+.hz #main:not(:where(.home)):not(#_) #hz-effort:not(.compact){display:none}
+@media (max-width:1100px){.hz #main:not(:where(.home)):not(#_) #composer{margin-left:auto}}
 /* ---- the opening: the lockup appears (its wing drawn line by line), its word is
    traced in light with one line beneath; the wash blooms; it lifts away; the
    home fades in and the greeting is traced; the machines light up */
@@ -57150,11 +57150,11 @@ __HZ_FONTS__
 /* ---- a phone-width window (6b534): the lockup steps aside for the lanes; the mode
    and the effort take their own row in the composer */
 @media (max-width:600px){
-  .hz #main:not(:has(#hero)) #hz-top{padding:0 14px;gap:10px}
-  .hz #main:not(:has(#hero)) #hz-right{gap:8px;flex:0 0 auto}
-  .hz #main:not(:has(#hero)) #hz-effort-slot .hz-sl,.hz #hz-effort:not(.compact) .hz-sl{--hz-sw:88px;--hz-ph:16px;--hz-ob:14px;--hz-sr:4.5px;--hz-kr:4px;height:32px}
+  .hz #main:not(:where(.home)):not(#_) #hz-top{padding:0 14px;gap:10px}
+  .hz #main:not(:where(.home)):not(#_) #hz-right{gap:8px;flex:0 0 auto}
+  .hz #main:not(:where(.home)):not(#_) #hz-effort-slot .hz-sl,.hz #hz-effort:not(.compact) .hz-sl{--hz-sw:88px;--hz-ph:16px;--hz-ob:14px;--hz-sr:4.5px;--hz-kr:4px;height:32px}
   .hz #hz-effort,.hz #hz-effort.compact{gap:10px}
-  .hz #main:not(:has(#hero)) #hz-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hz #main:not(:where(.home)):not(#_) #hz-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hz #hz-mark{display:none}
   .hz #crow{row-gap:10px}
   .hz #hz-effort:not(.compact){order:9;flex:1 1 100%}
@@ -57183,8 +57183,8 @@ __HZ_FONTS__
 .hz #docwarn button:hover{background:rgba(255,255,255,.1)}
 .hz #docwarn button:focus-visible{outline:none;box-shadow:0 0 0 2px #04050a,0 0 0 4px var(--hz-accent)}
 .hz #docwarn.nudge{animation:dwnudge .45s}
-.hz #main:not(:has(#hero)) #imgchips,.hz #main:not(:has(#hero)) #docwarn{max-width:var(--hz-read-w);margin-left:calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
-@media (max-width:860px){.hz #main:not(:has(#hero)) #imgchips,.hz #main:not(:has(#hero)) #docwarn{max-width:none;margin-left:0}}
+.hz #main:not(:where(.home)):not(#_) #imgchips,.hz #main:not(:where(.home)):not(#_) #docwarn{max-width:var(--hz-read-w);margin-left:calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #imgchips,.hz #main:not(:where(.home)):not(#_) #docwarn{max-width:none;margin-left:0}}
 .hz .novideo #docwarn.nudge{animation:none}
 /* ==================================================== CALM, BALANCE AND STING (6b542) */
 /* CALM BY DEFAULT (6b542, per Patrick: "too much going on ... like an old lady's house with all
@@ -57262,7 +57262,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz #hz-top{gap:16px;padding:0 24px}
 .hz #hz-right{gap:16px}
 .hz .hz-ib,.hz .cbtn,.hz #attach,.hz #model-chip{border-radius:8px}
-.hz #main:not(:has(#hero)) #composer,.hz #main:not(:has(#hero)) #composer::before{border-radius:14px}
+.hz #main:not(:where(.home)):not(#_) #composer,.hz #main:not(:where(.home)):not(#_) #composer::before{border-radius:14px}
 .hz #hz-menu{border-radius:12px}
 .hz .hz-opt{border-radius:8px}
 .hz .hz-opt[aria-checked=true]>b::after{box-shadow:none}
@@ -57345,7 +57345,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
   background:conic-gradient(from var(--hz-a0),#dce8ff,#fff 25%,#c4d8ff 50%,#fff 75%,#dce8ff);
   -webkit-mask:conic-gradient(from var(--hz-a0),#000 var(--hz-rev),transparent var(--hz-rev)),linear-gradient(#000 0 0) content-box;-webkit-mask-composite:source-out;
           mask:conic-gradient(from var(--hz-a0),#000 var(--hz-rev),transparent var(--hz-rev)),linear-gradient(#000 0 0) content-box;mask-composite:subtract}
-.hz #main:not(:has(#hero)) #composer::after{border-radius:14px}
+.hz #main:not(:where(.home)):not(#_) #composer::after{border-radius:14px}
 .hz.hz-ultra #composer::after,.hz.hz-ultra-out #composer::after{display:block}
 .hz.hz-ultra #composer::before,.hz.hz-ultra-out #composer::before{animation:none;opacity:0;transition:opacity .2s}
 .hz.hz-ignite #composer::after{animation:hzRimIn .2s cubic-bezier(.16,1,.3,1) .3s both}
@@ -57920,8 +57920,8 @@ html:not(.hz) .sl-sel{display:none}
   .hz #crow .hz-pick{height:32px}
   .hz #crow{gap:6px}
   .hz #hz-lanes{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:4}
-  .hz #main:not(:has(#hero)) #hz-lanes{top:54px}
-  .hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
+  .hz #main:not(:where(.home)):not(#_) #hz-lanes{top:54px}
+  .hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
   .hz #hz-lanes button{min-width:76px;padding:0 10px}
 }
 /* ==== beta 3 chrome end ==== */
@@ -57956,11 +57956,11 @@ html:not(.hz) .sl-sel{display:none}
 .hz #hz-top.hz-hd6 #hz-machines{display:none}
 .hz #hz-top.hz-hd6 #hz-right{gap:6px}
 .hz #hz-top.hz-hd7 #hz-effort-slot .hz-elevel{display:none}
-.hz #main:has(#hz-top.hz-hd5):not(:has(#hero)) #chat-inner{padding-top:128px}
+.hz #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:128px}
 /* the conversation starts a clear step below the header (32 px), whatever its height */
-.hz #main:not(:has(#hero)) #chat-inner{padding-top:88px}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
-@media (max-width:600px){.hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:120px}html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #hz-lanes{top:72px}}
+.hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:88px}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
+@media (max-width:600px){.hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:104px}html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:120px}html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #hz-lanes{top:72px}}
 /* ---- SETTINGS AND UPDATES IN THE HEADER (6b555, per Patrick: "Where are the settings and updates, buddy? Things like that
    for average users."): the gear is a 32 px glass key on every screen, sidebar open or closed, its tooltip "Settings (⌘,)";
    when an update is ready a quiet pill "Update ready" sits just left of it (silver, a hairline, no glow), "Updating…" while
@@ -57983,7 +57983,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
    it's font size"; "very sharp. Think how Claude looks"; "Claude-sharp chrome plus GPT-grade motion") ==== */
 /* the working view: flat near-black over the sky (the sky at about 30 %, slowed in the sky's loop); no gradient, no glow */
 .hz #hz-scrim{transition:opacity .9s var(--hz-ease-out),background-color .9s var(--hz-ease-out)}
-.hz #main:not(:has(#hero)) #hz-scrim,.hz.hz-work #hz-scrim{opacity:1;
+.hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:1;
   background:linear-gradient(90deg,rgba(15,15,17,.74),rgba(15,15,17,.9) 26%,rgba(15,15,17,.9) 74%,rgba(15,15,17,.74))}   /* the sky at about 10-25 %, the reading on a near-solid ground */
 /* crisp ink on the dark ground: antialiased, no text-shadow on settled words, whole-pixel sizes */
 .hz #chat-inner{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:grayscale}
@@ -58166,7 +58166,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
   .hz .hz-card{padding:14px 12px}
 }
 /* one left edge for the question's column, the answer and the composer when the window is narrow (the composer sits 24 in) */
-@media (max-width:860px){.hz #main:not(:has(#hero)) #chat-inner{max-width:none;--hz-col-side:24px}}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #chat-inner{max-width:none;--hz-col-side:24px}}
 @media (prefers-reduced-motion:reduce){.hz .hz-card,.hz .pf-steps li{animation:none}}
 .hz.hz-calm .hz-card,.hz.hz-calm .pf-steps li{animation:none}
 /* ==== THE CHAT (6b590, per Patrick: "how the actual chat part behaves ... equally perfect, top-notch, beautiful";
@@ -58188,10 +58188,10 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
 .hz #composer:focus-within,.hz #composer.drop{border-color:var(--chat-line-2);box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
 .hz #input{font-family:var(--hz-font-chat);font-size:15px;font-weight:450;letter-spacing:-.005em;color:var(--chat-ink);
   -webkit-font-smoothing:auto;font-variant-numeric:tabular-nums;transition:height .15s var(--hz-ease-out)}
-.hz #main:not(:has(#hero)) #input{font-size:15px;line-height:24px}
+.hz #main:not(:where(.home)):not(#_) #input{font-size:15px;line-height:24px}
 .hz #input::placeholder{color:var(--chat-ink-4);opacity:1}
 .hz #crow .cbtn svg{width:16px;height:16px;stroke-width:1.5}
-.hz #main:not(:has(#hero)) #composer-wrap{background:linear-gradient(rgba(5,5,6,0),rgba(5,5,6,.9) 40px,rgba(5,5,6,.97))}
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:linear-gradient(rgba(5,5,6,0),rgba(5,5,6,.9) 40px,rgba(5,5,6,.97))}
 /* the follow-up that waits: said just above the box, never under it (the old line sat on the rim's pseudo-element,
    display none, so it never showed) */
 .hz #composer.queued::after{content:"";inset:-1px;font:inherit;color:inherit}
@@ -58211,7 +58211,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
 .hz #chat-inner>.msg.ai{margin-bottom:24px}   /* the turn's rhythm on the 8 grid: the answer's keys, 24, the next question */
 /* one shared edge for the question, the answer and the composer: a classic scrollbar (a PC, a mouse) takes its room on
    both sides, so the column stays centred over the composer */
-.hz #main:not(:has(#hero)) #chat-scroll{scrollbar-gutter:stable both-edges}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll{scrollbar-gutter:stable both-edges}
 .hz .msg.user .body{font:450 15px/24px var(--hz-font-chat);letter-spacing:-.005em;color:var(--chat-ink);background:var(--chat-bubble);
   border-radius:14px;padding:10px 14px;max-width:min(560px,85%);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;
   -webkit-font-smoothing:auto;font-variant-numeric:tabular-nums;box-sizing:border-box}
@@ -58386,8 +58386,8 @@ html.hz #sidebar{background:var(--chat-panel);-webkit-backdrop-filter:none;backd
    the chips are never faded and nothing reads through them */
 .hz .msg.ai.hz-fn>.ftrail.stuck{background:linear-gradient(180deg,#0e0e10 calc(100% - 14px),rgba(14,14,16,0))}
 html.tl:not(.tl-fs).hz .msg.ai.hz-fn>.ftrail{top:72px}
-.hz #main:not(:has(#hero)) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 46px,#000 56px);mask-image:linear-gradient(180deg,transparent 46px,#000 56px)}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 62px,#000 72px);mask-image:linear-gradient(180deg,transparent 62px,#000 72px)}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 46px,#000 56px);mask-image:linear-gradient(180deg,transparent 46px,#000 56px)}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 62px,#000 72px);mask-image:linear-gradient(180deg,transparent 62px,#000 72px)}
 .hz .msg.ai.hz-fn>.ftrail:empty{display:none}
 .hz .hz-fn .ftc{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:6px;border:var(--chat-hw) solid rgba(255,255,255,.22);
   font:450 12px/1 var(--hz-font-ui);letter-spacing:-.005em;color:var(--ln-ink2);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
@@ -58811,7 +58811,7 @@ html:not(.hz) #sx-host{display:none}
   .hz #sx-host span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .hz #sx-host .sx-hico{display:block}
   .hz #sx-host .sx-hd{position:absolute;top:6px;right:6px;width:5px;height:5px}}
-.hz #main:not(:has(#hero)) #sx-host:not([hidden]){order:2;margin-left:auto;height:32px}
+.hz #main:not(:where(.home)):not(#_) #sx-host:not([hidden]){order:2;margin-left:auto;height:32px}
 /* the Code lane's Run key: neutral silver with words in it, never the ember and never a hue */
 .hz.hz-sx-code #composer.hastext #send:not(:disabled):not(.stop){background:#e9ebf0;color:#141416;box-shadow:none}
 .hz.hz-sx-code #composer.hastext #send:not(:disabled):not(.stop):hover{background:#fff;color:#141416}
@@ -59245,11 +59245,11 @@ html:not(.hz) #sx-lanehome{display:none}
    the column and the flow a near-solid flat band (#0e0e10 at 93 %, feathered over 160 px at its sides: a gradient, not a
    blur), so the sky shows through at most faintly and no star sits behind text */
 .hz #hz-scrim{transition:opacity 1.2s cubic-bezier(.2,.7,.2,1)}
-.hz #main:not(:has(#hero)) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}
-.hz.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}
+.hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}
+.hz.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}
 .hz #hz-band{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s var(--hz-ease-out);
   background:linear-gradient(90deg,rgba(14,14,16,0) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px) - 160px),rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px)),rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px)),rgba(14,14,16,0) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px) + 160px))}
-.hz #main:not(:has(#hero)) #hz-band,.hz.hz-work #hz-band{opacity:1}
+.hz #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-work #hz-band{opacity:1}
 @media (prefers-reduced-motion:reduce){
   .hz #composer>.hz-ulit,.hz #composer>.hz-ulit>b,.hz #composer>.hz-uitint,.hz #composer>.hz-uline,.hz #hz-scrim,.hz #hz-band{transition:none!important}
   .hz #composer>.hz-ulit>i.r::before,.hz #composer>.hz-ulit>b>i::before,.hz #composer>.hz-ulit>i.h,.hz .hz-sl-core,.hz .hz-sl-rays{animation:none!important}
@@ -59291,7 +59291,7 @@ html:not(.hz) #sx-lanehome{display:none}
    rows, the composer's width, the title and its day in Inter, one-device-pixel hairlines, no counts, no glow; the
    lane's own chats; not on Funnels' home (its form holds the place). The composer stays on the golden point. ==== */
 #hz-history{display:none}
-.hz #main:has(#hero) #hz-history:not([hidden]){display:flex;flex-direction:column;width:100%;max-width:var(--hz-read-w,640px);margin:24px auto 0;pointer-events:auto}
+.hz #main:where(.home):not(#_) #hz-history:not([hidden]){display:flex;flex-direction:column;width:100%;max-width:var(--hz-read-w,640px);margin:24px auto 0;pointer-events:auto}
 .hz.hz-sx-fn #hz-history,.hz.hz-intro #hz-history{display:none!important}
 .hz .hz-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:24px;height:40px;padding:0 8px;box-sizing:border-box;
   border:0;border-top:var(--chat-hw,1px) solid rgba(255,255,255,.07);border-radius:0;background:transparent;font:450 13px/40px var(--hz-font-ui);letter-spacing:-.005em;
@@ -59527,23 +59527,23 @@ body.novideo .imp-row,body.novideo .imp-bar i{transition:none}
    the sidebar's top row gives the lights its left and keeps the pen at its right, and the lockup
    stays in the header. The bare header and the sidebar's top row drag the window. In full screen
    the lights are gone and so is their zone: the shell marks html.tl-fs. */
-html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top,
-html.tl:not(.tl-fs).hz.sbhide body:not(:has(#main #hero)) #hz-top{padding-left:96px}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #hz-top{height:72px}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
+html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_) #hz-top{padding-left:96px}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #hz-top{height:72px}
 html.tl:not(.tl-fs).hz #hz-top{pointer-events:auto}
 html.tl:not(.tl-fs).hz #brand-row .vghost{display:none}
 html.tl:not(.tl-fs) #brand-row #newchat{margin-left:auto}
 /* Classic in the shell: its sidebar is the only place the lockup shows, so the lockup stays and
    starts 20 px right of the green button, the row's centre on the lights' line (16 + 7 + 26 / 2) */
 html.tl:not(.tl-fs):not(.hz) #brand-row{padding-left:78px;margin-top:7px}
-html.tl:not(.tl-fs).hz.hz-sbopen #main:has(#hero) #hz-mark,html.tl:not(.tl-fs).hz:not(.sbhide) #main:not(:has(#hero)) #hz-mark{display:inline-block}
+html.tl:not(.tl-fs).hz.hz-sbopen #main:where(.home):not(#_) #hz-mark,html.tl:not(.tl-fs).hz:not(.sbhide) #main:not(:where(.home)):not(#_) #hz-mark{display:inline-block}
 /* the lanes stay centred on the header whatever the corner takes: on the home the two side groups
    share the room equally (the spacers step out), and where the header reserves the lights' 72 px
    the right group carries the same 72 px, so the reservation moves nothing */
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-brand,html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right{flex:1 1 0;min-width:0}
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right{justify-content:flex-end}
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-top>.hz-sp{flex:0 0 0}
-html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-right{padding-left:72px}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-brand,html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-right{flex:1 1 0;min-width:0}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-right{justify-content:flex-end}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-top>.hz-sp{flex:0 0 0}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-right{padding-left:72px}
 /* ==== THE HEADER, THE COLUMN AND THE SIDEBAR (6b624): begin ====
    Per Patrick, beta 4 ("I want this UI to be perfect"), from the audit of the chat page: at 900 and 760 with the
    sidebar open the lanes took their own row and sat on the answer; the composer was not under the reading column
@@ -59556,30 +59556,30 @@ html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-ri
    header with a 16 px fade below it (the home keeps its sky). These rules come last, so they win by order over the
    older header rules the gauntlet still pins. */
 .hz #hz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:16px;padding:0 24px}
-.hz #main:not(:has(#hero)) #hz-top{height:64px;padding:0 24px}
+.hz #main:not(:where(.home)):not(#_) #hz-top{height:64px;padding:0 24px}
 .hz #hz-top>.hz-sp{display:none}
 .hz #hz-brand{grid-column:1;grid-row:1;justify-self:start;max-width:100%;gap:12px}
 .hz #hz-lanes,.hz #hz-lanemenu{grid-column:2;grid-row:1}
 .hz #hz-right{grid-column:3;grid-row:1;justify-self:end;min-width:0;gap:12px}
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right,html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-right{padding-left:0}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-right,html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-right{padding-left:0}
 /* the Mac shell's light zone: where the header reserves it on the left it reserves the same on the right, so the centre
    column stays the window's centre */
-html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top,
-html.tl:not(.tl-fs).hz.sbhide body:not(:has(#main #hero)) #hz-top{padding-right:96px}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
+html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_) #hz-top{padding-right:96px}
 /* HALF A SCREEN IN THE MAC SHELL (beta 5, per Patrick: "allow half-screen"; the window goes down to 640 pt): at 760 and
    under the sidebar is a drawer over the page, so whatever the sidebar's setting the header starts at the window's left
    edge, under the lights, and keeps their zone (both sides, so the lanes stay centred) unless the drawer is open over it */
 @media (max-width:760px){
-  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top,
-  html.tl:not(.tl-fs).hz body:not(:has(#main #hero)):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}
+  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
+  html.tl:not(.tl-fs).hz body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}
 }
 /* the band: opaque under the header in the working views, a short fade below it; nothing reads through the header */
-.hz #main:not(:has(#hero)) #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-16px;z-index:-1;pointer-events:none;
+.hz #main:not(:where(.home)):not(#_) #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-16px;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,#0f0f11 0,#0f0f11 calc(100% - 16px),rgba(15,15,17,0))}
-.hz #main:not(:has(#hero)) #chat-scroll.scrolled{-webkit-mask-image:none;mask-image:none}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:none;mask-image:none}
 /* the conversation starts 32 px below the header (64 + 32), the lanes never under it */
-.hz #main:not(:has(#hero)) #chat-inner,.hz #main:has(#hz-top.hz-hd5):not(:has(#hero)) #chat-inner{padding-top:96px}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz #main:has(#hz-top.hz-hd5):not(:has(#hero)) #chat-inner{padding-top:104px}
+.hz #main:not(:where(.home)):not(#_) #chat-inner,.hz #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:96px}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner,html.tl:not(.tl-fs).hz #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
 .hz.hz-flow .msg.ai>aside.behind{top:104px}
 /* the menu, the wordmark and the title (13 px at 450 after a one-device-pixel hairline) */
 .hz #hz-sb{width:36px;height:36px;border-radius:8px}
@@ -59625,8 +59625,8 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
 /* ---- THE COLUMN (6b624): the composer under the reading column at every width. hzColFit measures the column in the
    same pass that sets hz-flow and writes --hz-read-w, --hz-gutter and --hz-marg-w, so this one rule places the composer
    (the narrower windows' own margin rules are overruled by order); under 860 px the column is centred, 640 at most */
-.hz #main:not(:has(#hero)) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
-@media (max-width:860px){.hz #main:not(:has(#hero)) #chat-inner{max-width:calc(640px + 2 * var(--hz-col-side,24px))}}
+.hz #main:not(:where(.home)):not(#_) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #chat-inner{max-width:calc(640px + 2 * var(--hz-col-side,24px))}}
 /* ---- THE SIDEBAR'S ROWS (6b624): flat (13 px, 30 high, hover #1a1a1d, the chosen #1f1f22, radius 8); a ⋯ key per
    row and the same menu on a right-click (Pin, Rename, Delete), F2 renames, the arrows, Home and End move along the
    list; the rename field fills the row; the unread dot sits at the row's end, clear of the title */
@@ -59681,7 +59681,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
 .hz #hz-sky{background:radial-gradient(120% 90% at 72% 0%,#0c0c0f 0%,#0a0a0c 50%,#030305 100%)}
 .hz:not(.hz-full) #hz-aurw{display:none}
 .hz #hz-moonglow,.hz #hz-cglow{display:none}
-.hz #main:not(:has(#hero)) #composer-wrap{background:linear-gradient(transparent,rgba(3,3,5,.5) 70%)}
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:linear-gradient(transparent,rgba(3,3,5,.5) 70%)}
 /* ==== THE DEMO'S LOOK (6b631): end ==== */
 /* ==== THE DECLUTTER (6b665): begin ====
    Per Patrick, on beta 3 at Ultra: "This still just feels clogged. Like, I want VFX." Beta 4 and 5 had already taken
@@ -59692,24 +59692,24 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
    there, the sidebar's day headers in plain case. Effects stay in the sky; no control shines. */
 /* the sky behind the conversation: Balanced and Full show it (Calm keeps 6b621's quiet ground); the reading band stays
    as the column's local scrim, lighter; text AA measured over the brightest sky behind it (NOTES 6b665) */
-.hz.hz-bal #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}
-.hz.hz-bal.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}
-.hz.hz-full #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}
-.hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}
-.hz.hz-bal #main:not(:has(#hero)) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}
-.hz.hz-full #main:not(:has(#hero)) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}
+.hz.hz-bal #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}
+.hz.hz-bal.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}
+.hz.hz-full #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}
+.hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}
+.hz.hz-bal #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}
+.hz.hz-full #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}
 /* the text dissolves where the header and the composer start: a mask on the chat itself, so the sky runs on unbroken
    (no flat band under the header, no scrim under the composer) and nothing of the conversation shows below the box.
    --cwh is the composer's height from the chat's foot (chatRoom). A funnel's stuck question keeps its own mask. */
-html.hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
+html.hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){
   -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 52px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px));
   mask-image:linear-gradient(180deg,transparent 0,transparent 52px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){
   -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 60px,#000 100px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px));
   mask-image:linear-gradient(180deg,transparent 0,transparent 60px,#000 100px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}
-.hz #main:not(:has(#hero)):not(:has(#chat-scroll.fn-stuck)) #hz-top::before{background:none}
-.hz #main:not(:has(#hero)) #composer-wrap{background:none}
-.hz #main:not(:has(#hero)) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}   /* the end clear of the fade */
+.hz #main:not(:where(.home)):not(#_):not(:where(.fnstuck)):not(#_):not(.zz) #hz-top::before{background:none}
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:none}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}   /* the end clear of the fade */
 /* the header: no lone status dot (the machines are in Settings); the gear is the one Settings */
 .hz #hz-machines{display:none}
 .hz #sb-foot #settings-btn{display:none}
@@ -59855,7 +59855,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
    Michroma for the wordmark alone; no font host. Sizes on one scale: 11 (micro labels, badges) / 12 / 13 / 15 / 17 / 22, then the greeting
    and the big numerals. The legacy names (--sans --helv --disp --fr-ui --sl-ui) are folded onto the --hz-font-* ones at the top. */
 .hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}
-.hz #main:not(:has(#hero)) #input{font-size:17px}   /* one composer size, home and chat */
+.hz #main:not(:where(.home)):not(#_) #input{font-size:17px}   /* one composer size, home and chat */
 /* ==== TYPE-1 (6b692): end ==== */
 </style>
 </head>
@@ -62221,7 +62221,7 @@ function startTask(name,stage){
 }
 // the warning card: big grey triangle, the headline, the why, two ways out
 function riskCard(t){
-  const hero=$("#hero"); if(hero)hero.remove();
+  const hero=$("#hero"); if(hero){hero.remove();heroSync();}
   const sg=$("#suggest"); if(sg)sg.hidden=true;
   const div=document.createElement("div");
   div.className="msg ai";
@@ -63215,6 +63215,28 @@ function renderMD(raw){
 
 /* ----------------------------------------------------------- chat ui */
 const inner=$("#chat-inner"), scroller=$("#chat-scroll");
+// THE HOME CLASS (6b741): "the home screen is showing" as a class, set where #hero appears and goes (heroSync, called at each place,
+// and by the observer as a net), instead of a :has() on #main and body: a :has() on a high ancestor made every node the stream
+// inserted restyle the page. The rules keep their specificity: :where(.home) adds none, each :not(#_) adds the id the :has() argument had.
+var heroOn=null;
+function heroSync(){
+  const on=!!document.getElementById("hero");
+  if(on===heroOn)return;
+  heroOn=on;
+  const m=document.getElementById("main");if(m)m.classList.toggle("home",on);
+  document.body.classList.toggle("hero-on",on);
+}
+heroSync();
+if(window.MutationObserver)new MutationObserver(heroSync).observe(inner,{childList:true});
+// the same for the two other :has() subjects on #main: the header folded its lanes (#hz-top.hz-hd5) and a funnel's trail sticks
+// (#chat-scroll.fn-stuck); mainSync runs where those two classes are written
+function mainSync(){
+  const m=document.getElementById("main");if(!m)return;
+  const top=document.getElementById("hz-top"),sc=document.getElementById("chat-scroll");
+  const hd=!!(top&&m.contains(top)&&top.classList.contains("hz-hd5")),st=!!(sc&&m.contains(sc)&&sc.classList.contains("fn-stuck"));
+  if(m.classList.contains("hd5")!==hd)m.classList.toggle("hd5",hd);
+  if(m.classList.contains("fnstuck")!==st)m.classList.toggle("fnstuck",st);
+}
 // scrolled or not (integration): Horizon fades what passes under the header only once something has
 scroller.addEventListener("scroll",()=>{const on=scroller.scrollTop>4;if(scroller.classList.contains("scrolled")!==on)scroller.classList.toggle("scrolled",on);},{passive:true});
 /* While a blend is RUNNING: a clean progress bar \u2014 model answers stay
@@ -64261,7 +64283,7 @@ function editResend(text){
   const i=messages.findIndex(m=>m.role==="user"&&m.content===text);
   if(i<0)return;
   messages.splice(i,messages.length-i);
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   messages.forEach(m=>addMsg(m.role==="user"?"user":"assistant",
     m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));
   input.value=String(text).replace(/\n?\ud83d\udcc4 .*$/,"").trim();
@@ -65058,7 +65080,7 @@ function answerLanded(){
   try{document.dispatchEvent(new Event("hz-answer-done"));}catch(e){}
 }
 function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
-  const hero=$("#hero"); if(hero)hero.remove();
+  const hero=$("#hero"); if(hero){hero.remove();heroSync();}
   const sg=$("#suggest"); if(sg)sg.hidden=true;   // hero's gone, so are these
   const sl=$("#skyload"); if(sl)sl.hidden=true;
   const m=extra||{};
@@ -65649,6 +65671,15 @@ function chatJumpPaint(){
 // THE JUMP KEY, FAR UP THE PAGE (6b624, per Patrick: "I want this UI to be perfect"): the key also shows whenever the
 // reader is about a screen or more above the end of a conversation, answer or no answer (6b590's fade and place)
 function chatFar(){return !chatPinned&&!$("#hero")&&scroller.clientHeight>0&&chatGap()>scroller.clientHeight*.9;}
+// the stream's follow-the-end, once per frame and in the NEXT frame's callback: autoScroll reads the scroller's layout (chatMoved,
+// chatRoom, chatGap), which right after a paint forced a layout in the middle of the drip's task (6b741); at the start of a frame
+// the layout is already clean
+var asqRaf=0,asqChat=null;
+var asqMode="ease";
+function autoScrollSoon(chat,mode){
+  asqChat=chat;asqMode=mode||"ease";if(asqRaf)return;
+  asqRaf=requestAnimationFrame(()=>{asqRaf=0;if(curChat===asqChat)autoScroll(asqMode);});
+}
 function autoScroll(smooth){
   chatMoved();                      // a drag that hasn't fired its event yet
   if(chatPinned){if(smooth==="ease")chatEase();else chatToBottom(smooth);}
@@ -65671,7 +65702,17 @@ function chatEase(){
     chatLastTop=scroller.scrollTop;chatEaseRaf=requestAnimationFrame(step);};
   chatEaseRaf=requestAnimationFrame(step);
 }
-function chatPin(smooth){chatPinned=true;chatUnseen=false;if(chatBulk)return;chatToBottom(smooth);chatJumpPaint();}
+function chatPin(smooth){chatPinned=true;chatUnseen=false;if(chatBulk)return;chatPinSoon(smooth);}
+// THE PIN, IN THE NEXT FRAME'S CALLBACK (6b741): chatToBottom reads the scroller's layout, and a send pins twice (the question, the
+// answer's box) with writes between them: each read forced a layout of the page that had just turned from the home into a chat (at 6x
+// CPU about 25 ms each, in the task that is the Send). Now they are one read, once per frame, at the start of the next frame, where
+// the layout is already clean; the smooth glide it starts is async anyway
+var chatSoonRaf=0,chatSoonSmooth=false;
+function chatPinSoon(smooth){
+  chatSoonSmooth=chatSoonSmooth||!!smooth;
+  if(chatSoonRaf)return;
+  chatSoonRaf=requestAnimationFrame(()=>{chatSoonRaf=0;const s=chatSoonSmooth;chatSoonSmooth=false;if(!chatPinned)return;chatToBottom(s);chatJumpPaint();});
+}
 scroller.addEventListener("wheel",e=>{
   if(!(e.deltaY<0)||scroller.scrollTop<=0||e.defaultPrevented)return;
   // a box inside the answer that scrolls up itself (a long code card, a
@@ -65848,7 +65889,7 @@ async function send(){
   // the pulsing caret is RETIRED (6b257, per Patrick): the first 5s
   // are a quiet pinwheel; machinery only fades in if the run earns it
   body.innerHTML='<span class="statusline"><i class="cspin"></i></span>';
-  autoScroll(true);                // the spinner line in sight too (6b425)
+  autoScrollSoon(curChat,true);    // the spinner line in sight too (6b425), read in the next frame's callback (6b741)
 
   resetSteps(body);
   if(agent==="Remote"&&uiMode==="code"&&isHz())aiDiv.classList.add("hz-coderun");   // its runs, never an empty flow (6b622)
@@ -66030,7 +66071,7 @@ async function send(){
       const pt=mdPatch(body,parts);
       if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body,pt);   // the reveal and the star's aim (6b544)
       if(pt.flow)requestAnimationFrame(()=>wireFlow(body));
-      if(curChat===myChat)autoScroll("ease");   // an eased follow of the reading edge (6b580)
+      if(curChat===myChat)autoScrollSoon(myChat);   // an eased follow of the reading edge (6b580), read in the next frame's callback (6b741)
     };
     // THE CADENCE (6b580, per Patrick: "a prettier streaming or query delivery effect. Keep it super clean, super
     // smooth"). A small buffer between the wire and the page: the words leave it at a steady rate that follows the
@@ -66378,7 +66419,7 @@ async function send(){
     // switch-away-and-back? paint the finished answer in
     if(curChat===myChat&&!inner.contains(aiDiv)){
       messages=myMessages;
-      inner.innerHTML="";
+      inner.innerHTML="";heroSync();
       myMessages.forEach(m=>addMsg(m.role==="user"?"user":"assistant",
         m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));
     }
@@ -66728,7 +66769,7 @@ const askCtx=ms=>ms.filter((m,k)=>!(m.role==="user"&&(ms[k+1]||{}).role==="user"
 const sameMsgs=(a,b)=>(a||[]).length===(b||[]).length
   &&chatHash(a,(a||[]).length)===chatHash(b,(b||[]).length);
 function redrawOpen(){
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   if(!messages.length){resetHero();return;}
   const sc=chats.find(x=>x.id===curChat),by=sc&&sc.src&&sc.src.name;   // 6b529
   chatBulk++;
@@ -67150,7 +67191,7 @@ function syncSuggest(){
 }
 
 function resetHero(){
-  inner.innerHTML='<div id="hero"><p class="greet">'+esc(greeting())+'</p></div>';
+  inner.innerHTML='<div id="hero"><p class="greet">'+esc(greeting())+'</p></div>';heroSync();
   paintSuggest();
   if(globalThis.hzReady)hzHomePaint();        // Horizon's words and rows (6b526)
   if(typeof sxLaneSoon==="function")sxLaneSoon();                               // the lane's home (6b625)
@@ -67642,7 +67683,7 @@ function loadChat(id){
   chatPlaceSave();                 // where the chat being left was read to (6b590)
   curChat=id;
   messages=c.messages.slice();
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   const by=c.src&&c.src.name;     // a chat brought from another app (6b529)
   // only the messages brought in carry the other app's byline (integration); an answer written here signs with SIGN_BRAND
   chatBulk++;
@@ -67935,7 +67976,7 @@ $("#fn-go").addEventListener("click",()=>{
     images:$("#fn-type").value==="images",picks:[],asked:[],
     effort:eff==="fast"?"fast":"normal",
     run:"fn"+Math.random().toString(36).slice(2,10)+Date.now().toString(36)};   // the wait's progress is read by it (6b650)
-  curChat=newChatId();messages=[];inner.innerHTML="";
+  curChat=newChatId();messages=[];inner.innerHTML="";heroSync();
   addMsg("user","Funnel: "+goal);
   messages.push({role:"user",content:"Funnel: "+goal});
   chats.unshift({id:curChat,lane:"funnel",title:("Funnel: "+goal).slice(0,48),
@@ -67961,7 +68002,7 @@ function fnHzStick(){
   sc.querySelectorAll(".hz-fn>.ftrail").forEach(t=>{const w=t.previousElementSibling;
     const on=t.childElementCount>0&&!!w&&t.getBoundingClientRect().top-w.getBoundingClientRect().bottom>13;
     if(t.classList.contains("stuck")!==on)t.classList.toggle("stuck",on);if(on)any=true;});
-  if(sc.classList.contains("fn-stuck")!==any)sc.classList.toggle("fn-stuck",any);
+  if(sc.classList.contains("fn-stuck")!==any){sc.classList.toggle("fn-stuck",any);mainSync();}
 }
 function fnHzStickWire(){
   if(fnHzStickOn)return;const sc=$("#chat-scroll");if(!sc)return;fnHzStickOn=true;let q=false;
@@ -74027,7 +74068,7 @@ $("#forget-go").addEventListener("click",async ev=>{
   if(r&&r.ok){
     if(fgScopes().indexOf("chats")>=0){
       chats=[];messages=[];curChat=null;
-      renderChats();inner.innerHTML="";resetHero();
+      renderChats();inner.innerHTML="";heroSync();resetHero();
     }
     b.textContent="Erased";
     $("#forget-word").value="";
@@ -75711,7 +75752,7 @@ function hzHeaderFit(){
     for(const k of HZ_HD){const f=hzHeaderSides(top);if(!f.l&&!f.r)break;
       if(!top.classList.contains(k)&&((f.l&&HZ_HD_SIDE[k].includes("l"))||(f.r&&HZ_HD_SIDE[k].includes("r"))))top.classList.add(k);}
     if(!top.classList.contains("hz-hd5"))hzLaneMenuOpen(false);}
-  finally{hzS.hdFit=false;}
+  finally{hzS.hdFit=false;mainSync();}
 }
 // THE LANES AS A MENU (6b624): under 940 px of header room one compact key names the lane ("Chat", "Code", "Funnels")
 // and opens the lanes as a short list under it; a pick, Esc, a click elsewhere or the focus leaving closes it. The list
@@ -76597,7 +76638,7 @@ function hzDebugApply(){
   if(d.effort!=null&&/^[0-4]$/.test(d.effort)){hzS.effort=+d.effort;hzEffortPaint();}
   if(d.state==="menu"){setTimeout(hzMenuOpen,600);}
   if(d.state==="thinking"||d.state==="boom"||d.state==="landed"){
-    const hero=$("#hero");if(hero)hero.remove();
+    const hero=$("#hero");if(hero){hero.remove();heroSync();}
     if(typeof addMsg==="function"){addMsg("user",d.text||"Which of my two job offers makes more sense if I want to move abroad next year?");
       const ai=addMsg("assistant","");const b=ai.querySelector(".body");if(b)b.innerHTML='<span class="statusline"><i class="cspin"></i> Reading both offers</span>';}
     hzPlaceEffort();hzTitlePaint();
@@ -76661,7 +76702,10 @@ function hzInit(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(root.classList.contains("hz"))hzGlowFit();});
   const inner=$("#chat-inner");
   if(inner&&window.MutationObserver)new MutationObserver(()=>{if(!root.classList.contains("hz"))return;
-    hzPlaceEffort();hzTitlePaint();hzSidebarLabel();setTimeout(hzGlowFit,80);
+    // the header's three paints read the header's layout (hzHeaderFit): once per frame, in the next frame's callback, not in the
+    // microtask that follows the Send's DOM changes (6b741); a hidden page, which runs no frames, gets them from a timer
+    if(!hzS.hdq){const go=()=>{if(!hzS.hdq)return;hzS.hdq=0;hzPlaceEffort();hzTitlePaint();hzSidebarLabel();};hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);}
+    setTimeout(hzGlowFit,80);
     const home=!!$("#hero");if(home&&!hzS.home){hzWashBloom();hzHomePaint();}hzS.home=home;root.classList.toggle("hz-work",!home);}).observe(inner,{childList:true});
   hzS.home=!!$("#hero");root.classList.toggle("hz-work",!hzS.home);   // a working view: the flat ground over the dimmed sky (6b580)
   hzBandWire();   // the reading band behind the column (6b621)
@@ -77167,7 +77211,7 @@ setInterval(()=>{
 function robReattach(id){
   const L=genLive;if(!L||L.chat!==id||!L.aiDiv||inner.contains(L.aiDiv))return;
   messages=L.msgs;
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   chatBulk++;
   try{L.msgs.forEach(m=>addMsg(m.role==="user"?"user":"assistant",m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));}
   finally{chatBulk--;}

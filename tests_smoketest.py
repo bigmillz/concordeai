@@ -2457,10 +2457,10 @@ check("mobile drawer present and openable",
       'id="mburger"' in page and "body.sbopen #sidebar" in page
       # (beta 5) the drawer's one breakpoint, and 6b644's half-screen header rule at the same width
       and page.count("max-width:760px") == 3   # the drawer's, 6b644's header rule, and tight-2's scrim (6b691, pinned in its own block)
-      and "@media (max-width:760px){\n  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top," in page
+      and "@media (max-width:760px){\n  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top," in page
       and "max-width:700px" not in page
       and "#sidebar{display:none}" not in _page_nohz
-      and ".hz.hz-sbopen body:has(#main #hero):not(.sbopen) #sidebar{display:flex}" in page)
+      and ".hz.hz-sbopen body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:flex}" in page)
 # 6b242: ONE mode picker. The sidebar's copy of the tier list is gone —
 # the composer's engine pill is the only place modes are chosen, so guard
 # both halves: the picker is there, and the duplicate has not crept back.
@@ -5359,7 +5359,7 @@ check("the marginalia lives outside the prose and survives streaming (6b528; rep
       and 'const aside=body.querySelector(":scope>aside.behind");if(aside&&isHz())div.appendChild(aside);' in page
       and "const dripTick=(now)=>{\n      if(dripOff)return;" in page and "  if(dripOff)return;" in page   # a late drip frame never repaints the landed prose (integration, from review; 6b580: the tick takes the frame's time)
       and "dripOff=true;                    // from here the prose is the landing's; a late drip frame paints nothing\n  // no loose srcRow here any more" in page
-      and ".hz #main:not(:has(#hero)) #chat-scroll.scrolled{-webkit-mask-image:" in page and 'scroller.classList.toggle("scrolled",on)' in page   # the header fade only once scrolled (integration)
+      and ".hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:" in page and 'scroller.classList.toggle("scrolled",on)' in page   # the header fade only once scrolled (integration)
       and ".hz.hz-flow .msg.ai>aside.behind{display:block;grid-column:2;grid-row:1/span 12;" in page   # 6b580: the column is the flow, beside the answer only while the chat has room
       and "if(box._sig===sig&&box.firstChild){spineTick(box,shown,el2,etaTxt);return;}" in page)
 # 6b554, a hotfix: every streamed answer ended with "Couldn't send.
@@ -9857,19 +9857,20 @@ const $=s=>s==="#jumpdown"?jb:s==="#composer"?comp:null;
 function addEventListener(t,f){H["w_"+t]=f}
 const document={hidden:true,body:{},activeElement:null};let generating=true;
 const getComputedStyle=()=>({overflowY:"visible"});
+const rafq=[];function requestAnimationFrame(f){rafq.push(f);return rafq.length;}const frame=()=>{rafq.splice(0).forEach(f=>f(0));};   // the pin reads in the next frame (6b741)
 const R={},snap=()=>[scroller.scrollTop,chatPinned,jb.hidden];
 """ + "%s" + r"""
 const wheelUp=()=>H.s_wheel({deltaY:-60,target:{parentElement:null},defaultPrevented:false});
 SH=2100;autoScroll();R.follow=snap();                        // [1300,true,true]
 wheelUp();SH+=50;autoScroll();R.wheelFirst=snap();           // the wheel, then a frame: [1300,false,false]
 scroller.scrollTop=1240;H.s_scroll();SH+=50;autoScroll();R.wheelLanded=snap();   // [1240,false,false]
-H.j_click();R.jump=snap();                                   // [1400,true,true]
+H.j_click();frame();R.jump=snap();                                   // [1400,true,true]
 scroller.scrollTop=1370;SH+=40;autoScroll();R.drag=snap();   // a drag, its event not fired yet: [1370,false,false]
 scroller.scrollTop=SH;H.s_scroll();SH+=40;autoScroll();R.back=snap();            // [1480,true,true]
 SH-=200;scroller._t=Math.min(scroller._t,SH-CH);H.s_scroll();autoScroll();R.shrink=snap();   // [1280,true,true]
 R.room=scroller.style.props["--cwh"];
 wheelUp();scroller.scrollTop=1000;H.s_scroll();generating=false;autoScroll();R.done=snap();  // [1000,false,true]
-generating=true;H.j_click();document.activeElement={closest:()=>({})};H.w_keydown({key:"PageUp"});
+generating=true;H.j_click();frame();document.activeElement={closest:()=>({})};H.w_keydown({key:"PageUp"});
 R.keyInField=snap();                                         // a field's key: [1280,true,true]
 document.activeElement=null;H.w_keydown({key:"PageUp"});SH+=50;autoScroll();R.key=snap();   // [1280,false,false]
 process.stdout.write(JSON.stringify(R));
@@ -9909,7 +9910,7 @@ def _fp_ok(p):
             and "const follow=()=>{if(inner.contains(stepHost))autoScroll(!answerChars);};" in p
             and 'box.classList.remove("warm");follow();}' in p
             and 'if(!box.classList.contains("warm"))follow();\n}' in p
-            and '<span class="statusline"><i class="cspin"></i></span>\';\n  autoScroll(true);' in p
+            and '<span class="statusline"><i class="cspin"></i></span>\';\n  autoScrollSoon(curChat,true);' in p
             and "#chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 24px))}" in p
             and '<button id="jumpdown" type="button" title="Jump to the end" aria-label="Jump to the end" hidden>' in p
             and "#jumpdown[hidden]{display:none}" in p and "chatJumpPaint();                 // the ↓" in p)
@@ -43311,8 +43312,8 @@ check("the Mac shell's corner: the lights sit centred on the 72 px header row, t
       and _cn["gap"] >= 16 and _cn["centre"] == _cn["row"] / 2 and _cn["row"] == 72
       and _cn["pad"] % 8 == 0 and _cn["tx"] % 8 == 0
       and _cn["rpad"] == _cn["pad"] - 24          # the right group carries what the left reserves
-      and "html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top," in _cn_css
-      and "html.tl:not(.tl-fs).hz #main:has(#hero) #hz-top>.hz-sp{flex:0 0 0}" in _cn_css
+      and "html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top," in _cn_css
+      and "html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-top>.hz-sp{flex:0 0 0}" in _cn_css
       and "html.tl:not(.tl-fs).hz #brand-row .vghost{display:none}" in _cn_css
       and "html.tl:not(.tl-fs):not(.hz) #brand-row{padding-left:78px;margin-top:7px}" in _cn_css
       and 'if("0"==="1")document.documentElement.classList.add("tl");' in page
@@ -48270,8 +48271,8 @@ def _b624_src(css, js, blk):
     nc = nc[:nc.find("\n}")] if '$("#newchat").addEventListener("click",()=>{chatFresh();input.focus();});' in js else ""
     col = _jsfn(js, "function hzColFit(){"); ff = _jsfn(js, "function hzFlowFit(){")
     return (len(blk) > 2000 and not re.search(r"text-shadow:(?!none)|[^-]filter:|backdrop-filter:(?!none)|drop-shadow|0 0 (?:[2-9]|\d\d)px", blk)
-            and ".hz #main:not(:has(#hero)) #hz-top::before{" in blk and "background:linear-gradient(180deg,#0f0f11 0,#0f0f11 calc(100% - 16px),rgba(15,15,17,0))}" in blk
-            and ".hz #main:not(:has(#hero)) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}" in blk
+            and ".hz #main:not(:where(.home)):not(#_) #hz-top::before{" in blk and "background:linear-gradient(180deg,#0f0f11 0,#0f0f11 calc(100% - 16px),rgba(15,15,17,0))}" in blk
+            and ".hz #main:not(:where(.home)):not(#_) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}" in blk
             and "hzColFit();}" in ff and 'set("--hz-read-w",read+"px");set("--hz-gutter",g+"px");set("--hz-marg-w",marg+"px");' in col
             and "abort" not in nc and "chatTrunc=null;" in nc
             and "||chatFar());" in js and "function chatFar(){return !chatPinned&&!$(\"#hero\")&&scroller.clientHeight>0&&chatGap()>scroller.clientHeight*.9;}" in js
@@ -49102,11 +49103,11 @@ check("6b621 the conversation's field (node, the page's plan): half the home's s
 def _u621_work(css, js, pg):
     sky = _jsfn(js, "function hzSkyBoot(){")
     return (".hz #hz-scrim{transition:opacity 1.2s cubic-bezier(.2,.7,.2,1)}" in css
-            and ".hz #main:not(:has(#hero)) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}" in css
-            and ".hz.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}" in css
+            and ".hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}" in css
+            and ".hz.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}" in css
             and "rgba(14,14,16,0) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px) - 160px),rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px))" in css
             and "rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px)),rgba(14,14,16,0) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px) + 160px))" in css
-            and ".hz #main:not(:has(#hero)) #hz-band,.hz.hz-work #hz-band{opacity:1}" in css
+            and ".hz #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-work #hz-band{opacity:1}" in css
             and '<div id="hz-band"></div>\n    <div id="hz-scrim"></div>\n  </div>' in pg
             and 'b.style.setProperty("--hz-bcx",Math.round(r.left+pl+w/2)+"px");b.style.setProperty("--hz-bhw",Math.round(w/2+24)+"px");' in js
             and "S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)" in sky
@@ -49270,7 +49271,7 @@ _u621_lm = [
     ("the aurora biased (the old left lean)", [[".5+.11*Math.sin(2*Math.PI*wt/140", ".64+.11*Math.sin(2*Math.PI*wt/140"]], _u621_aur_ok),
     ("the rim at once (no line of light)", [["transition:--hz-urev .6s cubic-bezier(.45,0,.2,1) .4s,opacity .1s linear .4s}", "transition:none}"]], _u621_arr_ok),
     ("the rim's turning discs unclipped (the page wider than the window)", [["border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;overflow:hidden;", "border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;"]], _u621_conv_ok),
-    ("the sky not receding behind a conversation", [[".hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}", ".hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:0}"]], _u621_conv_ok),   # 6b665's rule decides it now
+    ("the sky not receding behind a conversation", [[".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}", ".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:0}"]], _u621_conv_ok),   # 6b665's rule decides it now
 ]
 _u621_lmr = []
 for d_, m_, ok_ in _u621_lm:
@@ -49758,7 +49759,7 @@ check("6b640 Funnels: the waiting line never names a stage past the last (\"Stag
 # THE CORNERS AND THE EDGE (6b640, per Patrick on the composer at Ultra: "I love these corners. They're so sexy."):
 # 6b631's live check measures them; here the rules themselves are held to the letter, so a look pass can't move them
 def _c640_ok(css, src):
-    return (".hz #main:not(:has(#hero)) #composer,.hz #main:not(:has(#hero)) #composer::before{border-radius:14px}" in css
+    return (".hz #main:not(:where(.home)):not(#_) #composer,.hz #main:not(:where(.home)):not(#_) #composer::before{border-radius:14px}" in css
             and ".hz #composer{background:var(--chat-surface);border:var(--chat-hw) solid var(--chat-line);border-radius:14px;" in css
             and ".hz #composer::before{content:\"\";position:absolute;inset:-1px;border-radius:var(--hz-r-composer);padding:1.5px;" in css
             and ":root{--hz-r-composer:14px;" in src and "--hz-r-composer:14px; --hz-t-drift" in src)
@@ -53435,7 +53436,7 @@ r.start()
 app.run()
 '''
 _H644_W = "940,864,800,720,680,640"
-_H644_MUT = [["  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top,\n  html.tl:not(.tl-fs).hz body:not(:has(#main #hero)):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}\n", ""],
+_H644_MUT = [["  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,\n  html.tl:not(.tl-fs).hz body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}\n", ""],
              ["  html.tl:not(.tl-fs).hz #about-veil #set-rail{padding-left:96px}\n", ""],
              ['addEventListener("resize",hzSidebarAuto);', ""], ["hzSidebarAuto();hzSkyPaint();", "hzSkyPaint();"]]
 _h644_dir = tempfile.mkdtemp(prefix="h644-", dir=_SMOKE_TMP)
@@ -53511,16 +53512,16 @@ print("== the declutter (6b665): the sky behind the conversation, the text disso
 # Chromium on the copy's page, a seeded long chat at Ultra (no model, no network): the computed state at 1440 and 760,
 # with three mutants served in place of the page.
 _D665_CSS = [
-    ".hz.hz-bal #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}",
-    ".hz.hz-bal.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}",
-    ".hz.hz-full #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}",
-    ".hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}",
-    ".hz.hz-bal #main:not(:has(#hero)) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}",
-    ".hz.hz-full #main:not(:has(#hero)) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}",
+    ".hz.hz-bal #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}",
+    ".hz.hz-bal.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}",
+    ".hz.hz-full #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}",
+    ".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}",
+    ".hz.hz-bal #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}",
+    ".hz.hz-full #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}",
     "mask-image:linear-gradient(180deg,transparent 0,transparent 52px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}",
-    ".hz #main:not(:has(#hero)):not(:has(#chat-scroll.fn-stuck)) #hz-top::before{background:none}",
-    ".hz #main:not(:has(#hero)) #composer-wrap{background:none}",
-    ".hz #main:not(:has(#hero)) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}",
+    ".hz #main:not(:where(.home)):not(#_):not(:where(.fnstuck)):not(#_):not(.zz) #hz-top::before{background:none}",
+    ".hz #main:not(:where(.home)):not(#_) #composer-wrap{background:none}",
+    ".hz #main:not(:where(.home)):not(#_) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}",
     ".hz #hz-machines{display:none}",
     ".hz #sb-foot #settings-btn{display:none}",
     "@media (min-width:761px){.hz #sb-foot #rail-btn{display:none}.hz #sb-foot:has(#sb-where:empty){display:none}}",
@@ -53533,7 +53534,7 @@ _D665_CSS = [
     ".hz .hz-proof .pf-chip{border-color:transparent;padding:0 8px}",
     ".hz .msg.ai:has(~.msg.ai)>aside.behind .fl-shownum{opacity:0;transition:opacity .15s var(--hz-ease-out)}",
 ]
-_D665_MASK = page[page.index("html.hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){"):page.index("html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){")] if "html.hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){" in page else "(no mask rule)"   # both of its lines
+_D665_MASK = page[page.index("html.hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){"):page.index("html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){")] if "html.hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){" in page else "(no mask rule)"   # both of its lines
 _D665_JS = [
     """(r.meta&&r.state!=="live"?(r.srcs&&r.srcs.length?'<button type="button" class="fl-meta fl-stog" aria-expanded="false">'+esc(r.meta)+'</button>':'<span class="fl-meta">'+esc(r.meta)+'</span>'):"")""",
     """const nsrc=f.srcs.length?'<span class="pf-chip pf-srcn">'+f.srcs.length+(f.srcs.length===1?" source":" sources")+'</span>':"";""",
@@ -53890,7 +53891,7 @@ _T692 = [
     "#wiz-card{--fr-ui:var(--hz-font-ui,var(--sans));",
     ".hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}",
     ".hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}",
-    ".hz #main:not(:has(#hero)) #input{font-size:17px}",
+    ".hz #main:not(:where(.home)):not(#_) #input{font-size:17px}",
     ".imp-title{margin:0;font-family:var(--hz-font-ui);font-weight:600;",
     'ctx.font="600 "+fs+"px Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif";',
     "px 'Michroma',Inter,sans-serif\";",
@@ -54138,9 +54139,18 @@ _S740_PINS = [
     ("function hzStarTail(body,from){", "the reveal walks the changed blocks"), ("function hzStarLast(body){", "the aim walks the last block"),
     ("function hzInkUnwrap(rec){", "a settled block gives its word boxes back"), ("if(now-r.ink>450)hzInkUnwrap(r);else wait=true;", "after 450 ms"),
     ("if(b.hidden!==hide)b.hidden=hide;", "the jump key is written only when it changes"),
+    ("function chatPinSoon(smooth){", "the pin reads in the next frame"), ("chatPinned=true;chatUnseen=false;if(chatBulk)return;chatPinSoon(smooth);}", "chatPin goes through it"),
+    ("function autoScrollSoon(chat,mode){", "so does the follow"), ("autoScrollSoon(myChat);", "the stream's"), ("autoScrollSoon(curChat,true);", "and the Send's spinner line"),
+    ("hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);", "the header's three paints wait for the frame (a hidden page, a timer)"),
+    ("function heroSync(){", "the home class"), ("</p></div>';heroSync();", "set where the greeting is drawn"),     ("function mainSync(){", "the folded-lanes and funnel-trail classes"),
+    ("finally{hzS.hdFit=false;mainSync();}", "set where the header folds"), ("sc.classList.toggle(\"fn-stuck\",any);mainSync();}", "and where the trail sticks"),
+    (".hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}", "a rule keeps its specificity: :where() adds none, :not(#_) the id"),
     (".hz .msg.ai.lstopped>:not(.who):not(.body):not(.liveline):not(aside){order:2}", "a class, not :has(), for the stopped line"),
     ("div.classList.add(\"lstopped\");}   // 6b570: a Stop says so", "the live path sets it"), ("div.classList.add(\"lstopped\");}}   // 6b570", "the reopened path sets it"),
 ]
+_S740_COUNTS = [("inner.innerHTML=\"\";heroSync();", 7), ("if(hero){hero.remove();heroSync();}", 3)]   # every place the chat is cleared, every place a message takes the home's place
+
+
 def _s740_src_ok(pg):
     try:
         paint = _jsfn(pg, "function hzStarPaint(body,info){")
@@ -54149,17 +54159,20 @@ def _s740_src_ok(pg):
     except ValueError:
         return {"the functions are there": False}
     return {
-        "every pinned line": all(a_ in pg for a_, _ in _S740_PINS),
+        "every pinned line": all(a_ in pg for a_, _ in _S740_PINS) and all(pg.count(a_) == n_ for a_, n_ in _S740_COUNTS),
         "the paint reads no layout and calls no aim": "getBoundingClientRect" not in paint and "hzStarAim(" not in paint and "hzStarRead(" not in paint,
         "the callback holds every read before any write": "getBoundingClientRect" in read and read.index("hzStarAim(body);") < read.index("classList.add(\"rise\")"),
         "paintStream no longer sets innerHTML": "body.innerHTML=" not in stream,
         "no :has() on the stopped line": ":has(>.liveline.done.stopped)" not in pg,
+        "no :has() on #main or body for the home screen, the folded lanes or a stuck trail":
+            all(x_ not in pg for x_ in (":has(#hero)", ":has(#main #hero)", ":has(#hz-top.hz-hd5)", ":has(#chat-scroll.fn-stuck)")),
     }
 _k740s = _s740_src_ok(page)
 check("6b740 the page: the stream patches its blocks (mdPatch, renderMD's parts), the star's reads run once in the next frame's callback and never in the paint, "
       "the stopped line is a class, the jump key is written when it changes", all(_k740s.values()), "%r" % [k_ for k_, v_ in _k740s.items() if not v_])
-check("6b740 each pinned line, removed in turn, is caught", all(not all(_s740_src_ok(page.replace(a_, "", 1)).values()) for a_, _ in _S740_PINS),
-      str([a_[:40] for a_, _ in _S740_PINS if all(_s740_src_ok(page.replace(a_, "", 1)).values())]))
+_S740_ALL = [a_ for a_, _ in _S740_PINS] + [a_ for a_, _ in _S740_COUNTS]
+check("6b740 each pinned line, removed in turn, is caught", all(not all(_s740_src_ok(page.replace(a_, "", 1)).values()) for a_ in _S740_ALL),
+      str([a_[:40] for a_ in _S740_ALL if all(_s740_src_ok(page.replace(a_, "", 1)).values())]))
 
 _S740_BUILD = r'''(function build(n){
   const sec=[];
@@ -54315,6 +54328,11 @@ const groupsOf = (doc, per) => { const toks = doc.match(/\S+\s*|\s+/g) || []; co
     res.reset = await page.evaluate(docB => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body");
       return { eq: b.innerHTML === renderMD(docB.trim()), chg: window.__chg }; }, docB);
     res.reset.held = held;
+    // D: the home class follows the home screen, in the same task as the change
+    res.home = await page.evaluate(() => { const m = document.getElementById("main"), b = document.body;
+      const chat = !m.classList.contains("home") && !b.classList.contains("hero-on");
+      document.getElementById("newchat").click();
+      return { chat, sync: m.classList.contains("home") && b.classList.contains("hero-on") }; });
     res.errs = errs;
   } catch (e) { res.err = String(e).slice(0, 300); }
   finally { await browser.close(); }
@@ -54353,6 +54371,7 @@ def _f740_ok(o):
             and ((o.get("reset") or {}).get("held") or {}).get("eq") is True and ((o.get("reset") or {}).get("held") or {}).get("ink") == 0,
         "the swap's changed words are marked in blocks that stay, then handed back as plain text, the DOM the one-shot render":
             (o.get("swap") or {}).get("n1", 0) > 0 and (o.get("swap") or {}).get("n2") == 0 and (o.get("swap") or {}).get("eq") is True,
+        "the home class is off in a chat and on the moment the home screen is drawn (the same task)": (o.get("home") or {}).get("chat") is True and (o.get("home") or {}).get("sync") is True,
         "no page errors": not o.get("err") and not o.get("errs") and o.get("anchor") is not False,
     }
 
@@ -54386,6 +54405,8 @@ else:
              "its blocks join to it, and the tail walk and the last node match the full walk"),
             ("the swap's changed words never marked", ("sp.className=\"hz-chg\";", "sp.className=\"zz\";", ""),
              "a RESET swaps the draft for the new text, the changed words fade, the end is the new text's render"),
+            ("the home class not set when the greeting is drawn", ("</p></div>';heroSync();", "</p></div>';", ""),
+             "the home class is off in a chat and on the moment the home screen is drawn (the same task)"),
             ("the swap's word boxes never given back", ("if(ch.length&&body._mdp){const now=performance.now();", "if(0&&body._mdp){const now=performance.now();", ""),
              "the swap's changed words are marked in blocks that stay, then handed back as plain text, the DOM the one-shot render"),
         ]

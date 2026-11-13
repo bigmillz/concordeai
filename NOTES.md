@@ -23659,8 +23659,7 @@ hid; at 6x CPU slowdown it was 100-130 ms tasks and ~5 s of layout in a 6.5 s st
 .msg.ai) on every node insertion. The culprit in combination with the rest was
 `.hz .msg.ai:has(>.liveline.done.stopped)>:not(...){order:2}` (a stopped answer's lines after "Stopped"): it is a class now,
 `.msg.ai.lstopped`, set where the stopped line is made (live and a reopened chat). Dropping it alone took the per-frame page restyle
-from 320 elements to ~70. What remains is the `:has(#hero)` family on `#main` and `body` (about 100 selectors); a class on `#main` for
-"the home screen" would end it. Not done here (it touches ~100 selectors and 24 pins). Also `chatJumpPaint` writes the jump key's
+from 320 elements to ~70. What remained was the `:has(#hero)` family on `#main` and `body`: done in 6b741, below. Also `chatJumpPaint` writes the jump key's
 `hidden` only when it changes (an attribute written every frame restyled it).
 
 **Numbers** (Chromium headless, 1320x860, the stream fed by a `fetch` stand-in: a rich answer with headings, nested lists, a table,
@@ -23695,3 +23694,41 @@ changed to the new call `hzStarPaint(body,pt)`.
 
 **Not verified.** A hidden (backgrounded) page: rAF stops, the queued reads wait (the list is capped at 600 words) and run on return.
 Classic (non-Horizon) mode streams through the same patch but never ran the reveal. The WKWebView numbers are 1x only.
+
+## 6b741 — stream-1, the rest: no `:has()` on #main or body, and the Send frame (per Patrick: "very fluid, very clean")
+
+**`:has(#hero)` is a class.** About 100 selectors keyed on `#main:has(#hero)`, `#main:not(:has(#hero))` and `body:has(#main #hero)` made every
+node a streamed frame inserted invalidate and restyle ~70 elements of the page (6b740 got it from 320). Now `#main.home` and
+`body.hero-on` say "the home screen is showing", set by `heroSync()` at every place #hero is drawn or goes (the 7 `inner.innerHTML=""`, the
+greeting, the 3 `hero.remove()`) and by a MutationObserver on #chat-inner as a net. The two other `:has()` on `#main` went the same way:
+`#main.hd5` (the header folded its lanes; `mainSync()` at the end of `hzHeaderFit`) and `#main.fnstuck` (a funnel's trail sticks;
+`mainSync()` in `fnHzStick`). **Specificity is kept exactly**: `:where(.home)` adds none and each `:not(#_)` (no element has that id) adds
+the id the `:has()` argument had, `:not(.zz)` the class of `#hz-top.hz-hd5`; so `#main:has(#hero)` (2,0,0) is `#main:where(.home):not(#_)`
+(2,0,0), `#main:not(:has(#hero))` is `#main:not(:where(.home)):not(#_)`, `body:has(#main #hero)` is `body:where(.hero-on):not(#_):not(#_)`.
+Each rule keeps its text and order; only the condition changed. The 29 test strings that named these selectors were re-written by the
+same substitution (mutation pairs included) and every one of them is found in the served page.
+*Proof the look is unchanged*: computed style of EVERY element (all ~350 properties, sorted) plus its box, base (fluid-1) against this build, in
+home, a chat, Settings, Code, Funnels and home again, at 1440 and 760 wide (12 states, 1,100-1,900 elements each, animations and
+transitions stopped so both sit at rest): the only differences are the sidebar's live memory and GPU meter widths. `#main`'s classes
+follow the screen (home on, a chat off, hd5 at 760 in a chat).
+
+**The Send frame.** Home becoming a chat is one big restyle, and four reads forced it again and again (3 layouts in the Send's task, each
+~25 ms at 6x, in a task that ran 85 ms). Reads are now batched into the next frame's callback, where layout is clean: `chatPin` goes through
+`chatPinSoon` (one `chatToBottom` per frame, the smooth glide it starts is async anyway), the Send's spinner-line scroll and the stream's
+follow go through `autoScrollSoon` (the mode rides along: true or "ease"), and the header's three paints (title, effort, sidebar label)
+that the #chat-inner observer ran in the microtask after the Send now run in one rAF (a timer 120 ms later for a page that is hidden and
+runs no frames). The node harness of 6b425's follow test got a stand-in `requestAnimationFrame` and a `frame()` after the jump key.
+
+**Numbers** (same harness; base = fluid-1; alternating runs on a loaded machine, load average 4-5):
+- 30 s stream at 6x: long tasks **133 (max 124 ms) to 0**; rAF gap p95 50.1 ms to 16.8 ms, max 183 ms to 67 ms; wall 54.4 s to 33.0 s;
+  task time 53.0 s to 23.4 s; style recalc 24.2 s to 4.5 s; layout 7.4 s to 2.2 s; script 9.1 s to 6.7 s.
+- 6.5 s stream at 6x (two runs each): long tasks 6 and 9 (the Send's 128 and 71 ms, the rest in the stream) to 0 and 2 (57 and 69 ms at the
+  Send, under the heaviest load; 0 in three other runs of this build); task time 11.7 / 12.7 s to 5.1 / 8.2 s; style 5.9 / 6.6 s to 1.1 / 2.0 s;
+  gap p95 50 ms to 16.7 ms.
+- 1x: 6.5 s style 1.04 s to 0.26 s, task time 2.17 s to 1.12 s; 30 s style 4.50 s to 2.30 s, layout 1.42 s to 1.00 s; no long task either way.
+
+**Tests.** The 6b740 block gained pins for the class, the sync calls (counted: 7 clears, 3 removals), the callbacks, the absence of every
+`:has()` on #main/body and the specificity trick; a live check that the home class is off in a chat and on in the same task as the
+greeting is drawn; a mutant for it. 6b425's follow test: the stand-in frame. The mdPatch/home/Send changes are not run through the full gauntlet.
+
+**Not verified.** WKWebView for the Send frame (no CPU throttle); the Send's long task is load-sensitive at 6x (0 in most runs, 57-69 ms in one).
