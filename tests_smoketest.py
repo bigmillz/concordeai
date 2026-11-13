@@ -54067,8 +54067,8 @@ def _u736_scrim(js, css):
             and '.hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}' in css and '.hz.hz-film.hz-film-open .hz-lb.b{transform:translateY(100%)}' in css
             and 'root.classList.toggle("hz-film-open",fopen&&due<=0);' in js
             and "hz-lb.t::after" not in css and "hz-lb::after" not in css
-            and ".hz.hz-fday #hz-top::before{content:\"\";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}" in css
-            and ".hz.hz-fday #hz-top .hz-ib,.hz.hz-fday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7))" in css
+            and ".hz.hz-uday #hz-top::before{content:\"\";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}" in css
+            and ".hz.hz-uday #hz-top .hz-ib,.hz.hz-uday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7))" in css
             and "#hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5))" in css)                       # glass, bars retract, no feathered bar edge
 check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glass card in the composer's material (blur, a slight dark tint, a hairline, no scrim shape), the film bars retract once the journey settles (no feathered edge), the greeting's shadow tight; the mutants are caught",
       _u736_scrim(_hz_js, _hz_css)
@@ -54077,7 +54077,7 @@ check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glas
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}", ""))                            # bars that never retract
       and not _u736_scrim(_hz_js.replace('(hzS.clip.t==="Turquoise shallows from above"||', '(true||'), _hz_css)                                     # glass on every footage
       and not _u736_scrim(_hz_js.replace("fopen&&due<=0", "fopen"), _hz_css)
-      and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday #hz-top::before{content", ".hz #hz-top::before{content"))                                 # a top gradient on every sky
+      and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-uday #hz-top::before{content", ".hz #hz-top::before{content"))                                 # a top gradient on every sky
       and not _u736_scrim(_hz_js, _hz_css.replace("drop-shadow(0 1px 1px rgba(46,28,14,.55)) ", "")), "")                                           # bars gone before the journey lands
 check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shallows, surf, night) and Ctrl+Alt+R (replay) and starts at Full and Ultra when never set; HZ_DEV is only true in a dev copy",
       "const HZ_DEV=__HZ_DEV__;" in _MILLENAI_SRC and ".replace(\"__HZ_DEV__\", json.dumps(str(os.getpid()) if DEV_HOME else \"\"))" in _MILLENAI_SRC
@@ -54102,6 +54102,9 @@ check("6b731 follow-up 15: a dev copy opens at Ultra and the scene keys and relo
       all(x in _MILLENAI_SRC for x in ("{if(ultraWant&&home()&&false)cons=buildCons(skyClock);}", "if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign)", "nextShoot=n+20000+Math.random()*10000;", "nextShower=n+45000;landing=false;",
             'sessionStorage.setItem("millen.devlevel",String(hzEffort()))', 'if(HZ_DEV){try{const d=sessionStorage.getItem("millen.devlevel");'))
       and 'localStorage.setItem("millen.effort","2")' not in _MILLENAI_SRC.split("const HZ_DEV=__HZ_DEV__")[1].split("addEventListener")[0], "")
+check("6b731 follow-up 16: no chandelier (the hairline threads and the links between its stars: the W) at Ultra; a dev copy that opens at Ultra plays the arrival once at boot (the hero clip by day); the top bar's shade follows hz-uday (day at Ultra, whichever clip is up)",
+      all(x in _MILLENAI_SRC for x in ("{if(ultraWant&&!chand&&lift()&&false)chand=buildChand();}", "if(hzS.effI===4&&HZ_DEV&&!hzS.arrived)Promise.resolve(hp).then(()=>{if(hzS.effI===4&&!hzS.arrived){hzHeroClip();hzIgnite();}});",
+            'root.classList.toggle("hz-uday",ult&&hzS.dayHero);', ".hz.hz-uday #hz-top::before{content", ".hz.hz-uday #hz-top .hz-ib,.hz.hz-uday #hz-top #hz-brand{filter:")), "")
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

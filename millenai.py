@@ -57488,9 +57488,9 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}
 .hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5)) drop-shadow(0 0 1.5px rgba(30,18,8,.6))}
 /* THE TOP BAR OVER BRIGHT FOOTAGE (6b731 follow-up 10, per Patrick: the gear all but vanished on surf): at day Ultra a very soft gradient only behind the bar, and a tight shadow on the glyphs */
-.hz.hz-fday #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}
-.hz.hz-fday #hz-top .hz-ib,.hz.hz-fday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7)) drop-shadow(0 0 5px rgba(2,10,16,.4))}
-.hz.hz-fday #hz-top .hz-ib{color:rgba(255,255,255,.94)}
+.hz.hz-uday #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}
+.hz.hz-uday #hz-top .hz-ib,.hz.hz-uday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7)) drop-shadow(0 0 5px rgba(2,10,16,.4))}
+.hz.hz-uday #hz-top .hz-ib{color:rgba(255,255,255,.94)}
 /* ULTRA, TONED DOWN ABOUT A QUARTER (6b731 follow-up 12, per Patrick: "cranked a little too much"; luxurious, not loud): the greeting's bloom smaller and fainter, the composer's lit edge and glow softer */
 .hz.hz-ultra:not(.hz-calm) #hero .greet::before{left:-14%;right:-14%;top:-50%;bottom:-50%}
 .hz.hz-ultra.hz-full:not(.hz-calm) #hero .greet{--hz-ag-rest:.5;--hz-ag-close:.27}
@@ -75139,7 +75139,7 @@ function hzSkyBoot(){
   S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;pbDay=FS.dm>.5&&hzS.heroCached===true;}};   // by day with a shipped clip: the journey (orbit, the dive, the clouds, the water)   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
   S.hangs=function(){return chand&&chand.now&&!chandOff?chand.now.map((p,i)=>[p[0],p[1],chand.P[i].x]):[];};
   S.ultra=function(on,x,y,smash){ultraWant=on;const n=performance.now();
-    if(on){if(!chand||chandOff){chandOff=0;chand=null;setTimeout(()=>{if(ultraWant&&!chand&&lift())chand=buildChand();},16);}}   // built a frame later: the arrival's own frame stays light
+    if(on){if(!chand||chandOff){chandOff=0;chand=null;setTimeout(()=>{if(ultraWant&&!chand&&lift()&&false)chand=buildChand();},16);}}   // built a frame later: the arrival's own frame stays light
     else{if(chand&&!chandOff)chandOff=n;if(pbAt&&!pbOff)pbOff=n;if(uTwAt||uTwFrom){uTwFrom=uTwDeg(n);uTwTo=0;uTwAt=n;}}
     if(on&&lift()&&!smash){if(!field)setTimeout(()=>{if(ultraWant&&!field)field=buildField(false);},16);}
     else if(on&&lift()){surgeAt=n;slamAt=n;twDir=Math.random()<.5?-1:1;uTwFrom=uTwDeg(n);uTwTo=UTW_DEG;uTwAt=n;
@@ -75155,7 +75155,8 @@ function hzSkyBoot(){
   mode(lvKey());c2E=c2To;spd=spdTo;calm=calmTo;fw=fwTo;tw=twTo;neonBase=neonTo;   // the first level is not eased in
   S.level(hzModeIndex(typeof tier==="string"?tier:""),hzEffort());
   if(hzS.effI===4)S.ultra(true,null,null,false);   // a page that opens at Ultra simply rests there
-  hzHeroProbe();
+  const hp=hzHeroProbe();
+  if(hzS.effI===4&&HZ_DEV&&!hzS.arrived)Promise.resolve(hp).then(()=>{if(hzS.effI===4&&!hzS.arrived){hzHeroClip();hzIgnite();}});   // a dev copy that opens at Ultra (the window, a scene key, a reload) plays the arrival once, by day on the hero clip (6b731 follow-up 16)
   if(!hzS.filmI)hzS.filmI=setInterval(hzFilm,400);   // the film bars follow the home / conversation change and the slim timer (6b730)
   if(!hzS.rimI)hzS.rimI=setInterval(hzRimGlide,16000);   // Ultra at rest: the greeting's rim glide (Full)
 }
@@ -76048,6 +76049,7 @@ function hzFilm(){
   const fopen=ult&&(fday||!!$("#hero")),due=3800-(performance.now()-(hzS.ultraAt||0));
   root.classList.toggle("hz-film-open",fopen&&due<=0);   // the arrival has settled (day and night): the bars glide out, full-bleed
   hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
+  root.classList.toggle("hz-uday",ult&&hzS.dayHero);   // the top bar's shade by day at Ultra, whichever clip the shell has up
   clearTimeout(hzS.openT);if(fopen&&due>0)hzS.openT=setTimeout(hzFilm,due+30);   // nothing else runs hzFilm after the dive: it re-checks itself when the bars are due out (the native window kept them)
 }
 function hzUltraOut(){
