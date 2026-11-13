@@ -407,6 +407,17 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     expandParticles(_pv, (const float*)sd.bytes, sd.length / 4, (const float*)ld.bytes, ld.length / 4);
     if ([st[@"css"] isKindOfClass:NSArray.class] && [st[@"css"] count] == 2) _css = {[st[@"css"][0] floatValue], [st[@"css"][1] floatValue]};
   }
+  if ([st[@"stars"] isKindOfClass:NSString.class]) {   // the catalogue's stars, a data: URL (as a packet's)
+    NSString* u = st[@"stars"];
+    NSRange r = [u rangeOfString:@"base64,"];
+    NSData* png = r.location == NSNotFound ? nil : b64([u substringFromIndex:NSMaxRange(r)]);
+    if (png) _tStars = [self textureFromData:png];
+  }
+  if ([st[@"pv"] isKindOfClass:NSString.class]) {   // already-expanded vertices (nine floats each), the harness's capture of the page's own
+    NSData* d = b64(st[@"pv"]);
+    _pv.assign((const float*)d.bytes, (const float*)d.bytes + d.length / 4);
+    if ([st[@"css"] isKindOfClass:NSArray.class] && [st[@"css"] count] == 2) _css = {[st[@"css"][0] floatValue], [st[@"css"][1] floatValue]};
+  }
   if ([st[@"scene"] isKindOfClass:NSString.class]) _scene = st[@"scene"];
   if ([st[@"feed"] isKindOfClass:NSNumber.class]) _feedOn = [st[@"feed"] boolValue];
   if ([st[@"blur"] isKindOfClass:NSNumber.class]) _blurOn = [st[@"blur"] boolValue];
@@ -586,6 +597,12 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   CGContextRelease(cx);
   CGColorSpaceRelease(cs);
   CGImageRelease(img);
+  // the page uploads its canvas straight (not premultiplied) and the shader multiplies by alpha itself
+  for (size_t i = 0; i < px.size(); i += 4) {
+    uint8_t a = px[i + 3];
+    if (a > 0 && a < 255)
+      for (int c = 0; c < 3; c++) px[i + c] = (uint8_t)std::min(255, (px[i + c] * 255 + a / 2) / a);
+  }
   MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:NO];
   id<MTLTexture> t = [_dev newTextureWithDescriptor:td];
   [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:px.data() bytesPerRow:w * 4];

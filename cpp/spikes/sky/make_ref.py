@@ -9,6 +9,7 @@ block=src[a:b]
 h0=src.index('const HZ_VS="attribute vec2 p')
 h1=src.index('// the sky\'s colours and the footage\'s grade by the local hour')
 helpers=src[h0:h1]
+p0=src.index('const HZ_PFX_VS=');p1=src.index('const hzHexRGB');helpers+=src[p0:p1]
 scj=json.load(open(scene))
 if scj.get('vidImage'):
     scj['vidData']='data:image/png;base64,'+base64.b64encode(open(scj['vidImage'],'rb').read()).decode()
@@ -49,6 +50,9 @@ function run(){
   const tex=[vtex,SC.feed?B.t:T[1],SC.blur?v1.t:T[2],SC.blur?v2.t:T[3],SC.blur?sk.t:T[4],au.t,vtex,T[7]];
   for(let i=0;i<8;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i]);gl.uniform1i(pS.U[names[i]],i);}
   setU(pS,SC.show);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  if(SC.pfxSt){const pf=hzPfxProgram(gl);for(let i=0;i+8<=SC.pfxSt.length;i+=8){const a=SC.pfxSt;pf.star(a[i],a[i+1],a[i+2],[a[i+3],a[i+4],a[i+5]],a[i+6],a[i+7]);}
+   for(let i=0;i+10<=SC.pfxLn.length;i+=10){const a=SC.pfxLn;pf.line(a[i],a[i+1],a[i+2],a[i+3],a[i+4],[a[i+5],a[i+6],a[i+7]],a[i+8],a[i+9]);}
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);pf.draw(1600,1000,true);}
   if(SC.feed){const t=A;A=B;B=t;}
  }
  const c2=document.createElement('canvas');c2.width=W;c2.height=H;const x=c2.getContext('2d');x.drawImage(cv,0,0);
