@@ -43,6 +43,7 @@ fragment float4 pattern_fs(VOut in [[stage_in]], constant PatternU& u [[buffer(0
 struct ShowU {
   float4 vmap, mrect, mw0, mw1, marr;
   float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
+  float4 pcam, pcm2, film, pan;   // the film moment (6b696): the camera, the haze and roll, the rest's grain, the footage's pan
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim, pad0;
@@ -173,6 +174,14 @@ static inline float starLayer(constant ShowU& u, float2 p, float cell, float kee
   float sx = exp(-abs(across) * 1.7) * exp(-abs(along) / 3.2), sy = exp(-abs(along) * 1.7) * exp(-abs(across) / 3.2);
   return core + gb * (sx + sy) * .55;
 }
+// THE CAMERA (6b696): where a screen point sits in the layer behind it; see camP in millenai.py's SHOW
+static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
+  float2 C = u.res / u.dscale * .5;
+  float2 d = p - C - float2(0., u.pcm2.y * k);
+  float cr = cos(u.pcm2.x), sr = sin(u.pcm2.x);
+  d = float2(cr * d.x + sr * d.y, -sr * d.x + cr * d.y);
+  return C + d / z;
+}
 static inline float4 moonRamp(float r) {
   return float4(mix(float3(.965, .95, .92), float3(.84, .85, .87), smth(0., .9, r)), .22 * exp(-r * r * 5.5));
 }
@@ -205,9 +214,9 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float s = 1. - uv.y;
   float3 sky = s < .56 ? mix(u.skyTop.xyz, u.skyMid.xyz, smth(0., .56, s)) : mix(u.skyMid.xyz, u.skyLow.xyz, smth(.56, .72, s));
   // the field turns about a centre above the column (the Ultra twist), handing over to the slow rest turn
-  float2 pt = rot(u.twist, pc - u.ctw);
+  float2 pN = camP(u, pc, u.pcam.x, 1.), pM = camP(u, pc, u.pcam.y, .7), pF = camP(u, pc, u.pcam.z, .45);
   float2 pole = float2(u.res.x / u.dscale * .5, -u.res.y / u.dscale * .9);
-  float2 q = pt + u.ctw - pole;
+  float2 q = rot(u.twist, pN - u.ctw) + u.ctw - pole;
   q = rot(u.time * .002618, q);
   float2 cq = rot(u.time * .002618, u.ctw - pole);
   // the Ultra sweep: one thin horizontal band of light rising from the composer
@@ -215,31 +224,34 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float wr = u.wa > 0. ? (exp(-dw * dw / (u.ww * u.ww)) + .22 * exp(-dw * dw / (16. * u.ww * u.ww))) * u.wa : 0.;
   // three depths: near, mid and far, turning at 1, .7 and .45 of the rest speed
   float am = u.time * .002618 * .7, af = u.time * .002618 * .45;
-  float2 q0 = pt + u.ctw - pole;
-  float2 qm = rot(am, q0), qf = rot(af, q0);
+  float2 q0m = rot(u.twist, pM - u.ctw) + u.ctw - pole, q0f = rot(u.twist, pF - u.ctw) + u.ctw - pole;
+  float2 qm = rot(am, q0m), qf = rot(af, q0f);
   float st = starLayer(u, q, 46., .84, .8, cq) + starLayer(u, qm + 31., 19., .93, .55, cq + 31.) * .5 +
              starLayer(u, qf + 57., 12., .955, .42, cq + 57.) * .3;
   float warmStar = step(.985, hash(floor(q / 46.) + 9.));
-  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr);
+  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z);
   // the real stars (the catalogue's brightest, placed for this place and hour) over the field
-  float4 rs = tStars.sample(SK, float2(uv.x, 1. - uv.y));
-  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.)));
-  float r = length(pc - u.mpos) / u.mrad;
+  float2 uM = (pM - u.cam) / (u.res / u.dscale);
+  float4 rs = tStars.sample(SK, float2(uM.x, 1. - uM.y));
+  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.))) * (1. - .6 * u.pcm2.z);
+  float r = length(pF - u.mpos) / u.mrad;
   float4 mg = moonRamp(r);
-  float an = atan2(pc.y - u.mpos.y, pc.x - u.mpos.x);
+  float an = atan2(pF.y - u.mpos.y, pF.x - u.mpos.x);
   float shafts = (.55 + .45 * sin(an * 17. + u.time * .013) * sin(an * 29. - u.time * .009)) * exp(-r * 1.7) * .08;
   float3 moonL = (mg.rgb * mg.a + float3(.86, .86, .88) * shafts * (1. - u.calm)) * u.moon * mix(1., .75, u.calm);
-  float4 tc = GLT(tTrail, uv);
+  float2 pV = camP(u, pc, u.pcam.w, .3) + u.pan.xy;
+  float2 uV = float2((pV.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pV.y - u.cam.y) / (u.res.y / u.dscale));
+  float4 tc = GLT(tTrail, uV);
   // NO FLASHES: the footage's lights may not rise faster than the trails' attack limiter; the loop seam dissolves
-  float2 vuv = uv * u.vmap.xy + u.vmap.zw;
+  float2 vuv = uV * u.vmap.xy + u.vmap.zw;
   float3 raw = pow(mix(GLT(tHold, vuv).rgb, GLT(tVid, vuv).rgb, u.hmix), float3(1.12)) * u.expo;
   float rh = smth(u.hiT, u.hiT + .54, lum(raw));
   float3 rawHi = raw * rh;
   rawHi = mix(rawHi, min(rawHi, tc.rgb * 1.15 + .01), u.lim);
   float3 base = gradeF(u, raw * (1. - rh) + rawHi) * u.gx.y;
-  float3 g1 = float3(GLT(tBl1, (uv + float2(u.px.x * 5., 0.))).r, GLT(tBl1, uv).g, GLT(tBl1, (uv - float2(u.px.x * 5., 0.))).b);
-  float3 g2 = GLT(tBl2, uv).rgb;
-  float sk = lum(GLT(tStk, uv).rgb);
+  float3 g1 = float3(GLT(tBl1, (uV + float2(u.px.x * 5., 0.))).r, GLT(tBl1, uV).g, GLT(tBl1, (uV - float2(u.px.x * 5., 0.))).b);
+  float3 g2 = GLT(tBl2, uV).rgb;
+  float sk = lum(GLT(tStk, uV).rgb);
   float wf = u.foot * (1. - smth(0., u.rise, uv.y)), wl = min(1., u.foot * 2.4) * (1. - smth(0., u.rise * 1.07, uv.y));
   float ef = smth(0., .08, uv.x) * smth(1., .92, uv.x) * smth(0., .12, uv.y);
   float3 earth = (base * wf * u.fw + (gradeL(u, tc.rgb * .42 + g1 * .9 + g2 * 1.1 + float3(.55, .7, 1.) * sk * .45) * u.boost * wl + u.gH.xyz * tc.a * .1 * wl) * (1. - u.calm)) * ef;
@@ -248,7 +260,10 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // NEVER NAVY: the footage's cool cast folds toward its own grey by blim
   float le = dot(earth, float3(.2126, .7152, .0722)), cw = clamp((max(earth.g, earth.b) - earth.r) / (le + .01), 0., 1.);
   earth = mix(earth, float3(le), u.blim * cw);
-  float3 aur = GLT(tAur, uv).rgb;
+  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z);   // by day the footage leans warm (6b696)
+  float2 pA = camP(u, pc, u.pcm2.w, .5);
+  float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
+  float3 aur = GLT(tAur, uA).rgb;
   float3 col = screenB(screenB(screenB(sky * (1. - u.gx.z * wf * u.fw * ef), earth), moonL), aur);
   if (wr > .001) {
     float3 wc = mix(float3(.98, .99, 1.), mix(float3(.56, .72, 1.), float3(.65, .55, 1.), uv.x), smth(.2 * u.ww, 1.4 * u.ww, abs(dw)));
@@ -258,6 +273,14 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float2 e = (uv - .5) * 2.;
     float ed = smth(.78, 1., max(abs(e.x), abs(e.y)));
     col = screenB(col, spec(atan2(e.y, e.x) * .159 + u.time * .03) * ed * u.vg);
+  }
+  // THE HAZE (6b696): the drone climbing out of mist (see the page's SHOW)
+  if (u.pcm2.z > .001) {
+    float hz = u.pcm2.z;
+    float3 hc = mix(float3(.50, .58, .76), float3(1., .80, .58), u.film.z);
+    float ms = .55 + .45 * sin(pc.x * .0042 + u.time * .045 + 1.7 * sin(pc.y * .0065 - u.time * .03));
+    col = col * (1. - .2 * hz) + hc * (.03 + .022 * ms) * hz * (.4 + .6 * s);
+    col = screenB(col, (g1 * .5 + g2 * .8) * .5 * hz * (1. - u.calm));
   }
   // THE DOT MATRIX (Ultra): a fine LED grid in the band above the composer, with the sweeps and the arrival's wave
   if (u.mon > .001) {
@@ -276,9 +299,18 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // darker and richer: a soft vignette, a gentle toe for the blacks, a fine dither (no banding)
   float2 d = (uv - float2(.5, .48)) * float2(.9, 1.15);
   col *= clamp(1. - dot(d, d) * 1.25, .16, 1.);
+  col *= 1. - u.film.y * smth(.28, .95, length(d));
   col *= 1. - .3 * exp(-dot(col, float3(.3, .59, .11)) * 28.);
   float g = fract(52.9829189 * fract(dot(floor(uv * u.res) + floor(fract(u.time * 7.) * 64.) * float2(5.588238, 5.588238), float2(.06711056, .00583715)))) - .5;
   col += g * .012;
+  // FILM GRAIN (6b696): fine and soft, 24 patterns a second, heavier in the mids; under the page, never on text
+  if (u.film.x > .0005) {
+    float2 gp = floor(uv * u.res / (1.35 * u.dscale) + .37);
+    float fk = fmod(floor(u.time * 24.), 64.);
+    float gn = fract(52.9829189 * fract(dot(fmod(gp + fk * float2(5.588238), 256.), float2(.06711056, .00583715)))) - .5;
+    float lc = lum(col);
+    col += gn * u.film.x * (.35 + .65 * smth(.02, .35, lc)) * (1. - .5 * smth(.6, 1., lc));
+  }
   return float4(clamp(col, 0., 1.), 1.0);
 }
 

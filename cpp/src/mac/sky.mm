@@ -89,6 +89,7 @@ struct Series {
 struct ShowU {
   simd_float4 vmap, mrect, mw0, mw1, marr;
   simd_float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
+  simd_float4 pcam, pcm2, film, pan;   // the film moment (6b696)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim, pad0;
@@ -106,7 +107,7 @@ struct BlurU {
   simd_float2 stp, pad;
 };
 static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
-static_assert(sizeof(ShowU) == 368, "ShowU must match sky_msl.hpp");
+static_assert(sizeof(ShowU) == 432, "ShowU must match sky_msl.hpp");
 static_assert(sizeof(AurU) == 112, "AurU must match sky_msl.hpp");
 
 struct Fld {
@@ -118,7 +119,8 @@ struct Fld {
 static const Fld SHOW_F[] = {
     SF(ShowU, vmap, 4), SF(ShowU, mrect, 4), SF(ShowU, mw0, 4), SF(ShowU, mw1, 4), SF(ShowU, marr, 4),
     SF(ShowU, skyTop, 3), SF(ShowU, skyMid, 3), SF(ShowU, skyLow, 3), SF(ShowU, gS, 3), SF(ShowU, gM, 3),
-    SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, px, 2), SF(ShowU, res, 2),
+    SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, pcam, 4), SF(ShowU, pcm2, 4), SF(ShowU, film, 4),
+    SF(ShowU, pan, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
     SF(ShowU, mpos, 2), SF(ShowU, ctw, 2), SF(ShowU, cam, 2), SF(ShowU, mup, 2),
     SF(ShowU, mon, 1), SF(ShowU, time, 1), SF(ShowU, boost, 1), SF(ShowU, expo, 1), SF(ShowU, moon, 1),
     SF(ShowU, mrad, 1), SF(ShowU, dscale, 1), SF(ShowU, foot, 1), SF(ShowU, rise, 1), SF(ShowU, calm, 1),
@@ -311,6 +313,8 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.dbl = .65f;
   _show.expo = .83f;
   _show.blim = .9f;
+  _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b696)
+  _show.pcm2 = {0, 0, 0, 1};
   _aur.asp = 1.6f;
   _aur.neon = .1f;
   _aur.acx = .5f;
