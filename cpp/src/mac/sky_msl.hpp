@@ -379,10 +379,11 @@ static inline float vnoise3(float3 p) {
              mix(mix(hash3(i + float3(0, 0, 1)), hash3(i + float3(1, 0, 1)), f.x), mix(hash3(i + float3(0, 1, 1)), hash3(i + float3(1, 1, 1)), f.x), f.y), f.z);
 }
 static inline float cloudDensity(float3 p, float t) {
-  float3 q = float3(p.x + t * .012, p.y + t * .005, p.z * 1.7);
+  float3 q = float3((p.x + t * .012) * 4.2, (p.y + t * .005) * 4.2, p.z * 3.2);   // about four billows across the view from above, tall as they are wide
   float n = vnoise3(q * 1.15) * .6 + vnoise3(q * 2.3 + 5.1) * .28 + vnoise3(q * 4.7 + 9.3) * .12;   // 3 octaves: billows, then their edges
   float prof = smth(-.05, .25, p.z) * (1. - smth(.8, 1.15, p.z));                                      // the deck thins at its base and its top
-  return smth(.46, .70, n) * prof;
+  n = clamp((n - .5) * 2.4 + .5, 0., 1.);                                                               // the noise sums to a narrow band: stretch it so there are billows and clear gaps
+  return smth(.50, .82, n) * prof;
 }
 static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
   float2 CS = u.res / u.dscale;
@@ -396,19 +397,19 @@ static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread
   float T = 1., dsum = 0.;
   float3 L = float3(0.);
   if (zc > zBot) {
-    float dz = (z0 - zBot) / 7.;
-    for (int i = 0; i < 7; i++) {
+    float dz = (z0 - zBot) / 5.;
+    for (int i = 0; i < 5; i++) {
       float z = z0 - (float(i) + .5) * dz;
       float k = zc - z;                                                      // the ray parameter at this depth
       float3 p = float3(u.cam.x * .004 + r.x * k, u.cam.y * .004 + r.y * k, z);
       float d = cloudDensity(p, t);
       if (d > .01) {
-        float tl = exp(-(cloudDensity(p + Ls * .22, t) * 1.7 + cloudDensity(p + Ls * .6, t) * 2.3));   // the sun's light through the cloud above this sample
+        float tl = exp(-cloudDensity(p + Ls * .38, t) * 3.6);   // the sun's light through the cloud above this sample (one tap)
         float powder = 1. - exp(-d * 3.2);
         float3 shade = mix(float3(.42, .52, .68), float3(1.08, .99, .82), tl);
         float fwd = pow(max(dot(normalize(float3(r.xy, 1.)), Ls), 0.), 5.) * .35;                     // the glow gathering toward the sun's side
         float3 cc = shade * (.55 + .45 * powder) + float3(1., .92, .76) * fwd * tl;
-        float a = 1. - exp(-d * dz * 7.5);
+        float a = 1. - exp(-d * dz * 11.);
         L += cc * a * T;
         pk += float3(1., .96, .86) * a * T * tl * smth(.55, 1., d) * .9;
         T *= 1. - a;
