@@ -16,6 +16,9 @@
 //     {ev:"listening",u,ms,engine,locale}  {ev:"level",u,rms} (~20 Hz, capture only)
 //     {ev:"partial",u,text} (the WHOLE utterance so far)  {ev:"final",u,text}
 //     {ev:"err",u,code,msg}  {ev:"done",u}
+//     {ev:"refined",u,text,ms}  (6b693) whisper's text for the whole utterance,
+//       only when it came back inside kRefineBudgetMs of the stop and is not
+//       empty; the page swaps it in where Apple's words are still on screen
 //     and, in a probe build reading CONCORDE_VOICE_FILE, {ev:"eof",u,ms}
 //   ms is milliseconds since the start op arrived.
 // The handler that calls -handle:reply: is the window's `concorde` handler,
@@ -73,6 +76,13 @@ AVAudioPCMBuffer* copy_buf(AVAudioPCMBuffer* b) {
   }
   return c;
 }
+
+// The refinement (6b693): at the stop the utterance's 16 kHz PCM goes to the
+// server's own loopback door and whisper-large-v3-turbo (MLX) writes it again.
+// Past this long after the stop, the answer is dropped and Apple's words stand.
+const double kRefineBudgetMs = 1200;
+const double kRefineMaxS = 25;   // whisper reads a 30 s window
+const double kRefineMinS = 0.4;
 
 bool timing_on() { return getenv("CONCORDE_SHELL_TIMING") != nullptr; }
 
@@ -210,8 +220,81 @@ struct Utt {
   return _sfRec;
 }
 
+// a POST to the server's own loopback door (port, key and token from the
+// window); nil before the server is up. Never leaves this computer.
+- (NSMutableURLRequest*)localPost:(NSString*)path body:(NSData*)body {
+  NSDictionary* a = self.refineAuth ? self.refineAuth() : nil;
+  if (!a) return nil;
+  NSURL* url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%@%@", a[@"port"], path]];
+  if (!url) return nil;
+  NSMutableURLRequest* r = [NSMutableURLRequest requestWithURL:url];
+  r.HTTPMethod = @"POST";
+  r.HTTPBody = body ?: [NSData data];
+  [r setValue:@"application/octet-stream" forHTTPHeaderField:@"Content-Type"];
+  [r setValue:a[@"token"] forHTTPHeaderField:@"X-Api-Token"];
+  [r setValue:[NSString stringWithFormat:@"millen_key_%@=%@", a[@"port"], a[@"key"]] forHTTPHeaderField:@"Cookie"];
+  r.HTTPShouldHandleCookies = NO;
+  return r;
+}
+
+- (NSURLSession*)localSession {
+  static NSURLSession* s;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSURLSessionConfiguration* c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    c.connectionProxyDictionary = @{};  // loopback: no proxy, ever
+    c.waitsForConnectivity = NO;
+    s = [NSURLSession sessionWithConfiguration:c];
+  });
+  return s;
+}
+
+// whisper's weights loaded ahead of a stop (3 s once; the server lets them go
+// after ten idle minutes), so the refinement never meets a cold model
+- (void)warmRefine {
+  NSMutableURLRequest* r = [self localPost:@"/api/dictate/refine?warm=1" body:nil];
+  if (!r) return;
+  r.timeoutInterval = 10;
+  [[[self localSession] dataTaskWithRequest:r] resume];
+}
+
+// the stop: the utterance's whole audio to whisper, off the main thread; the
+// reply (or nothing, past the budget) becomes one "refined" event
+- (void)refine:(long)u pcm:(NSData*)pcm locale:(NSString*)locale tStop:(double)tStop {
+  double secs = pcm.length / 32000.0;
+  // one "refined" per stop, empty when there is no second reading (the page's voice chat waits on it)
+  auto none = ^{ [self emit:@{@"ev" : @"refined", @"u" : @(u), @"text" : @"", @"ms" : @0}]; };
+  if (secs < kRefineMinS || secs > kRefineMaxS) return none();
+  NSString* path = [@"/api/dictate/refine?lang=" stringByAppendingString:locale ?: @""];
+  NSMutableURLRequest* r = [self localPost:path body:pcm];
+  if (!r) return none();
+  r.timeoutInterval = kRefineBudgetMs / 1000.0;
+  __weak CCVoice* me = self;
+  NSURLSessionDataTask* t = [[self localSession]
+      dataTaskWithRequest:r
+        completionHandler:^(NSData* d, NSURLResponse* resp, NSError* e) {
+          CCVoice* s = me;
+          double ms = now_ms() - tStop;
+          if (!s) return;
+          if (e || !d || ms > kRefineBudgetMs) return [s emit:@{@"ev" : @"refined", @"u" : @(u), @"text" : @"", @"ms" : @(lround(ms))}];  // too late: Apple's words stand
+          NSDictionary* j = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+          NSString* text = ([j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue] && [j[@"text"] isKindOfClass:NSString.class])
+                               ? j[@"text"] : @"";
+          if (![j isKindOfClass:NSDictionary.class]) j = @{};
+          if (timing_on())
+            fprintf(stderr, "[shell-timing] voice: refine %.1f s of audio, whisper %ld ms, stop->refined %ld ms\n", secs,
+                    (long)[j[@"ms"] longValue], (long)lround(ms));
+          [s emit:@{@"ev" : @"refined", @"u" : @(u), @"text" : text, @"ms" : @(lround(ms))}];
+        }];
+  [t resume];
+  // NSURLSession's timeout is per idle interval; the budget is total
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kRefineBudgetMs * NSEC_PER_MSEC)),
+                 dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ [t cancel]; });
+}
+
 - (void)warm:(NSString*)lang reply:(void (^)(id))reply {
   if (!_audio) _audio = [AVAudioEngine new];  // the object only: no input node, no microphone
+  if ([_engine isEqualToString:@"analyzer"]) [self warmRefine];
   if ([_engine isEqualToString:@"analyzer"]) {
     NSString* eng = _engine;
     [_sa warmWithLang:lang
@@ -542,15 +625,24 @@ struct Utt {
   if (!u || _live.load() != u) return;  // not capturing (already stopped, or another one)
   [self stopCapture];
   SFSpeechAudioBufferRecognitionRequest* req = nil;
+  double tStop = 0;
+  NSString* locale = @"";
   {
     std::lock_guard<std::mutex> g(_m);
     auto it = _utts.find(u);
     if (it == _utts.end()) return;
-    it->second.tStop = now_ms();
+    it->second.tStop = tStop = now_ms();
     req = it->second.sfReq;
+    locale = @(it->second.locale.c_str());
   }
-  if (_sa) [_sa finish];
-  else [req endAudio];
+  if (_sa) {
+    [_sa finish];
+    // the audio is whole now: whisper starts at once, beside Apple's own final
+    [self refine:u pcm:[_sa takePCM] locale:locale tStop:tStop];
+  } else {
+    [req endAudio];
+    [self emit:@{@"ev" : @"refined", @"u" : @(u), @"text" : @"", @"ms" : @0}];  // no second reading on this engine
+  }
 }
 
 // live: u is the utterance capturing (or claimed), so the analyzer's live

@@ -20063,15 +20063,20 @@ def _whisper_lang(lang: str = "") -> str:
     return "en"
 
 
-def _transcribe_audio(audio, lang: str = "") -> str:
+def _transcribe_audio(audio, lang: str = "", prompt: str = "", quick: bool = False) -> str:
     """Whisper over float32 mono 16 kHz samples (the model stays loaded in
-    the process after the first call), in the language named (6b641)."""
+    the process after the first call), in the language named (6b641).
+    prompt: the app's words, as whisper's initial prompt (6b693); quick: one
+    temperature, no timestamps, no carry-over (the refinement's ~10% saving)."""
     if IS_ARM:
         import mlx_whisper
     wl = _whisper_lang(lang)
     with _whisper_lock:
         if IS_ARM:
-            out = mlx_whisper.transcribe(audio, path_or_hf_repo=WHISPER_REPO, language=wl)
+            kw = {"initial_prompt": prompt} if prompt else {}
+            if quick:
+                kw.update(temperature=0.0, condition_on_previous_text=False, without_timestamps=True)
+            out = mlx_whisper.transcribe(audio, path_or_hf_repo=WHISPER_REPO, language=wl, **kw)
             return out["text"].strip()
         # faster-whisper: CUDA when the box can use it, CPU otherwise
         global _fw_model
@@ -20506,6 +20511,127 @@ def _whisper_warm():
         except Exception:
             _whisper_warmed["v"] = False
     ctx_thread(target=work, daemon=True, bind=False).start()
+
+
+# THE REFINEMENT (6b693, per Patrick: dictation "gets words wrong" - "Hey, tell
+# me it's the new version" came out "...it was the new."). The shell's
+# recognizer writes the words as they are said; at the stop it posts the
+# utterance's 16 kHz PCM here and whisper-large-v3-turbo (MLX, cached; nothing
+# leaves the computer) writes it again, told the language and the app's words.
+# The bench (tools/voice_bench, 48 clips, 12 noisy): Apple's DictationTranscriber
+# 16.5% WER, whisper with the words 2.3%, ~0.4 s a call on an M4 Pro. A call
+# past the shell's 1.2 s is dropped there; the server never makes the user
+# wait for a cold model (it loads it and answers "cold").
+DICT_VOCAB = ("ConcordeAI", "Concorde", "Ollama", "Qwen", "Qwen 3", "Gemma", "Gemma 4", "GPT-OSS", "Funnels",
+              "Ultra", "Llama", "Mistral", "DeepSeek", "Kimi", "Claude", "Gemini", "Groq", "MLX", "Whisper",
+              "Haiku", "Opus", "Sonnet", "Fable")
+DICT_REFINE_MAX_S = 25.0       # whisper reads a 30 s window; a longer utterance keeps Apple's text
+DICT_REFINE_IDLE_S = 600       # the 1.6 GB of weights are let go after this long unused
+_refine = {"loaded": False, "loading": False, "last": 0.0}
+
+
+def dict_vocab_prompt() -> str:
+    return ", ".join(DICT_VOCAB) + "."
+
+
+_VOCAB_FIX = [(re.compile(r"\bConcorde[\s-]?AI\b", re.I), "ConcordeAI"),
+              (re.compile(r"\bGPT[\s-]?OSS\b", re.I), "GPT-OSS")] + [
+    (re.compile(r"\b" + re.escape(w) + r"\b", re.I), w) for w in DICT_VOCAB
+    if " " not in w and w not in ("ConcordeAI", "GPT-OSS", "Ultra", "Whisper", "Fable", "Opus", "Sonnet", "Haiku", "Claude")]
+
+
+def dict_vocab_fix(text: str) -> str:
+    """The app's own spellings over whisper's ("Concorde AI" -> "ConcordeAI",
+    "ollama" -> "Ollama"). The shared English words (Ultra, Opus...) are left
+    as spoken."""
+    for rx, w in _VOCAB_FIX:
+        text = rx.sub(w, text)
+    return text
+
+
+def _refine_release():
+    """Idle for DICT_REFINE_IDLE_S: the weights go; the next warm loads them."""
+    if time.time() - _refine["last"] < DICT_REFINE_IDLE_S or not _refine["loaded"]:
+        return
+    with _whisper_lock:
+        try:
+            m = sys.modules.get("mlx_whisper.transcribe")
+            if m is not None and hasattr(m, "ModelHolder"):
+                m.ModelHolder.model = None
+                m.ModelHolder.model_path = None
+            try:
+                import mlx.core as mx
+                mx.clear_cache()
+            except Exception:
+                pass
+        except Exception:
+            return
+        _refine["loaded"] = False
+        _whisper_warmed["v"] = False
+
+
+def _refine_arm():
+    _refine["last"] = time.time()
+    t = threading.Timer(DICT_REFINE_IDLE_S + 5, _refine_release)
+    t.daemon = True
+    t.start()
+
+
+def _refine_ready() -> bool:
+    return "dict-fake" in TEST_HOOKS or (_whisper_libs() and _whisper_weights())
+
+
+def _refine_warm():
+    """The weights loaded (3 s the first time, off the press) and kept for
+    DICT_REFINE_IDLE_S after the last use. Safe to call often."""
+    _refine["last"] = time.time()
+    if _refine["loaded"] or _refine["loading"] or not _refine_ready() or "dict-fake" in TEST_HOOKS:
+        return
+
+    def work():
+        import numpy as np
+        try:
+            _transcribe_audio(np.zeros(8000, np.float32), prompt=dict_vocab_prompt(), quick=True)
+            _refine["loaded"] = True
+            _refine_arm()
+        except Exception:
+            pass
+        _refine["loading"] = False
+    _refine["loading"] = True
+    ctx_thread(target=work, daemon=True, bind=False).start()
+
+
+def _pcm_to_f32(body: bytes):
+    """A refine body as float32 mono 16 kHz: a WAV (RIFF), else raw int16 PCM."""
+    import numpy as np
+    if body[:4] == b"RIFF":
+        return _wav_to_f32(body)
+    return np.frombuffer(body[:len(body) // 2 * 2], np.int16).astype(np.float32) / 32768.0
+
+
+def _dict_refine(body: bytes, lang: str = "") -> dict:
+    """whisper over the utterance: {"ok", "text", "ms"}, or {"ok": False, "why"}
+    when it would be slow or is not here (the caller keeps what it has)."""
+    t0 = time.time()
+    if "dict-fake" in TEST_HOOKS:
+        return {"ok": True, "text": "refined by the fake", "ms": 1, "secs": 1.0}
+    if not _refine_ready():
+        return {"ok": False, "why": "no-whisper"}
+    if not _refine["loaded"]:
+        _refine_warm()
+        return {"ok": False, "why": "cold"}
+    audio = _pcm_to_f32(body)
+    secs = len(audio) / 16000.0
+    if secs < 0.3:
+        return {"ok": True, "text": "", "ms": 0, "secs": round(secs, 2)}
+    if secs > DICT_REFINE_MAX_S:
+        return {"ok": False, "why": "long"}
+    if not _whisper_lock.acquire(timeout=0.4):
+        return {"ok": False, "why": "busy"}
+    _whisper_lock.release()
+    text = dict_vocab_fix(_transcribe_audio(audio, lang, prompt=dict_vocab_prompt(), quick=True).strip())
+    _refine["last"] = time.time()
+    return {"ok": True, "text": text, "ms": int((time.time() - t0) * 1000), "secs": round(secs, 2)}
 
 
 def _dict_oneshot(audio) -> str:
@@ -48362,6 +48488,16 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 _dict_warm(_lang)
                 self._send_json({"ok": True, "engine": _dict_engine_name()})
                 return
+            if _route == "/api/dictate/refine":      # 6b693: whisper over the whole utterance
+                if urllib.parse.parse_qs(_q).get("warm", [""])[0]:
+                    _refine_warm()
+                    self._send_json({"ok": True, "ready": _refine["loaded"]})
+                    return
+                try:
+                    self._send_json(_dict_refine(body, _lang))
+                except Exception as exc:
+                    self._send_json({"ok": False, "why": "error", "err": str(exc)[:100]})
+                return
             if _route == "/api/dictate/start":
                 if not (_voice_supported() and _voice_ready()):
                     self._send_json({"ok": False, "ready": False})
@@ -68966,7 +69102,7 @@ const DICT_NOSPEECH_MS=8000;     // ...or this long after the start with nothing
 const DICT_VAD_MIN=0.012;        // RMS a chunk must pass to be speech (and 4x the room's floor)
 const DICT_VAD_PRIOR=0.003;     // the room's level until 1.5 s of it has been heard
 const dictV={win:[],speech:false,loudMs:0,lastAt:0,quietAt:0,startAt:0,partAt:0};
-let dictPre="",dictSuf="",dictNat=null;
+let dictPre="",dictSuf="",dictNat=null,dictRef=null,dictLast=null;   // dictRef, dictLast: the refinement (6b693)
 function dictLang(){
   const v=typeof P==="object"&&P?P.dict_lang:"";
   return typeof v==="string"&&/^([A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8}){0,3})?$/.test(v)?v:"";
@@ -69028,6 +69164,7 @@ function micChunk(e){
 // started counts; a level is the meter and the pause, a partial is the whole
 // utterance so far, the final and done end a stop
 function dictNatEv(ev){
+  if(ev&&ev.ev==="refined")return dictRefinedEv(ev);   // after the stop, when dictNat is already let go (6b693)
   const n=dictNat;
   if(!ev||!n||ev.u!==n.u)return;
   if(ev.ev==="listening"){dictTrace("gum");return;}
@@ -69065,7 +69202,7 @@ function dictLit(on){
   const cmp=typeof document!=="undefined"&&document.getElementById?document.getElementById("composer"):null;
   if(cmp)cmp.classList.toggle("dict-on",on);
   if(on)input.placeholder="Listening…";
-  else input.classList.remove("dictating");
+  else{input.classList.remove("dictating");input.style.transition="";}
   if(!on&&typeof dictMeterOff==="function")dictMeterOff();
 }
 // everything queued, as one body; the queue is left empty
@@ -69093,6 +69230,7 @@ function dictShow(text,final){
   if(!final){dictV.partAt=Date.now();dictV.speech=true;}   // new words: speech, and not a pause yet
   dictPartial=final?"":text;
   const t=String(text||"").trim();
+  input.style.transition=final?"":"none";   // the box grows with the words, not .15 s after them (6b693)
   input.value=t?dictPre+t+dictSuf:(dictPre+dictSuf).trim()?dictPre.replace(/\s$/,"")+dictSuf:"";
   if(typeof input.setSelectionRange==="function"){
     const c=(dictPre+t).length;try{input.setSelectionRange(c,c);}catch(e){}}
@@ -69226,18 +69364,129 @@ async function dictNatStop(){
     input.placeholder="Didn’t catch that. Try again.";return;}
   micBtn.classList.remove("rec");input.placeholder="Finishing…";
   if(typeof dictMeterOff==="function")dictMeterOff();
+  dictRef={u:n.u,text:null,done:false,res:null};   // whisper's second reading is on its way (6b693)
   const done=new Promise(res=>{n.res=res;setTimeout(res,DICT_NAT_WAIT_MS);});
   const r=await dictNatCall({act:"stop",u:n.u});
   if(r&&r.ok)await done;
   if(dictNat===n)dictNat=null;
-  const text=String(n.final!=null?n.final:n.text||"").trim();
+  let text=String(n.final!=null?n.final:n.text||"").trim();
   dictTrace("final");
+  if(voiceChat&&text)text=await dictRefineWait(text);   // a voice chat sends at once: it waits for the better words
   dictLand(text);
+  if(!voiceChat)dictLast={u:n.u,apple:text,pre:dictPre,suf:dictSuf,value:input.value};
+  if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();
+}
+// THE REFINEMENT (6b693, per Patrick: dictation "gets words wrong"). At the
+// stop the shell sends the utterance to whisper (the server, this computer);
+// its text comes back as {ev:"refined"} within ~0.4 s, or an empty one when
+// there is none to give (too long, cold, past 1.2 s). Apple's words stay on
+// screen meanwhile; the swap is a quiet crossfade of only the changed words.
+const DICT_REFINE_WAIT_MS=1500;   // a voice chat's wait for it before it sends
+function dictWords(t){return String(t||"").trim().split(/\s+/).filter(Boolean);}
+// whisper's text counts when it is not empty and not much shorter than Apple's
+function dictRefineOk(apple,refined){
+  const a=dictWords(apple).length,r=dictWords(refined).length;
+  return r>0&&r*10>=a*7;
+}
+function dictRefinedEv(ev){
+  const r=dictRef;
+  if(!r||r.u!==ev.u)return;
+  r.done=true;r.text=String(ev.text||"").trim();
+  if(r.res)r.res();
+  if(dictLast&&dictLast.u===ev.u)dictApplyRefined();
+}
+function dictRefineWait(apple){
+  const r=dictRef;
+  if(!r)return Promise.resolve(apple);
+  const pick=()=>dictRefineOk(apple,r.text)?r.text:apple;
+  if(r.done)return Promise.resolve(pick());
+  return new Promise(res=>{r.res=()=>res(pick());setTimeout(()=>res(apple),DICT_REFINE_WAIT_MS);});
+}
+// the words between two texts, by tokens: [equal] or [old[], new[]] runs
+function dictDiff(a,b){
+  const n=a.length,m=b.length,L=[];
+  for(let i=0;i<=n;i++)L.push(new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+    L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const ops=[];let i=0,j=0,o=[],w=[];
+  const flush=()=>{if(o.length||w.length){ops.push({o,w});o=[];w=[];}};
+  while(i<n||j<m){
+    if(i<n&&j<m&&a[i]===b[j]){flush();ops.push({eq:a[i]});i++;j++;}
+    else if(j<m&&(i>=n||L[i][j+1]>=L[i+1][j])){w.push(b[j++]);}
+    else{o.push(a[i++]);}
+  }
+  flush();
+  return ops;
+}
+function dictApplyRefined(){
+  const l=dictLast,r=dictRef;
+  dictLast=null;
+  if(!l||!r)return;
+  if(input.value!==l.value||!dictRefineOk(l.apple,r.text)||r.text===l.apple)return;   // typed over, or no better
+  const val=l.pre+r.text+l.suf,pos=(l.pre+r.text).length;
+  input.placeholder="Ask anything";
+  input.style.transition="none";
+  const a=dictWords(l.apple),b=dictWords(r.text);
+  const calm=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let ops=null;
+  if(!calm&&a.length&&a.length<=150&&b.length<=150&&typeof input.animate==="function"&&input.parentElement)ops=dictDiff(a,b);
+  if(!ops||ops.every(x=>x.eq!==undefined)){   // no motion to show, or nothing changed but spacing
+    input.value=val;
+  }else{
+    input.value=val;
+    dictCrossfade(l,ops,val);
+  }
+  try{input.setSelectionRange(pos,pos);}catch(e){}
+  input.dispatchEvent(new Event("input"));
+  input.style.transition="";
+}
+// a ghost of the composer's text lies over it for a moment: the unchanged
+// words still, each changed place holding the old words and the new in one
+// cell, one fading out as the other fades in. Only the changed words move.
+function dictCrossfade(l,ops,val){
+  const host=input.parentElement,cs=getComputedStyle(input);
+  if(!host||typeof input.animate!=="function")return;
+  const g=document.createElement("div");
+  g.setAttribute("aria-hidden","true");
+  for(const k of ["fontFamily","fontSize","fontWeight","fontStyle","lineHeight","letterSpacing","wordSpacing","textTransform","textIndent",
+    "paddingTop","paddingBottom","paddingLeft","paddingRight","textAlign","tabSize","color"])g.style[k]=cs[k];
+  g.style.cssText+=";position:absolute;pointer-events:none;overflow:hidden;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;box-sizing:border-box;margin:0;border:0"
+    +";left:"+input.offsetLeft+"px;top:"+input.offsetTop+"px;width:"+input.offsetWidth+"px;height:"+input.offsetHeight+"px";
+  const T=(t)=>document.createTextNode(t);
+  g.appendChild(T(l.pre));
+  const fades=[];
+  ops.forEach((x,i)=>{
+    if(i)g.appendChild(T(" "));
+    if(x.eq!==undefined){g.appendChild(T(x.eq));return;}
+    const cell=document.createElement("span");
+    cell.style.cssText="display:inline-grid;vertical-align:top";
+    for(const [words,out] of [[x.o,true],[x.w,false]]){
+      const e=document.createElement("span");
+      e.style.cssText="grid-area:1/1;white-space:pre-wrap";
+      e.textContent=words.join(" ");
+      if(!out)e.style.opacity="0";
+      cell.appendChild(e);fades.push([e,out]);
+    }
+    g.appendChild(cell);
+  });
+  g.appendChild(T(l.suf));
+  const was=input.style.color;
+  input.style.color="transparent";   // the ghost holds the words for the moment the fade takes
+  host.appendChild(g);
+  g.scrollTop=input.scrollTop;
+  let over=false;
+  const end=()=>{if(over)return;over=true;g.remove();input.style.color=was;input.removeEventListener("input",end);};
+  for(const [e,out] of fades){
+    try{const an=e.animate([{opacity:out?1:0},{opacity:out?0:1}],{duration:260,easing:"ease",fill:"forwards"});
+      an.onfinish=()=>{e.style.opacity=out?"0":"1";};}catch(x){}
+  }
+  setTimeout(end,360);                // a hidden document never advances the animation: this ends it all the same
+  setTimeout(()=>input.addEventListener("input",end),0);   // the user typing ends it at once (ours has already fired)
 }
 // the native start, the same rules as dictStart's: lit at once, a second
 // ask while it is under way is a stop, a failed start resets the hotkey
 async function dictStartNat(){
-  dictStarting=true;dictPend=false;
+  dictStarting=true;dictPend=false;dictLast=null;   // a new dictation: the last one's second reading is no longer ours
   dictTrace("down");dictAnchor();dictVadReset(Date.now());
   dictLit(true);dictTrace("lit");
   let nat=null;

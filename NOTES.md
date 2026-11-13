@@ -23488,3 +23488,109 @@ Re-pinned: the greeting rule (two places: 6b555's tokens check and the beta-3 gr
 (three faces, no half-local set, no Google), 6b690's fallback and @font-face checks, and the titles of two checks that named Space Grotesk. Run standalone against a
 dev copy on this branch and on beta 5 (a harness that executes every `check(` statement of the file with the page, source and live HTTP): the same 16 reds on both
 (the ones that need the gauntlet's node helpers or live state), none new. No full gauntlet was run.
+
+## 6b693 — voice-2: Apple writes the words as you speak, whisper reads the whole thing again at the stop and fixes them (7.0 beta 5+, per Patrick)
+
+Patrick: dictation should feel as good as Wispr Flow. Two things off: **words show up late** and **it gets words wrong**
+("Hey, tell me it's the new version" typed "Hey, tell me it was the new."). Branch `voice-2` from beta 5 (044755f).
+The id is the next free one I could see (6b692 is the last on any branch); the release owner may renumber.
+
+**Measured first, CLI only** (`tools/voice_bench/`; no window, no microphone). 48 `say` clips (24 phrases x 2 voices/rates:
+Samantha, Daniel, Karen, Rishi, Reed, Flo, Eddy, Shelley, Sandy, Rocko at 130-225 wpm; casual phrases, ConcordeAI, Ollama,
+Qwen 3, Gemma, GPT-OSS, Funnels, Ultra, numbers, questions, "Hey, tell me it's the new version" twice), 12 of them with pink
+noise or three-voice babble mixed in at 10 dB SNR. `sabench` (Swift, `tools/voice_bench/sabench/main.swift`) compiles
+`cpp/src/mac/voice_sa.swift` itself and feeds each clip to the shell's own `CCSAEngine` in REAL TIME, one 1024-frame block per
+64 ms as a tap would, 0.3 s of lead and 0.4 s of tail; `score.py` normalises (case, punctuation, digits to words, "Concorde AI"
+= "ConcordeAI") and scores; `whisper_bench.py` runs the cached MLX whisper-large-v3-turbo on the same clips. M4 Pro, macOS 27.2.
+
+| | WER | noisy WER | exact | 1st partial after speech starts (mean / median) | lag of the text behind the audio* | end of audio to final |
+|---|---|---|---|---|---|---|
+| (a) today: DictationTranscriber, shortForm, punctuation, frequentFinalization | 16.5% | 27.3% | 23/48 | 845 / 806 ms | 443 ms | 58 ms |
+| (b) SpeechTranscriber .fastResults | 12.9% | 24.5% | 30/48 | 827 / 807 ms | 610 ms | 46 ms |
+| (c) (a) + AnalysisContext contextualStrings (the app's words) | 14.7% | 27.3% | 25/48 | 850 / 816 ms | 453 ms | 57 ms |
+| (c') (b) + contextualStrings | 12.9% | 24.5% | 30/48 | 833 / 817 ms | 613 ms | 57 ms |
+| whisper alone, no prompt | 5.1% | 7.3% | 37/48 | none (reads the whole clip) | | 441 ms a call |
+| whisper alone, the app's words as the prompt | 2.3% | 5.5% | 42/48 | | | 435 ms a call (399 ms with one temperature, no timestamps) |
+| **(d) hybrid, end to end** (Apple's partials, the shell's own post of the PCM, whisper+words) | **2.3%** | **5.5%** | **42/48** | **854 / 816 ms** | **457 ms** | **427 ms** to the corrected text (max 459) |
+
+\* lag is an ESTIMATE: each reference word's end time is its letters spread evenly over the clip's speech; a partial's lag is its
+arrival time minus the time its k-th word ended, averaged over the partials that added a word.
+
+What the numbers say:
+- **The late words are Apple's own pace**: ~0.8 s to the first word, ~0.45 s behind the voice after that. DictationTranscriber's
+  options make no difference (24 clips each: no `.shortForm` hint, `.farField`, no `.frequentFinalization`: 800-827 ms first,
+  422-445 ms lag, same WER within 1 point). SpeechTranscriber is ~40% slower to follow the voice. Whisper cannot beat it (a pass
+  is ~0.43 s of the whole utterance, so no live partials from it). So the partials stay DictationTranscriber's.
+- **The wrong words are fixed after the stop**: whisper+words is 7x lower in WER than today's, 4x lower than the best Apple
+  setting, and holds in noise (5.5% against 24-27%). `contextualStrings` is honoured by DictationTranscriber (6 of 48 finals
+  changed, all right: "Concord AI" -> "ConcordeAI", "funnel" -> "Funnels", "ultra" -> "Ultra") and **ignored by
+  SpeechTranscriber** (0 of 48 changed), so (c) is kept and (b) is not: it would trade the vocabulary and the punctuation for
+  3.6 points of WER that whisper erases anyway.
+- Whisper's added latency is ~0.43 s after the stop on this machine (the call is ~0.40 s whatever the length up to 30 s: the
+  encoder pads to a 30 s window), well inside the 1.2 s budget. Cold, its weights take 0.6 s to load from disk (3 s on the very
+  first run of a process, measured by 6b543).
+- The synthetic `say` voices did not reproduce "it was the new" (Apple got "Hey, tell me it's the new version" right on both
+  clips); it is a real-voice error. Whisper also got both right. What the bench reproduces is the class: Apple's "the Pro tier"
+  -> "the proton", "Funnels" -> "final", "GPT-OSS" -> "GPT Oscar", "Ollama" -> "the lawn", which whisper with the words gets right.
+
+**Shipped.**
+- `voice_sa.swift`: `CCSAEngine.vocabulary` (23 words: the app's and the model families) set on the analyzer as
+  `AnalysisContext.contextualStrings[.general]` before a word is heard; every utterance also keeps its audio as 16 kHz mono
+  Int16 (its own converter, whatever the device rate), `takePCM()` hands it over after `finish()`. `moduleOverride` is the
+  bench's switch.
+- `voice.mm`: at the stop, beside Apple's own final, the PCM goes to the server's own loopback door (`POST
+  /api/dictate/refine?lang=<the locale Apple used>`, the launch key cookie and API token the window already holds, no proxy,
+  `127.0.0.1` only); an utterance under 0.4 s or over 25 s is not sent; the request is cut at **1.2 s** after the stop. Exactly
+  one `{ev:"refined",u,text,ms}` per stop, **empty** when there is nothing to give (too long, cold, busy, too late, no server
+  yet, the SFSpeech engine), so a voice chat knows when to stop waiting. `warm` also asks the server to load whisper
+  (`?warm=1`). `Host::key()` and `CCVoice.refineAuth` (app.mm) carry the door's port, key and token.
+- `millenai.py`, the server (`# @dictate` region): `POST /api/dictate/refine?lang=` takes raw int16 PCM or a WAV, answers
+  `{"ok":true,"text","ms","secs"}` or `{"ok":false,"why":"cold"|"busy"|"long"|"no-whisper"|"error"}`. **It never makes the user
+  wait for a cold model** (it starts the load and answers `cold`), a busy whisper answers `busy` after 0.4 s, a clip over 25 s
+  is left alone, nothing is downloaded (no weights: `no-whisper`). Whisper is told the language and the app's words
+  (`DICT_VOCAB` as `initial_prompt`), one temperature, no timestamps, no carry-over (~10% faster, same WER). `dict_vocab_fix`
+  puts the app's spellings over whisper's ("Concorde AI" -> "ConcordeAI", "gpt oss" -> "GPT-OSS", "ollama" -> "Ollama"; the
+  everyday words Ultra/Opus/Fable... are left as spoken). The 1.6 GB of weights are let go after **10 idle minutes** and
+  loaded again by the next warm (the page warms at launch and at composer focus). The old whisper fallback and the system
+  helper path are unchanged.
+- The page (`@mic` region): partials are exactly as before (the whole utterance so far, word by word, straight into the
+  textarea's value; **no buffering and no animation anywhere on that path**). One thing was in the way: `.hz #input` eases its
+  height .15 s, so a wrapping line sat clipped for a beat; while the partials come, `input.style.transition` is `none`
+  (inline, no stylesheet edit) and back after the final. At the stop Apple's final lands as before. When `refined` arrives and
+  the composer still holds exactly what landed (not typed over, not a new dictation), whisper's text replaces it **if it is not
+  empty and not under 70% of Apple's word count**, and the cursor goes to the end of the words, at the caret, between what was
+  typed before and after. The swap is a **quiet crossfade of only the changed words**: a ghost layer over the composer (same
+  font, padding and wrap) holds the unchanged words still and, at each changed place, the old words and the new in one grid
+  cell, one fading out as the other fades in over 260 ms (Web Animations; the textarea's own text is transparent meanwhile);
+  it is gone by 360 ms whatever the document does, any keystroke ends it at once, and reduced motion skips it. If Apple heard
+  nothing, whisper's words rescue it ("Didn't catch that" goes). **A voice chat sends at once, so it waits** for `refined`
+  (1.5 s at most) and sends the better words; with none, Apple's.
+- `tools/voice_bench/`: `gen_clips.py`, `sabench/main.swift` (also `--refine PORT KEY TOKEN`, the shell's own post to a dev
+  copy), `whisper_bench.py`, `score.py`, `vocab.txt`.
+
+**Proved.**
+- The end to end through the real pieces: `sabench --refine` feeds the 48 clips in real time to `CCSAEngine`, calls
+  `takePCM()` and makes the shell's request (same URL, cookie, token, headers, 1.2 s timeout) to a windowless dev copy
+  (MILLENAI_DEV, temp home, port 9980): 48 of 48 came back, **stop to corrected text 427 ms mean, 459 max**, WER 2.3% (table).
+  By curl on the same copy: a 3.2 s WAV in, "Hey, tell me it's the new version of ConcordeAI." back in 0.40 s (raw PCM the
+  same); a cold call answers `cold` in 0.8 s (the first import) and the weights are in 0.6 s later; no token or a form content
+  type is refused (403); 0.1 s of audio answers empty; 30 s answers `long`.
+- The crossfade in Blink (headless Chromium over CDP, the dev copy's real page, `--use-mock-keychain`, closed after): the swap
+  puts the ghost over the composer (text transparent), 14 animations run, it is removed by 450 ms with the colour restored, and
+  a keystroke removes it at once. The shipped app is WKWebView: unverified there.
+- It compiles: `cmake -G Ninja` + `cmake --build` of `cpp/` (the Swift file, voice.mm, app.mm, host.cpp) and `ctest` 2/2.
+- The gauntlet's dictation sections (6b338, 6b345, 6b543, 6b641) plus the new `# ==== 6b693 dictation refined` (11 checks, 23
+  server/shell/page mutants; the server's rules on a stand-in whisper, the live route, the vocabulary kept equal in Python and
+  Swift, the shell's source rules, nine node scenarios on 6b345's stubs), run as a trimmed copy on 9981: 75/75. Not the full
+  gauntlet. Moved pins: 6b345's `input` stub gained `style:{}`; 6b641's "whisper is told the language" pin now reads
+  `mlx_whisper.transcribe(audio, ..., language=wl, **kw)`.
+
+**Open.**
+- No real microphone and no real voice here; the WKWebView window never ran (rule: no window on Patrick's screen). The shell's
+  Objective-C was compiled but not exercised as a whole; the same Swift engine and the same request were exercised by the
+  bench. Patrick's own voice and accent are the real test.
+- First dictation after ten idle minutes (or after a launch) has Apple's words only: the weights load (0.6 s) on the warm that
+  focus triggers, and a press that beats it keeps Apple's text. On a Mac with little free memory the 1.6 GB is a cost; it is
+  released after 10 idle minutes.
+- The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
+- Copy: nothing new on screen. "Ask anything" is the only text touched, as before.

@@ -34,6 +34,22 @@ public final class CCSAEngine: NSObject {
     return false
   }
 
+  /// Words the recognizer should expect (the app's own names, model names):
+  /// handed to the analyzer as AnalysisContext.contextualStrings (6b693).
+  /// Set before warm(); a change takes effect at the next prepared analyzer.
+  /// Measured on 48 clips (tools/voice_bench): dictation partials 16.5% WER ->
+  /// 14.7% with these, "Concord AI" -> "ConcordeAI". The same list is the
+  /// server's DICT_VOCAB (whisper's prompt); a gauntlet check keeps them equal.
+  @objc public static var vocabulary: [String] = [
+    "ConcordeAI", "Concorde", "Ollama", "Qwen", "Qwen 3", "Gemma", "Gemma 4", "GPT-OSS", "Funnels",
+    "Ultra", "Llama", "Mistral", "DeepSeek", "Kimi", "Claude", "Gemini", "Groq", "MLX", "Whisper",
+    "Haiku", "Opus", "Sonnet", "Fable",
+  ]
+  /// "" (the default: dictation, speech for a language only it carries),
+  /// "speech" or "dictation": the bench's switch (tools/voice_bench) and an
+  /// escape hatch; the shell never sets it.
+  @objc public static var moduleOverride = ""
+
   // the prepared pair (macOS 26 types, held untyped so the class itself
   // needs no availability)
   private var nextPair: AnyObject?
@@ -82,6 +98,9 @@ public final class CCSAEngine: NSObject {
     var asks: [String] = []
     if !lang.isEmpty { asks.append(lang) } else { asks.append(contentsOf: Locale.preferredLanguages) }
     for a in asks {
+      if moduleOverride == "speech", let l = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: a)) {
+        return Pick(dictation: false, locale: l)
+      }
       if let l = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: a)) {
         return Pick(dictation: true, locale: l)
       }
@@ -130,8 +149,19 @@ public final class CCSAEngine: NSObject {
   /// The end of the audio: what is left is finalised, onEnd follows.
   @objc public func finish() {
     guard #available(macOS 26, *) else { return }
-    let u: Utterance? = q.sync { let x = live as? Utterance; live = nil; return x }
+    let u: Utterance? = q.sync { let x = live as? Utterance; live = nil; lastU = x; return x }
     u?.finish()
+  }
+
+  private var lastU: AnyObject?
+  /// The finished utterance's audio as 16 kHz mono Int16 little-endian PCM
+  /// (what whisper wants), once finish() has been called; cleared by the
+  /// read. The refinement at the stop (NOTES 6b693) posts this to the local
+  /// server; it never leaves the computer.
+  @objc public func takePCM() -> Data {
+    guard #available(macOS 26, *) else { return Data() }
+    let u: Utterance? = q.sync { let x = lastU as? Utterance; lastU = nil; return x }
+    return u?.takePCM() ?? Data()
   }
 
   /// Dropped: no more callbacks for it.
@@ -188,6 +218,11 @@ final class Pair {
     }
     let opts = SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .processLifetime)
     let a = SpeechAnalyzer(modules: [t], options: opts)
+    if !CCSAEngine.vocabulary.isEmpty {
+      let ctx = AnalysisContext()
+      ctx.contextualStrings[.general] = CCSAEngine.vocabulary
+      try await a.setContext(ctx)   // the app's words, before a word is heard
+    }
     guard let f = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t]) else {
       throw NSError(domain: "concorde.voice", code: 1, userInfo: [NSLocalizedDescriptionKey: "no audio format"])
     }
@@ -210,6 +245,28 @@ final class Utterance {
   private var cancelled = false
   private var ended = false
   private var task: Task<Void, Never>?
+  // the utterance's audio as 16 kHz mono Int16, kept for the refinement
+  private let pcmFmt = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
+  private var pcmConv: AVAudioConverter?
+  private var pcm = Data()
+
+  func takePCM() -> Data { lock.lock(); defer { lock.unlock() }; let d = pcm; pcm = Data(); return d }
+
+  private func keep(_ b: AVAudioPCMBuffer) {
+    if pcmConv == nil { pcmConv = AVAudioConverter(from: input, to: pcmFmt) }
+    guard let c = pcmConv else { return }
+    let cap = AVAudioFrameCount(Double(b.frameLength) * 16000 / b.format.sampleRate) + 64
+    guard let o = AVAudioPCMBuffer(pcmFormat: pcmFmt, frameCapacity: cap) else { return }
+    var fed = false
+    var err: NSError?
+    c.convert(to: o, error: &err) { _, st in
+      if fed { st.pointee = .noDataNow; return nil }
+      fed = true; st.pointee = .haveData; return b
+    }
+    if err == nil, o.frameLength > 0, let p = o.int16ChannelData?[0] {
+      pcm.append(UnsafeBufferPointer(start: p, count: Int(o.frameLength)))
+    }
+  }
 
   init(input: AVAudioFormat, onResult: @escaping (Bool, String) -> Void, onEnd: @escaping (String?) -> Void) {
     self.input = input; self.onResult = onResult; self.onEnd = onEnd
@@ -286,6 +343,7 @@ final class Utterance {
   func feed(_ b: AVAudioPCMBuffer) {
     lock.lock(); defer { lock.unlock() }
     if ended || cancelled { return }
+    keep(b)
     if conv == nil { pending.append(b); return }   // the pre-roll
     push(b)
   }

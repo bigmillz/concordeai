@@ -20,5 +20,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)feed:(AVAudioPCMBuffer*)buf;
 - (void)finish;
 - (void)cancel;
+- (NSData*)takePCM;  // the finished utterance, 16 kHz mono Int16 (NOTES 6b693)
 @end
 NS_ASSUME_NONNULL_END
