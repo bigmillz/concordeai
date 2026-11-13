@@ -2457,10 +2457,10 @@ check("mobile drawer present and openable",
       'id="mburger"' in page and "body.sbopen #sidebar" in page
       # (beta 5) the drawer's one breakpoint, and 6b644's half-screen header rule at the same width
       and page.count("max-width:760px") == 3   # the drawer's, 6b644's header rule, and tight-2's scrim (6b691, pinned in its own block)
-      and "@media (max-width:760px){\n  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top," in page
+      and "@media (max-width:760px){\n  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top," in page
       and "max-width:700px" not in page
       and "#sidebar{display:none}" not in _page_nohz
-      and ".hz.hz-sbopen body:has(#main #hero):not(.sbopen) #sidebar{display:flex}" in page)
+      and ".hz.hz-sbopen body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:flex}" in page)
 # 6b242: ONE mode picker. The sidebar's copy of the tier list is gone —
 # the composer's engine pill is the only place modes are chosen, so guard
 # both halves: the picker is there, and the duplicate has not crept back.
@@ -5359,7 +5359,7 @@ check("the marginalia lives outside the prose and survives streaming (6b528; rep
       and 'const aside=body.querySelector(":scope>aside.behind");if(aside&&isHz())div.appendChild(aside);' in page
       and "const dripTick=(now)=>{\n      if(dripOff)return;" in page and "  if(dripOff)return;" in page   # a late drip frame never repaints the landed prose (integration, from review; 6b580: the tick takes the frame's time)
       and "dripOff=true;                    // from here the prose is the landing's; a late drip frame paints nothing\n  // no loose srcRow here any more" in page
-      and ".hz #main:not(:has(#hero)) #chat-scroll.scrolled{-webkit-mask-image:" in page and 'scroller.classList.toggle("scrolled",on)' in page   # the header fade only once scrolled (integration)
+      and ".hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:" in page and 'scroller.classList.toggle("scrolled",on)' in page   # the header fade only once scrolled (integration)
       and ".hz.hz-flow .msg.ai>aside.behind{display:block;grid-column:2;grid-row:1/span 12;" in page   # 6b580: the column is the flow, beside the answer only while the chat has room
       and "if(box._sig===sig&&box.firstChild){spineTick(box,shown,el2,etaTxt);return;}" in page)
 # 6b554, a hotfix: every streamed answer ended with "Couldn't send.
@@ -9857,19 +9857,20 @@ const $=s=>s==="#jumpdown"?jb:s==="#composer"?comp:null;
 function addEventListener(t,f){H["w_"+t]=f}
 const document={hidden:true,body:{},activeElement:null};let generating=true;
 const getComputedStyle=()=>({overflowY:"visible"});
+const rafq=[];function requestAnimationFrame(f){rafq.push(f);return rafq.length;}const frame=()=>{rafq.splice(0).forEach(f=>f(0));};   // the pin reads in the next frame (6b741)
 const R={},snap=()=>[scroller.scrollTop,chatPinned,jb.hidden];
 """ + "%s" + r"""
 const wheelUp=()=>H.s_wheel({deltaY:-60,target:{parentElement:null},defaultPrevented:false});
 SH=2100;autoScroll();R.follow=snap();                        // [1300,true,true]
 wheelUp();SH+=50;autoScroll();R.wheelFirst=snap();           // the wheel, then a frame: [1300,false,false]
 scroller.scrollTop=1240;H.s_scroll();SH+=50;autoScroll();R.wheelLanded=snap();   // [1240,false,false]
-H.j_click();R.jump=snap();                                   // [1400,true,true]
+H.j_click();frame();R.jump=snap();                                   // [1400,true,true]
 scroller.scrollTop=1370;SH+=40;autoScroll();R.drag=snap();   // a drag, its event not fired yet: [1370,false,false]
 scroller.scrollTop=SH;H.s_scroll();SH+=40;autoScroll();R.back=snap();            // [1480,true,true]
 SH-=200;scroller._t=Math.min(scroller._t,SH-CH);H.s_scroll();autoScroll();R.shrink=snap();   // [1280,true,true]
 R.room=scroller.style.props["--cwh"];
 wheelUp();scroller.scrollTop=1000;H.s_scroll();generating=false;autoScroll();R.done=snap();  // [1000,false,true]
-generating=true;H.j_click();document.activeElement={closest:()=>({})};H.w_keydown({key:"PageUp"});
+generating=true;H.j_click();frame();document.activeElement={closest:()=>({})};H.w_keydown({key:"PageUp"});
 R.keyInField=snap();                                         // a field's key: [1280,true,true]
 document.activeElement=null;H.w_keydown({key:"PageUp"});SH+=50;autoScroll();R.key=snap();   // [1280,false,false]
 process.stdout.write(JSON.stringify(R));
@@ -9909,7 +9910,7 @@ def _fp_ok(p):
             and "const follow=()=>{if(inner.contains(stepHost))autoScroll(!answerChars);};" in p
             and 'box.classList.remove("warm");follow();}' in p
             and 'if(!box.classList.contains("warm"))follow();\n}' in p
-            and '<span class="statusline"><i class="cspin"></i></span>\';\n  autoScroll(true);' in p
+            and '<span class="statusline"><i class="cspin"></i></span>\';\n  autoScrollSoon(curChat,true);' in p
             and "#chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 24px))}" in p
             and '<button id="jumpdown" type="button" title="Jump to the end" aria-label="Jump to the end" hidden>' in p
             and "#jumpdown[hidden]{display:none}" in p and "chatJumpPaint();                 // the ↓" in p)
@@ -43311,8 +43312,8 @@ check("the Mac shell's corner: the lights sit centred on the 72 px header row, t
       and _cn["gap"] >= 16 and _cn["centre"] == _cn["row"] / 2 and _cn["row"] == 72
       and _cn["pad"] % 8 == 0 and _cn["tx"] % 8 == 0
       and _cn["rpad"] == _cn["pad"] - 24          # the right group carries what the left reserves
-      and "html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top," in _cn_css
-      and "html.tl:not(.tl-fs).hz #main:has(#hero) #hz-top>.hz-sp{flex:0 0 0}" in _cn_css
+      and "html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top," in _cn_css
+      and "html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-top>.hz-sp{flex:0 0 0}" in _cn_css
       and "html.tl:not(.tl-fs).hz #brand-row .vghost{display:none}" in _cn_css
       and "html.tl:not(.tl-fs):not(.hz) #brand-row{padding-left:78px;margin-top:7px}" in _cn_css
       and 'if("0"==="1")document.documentElement.classList.add("tl");' in page
@@ -45534,7 +45535,7 @@ def _star544(pg):
     fr = _jsfn(pg, "function hzStarFrame(t){"); land = _jsfn(pg, "function hzStarLand(div){"); aim = _jsfn(pg, "function hzStarAim(body){")
     return ("const hzStar={el:null,div:null,x:NaN,y:NaN,tx:NaN,ty:NaN,raf:0,on:false,marks:[],reads:0,at:0};" in pg
             and 'if(globalThis.hzReady&&typeof hzStarStart==="function")hzStarStart(aiDiv);' in pg
-            and 'if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body);' in pg
+            and 'if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body,pt);' in pg
             and 'if(globalThis.hzReady&&typeof hzStarSweep==="function")hzStarSweep(body);' in pg
             and 'if(full&&!wasAborted)answerLanded();\n  if(globalThis.hzReady&&typeof hzStarLand==="function")hzStarLand(aiDiv);' in pg
             and "getBoundingClientRect" not in fr and "getComputedStyle" not in fr and "offset" not in fr       # the frame reads no layout
@@ -48270,8 +48271,8 @@ def _b624_src(css, js, blk):
     nc = nc[:nc.find("\n}")] if '$("#newchat").addEventListener("click",()=>{chatFresh();input.focus();});' in js else ""
     col = _jsfn(js, "function hzColFit(){"); ff = _jsfn(js, "function hzFlowFit(){")
     return (len(blk) > 2000 and not re.search(r"text-shadow:(?!none)|[^-]filter:|backdrop-filter:(?!none)|drop-shadow|0 0 (?:[2-9]|\d\d)px", blk)
-            and ".hz #main:not(:has(#hero)) #hz-top::before{" in blk and "background:linear-gradient(180deg,#0f0f11 0,#0f0f11 calc(100% - 16px),rgba(15,15,17,0))}" in blk
-            and ".hz #main:not(:has(#hero)) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}" in blk
+            and ".hz #main:not(:where(.home)):not(#_) #hz-top::before{" in blk and "background:linear-gradient(180deg,#0f0f11 0,#0f0f11 calc(100% - 16px),rgba(15,15,17,0))}" in blk
+            and ".hz #main:not(:where(.home)):not(#_) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}" in blk
             and "hzColFit();}" in ff and 'set("--hz-read-w",read+"px");set("--hz-gutter",g+"px");set("--hz-marg-w",marg+"px");' in col
             and "abort" not in nc and "chatTrunc=null;" in nc
             and "||chatFar());" in js and "function chatFar(){return !chatPinned&&!$(\"#hero\")&&scroller.clientHeight>0&&chatGap()>scroller.clientHeight*.9;}" in js
@@ -49102,11 +49103,11 @@ check("6b621 the conversation's field (node, the page's plan): half the home's s
 def _u621_work(css, js, pg):
     sky = _jsfn(js, "function hzSkyBoot(){")
     return (".hz #hz-scrim{transition:opacity 1.2s cubic-bezier(.2,.7,.2,1)}" in css
-            and ".hz #main:not(:has(#hero)) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}" in css
-            and ".hz.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}" in css
+            and ".hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}" in css
+            and ".hz.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}" in css
             and "rgba(14,14,16,0) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px) - 160px),rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px))" in css
             and "rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px)),rgba(14,14,16,0) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px) + 160px))" in css
-            and ".hz #main:not(:has(#hero)) #hz-band,.hz.hz-work #hz-band{opacity:1}" in css
+            and ".hz #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-work #hz-band{opacity:1}" in css
             and '<div id="hz-band"></div>\n    <div id="hz-scrim"></div>\n  </div>' in pg
             and 'b.style.setProperty("--hz-bcx",Math.round(r.left+pl+w/2)+"px");b.style.setProperty("--hz-bhw",Math.round(w/2+24)+"px");' in js
             and "S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)" in sky
@@ -49270,7 +49271,7 @@ _u621_lm = [
     ("the aurora biased (the old left lean)", [[".5+.11*Math.sin(2*Math.PI*wt/140", ".64+.11*Math.sin(2*Math.PI*wt/140"]], _u621_aur_ok),
     ("the rim at once (no line of light)", [["transition:--hz-urev .6s cubic-bezier(.45,0,.2,1) .4s,opacity .1s linear .4s}", "transition:none}"]], _u621_arr_ok),
     ("the rim's turning discs unclipped (the page wider than the window)", [["border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;overflow:hidden;", "border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;"]], _u621_conv_ok),
-    ("the sky not receding behind a conversation", [[".hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}", ".hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:0}"]], _u621_conv_ok),   # 6b665's rule decides it now
+    ("the sky not receding behind a conversation", [[".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}", ".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:0}"]], _u621_conv_ok),   # 6b665's rule decides it now
 ]
 _u621_lmr = []
 for d_, m_, ok_ in _u621_lm:
@@ -49758,7 +49759,7 @@ check("6b640 Funnels: the waiting line never names a stage past the last (\"Stag
 # THE CORNERS AND THE EDGE (6b640, per Patrick on the composer at Ultra: "I love these corners. They're so sexy."):
 # 6b631's live check measures them; here the rules themselves are held to the letter, so a look pass can't move them
 def _c640_ok(css, src):
-    return (".hz #main:not(:has(#hero)) #composer,.hz #main:not(:has(#hero)) #composer::before{border-radius:14px}" in css
+    return (".hz #main:not(:where(.home)):not(#_) #composer,.hz #main:not(:where(.home)):not(#_) #composer::before{border-radius:14px}" in css
             and ".hz #composer{background:var(--chat-surface);border:var(--chat-hw) solid var(--chat-line);border-radius:14px;" in css
             and ".hz #composer::before{content:\"\";position:absolute;inset:-1px;border-radius:var(--hz-r-composer);padding:1.5px;" in css
             and ":root{--hz-r-composer:14px;" in src and "--hz-r-composer:14px; --hz-t-drift" in src)
@@ -51291,7 +51292,7 @@ ch.stderr.on("data", async d => {
       const A = await ev(`(window.__A=curChat,window.__ac=abortCtl,curChat)`);
       await fresh(); s.inNew = await ev(K);
       await ask("And apples?"); await sleep(400);
-      s.click = await ev(`({gen:generating,genA:genChat===window.__A,queued:document.querySelector("#composer").classList.contains("queued"),line:(document.querySelector("#chat-queued")||{}).textContent})`);
+      s.click = await ev(`({gen:generating,genA:genChat===window.__A,queued:document.querySelector("#composer").classList.contains("queued"),line:((document.querySelector("#chat-queued .cq-t")||{}).textContent||"")})`);
       await ev(`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`); await sleep(300);
       s.esc = await ev(`generating&&!window.__ac.signal.aborted`);
       await ev(`loadChat(window.__A)`); await sleep(500); s.backInA = await ev(K);
@@ -51383,7 +51384,7 @@ def _r627_page_ok(r):
     k_["sendstop"] = ((s_.get("inA") or {}).get("label") == "Stop" and (s_.get("inNew") or {}).get("label") == "Send"
                       and (s_.get("inNew") or {}).get("stop") is False and (s_.get("inNew") or {}).get("hit") is True
                       and (s_.get("click") or {}).get("gen") is True and (s_.get("click") or {}).get("genA") is True
-                      and (s_.get("click") or {}).get("queued") is True and (s_.get("click") or {}).get("line") == "Sends when the other chat\u2019s answer is done"
+                      and (s_.get("click") or {}).get("queued") is True and str((s_.get("click") or {}).get("line") or "").startswith("Sends after the other chat")
                       and s_.get("esc") is True and (s_.get("backInA") or {}).get("label") == "Stop"
                       and a_.get("aborted") == 0 and a_.get("savedA") == [["user", False], ["assistant", False]] and a_.get("lenA", 0) > 200
                       and a_.get("newMsgs") == ["user:And apples?", "assistant"])
@@ -53435,7 +53436,7 @@ r.start()
 app.run()
 '''
 _H644_W = "940,864,800,720,680,640"
-_H644_MUT = [["  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top,\n  html.tl:not(.tl-fs).hz body:not(:has(#main #hero)):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}\n", ""],
+_H644_MUT = [["  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,\n  html.tl:not(.tl-fs).hz body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}\n", ""],
              ["  html.tl:not(.tl-fs).hz #about-veil #set-rail{padding-left:96px}\n", ""],
              ['addEventListener("resize",hzSidebarAuto);', ""], ["hzSidebarAuto();hzSkyPaint();", "hzSkyPaint();"]]
 _h644_dir = tempfile.mkdtemp(prefix="h644-", dir=_SMOKE_TMP)
@@ -53511,16 +53512,16 @@ print("== the declutter (6b665): the sky behind the conversation, the text disso
 # Chromium on the copy's page, a seeded long chat at Ultra (no model, no network): the computed state at 1440 and 760,
 # with three mutants served in place of the page.
 _D665_CSS = [
-    ".hz.hz-bal #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}",
-    ".hz.hz-bal.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}",
-    ".hz.hz-full #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}",
-    ".hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}",
-    ".hz.hz-bal #main:not(:has(#hero)) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}",
-    ".hz.hz-full #main:not(:has(#hero)) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}",
+    ".hz.hz-bal #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}",
+    ".hz.hz-bal.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}",
+    ".hz.hz-full #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}",
+    ".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}",
+    ".hz.hz-bal #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}",
+    ".hz.hz-full #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}",
     "mask-image:linear-gradient(180deg,transparent 0,transparent 52px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}",
-    ".hz #main:not(:has(#hero)):not(:has(#chat-scroll.fn-stuck)) #hz-top::before{background:none}",
-    ".hz #main:not(:has(#hero)) #composer-wrap{background:none}",
-    ".hz #main:not(:has(#hero)) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}",
+    ".hz #main:not(:where(.home)):not(#_):not(:where(.fnstuck)):not(#_):not(.zz) #hz-top::before{background:none}",
+    ".hz #main:not(:where(.home)):not(#_) #composer-wrap{background:none}",
+    ".hz #main:not(:where(.home)):not(#_) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}",
     ".hz #hz-machines{display:none}",
     ".hz #sb-foot #settings-btn{display:none}",
     "@media (min-width:761px){.hz #sb-foot #rail-btn{display:none}.hz #sb-foot:has(#sb-where:empty){display:none}}",
@@ -53533,7 +53534,7 @@ _D665_CSS = [
     ".hz .hz-proof .pf-chip{border-color:transparent;padding:0 8px}",
     ".hz .msg.ai:has(~.msg.ai)>aside.behind .fl-shownum{opacity:0;transition:opacity .15s var(--hz-ease-out)}",
 ]
-_D665_MASK = page[page.index("html.hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){"):page.index("html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){")] if "html.hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){" in page else "(no mask rule)"   # both of its lines
+_D665_MASK = page[page.index("html.hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){"):page.index("html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){")] if "html.hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){" in page else "(no mask rule)"   # both of its lines
 _D665_JS = [
     """(r.meta&&r.state!=="live"?(r.srcs&&r.srcs.length?'<button type="button" class="fl-meta fl-stog" aria-expanded="false">'+esc(r.meta)+'</button>':'<span class="fl-meta">'+esc(r.meta)+'</span>'):"")""",
     """const nsrc=f.srcs.length?'<span class="pf-chip pf-srcn">'+f.srcs.length+(f.srcs.length===1?" source":" sources")+'</span>':"";""",
@@ -53890,7 +53891,7 @@ _T692 = [
     "#wiz-card{--fr-ui:var(--hz-font-ui,var(--sans));",
     ".hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility;letter-spacing:-.07px}",
     ".hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}",
-    ".hz #input,.hz #main:not(:has(#hero)) #input{font-size:16px;line-height:24px}",
+    ".hz #input,.hz #main:not(:where(.home)):not(#_) #input{font-size:16px;line-height:24px}",
     # TYPE-2 (6b694): serif and mono keep their own tracking, tabular figures where numbers line up, the greeting a notch down, the list numbers on the answer's line
     ".hz :is(code,pre,kbd,samp){letter-spacing:0}",
     ".hz :is(#about-veil,#telemetry,.chat-item,.cfoot,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}",
@@ -54103,6 +54104,500 @@ for d_, a_, b_ in _wk_sm:
     else: _wk_sr.append((d_, "anchor missing"))
 check("6b710 the wake's app side and look: the phase rule (off, connecting, models, ready) exec'd from the source, the dev stand-in's hook ahead of every packet and the relay, the hooks a dev copy's only, the wake-probe route, Calm and reduced motion the words only, the motion on transforms and opacity (no layout in a keyframe), Full's wider glow; six mutants caught",
       _wk_s is True and all(r_ is not True for _, r_ in _wk_sr), "%r %r" % (_wk_s, _wk_sr))
+
+# ==== 6b720 fluid-1: begin ====
+print("== fluid-1 (6b720): no answer holds the page for ever; the queued line says what it waits on; every veil has an Escape ==")
+# 6b720, per Patrick: "very fluid, very clean". An answer that went quiet (a dead connection, a hung step under a heartbeat) held
+# `generating` for ever, and a question typed in another chat said "Sends when the other chat's answer is done" and never sent.
+_F720_PINS = [
+    # the watchdog: 75 s without a byte, 10 min with only the heartbeat
+    ("const WD=Object.assign({quiet:75000,stuck:600000,tick:5000},globalThis.__caiWd||{});", "watchdog limits"),
+    ("if(now-wdLast>WD.quiet)why=\"quiet\";", "quiet cut"),
+    ("else if(now-wdProg>WD.stuck&&!aiDiv.querySelector(\".apcard:not(.decided)\"))why=\"stuck\";", "stuck cut, not over an approval"),
+    ("await Promise.race([reader.read(),stallP]);", "reads race the stall"),
+    ("const resp=await Promise.race([stallP,api(\"/api/chat\",{", "headers race the stall"),
+    ("if(err.name===\"AbortError\"&&!stallCut)wasAborted=true;", "a stall is not a Stop"),
+    ("clearInterval(wdT);setTimeout(()=>robOrphan(gid),4000);", "orphan sweep armed"),
+    # the queued line
+    ("function robLiveWords(){", "live words"), ("class=\"cq-open\">Open it<", "Open it"), ("class=\"cq-stop\">Stop it and send<", "Stop it and send"),
+    ("if(sendQueued){e.preventDefault();sendQueued=false;", "Escape lets a waiting follow-up go"),
+    ("function robReattach(id){", "a chat opened mid-answer gets the live answer"),
+    # the other escapes
+    ("const upFail=(why)=>", "update never stuck"), ("const FN_STEP_S=240;", "funnel stage timeout"),
+    ("if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}", "Escape ends a funnel stage"),
+    ("Dictation didn’t start. Try again.", "dictation start watchdog"), ("Stopped listening after 5 minutes.", "dictation cap"),
+    ("const vs=[...document.querySelectorAll('[id$=\"-veil\"]')].filter(v=>!v.hidden)", "Escape closes the topmost veil"),
+]
+check("6b720 the page carries the watchdog (75 s / 10 min), the queued line's Open it and Stop it and send, Escape for a waiting follow-up, "
+      "every veil and a funnel stage, the update key that cannot stick, and dictation's two guards",
+      all(a_ in page for a_, _ in _F720_PINS), str([w_ for a_, w_ in _F720_PINS if a_ not in page]))
+check("6b720 the server: a quiet stand-in only in a dev copy's hook, the approval wait ends when the page leaves, an update the app would refuse is refused up front",
+      '"stream-hang" in TEST_HOOKS and prompt.startswith("\\u00a7hang")' in _MILLENAI_SRC
+      and "not _client_gone(self.connection):\n                            got = ev.wait(1)" in _MILLENAI_SRC
+      and 'not _update.get("sha_url") or _app_bundle_path() is None:' in _MILLENAI_SRC, "")
+
+_F720_JS = r'''
+const cfg = JSON.parse(process.env.F720);
+const { chromium } = require(cfg.pw);
+(async () => {
+  const browser = await chromium.launch({ executablePath: cfg.chromium, headless: true, args: ["--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] });
+  const res = {};
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1320, height: 860 } });
+    await ctx.addCookies([{ name: "millen_key_" + cfg.port, value: cfg.key, domain: "127.0.0.1", path: "/" }]);
+    await ctx.addInitScript(a => { window.pywebview = { platform: "cocoa", api: { api_token: () => Promise.resolve(a.t) } }; if (a.wd) window.__caiWd = a.wd; }, { t: cfg.token, wd: cfg.wd });
+    const page = await ctx.newPage();
+    const errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 200)));
+    if (cfg.mut) await page.route(cfg.base + "/", async route => {
+      const r = await route.fetch(); let b = await r.text();
+      if (b.indexOf(cfg.mut[0]) < 0) res.anchor = false;
+      await route.fulfill({ response: r, body: b.split(cfg.mut[0]).join(cfg.mut[1]) });
+    });
+    await page.goto(cfg.base + "/", { waitUntil: "load" });
+    await page.waitForFunction(() => typeof send === "function" && document.querySelector("#input"), null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    const ask = async q => { await page.fill("#input", q); await page.keyboard.press("Enter"); };
+    const free = (ms) => page.waitForFunction(() => !generating, null, { timeout: ms }).then(() => true, () => false);
+    if (cfg.mode === "real") {   // the real limit: a silent stream, a follow-up queued behind it from another chat
+      await ask("§hang silent");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      const t0 = Date.now();
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("and then this");
+      res.queued = await page.evaluate(() => document.querySelector("#composer").classList.contains("queued"));
+      res.freed = await free(95000);
+      res.secs = (Date.now() - t0) / 1000;
+      await page.waitForTimeout(3000);
+      res.users = await page.evaluate(() => [...document.querySelectorAll("#chat-inner .msg.user")].map(x => x.innerText.trim()));
+    } else {
+      await ask("§hang silent");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      res.freedA = await free(30000);
+      res.cut = await page.evaluate(() => { const a = [...document.querySelectorAll("#chat-inner .msg.ai")].pop(); return a ? a.innerText : ""; });
+      res.tryAgain = await page.evaluate(() => !!document.querySelector(".chat-err-go"));
+      // the heartbeat alone: cut as stuck
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await page.evaluate(() => { window.__caiWd.quiet = 60000; });   // the heartbeat alone is the only thing that arrives
+      await ask("§hang beat");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      res.freedB = await free(60000);
+      await page.evaluate(() => { window.__caiWd.quiet = 6000; });
+      res.stuck = await page.evaluate(() => { const a = [...document.querySelectorAll("#chat-inner .msg.ai")].pop(); return a ? a.innerText : ""; });
+      // the queued line, Open it, Stop it and send (the watchdog set aside, so only the key can free the page)
+      await page.evaluate(() => { window.__caiWd.quiet = 600000; window.__caiWd.stuck = 600000; });
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("§hang silent");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("send me after");
+      await page.waitForTimeout(1500);
+      res.line = await page.evaluate(() => (document.querySelector("#chat-queued .cq-t") || {}).textContent || "");
+      res.hit = await page.evaluate(() => [...document.querySelectorAll("#chat-queued button")].map(b => { const r = b.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (h === b || b.contains(h)); }));
+      await page.click(".cq-open"); await page.waitForTimeout(500);
+      res.opened = await page.evaluate(() => ({ cur: curChat === genChat, live: !!document.querySelector("#chat-inner .msg.ai.live") }));
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await page.evaluate(() => { const i = document.querySelector("#input"); i.value = "send me after"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.keyboard.press("Enter"); await page.waitForTimeout(500);
+      await page.click(".cq-stop");
+      res.freedC = await free(20000);
+      await page.evaluate(() => { window.__caiWd.quiet = 6000; window.__caiWd.stuck = 9000; });
+      await page.waitForTimeout(2500);
+      res.sentAfterStop = await page.evaluate(() => [...document.querySelectorAll("#chat-inner .msg.user")].map(x => x.innerText.trim()));
+      // Escape lets a waiting follow-up go
+      await ask("§hang silent"); await page.waitForTimeout(500);
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("never sent"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+      res.esc = await page.evaluate(() => ({ q: document.querySelector("#composer").classList.contains("queued"), val: document.querySelector("#input").value }));
+      // a veil with no Escape of its own
+      await page.evaluate(() => { const v = document.querySelector("#task-veil"); if (v) v.hidden = false; });
+      await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+      res.veil = await page.evaluate(() => { const v = document.querySelector("#task-veil"); return v ? v.hidden : null; });
+    }
+    res.errs = errs;
+  } catch (e) { res.err = String(e).slice(0, 300); }
+  finally { await browser.close(); }
+  process.stdout.write(JSON.stringify(res));
+})();
+'''
+
+
+def _f720_run(inst, mode="fast", mut=None):
+    pw_, cr_ = _f570_pw()
+    wd_ = {"quiet": 6000, "stuck": 9000, "tick": 500} if mode == "fast" else None
+    env_ = dict(os.environ, F720=json.dumps({"pw": pw_, "chromium": cr_, "base": inst.base, "port": str(inst.port), "key": inst.key,
+                                              "token": inst.token, "mode": mode, "wd": wd_, "mut": list(mut[:2]) if mut else None}))
+    p_ = os.path.join(_SMOKE_TMP, "f720.js")
+    open(p_, "w").write(_F720_JS)
+    r_ = subprocess.run(["node", p_], env=env_, capture_output=True, text=True, timeout=400)
+    try:
+        return json.loads(r_.stdout)
+    except ValueError:
+        return {"err": (r_.stdout + r_.stderr)[-400:]}
+
+
+def _f720_ok(o, real=False):
+    if real:
+        return {"the stream is cut and the queue freed within 75 s + 5 s": o.get("freed") is True and 70 <= (o.get("secs") or 0) <= 82,
+                "the follow-up queued, then went": o.get("queued") is True and "and then this" in (o.get("users") or []),
+                "no page errors": not o.get("err") and not o.get("errs")}
+    return {
+        "a silent stream is cut, not Stopped, with Try again": o.get("freedA") is True and "The connection dropped" in (o.get("cut") or "") and o.get("tryAgain") is True,
+        "a heartbeat over a status that never changes is cut as stuck": o.get("freedB") is True and "Nothing new for 10 minutes" in (o.get("stuck") or ""),
+        "the queued line names the wait (a status and a clock) and has both keys, hittable":
+            bool(re.match(r"Sends after the other chat · \w[\w ]* \d+:\d\d", o.get("line") or "")) and o.get("hit") == [True, True],
+        "Open it opens the chat with its answer live": (o.get("opened") or {}).get("cur") is True and (o.get("opened") or {}).get("live") is True,
+        "Stop it and send stops the other answer and sends this one": o.get("freedC") is True and "send me after" in (o.get("sentAfterStop") or []),
+        "Escape lets a waiting follow-up go, its words kept": (o.get("esc") or {}).get("q") is False and (o.get("esc") or {}).get("val") == "never sent",
+        "Escape closes a veil that had no Escape": o.get("veil") is True,
+        "no page errors": not o.get("err") and not o.get("errs") and o.get("anchor") is not False,
+    }
+
+
+_pw720, _cr720 = _f570_pw()
+if not (_pw720 and _cr720 and shutil.which("node")):
+    print("  SKIP  fluid-1 (page, live): no Playwright and Chromium on this machine")
+else:
+    _F720_NOWEB = os.path.join(_SMOKE_TMP, "f720-noweb.json")
+    open(_F720_NOWEB, "w").write('{"queries": [], "pages": {}}')
+    _I720 = Instance(9966, "FLUID", env={"MILLENAI_TEST_HOOKS": "stream-hang,local-record,search-fixture=" + _F720_NOWEB}).start()
+    try:
+        urllib.request.urlopen(urllib.request.Request(_I720.base + "/api/prefs", data=json.dumps({"wizard_done": True, "seen_opening": True}).encode(),
+                                                       headers=dict(_I720.headers, **{"Content-Type": "application/json"}), method="POST"), timeout=10).read()
+        _o720 = _f720_run(_I720)
+        _k720 = _f720_ok(_o720)
+        check("6b720 live, through the page: a silent stream is cut and the page freed, a heartbeat-only stream is cut as stuck, the queued line "
+              "shows the wait with Open it and Stop it and send, Escape lets a follow-up go and closes a bare veil",
+              all(_k720.values()), "%r" % [{k: v for k, v in _k720.items() if not v}, _o720])
+        _r720 = _f720_run(_I720, "real")
+        _kr720 = _f720_ok(_r720, True)
+        check("6b720 live, at the real limit: a silent stream is cut and the queue released within 75 s + 5 s, and the waiting question is sent",
+              all(_kr720.values()), "%r" % [{k: v for k, v in _kr720.items() if not v}, _r720])
+        _M720 = [
+            ("no quiet cut", ("if(now-wdLast>WD.quiet)why=\"quiet\";", "if(0)why=\"quiet\";", ""), "a silent stream is cut, not Stopped, with Try again"),
+            ("a stall read as a Stop", ("if(err.name===\"AbortError\"&&!stallCut)wasAborted=true;", "if(err.name===\"AbortError\")wasAborted=true;", ""),
+             "a silent stream is cut, not Stopped, with Try again"),
+            ("no stuck cut", ("else if(now-wdProg>WD.stuck&&", "else if(0&&", "beat"), "a heartbeat over a status that never changes is cut as stuck"),
+            ("Stop it and send does nothing", ("if(generating&&abortCtl)abortCtl.abort();}   // the follow-up", "void 0;}   // the follow-up", ""),
+             "Stop it and send stops the other answer and sends this one"),
+            ("Escape leaves the follow-up queued", ("if(sendQueued){e.preventDefault();sendQueued=false;", "if(0){e.preventDefault();sendQueued=false;", ""),
+             "Escape lets a waiting follow-up go, its words kept"),
+            ("the veils' Escape back to the old six", ("if(vs.length){const v=vs[0];", "if(vs.length&&/^#?(bmc|bmv|new|update|about|setup)-veil$/.test(vs[0].id)){const v=vs[0];", ""),
+             "Escape closes a veil that had no Escape"),
+        ]
+        _m720 = []
+        for _d7, _mu7, _w7 in _M720:
+            _om7 = _f720_run(_I720, "fast", _mu7)
+            if _om7.get("anchor") is False:
+                _m720.append((_d7, "anchor missing"))
+                continue
+            _m720.append((_d7, _f720_ok(_om7).get(_w7) is False))
+        check("6b720 live: %d mutations served to the page, each caught" % len(_M720), all(v_ is True for _, v_ in _m720), "%r" % _m720)
+    finally:
+        _I720.stop()
+# ==== 6b720 fluid-1: end ====
+
+# ==== 6b740 stream-1: begin ====
+print("== stream-1 (6b740): the answer streams by patching its last block, not by rebuilding all of it ==")
+# 6b740, per Patrick: "very fluid, very clean... it's still clunky". Every drip frame set body.innerHTML to the whole answer's markdown
+# (all blocks rebuilt, restyled and laid out for one new word; about 5 s of layout in a 6.5 s stream at 6x CPU). Now renderMD(text, true)
+# gives the answer's blocks, mdPatch keeps every block whose html did not change as the same nodes and replaces the ones that did, the
+# reveal and the star walk only the changed blocks, and the layout reads of the star run once, in the next frame's callback (hzStarRead),
+# never in the paint. Also: a :has() on every answer made every streamed frame restyle the page (the stopped line's order is a class now).
+_S740_PINS = [
+    ("function mdPatch(body,parts){", "the patch"), ("while(a<m&&old[a].h===parts[a])a++;", "the kept head"),
+    ("while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;", "the kept tail"),
+    ("if(st&&!mdIntact(body,st))st=null;", "a foreign child means a full build"),
+    ("const asParts=arguments[1]===true;", "renderMD gives its blocks"), ("return asParts?parts.map(fin):fin(s);", "the blocks, finished one by one"),
+    ("const fnh='<section class=\"fnotes\" aria-label=\"Notes\"><ol>'", "the notes are a block"), ("s+=fnh;parts.push(fnh);", "and are kept apart"),
+    ("const pt=mdPatch(body,parts);", "the stream paints by patch"), ("hzStarPaint(body,pt);", "the reveal is told what changed"),
+    ("if(pt.flow)requestAnimationFrame(()=>wireFlow(body));", "the flow wires only when a flow block was made"),
+    ("s.rq=requestAnimationFrame(hzStarRead);", "the reads wait for the next frame"),
+    ("function hzStarTail(body,from){", "the reveal walks the changed blocks"), ("function hzStarLast(body){", "the aim walks the last block"),
+    ("function hzInkUnwrap(rec){", "a settled block gives its word boxes back"), ("if(now-r.ink>450)hzInkUnwrap(r);else wait=true;", "after 450 ms"),
+    ("if(b.hidden!==hide)b.hidden=hide;", "the jump key is written only when it changes"),
+    ("function chatPinSoon(smooth){", "the pin reads in the next frame"), ("chatPinned=true;chatUnseen=false;if(chatBulk)return;chatPinSoon(smooth);}", "chatPin goes through it"),
+    ("function autoScrollSoon(chat,mode){", "so does the follow"), ("autoScrollSoon(myChat);", "the stream's"), ("autoScrollSoon(curChat,true);", "and the Send's spinner line"),
+    ("hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);", "the header's three paints wait for the frame (a hidden page, a timer)"),
+    ("function heroSync(){", "the home class"), ("</p></div>';heroSync();", "set where the greeting is drawn"),     ("function mainSync(){", "the folded-lanes and funnel-trail classes"),
+    ("finally{hzS.hdFit=false;mainSync();}", "set where the header folds"), ("sc.classList.toggle(\"fn-stuck\",any);mainSync();}", "and where the trail sticks"),
+    (".hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}", "a rule keeps its specificity: :where() adds none, :not(#_) the id"),
+    (".hz .msg.ai.lstopped>:not(.who):not(.body):not(.liveline):not(aside){order:2}", "a class, not :has(), for the stopped line"),
+    ("div.classList.add(\"lstopped\");}   // 6b570: a Stop says so", "the live path sets it"), ("div.classList.add(\"lstopped\");}}   // 6b570", "the reopened path sets it"),
+]
+_S740_COUNTS = [("inner.innerHTML=\"\";heroSync();", 7), ("if(hero){hero.remove();heroSync();}", 3)]   # every place the chat is cleared, every place a message takes the home's place
+
+
+def _s740_src_ok(pg):
+    try:
+        paint = _jsfn(pg, "function hzStarPaint(body,info){")
+        read = _jsfn(pg, "function hzStarRead(){")
+        stream = pg[pg.index("const paintStream=txt=>{"):pg.index("const cad={rate:30")]
+    except ValueError:
+        return {"the functions are there": False}
+    return {
+        "every pinned line": all(a_ in pg for a_, _ in _S740_PINS) and all(pg.count(a_) == n_ for a_, n_ in _S740_COUNTS),
+        "the paint reads no layout and calls no aim": "getBoundingClientRect" not in paint and "hzStarAim(" not in paint and "hzStarRead(" not in paint,
+        "the callback holds every read before any write": "getBoundingClientRect" in read and read.index("hzStarAim(body);") < read.index("classList.add(\"rise\")"),
+        "paintStream no longer sets innerHTML": "body.innerHTML=" not in stream,
+        "no :has() on the stopped line": ":has(>.liveline.done.stopped)" not in pg,
+        "no :has() on #main or body for the home screen, the folded lanes or a stuck trail":
+            all(x_ not in pg for x_ in (":has(#hero)", ":has(#main #hero)", ":has(#hz-top.hz-hd5)", ":has(#chat-scroll.fn-stuck)")),
+    }
+_k740s = _s740_src_ok(page)
+check("6b740 the page: the stream patches its blocks (mdPatch, renderMD's parts), the star's reads run once in the next frame's callback and never in the paint, "
+      "the stopped line is a class, the jump key is written when it changes", all(_k740s.values()), "%r" % [k_ for k_, v_ in _k740s.items() if not v_])
+_S740_ALL = [a_ for a_, _ in _S740_PINS] + [a_ for a_, _ in _S740_COUNTS]
+check("6b740 each pinned line, removed in turn, is caught", all(not all(_s740_src_ok(page.replace(a_, "", 1)).values()) for a_ in _S740_ALL),
+      str([a_[:40] for a_ in _S740_ALL if all(_s740_src_ok(page.replace(a_, "", 1)).values())]))
+
+_S740_BUILD = r'''(function build(n){
+  const sec=[];
+  const w=(k)=>"alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu".split(" ")[k%26];
+  const sent=(k,len)=>{let a=[];for(let i=0;i<len;i++)a.push(w(k*7+i*3));return a.join(" ");};
+  sec.push("# The long answer\n\nHere is how I would think about it, in plain steps, with **bold claims**, *emphasis*, `inline code` and a [link to the docs](https://example.com/docs?a=1&b=2).[^1]\n");
+  for(let s=0;s<n;s++){
+    sec.push("## Part "+(s+1)+": "+sent(s,3)+"\n");
+    sec.push("A paragraph with **bold "+sent(s+1,2)+"**, some *italic "+sent(s+2,2)+"* and `code_"+s+"`. "+sent(s+3,22)+". See [source "+(s+1)+"](https://example.org/p/"+s+") for more.[^"+(s+2)+"] "+sent(s+4,25)+".\n");
+    sec.push("- First point: "+sent(s+5,9)+"\n  - nested one: "+sent(s+6,7)+"\n    - nested two: "+sent(s+7,6)+"\n  - nested again: "+sent(s+8,6)+"\n- Second point with **bold**: "+sent(s+9,10)+"\n- Third: "+sent(s+10,8)+"\n");
+    sec.push("1. Step one: "+sent(s+11,8)+"\n2. Step two: "+sent(s+12,9)+"\n3. Step three: "+sent(s+13,7)+"\n   - sub-bullet: "+sent(s+14,5)+"\n");
+    if(s%2===0)sec.push("| Name | Value | Notes |\n| --- | :---: | ---: |\n| "+w(s)+" | "+(s*3+1)+" | "+sent(s,3)+" |\n| "+w(s+1)+" | "+(s*3+2)+" | "+sent(s+1,4)+" |\n| "+w(s+2)+" | "+(s*3+3)+" | "+sent(s+2,2)+" |\n");
+    if(s%2===1)sec.push("```js\nfunction part"+s+"(x){\n  const y = x * "+(s+2)+";\n\n  return y + 1; // "+sent(s,4)+"\n}\n```\n");
+    if(s%3===0)sec.push("> A quoted remark: "+sent(s+15,12)+".\n");
+    if(s%3===1)sec.push("- [x] done item "+sent(s+16,4)+"\n- [ ] open item "+sent(s+17,5)+"\n");
+  }
+  sec.push("And that is the whole answer. "+sent(99,14)+".\n");
+  sec.push("[^1]: First note: "+sent(1,8)+".\n[^2]: Second note: "+sent(2,9)+".\n[^3]: Third note: "+sent(3,7)+".\n");
+  return sec.join("\n");
+})'''
+
+_F740_JS = r'''
+const cfg = JSON.parse(process.env.F740);
+const { chromium } = require(cfg.pw);
+const BUILD = __BUILD__;
+const TRICKY = [
+ "- a\n- b\n\n1. x\n2. y\n\n| h1 | h2 |\n| --- | --- |\n| c | d |\n\nafter",
+ "- one\n- two\n| a | b |\n| - | - |\n| 1 | 2 |\n\ntext **bold",
+ "intro\n\n```py\nx = 1\n\ny = 2\n```\nafter the fence\n\n```\nunclosed code\nmore",
+ "Para with a note[^a] and another[^b].\n\n[^b]: second\n[^a]: first note\n  continues here\n\nEnd.",
+ "Title\n=====\n\nSub\n---\n\n> quote line\n> second\n\n> * in quote\n>   * nested\n\n---\n\ntail",
+ "1. a\n\n2. b\n\n   para in b\n\n3. c\n   - sub\n     - subsub\n\ntext\n\n- [x] done\n- [ ] open\n\n$$x^2$$\n\nend $5 and $10",
+ "<think>reasoning here</think>\n\nAnswer **now** [1][2] and `code` ~~strike~~ https://example.com/a?b=1&c=2.\n\n| a |\n| - |\n\n```flow\nA -> B\n```\n\nlast",
+];
+const groupsOf = (doc, per) => { const toks = doc.match(/\S+\s*|\s+/g) || []; const g = []; for (let i = 0; i < toks.length; i += per) g.push(toks.slice(i, i + per).join("")); return g; };
+(async () => {
+  const browser = await chromium.launch({ executablePath: cfg.chromium, headless: true, args: ["--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] });
+  const res = {};
+  try {
+    const docA = BUILD(3), docB = docA.replace(/hotel/g, "HOTELX").replace(/zulu/g, "ZULUX");
+    const gA = groupsOf(docA, 3), gR = gA.slice(0, 60).concat(["\u0000RESET\u0000"], groupsOf(docB, 3));
+    const ctx = await browser.newContext({ viewport: { width: 1320, height: 860 } });
+    await ctx.addCookies([{ name: "millen_key_" + cfg.port, value: cfg.key, domain: "127.0.0.1", path: "/" }]);
+    await ctx.addInitScript(a => {
+      window.pywebview = { platform: "cocoa", api: { api_token: () => Promise.resolve(a.t) } };
+      try { localStorage.setItem("millen.fxlevel", "balanced"); localStorage.setItem("millen.seen_opening", "1"); } catch (e) {}
+      window.__g = a.g; window.__hold = a.hold;
+      const f = window.fetch.bind(window);
+      window.fetch = function (u, o) {
+        const url = String(u && u.url || u);
+        if (url.indexOf("/api/chat") >= 0 && o && o.method === "POST") {
+          const g = window.__g; let k = 0, ctl; window.__held = false;
+          const rs = new ReadableStream({ start(c) { ctl = c;
+            const tick = () => { if (window.__hold != null && k >= window.__hold) { window.__held = true; setTimeout(tick, 50); return; }
+              if (k >= g.length) { ctl.close(); return; } ctl.enqueue(new TextEncoder().encode(g[k++])); setTimeout(tick, 30); };
+            tick(); } });
+          return Promise.resolve(new Response(rs, { status: 200, headers: { "X-Models": "gemma3:12b", "X-Web-Search": "0" } }));
+        }
+        return f(u, o);
+      };
+    }, { t: cfg.token, g: gA, hold: 70 });
+    const page = await ctx.newPage();
+    const errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 200)));
+    if (cfg.mut) await page.route(cfg.base + "/", async route => {
+      const r = await route.fetch(); let b = await r.text();
+      if (b.indexOf(cfg.mut[0]) < 0) res.anchor = false;
+      await route.fulfill({ response: r, body: b.split(cfg.mut[0]).join(cfg.mut[1]) });
+    });
+    await page.goto(cfg.base + "/", { waitUntil: "load" });
+    await page.waitForFunction(() => typeof send === "function" && document.querySelector("#input") && typeof mdPatch === "function", null, { timeout: 30000 });
+    await page.waitForTimeout(1200);
+    // A: every word-stop prefix of the answers, patched onto one element, against the one-shot render
+    res.fuzz = await page.evaluate(([docs]) => {
+      const out = { prefixes: 0, bad: [], kept: 0, keptTotal: 0, joinBad: 0, tailBad: 0 };
+      const host = document.createElement("div"); host.style.cssText = "position:absolute;left:-9999px;width:600px"; document.body.appendChild(host);
+      const mk = () => { const d = document.createElement("div"); host.appendChild(d); return d; };
+      const ref = mk();
+      docs.forEach((doc, di) => {
+        const el = mk(), stops = [], rx = /\S+/g; let m; while ((m = rx.exec(doc))) stops.push(m.index + m[0].length); stops.push(doc.length);
+        let seq = []; for (let i = 0; i < stops.length; i++) { seq.push(stops[i]); if (i % 41 === 40) seq.push(stops[Math.max(0, i - 15)]); }
+        if (doc.length < 400) { seq = []; for (let i = 0; i <= doc.length; i++) seq.push(i); }
+        for (const L of seq) {
+          const txt = hzMdClose(doc.slice(0, L)), one = renderMD(txt), parts = renderMD(txt, true);
+          out.prefixes++;
+          if (parts.join("") !== one) out.joinBad++;
+          const all = di % 2 ? parts.concat(['<div class="srcrow"><a class="srcchip" href="https://e.x">x</a></div>']) : parts;
+          const was = new Set((el._mdp ? el._mdp.p : []).flatMap(r => r.ns));
+          const pt = mdPatch(el, all); ref.innerHTML = all.join("");
+          if (el.innerHTML !== ref.innerHTML && out.bad.length < 4) out.bad.push({ di, L });
+          const now = new Set(el._mdp.p.flatMap(r => r.ns)); let k = 0; for (const n of was) if (now.has(n)) k++; out.kept += k; out.keptTotal += was.size;
+          const full = hzStarNodes(el), tail = hzStarTail(el, pt.from), fa = new Map(full.nodes.map(o => [o.n, o.a]));
+          let ok = tail.len === full.len; for (const o of tail.nodes) if (fa.get(o.n) !== o.a) ok = false;
+          let last = null; for (let k2 = full.nodes.length - 1; k2 >= 0; k2--) if (/\S/.test(full.nodes[k2].n.data)) { last = full.nodes[k2].n; break; }
+          if (!ok || hzStarLast(el) !== last) out.tailBad++;
+        }
+      });
+      return out;
+    }, [[BUILD(2), BUILD(3)].concat(TRICKY)]);
+    // A2: the swap's marks (hz-chg) on blocks the polish changed: made, then handed back as plain text, the DOM the one-shot render
+    res.swap = await page.evaluate(async ([a, b]) => {
+      const host = document.createElement("div"); host.style.cssText = "position:absolute;left:-9999px;width:600px"; document.body.appendChild(host);
+      const el = document.createElement("div"); host.appendChild(el);
+      mdPatch(el, renderMD(hzMdClose(a), true));
+      const old = hzWords(hzStarNodes(el).nodes.map(o => o.n.data).join(" "));
+      mdPatch(el, renderMD(hzMdClose(b), true)); hzSwapMark(el, old);
+      const n1 = el.querySelectorAll(".hz-chg").length;
+      await new Promise(r => setTimeout(r, 1400));
+      return { n1, n2: el.querySelectorAll(".hz-chg").length, eq: el.innerHTML === renderMD(hzMdClose(b)) };
+    }, [BUILD(2), BUILD(2).replace(/hotel/g, "HOTELX")]);
+    // B: a live stream held twice: the first blocks are the same nodes, the DOM is the one-shot render of what was shown, no word boxes left
+    await page.evaluate(() => {
+      window.__rp = 0; window.__rr = 0;
+      for (const P of [Element.prototype, Range.prototype]) { const o = P.getBoundingClientRect;
+        P.getBoundingClientRect = function () { const s = new Error().stack || ""; if (/hzStarPaint/.test(s)) window.__rp++; if (/hzStarRead/.test(s)) window.__rr++; return o.apply(this, arguments); }; }
+    });
+    await page.fill("#input", "tell me"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__held, null, { timeout: 60000 });
+    // the drip has caught up and every word box has had its 450 ms: the text has not changed for 1.5 s
+    const settle = async () => { let last = -1, same = 0; for (let i = 0; i < 100 && same < 5; i++) { await page.waitForTimeout(300);
+      const n = await page.evaluate(() => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body"); return b.textContent.length + ":" + b.querySelectorAll(".hz-ink,.hz-chg").length; });
+      same = n === last ? same + 1 : 0; last = n; } };
+    await settle();
+    const snap = (k, docs) => page.evaluate(([k, docs]) => {
+      const a = [...document.querySelectorAll("#chat-inner .msg.ai")].pop(), b = a.querySelector(".body"), c = b.cloneNode(true);
+      c.querySelectorAll(".hz-ink,.hz-chg").forEach(s => s.replaceWith(...s.childNodes)); c.normalize();
+      // what the drip may show of the text so far: it stops at the end of a whole word, never inside a table or a half-sent row (hzNextStop)
+      const all = (docs || window.__g).slice(0, k).join(""); let p = 0, e; while ((e = hzNextStop(all, p, false)) != null) p = e;
+      const exp = renderMD(hzMdClose(all.slice(0, p)));
+      return { eq: c.innerHTML === exp, n: b.children.length, ink: b.querySelectorAll(".hz-ink,.hz-chg").length, first: [...b.children].slice(0, 3).map(x => x.tagName) };
+    }, [k, docs || null]);
+    res.s1 = await snap(70);
+    await page.evaluate(() => { window.__ids = [...[...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body").children].slice(0, 3); window.__hold = 150; });
+    await page.waitForFunction(() => window.__held && window.__hold === 150, null, { timeout: 60000 }).catch(() => {});
+    await settle();
+    res.s2 = await snap(150);
+    res.ids = await page.evaluate(() => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body"); return window.__ids.every((x, i) => b.children[i] === x); });
+    res.reads = await page.evaluate(() => [window.__rp, window.__rr]);
+    await page.evaluate(() => { window.__hold = null; });
+    await page.waitForFunction(() => !generating, null, { timeout: 60000 });
+    await page.waitForTimeout(600);
+    res.fin = await page.evaluate(docA => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body"); return b.innerHTML === renderMD(docA.trim()); }, docA);
+    // C: a RESET (the draft to the final): the draft stays, only the changed words fade, the end is the new text
+    await page.click("#newchat"); await page.waitForTimeout(400);
+    await page.evaluate(g => { window.__g = g; window.__hold = 60 + 1 + 80; window.__chg = 0;
+      new MutationObserver(() => { if (document.querySelector(".hz-chg")) window.__chg++; }).observe(document.body, { subtree: true, childList: true }); }, gR);
+    await page.fill("#input", "again"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__held, null, { timeout: 60000 });
+    await settle();
+    const held = await snap(80, groupsOf(docB, 3));
+    await page.evaluate(() => { window.__hold = null; });
+    await page.waitForFunction(() => !generating, null, { timeout: 90000 });
+    await page.waitForTimeout(600);
+    res.reset = await page.evaluate(docB => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body");
+      return { eq: b.innerHTML === renderMD(docB.trim()), chg: window.__chg }; }, docB);
+    res.reset.held = held;
+    // D: the home class follows the home screen, in the same task as the change
+    res.home = await page.evaluate(() => { const m = document.getElementById("main"), b = document.body;
+      const chat = !m.classList.contains("home") && !b.classList.contains("hero-on");
+      document.getElementById("newchat").click();
+      return { chat, sync: m.classList.contains("home") && b.classList.contains("hero-on") }; });
+    res.errs = errs;
+  } catch (e) { res.err = String(e).slice(0, 300); }
+  finally { await browser.close(); }
+  process.stdout.write(JSON.stringify(res));
+})();
+'''.replace("__BUILD__", _S740_BUILD)
+
+
+def _f740_run(inst, mut=None):
+    pw_, cr_ = _f570_pw()
+    env_ = dict(os.environ, F740=json.dumps({"pw": pw_, "chromium": cr_, "base": inst.base, "port": str(inst.port), "key": inst.key,
+                                              "token": inst.token, "mut": list(mut[:2]) if mut else None}))
+    p_ = os.path.join(_SMOKE_TMP, "f740.js")
+    open(p_, "w").write(_F740_JS)
+    r_ = subprocess.run(["node", p_], env=env_, capture_output=True, text=True, timeout=300)
+    try:
+        return json.loads(r_.stdout)
+    except ValueError:
+        return {"err": (r_.stdout + r_.stderr)[-400:]}
+
+
+def _f740_ok(o):
+    fz, s1, s2 = o.get("fuzz") or {}, o.get("s1") or {}, o.get("s2") or {}
+    return {
+        "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+        "its blocks join to it, and the tail walk and the last node match the full walk":
+            fz.get("prefixes", 0) > 1500 and not fz.get("bad") and fz.get("joinBad") == 0 and fz.get("tailBad") == 0,
+        "most blocks survive a paint as the same nodes (a block is replaced only when its html changed)": fz.get("keptTotal", 0) > 0 and fz.get("kept", 0) / max(1, fz["keptTotal"]) > .8,
+        "mid-stream, twice held: the page shows exactly the one-shot render of the text so far": s1.get("eq") is True and s2.get("eq") is True and s2.get("n", 0) > s1.get("n", 0) > 3,
+        "the first blocks are the very same nodes at the second hold": o.get("ids") is True,
+        "no word boxes are left in a block that has stopped changing": s1.get("ink") == 0 and s2.get("ink") == 0,
+        "the paint reads no layout, the next frame's callback does": (o.get("reads") or [1, 0])[0] == 0 and (o.get("reads") or [1, 0])[1] > 0,
+        "the landed answer is the one-shot render of the whole text": o.get("fin") is True,
+        "a RESET swaps the draft for the new text, the changed words fade, the end is the new text's render":
+            (o.get("reset") or {}).get("eq") is True and (o.get("reset") or {}).get("chg", 0) > 0
+            and ((o.get("reset") or {}).get("held") or {}).get("eq") is True and ((o.get("reset") or {}).get("held") or {}).get("ink") == 0,
+        "the swap's changed words are marked in blocks that stay, then handed back as plain text, the DOM the one-shot render":
+            (o.get("swap") or {}).get("n1", 0) > 0 and (o.get("swap") or {}).get("n2") == 0 and (o.get("swap") or {}).get("eq") is True,
+        "the home class is off in a chat and on the moment the home screen is drawn (the same task)": (o.get("home") or {}).get("chat") is True and (o.get("home") or {}).get("sync") is True,
+        "no page errors": not o.get("err") and not o.get("errs") and o.get("anchor") is not False,
+    }
+
+
+_pw740, _cr740 = _f570_pw()
+if not (_pw740 and _cr740 and shutil.which("node")):
+    print("  SKIP  stream-1 (page, live): no Playwright and Chromium on this machine")
+else:
+    _I740 = Instance(9967, "STREAM1", env={"MILLENAI_TEST_HOOKS": "local-record"}).start()
+    try:
+        urllib.request.urlopen(urllib.request.Request(_I740.base + "/api/prefs", data=json.dumps({"wizard_done": True, "seen_opening": True}).encode(),
+                                                       headers=dict(_I740.headers, **{"Content-Type": "application/json"}), method="POST"), timeout=10).read()
+        _o740 = _f740_run(_I740)
+        _k740 = _f740_ok(_o740)
+        check("6b740 live, through the page: a stream stand-in held twice and reset once; the DOM is always the one-shot render, earlier blocks are the same "
+              "nodes, the star's reads wait for the next frame, the draft-to-final swap still fades only the changed words",
+              all(_k740.values()), "%r" % [{k_: v_ for k_, v_ in _k740.items() if not v_}, {k_: v_ for k_, v_ in _o740.items() if k_ not in ("fuzz",)}])
+        _M740 = [
+            ("every block rebuilt, as before", ("while(a<m&&old[a].h===parts[a])a++;", "while(0)a++;", ""), "the first blocks are the very same nodes at the second hold"),
+            ("the reads back in the paint", ("  hzStarQueue(body,ink,now);\n}\n// the reads, once per frame", "  hzStarQueue(body,ink,now);hzStarRead();\n}\n// the reads, once per frame", ""),
+             "the paint reads no layout, the next frame's callback does"),
+            ("the notes dropped from the blocks", ("s+=fnh;parts.push(fnh);", "s+=fnh;", ""), "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+             "its blocks join to it, and the tail walk and the last node match the full walk"),
+            ("word boxes never given back", ("if(now-r.ink>450)hzInkUnwrap(r);else wait=true;", "if(0)hzInkUnwrap(r);else wait=true;", ""),
+             "no word boxes are left in a block that has stopped changing"),
+            ("the tail offsets lost", ("for(let i=0;i<from&&i<st.p.length;i++)off+=st.p[i].len;", "for(let i=0;i<from&&i<st.p.length;i++)off+=0;", ""),
+             "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+             "its blocks join to it, and the tail walk and the last node match the full walk"),
+            ("a changed middle block not replaced", ("while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;", "while(b<m-a&&old.length-1-b>=0)b++;", ""),
+             "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+             "its blocks join to it, and the tail walk and the last node match the full walk"),
+            ("the swap's changed words never marked", ("sp.className=\"hz-chg\";", "sp.className=\"zz\";", ""),
+             "a RESET swaps the draft for the new text, the changed words fade, the end is the new text's render"),
+            ("the home class not set when the greeting is drawn", ("</p></div>';heroSync();", "</p></div>';", ""),
+             "the home class is off in a chat and on the moment the home screen is drawn (the same task)"),
+            ("the swap's word boxes never given back", ("if(ch.length&&body._mdp){const now=performance.now();", "if(0&&body._mdp){const now=performance.now();", ""),
+             "the swap's changed words are marked in blocks that stay, then handed back as plain text, the DOM the one-shot render"),
+        ]
+        _m740 = []
+        for _d7, _mu7, _w7 in _M740:
+            _om7 = _f740_run(_I740, _mu7)
+            if _om7.get("anchor") is False:
+                _m740.append((_d7, "anchor missing"))
+                continue
+            _m740.append((_d7, _f740_ok(_om7).get(_w7) is False))
+        check("6b740 live: %d mutations served to the page, each caught" % len(_M740), all(v_ is True for _, v_ in _m740), "%r" % _m740)
+    finally:
+        _I740.stop()
+# ==== 6b740 stream-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

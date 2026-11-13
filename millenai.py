@@ -47811,6 +47811,10 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(apply_model_offer(plan))
             return
         if self.path == "/api/update/install":
+            # (6b720) an offer the app would refuse says so now, not after a download that stands at "Downloading"
+            if not _update.get("url") or not _update.get("sha_url") or _app_bundle_path() is None:
+                self._send_json({"ok": False, "err": "This update can\u2019t be installed from here."})
+                return
             if _update["state"] in ("idle", "error"):
                 ctx_thread(target=_do_update, daemon=True).start()
             self._send_json({"ok": True})
@@ -50961,7 +50965,25 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 pass
         try:
-            if images and _vis_cloud and _cloud_vision():
+            if "stream-hang" in TEST_HOOKS and prompt.startswith("\u00a7hang"):
+                # (6b720, dev copies only) a stand-in answer that goes quiet, for the page's watchdog: "§hang silent" stops
+                # the heartbeat and sends nothing (a dead connection); "§hang beat" keeps the heartbeat going over a status
+                # that never changes (a hung step); "§hang ok" answers. Ends when the page hangs up, or after 200 s.
+                _hm = prompt.split()[1] if len(prompt.split()) > 1 else "silent"
+                if _hm == "ok":
+                    emit("A short answer.")
+                elif _hm == "words":      # a long answer, a few words at a time, for the page's stall numbers
+                    for _wi in range(120):
+                        emit("".join("word%d " % (_wi * 8 + k) for k in range(8)) + ("\n\n" if _wi % 10 == 9 else ""))
+                        time.sleep(0.05)
+                else:
+                    status("Researching the web\u2026")
+                    if _hm == "silent":
+                        hb_stop.set()
+                    _hend = time.time() + 200
+                    while time.time() < _hend and not _client_gone(self.connection):
+                        time.sleep(0.5)
+            elif images and _vis_cloud and _cloud_vision():
                 pass          # a cloud model read the picture (6b308)
             elif cloud_only and images:
                 # no vision rung right now: a key that is only resting is
@@ -51005,7 +51027,11 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                                     + NUL).encode("utf-8"))
                         except Exception:
                             pass
-                        got = ev.wait(600)
+                        # (6b720) polled: a page that left (Stop, a closed window) frees the run now, not in ten minutes
+                        _aw_end = time.time() + 600
+                        got = ev.is_set()
+                        while not got and time.time() < _aw_end and not _client_gone(self.connection):
+                            got = ev.wait(1)
                         with _remote_lock:
                             j = _remote_jobs.pop(jid, {})
                         # NOBODY ANSWERED is not "no" (6b309): a timeout
@@ -54707,11 +54733,11 @@ body.novideo #composer-wrap{background:var(--bg);padding-top:14px}
 #jumpdown[hidden]{display:none}
 /* the box sits IN FLOW under the greeting — a pinned percentage
    collided with two-line greetings (seen live) */
-#main:has(#hero) #chat-scroll{flex:0 0 auto;overflow:visible}
-#main:has(#hero) #chat-inner{padding-bottom:0}
-#main:has(#hero) #composer-wrap{
+#main:where(.home):not(#_) #chat-scroll{flex:0 0 auto;overflow:visible}
+#main:where(.home):not(#_) #chat-inner{padding-bottom:0}
+#main:where(.home):not(#_) #composer-wrap{
   position:static;background:none;padding:26px 24px 0}
-#main:has(#hero) #hero{min-height:0;padding-top:23vh;
+#main:where(.home):not(#_) #hero{min-height:0;padding-top:23vh;
   justify-content:flex-start}
 #skyline video{transition:transform 1.1s cubic-bezier(.22,.61,.36,1),
   opacity .9s ease;will-change:transform,opacity}
@@ -56332,10 +56358,10 @@ body.gen #chip-model{color:var(--accent)}
   .hz #hz-top{padding:0 12px;gap:10px}
   .hz .hz-rig b{display:none}
   .hz .hz-rig{padding:0 8px}
-  .hz #main:has(#hero) #chat-inner{padding-top:120px}
-  .hz #main:has(#hero) #composer-wrap{padding:0 12px 24px}
+  .hz #main:where(.home):not(#_) #chat-inner{padding-top:120px}
+  .hz #main:where(.home):not(#_) #composer-wrap{padding:0 12px 24px}
   .hz #composer{padding:16px 12px 12px 18px}
-  .hz #main:not(:has(#hero)) #composer{margin-left:auto}
+  .hz #main:not(:where(.home)):not(#_) #composer{margin-left:auto}
 }
 
 /* ================================================================================
@@ -56901,12 +56927,12 @@ __HZ_FONTS__
 .hz.hz-full.hz-ultra:not(.hz-busy) #hz-aurw{opacity:.59;transition:opacity 1s var(--hz-ease-out)}   /* Ultra: +40 %, eased (6b555) */
 @keyframes hzPulse{0%{opacity:1}30%{opacity:1.35}100%{opacity:1}}
 .hz #hz-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,4,10,.1),rgba(3,4,10,.34) 55%,rgba(3,4,10,.5));opacity:0;transition:opacity 1s ease}
-.hz #main:not(:has(#hero)) #hz-scrim{opacity:1}
+.hz #main:not(:where(.home)):not(#_) #hz-scrim{opacity:1}
 .hz-tracefx{position:fixed;z-index:8;pointer-events:none;transition:opacity .6s var(--hz-ease-out)}
 /* ---- the header (72px on the home, 56px in a conversation) */
 #hz-top{display:none}
 .hz #hz-top{display:flex;align-items:center;gap:18px;position:absolute;left:0;right:0;top:0;z-index:5;height:72px;padding:0 28px;pointer-events:none}
-.hz #main:not(:has(#hero)) #hz-top{height:56px;padding:0 32px;gap:16px}
+.hz #main:not(:where(.home)):not(#_) #hz-top{height:56px;padding:0 32px;gap:16px}
 .hz #hz-top>*{pointer-events:auto}
 .hz .hz-ib{width:40px;height:40px;border-radius:12px;border:0;background:transparent;color:var(--hz-ink-2);display:flex;align-items:center;justify-content:center;
   cursor:pointer;padding:0;transition:background var(--hz-t-fast) ease,transform var(--hz-t-fast) ease}
@@ -56918,9 +56944,9 @@ __HZ_FONTS__
    logo was "kind of tacky"): no glow, no glint, no animation, at any Effects level */
 .hz #hz-mark{margin-right:0;position:relative;overflow:visible}
 .hz #hz-vmark,.hz #hz-vmark2{width:12.4px;height:10.4px;margin-right:4px;vertical-align:-.8px}
-.hz.hz-sbopen #main:has(#hero) #hz-mark,.hz:not(.sbhide) #main:not(:has(#hero)) #hz-mark{display:none}
+.hz.hz-sbopen #main:where(.home):not(#_) #hz-mark,.hz:not(.sbhide) #main:not(:where(.home)):not(#_) #hz-mark{display:none}
 .hz #hz-title{font-size:14px;color:var(--hz-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:none}
-.hz #main:not(:has(#hero)) #hz-title{display:block}
+.hz #main:not(:where(.home)):not(#_) #hz-title{display:block}
 .hz .hz-sp{flex:1}
 .hz #hz-right{display:flex;align-items:center;gap:14px}
 /* the machines: a die per machine in its maker's colour; asleep is hollow; the
@@ -56958,17 +56984,17 @@ __HZ_FONTS__
 .hz .hz-rig .tip .st::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ag);box-shadow:0 0 8px var(--ag)}
 .hz .hz-rig.asleep .tip .st::before{background:transparent;box-shadow:inset 0 0 0 1px var(--ac)}
 .hz #hz-effort-slot{display:none;align-items:center}
-.hz #main:not(:has(#hero)) #hz-effort-slot{display:flex}
+.hz #main:not(:where(.home)):not(#_) #hz-effort-slot{display:flex}
 /* ---- the sidebar on the home: closed unless opened; in a conversation open unless hidden */
-.hz body:has(#main #hero):not(.sbopen) #sidebar{display:none}
-.hz.hz-sbopen body:has(#main #hero):not(.sbopen) #sidebar{display:flex}
-.hz.sbhide body:not(:has(#main #hero)):not(.sbopen) #sidebar{display:none}   /* the drawer under 760 opens even when the sidebar was shut (beta 4) */
+.hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:none}
+.hz.hz-sbopen body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:flex}
+.hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #sidebar{display:none}   /* the drawer under 760 opens even when the sidebar was shut (beta 4) */
 .hz #mburger{display:none!important}
 /* ---- the home: the headline centred in the room above the composer, the
    composer floating mid-page, recent chats as hairline rows under it */
-.hz #main:has(#hero) #chat-scroll{flex:1 1 auto;overflow:visible;min-height:0;display:flex}
-.hz #main:has(#hero) #chat-inner{max-width:none;width:100%;padding:72px 24px 0;margin:0;display:flex;align-items:center;justify-content:center}
-.hz #main:has(#hero) #hero{min-height:0;padding:0;align-items:center;text-align:center;gap:14px;justify-content:center;width:100%}
+.hz #main:where(.home):not(#_) #chat-scroll{flex:1 1 auto;overflow:visible;min-height:0;display:flex}
+.hz #main:where(.home):not(#_) #chat-inner{max-width:none;width:100%;padding:72px 24px 0;margin:0;display:flex;align-items:center;justify-content:center}
+.hz #main:where(.home):not(#_) #hero{min-height:0;padding:0;align-items:center;text-align:center;gap:14px;justify-content:center;width:100%}
 /* THE GREETING (6b555, per Patrick: the preview's look in the app; replaces 6b552's three layers): ONE text node in one
    box at every level, crisp #f8faff, the display voice (Source Serif 4 450, 500 in Full, optical size on, -0.02em; -0.015em on a phone; the face moved from Space Grotesk in 6b692).
    Balanced and Full trace it in light once (hzHeadlineShow), then its afterglow rises over 2 s on --out and is still:
@@ -56990,8 +57016,8 @@ __HZ_FONTS__
 @media (prefers-reduced-motion:reduce){.hz #hero .greet{text-shadow:none!important;transition:none}.hz #hero .greet::before{display:none}}
 @media (max-width:600px){.hz #hero .greet{font-size:clamp(36px,10.4vw,50px);letter-spacing:-.015em}}
 .hz-status{display:none}
-.hz #main:has(#hero) #composer-wrap{position:static;background:none;padding:0 24px 44px;max-width:848px;margin:0 auto;width:100%}   /* the home column: 800 (6b555) */
-.hz #main:not(:has(#hero)) #composer-wrap{background:linear-gradient(transparent,rgba(3,4,10,.5) 70%);padding:0 24px 22px}
+.hz #main:where(.home):not(#_) #composer-wrap{position:static;background:none;padding:0 24px 44px;max-width:848px;margin:0 auto;width:100%}   /* the home column: 800 (6b555) */
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:linear-gradient(transparent,rgba(3,4,10,.5) 70%);padding:0 24px 22px}
 .hz .novideo #composer-wrap{background:none}
 /* the glass (NORTHSTAR 12): lit from below; its glow a separate breathing layer */
 .hz #composer{position:relative;max-width:none;margin:0}   /* the glass, its size and its states: BETA 3 CHROME (6b555) */
@@ -57002,7 +57028,7 @@ __HZ_FONTS__
 .hz #input{font:16px/24px var(--hz-font-ui);color:var(--hz-ink);padding:0 2px;min-height:24px;max-height:156px;overflow-y:auto}   /* one line at rest; typed text grows it to 156 px, then it scrolls (6b555) */
 .hz #input::placeholder{color:var(--hz-ink-2);opacity:1}
 .hz #input:focus,.hz #input:focus-visible{outline:0;box-shadow:none}
-.hz #main:not(:has(#hero)) #input{min-height:40px;font-size:14px;padding:9px 6px}
+.hz #main:not(:where(.home)):not(#_) #input{min-height:40px;font-size:14px;padding:9px 6px}
 .hz #crow{display:flex;align-items:center;gap:8px;margin-top:0;justify-content:flex-start;flex-wrap:wrap}
 .hz #cbtns{display:contents}
 .hz #attach{order:1}.hz #hz-effort{order:2}.hz #model-chip{order:3}.hz #mic{order:6;margin-left:auto}.hz #voicebtn{order:7}.hz #send{order:8}
@@ -57123,7 +57149,7 @@ __HZ_FONTS__
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
           mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
   animation:hzRing 4s linear infinite}
-.hz #main:not(:has(#hero)) #composer::before{border-radius:22px}
+.hz #main:not(:where(.home)):not(#_) #composer::before{border-radius:22px}
 .hz.hz-maxe #composer::before{opacity:.35;animation-duration:7s}
 @keyframes hzRing{to{--hz-ang:360deg}}
 .hz.hz-ring-static #composer::before{animation:none;background:linear-gradient(135deg,rgba(220,232,255,.8),#fff,rgba(220,232,255,.8))}
@@ -57148,17 +57174,17 @@ __HZ_FONTS__
   background:linear-gradient(90deg,rgba(207,224,255,0),rgba(207,224,255,.95) 50%,rgba(207,224,255,0));box-shadow:0 0 10px rgba(159,192,255,.7)}
 .hz .hz-sweep[hidden]{display:none}
 /* ---- the conversation: the reply bar at the foot, the reading column's width and edge */
-.hz #main:not(:has(#hero)) #chat-inner{padding-top:72px}
+.hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:72px}
 /* what scrolls up fades under the 56px header instead of meeting it; at rest nothing is dimmed (integration) */
-.hz #main:not(:has(#hero)) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent 34px,#000 104px);mask-image:linear-gradient(180deg,transparent 34px,#000 104px)}
-.hz #main:not(:has(#hero)) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2);
+.hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent 34px,#000 104px);mask-image:linear-gradient(180deg,transparent 34px,#000 104px)}
+.hz #main:not(:where(.home)):not(#_) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2);
   border-radius:22px;padding:8px 8px 8px 10px;flex-direction:row;align-items:flex-end;gap:6px}
-@media (max-width:860px){.hz #main:not(:has(#hero)) #composer{margin:0 auto;max-width:none}}   /* the marginalia has stacked: centre it (integration) */
-.hz #main:not(:has(#hero)) #crow{display:contents}
-.hz #main:not(:has(#hero)) #attach{order:-1}.hz #main:not(:has(#hero)) #input{order:0;flex:1 1 auto;min-width:0}
-.hz #main:not(:has(#hero)) #model-chip{order:2}.hz #main:not(:has(#hero)) #mic{order:3;margin-left:0}.hz #main:not(:has(#hero)) #send{order:4}
-.hz #main:not(:has(#hero)) #hz-effort:not(.compact){display:none}
-@media (max-width:1100px){.hz #main:not(:has(#hero)) #composer{margin-left:auto}}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #composer{margin:0 auto;max-width:none}}   /* the marginalia has stacked: centre it (integration) */
+.hz #main:not(:where(.home)):not(#_) #crow{display:contents}
+.hz #main:not(:where(.home)):not(#_) #attach{order:-1}.hz #main:not(:where(.home)):not(#_) #input{order:0;flex:1 1 auto;min-width:0}
+.hz #main:not(:where(.home)):not(#_) #model-chip{order:2}.hz #main:not(:where(.home)):not(#_) #mic{order:3;margin-left:0}.hz #main:not(:where(.home)):not(#_) #send{order:4}
+.hz #main:not(:where(.home)):not(#_) #hz-effort:not(.compact){display:none}
+@media (max-width:1100px){.hz #main:not(:where(.home)):not(#_) #composer{margin-left:auto}}
 /* ---- the opening: the lockup appears (its wing drawn line by line), its word is
    traced in light with one line beneath; the wash blooms; it lifts away; the
    home fades in and the greeting is traced; the machines light up */
@@ -57233,11 +57259,11 @@ __HZ_FONTS__
 /* ---- a phone-width window (6b534): the lockup steps aside for the lanes; the mode
    and the effort take their own row in the composer */
 @media (max-width:600px){
-  .hz #main:not(:has(#hero)) #hz-top{padding:0 14px;gap:10px}
-  .hz #main:not(:has(#hero)) #hz-right{gap:8px;flex:0 0 auto}
-  .hz #main:not(:has(#hero)) #hz-effort-slot .hz-sl,.hz #hz-effort:not(.compact) .hz-sl{--hz-sw:88px;--hz-ph:16px;--hz-ob:14px;--hz-sr:4.5px;--hz-kr:4px;height:32px}
+  .hz #main:not(:where(.home)):not(#_) #hz-top{padding:0 14px;gap:10px}
+  .hz #main:not(:where(.home)):not(#_) #hz-right{gap:8px;flex:0 0 auto}
+  .hz #main:not(:where(.home)):not(#_) #hz-effort-slot .hz-sl,.hz #hz-effort:not(.compact) .hz-sl{--hz-sw:88px;--hz-ph:16px;--hz-ob:14px;--hz-sr:4.5px;--hz-kr:4px;height:32px}
   .hz #hz-effort,.hz #hz-effort.compact{gap:10px}
-  .hz #main:not(:has(#hero)) #hz-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hz #main:not(:where(.home)):not(#_) #hz-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hz #hz-mark{display:none}
   .hz #crow{row-gap:10px}
   .hz #hz-effort:not(.compact){order:9;flex:1 1 100%}
@@ -57266,8 +57292,8 @@ __HZ_FONTS__
 .hz #docwarn button:hover{background:rgba(255,255,255,.1)}
 .hz #docwarn button:focus-visible{outline:none;box-shadow:0 0 0 2px #04050a,0 0 0 4px var(--hz-accent)}
 .hz #docwarn.nudge{animation:dwnudge .45s}
-.hz #main:not(:has(#hero)) #imgchips,.hz #main:not(:has(#hero)) #docwarn{max-width:var(--hz-read-w);margin-left:calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
-@media (max-width:860px){.hz #main:not(:has(#hero)) #imgchips,.hz #main:not(:has(#hero)) #docwarn{max-width:none;margin-left:0}}
+.hz #main:not(:where(.home)):not(#_) #imgchips,.hz #main:not(:where(.home)):not(#_) #docwarn{max-width:var(--hz-read-w);margin-left:calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #imgchips,.hz #main:not(:where(.home)):not(#_) #docwarn{max-width:none;margin-left:0}}
 .hz .novideo #docwarn.nudge{animation:none}
 /* ==================================================== CALM, BALANCE AND STING (6b542) */
 /* CALM BY DEFAULT (6b542, per Patrick: "too much going on ... like an old lady's house with all
@@ -57345,7 +57371,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz #hz-top{gap:16px;padding:0 24px}
 .hz #hz-right{gap:16px}
 .hz .hz-ib,.hz .cbtn,.hz #attach,.hz #model-chip{border-radius:8px}
-.hz #main:not(:has(#hero)) #composer,.hz #main:not(:has(#hero)) #composer::before{border-radius:14px}
+.hz #main:not(:where(.home)):not(#_) #composer,.hz #main:not(:where(.home)):not(#_) #composer::before{border-radius:14px}
 .hz #hz-menu{border-radius:12px}
 .hz .hz-opt{border-radius:8px}
 .hz .hz-opt[aria-checked=true]>b::after{box-shadow:none}
@@ -57428,7 +57454,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
   background:conic-gradient(from var(--hz-a0),#dce8ff,#fff 25%,#c4d8ff 50%,#fff 75%,#dce8ff);
   -webkit-mask:conic-gradient(from var(--hz-a0),#000 var(--hz-rev),transparent var(--hz-rev)),linear-gradient(#000 0 0) content-box;-webkit-mask-composite:source-out;
           mask:conic-gradient(from var(--hz-a0),#000 var(--hz-rev),transparent var(--hz-rev)),linear-gradient(#000 0 0) content-box;mask-composite:subtract}
-.hz #main:not(:has(#hero)) #composer::after{border-radius:14px}
+.hz #main:not(:where(.home)):not(#_) #composer::after{border-radius:14px}
 .hz.hz-ultra #composer::after,.hz.hz-ultra-out #composer::after{display:block}
 .hz.hz-ultra #composer::before,.hz.hz-ultra-out #composer::before{animation:none;opacity:0;transition:opacity .2s}
 .hz.hz-ignite #composer::after{animation:hzRimIn .2s cubic-bezier(.16,1,.3,1) .3s both}
@@ -58003,8 +58029,8 @@ html:not(.hz) .sl-sel{display:none}
   .hz #crow .hz-pick{height:32px}
   .hz #crow{gap:6px}
   .hz #hz-lanes{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:4}
-  .hz #main:not(:has(#hero)) #hz-lanes{top:54px}
-  .hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
+  .hz #main:not(:where(.home)):not(#_) #hz-lanes{top:54px}
+  .hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
   .hz #hz-lanes button{min-width:76px;padding:0 10px}
 }
 /* ==== beta 3 chrome end ==== */
@@ -58039,11 +58065,11 @@ html:not(.hz) .sl-sel{display:none}
 .hz #hz-top.hz-hd6 #hz-machines{display:none}
 .hz #hz-top.hz-hd6 #hz-right{gap:6px}
 .hz #hz-top.hz-hd7 #hz-effort-slot .hz-elevel{display:none}
-.hz #main:has(#hz-top.hz-hd5):not(:has(#hero)) #chat-inner{padding-top:128px}
+.hz #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:128px}
 /* the conversation starts a clear step below the header (32 px), whatever its height */
-.hz #main:not(:has(#hero)) #chat-inner{padding-top:88px}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
-@media (max-width:600px){.hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:120px}html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #hz-lanes{top:72px}}
+.hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:88px}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
+@media (max-width:600px){.hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:104px}html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:120px}html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #hz-lanes{top:72px}}
 /* ---- SETTINGS AND UPDATES IN THE HEADER (6b555, per Patrick: "Where are the settings and updates, buddy? Things like that
    for average users."): the gear is a 32 px glass key on every screen, sidebar open or closed, its tooltip "Settings (⌘,)";
    when an update is ready a quiet pill "Update ready" sits just left of it (silver, a hairline, no glow), "Updating…" while
@@ -58066,7 +58092,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
    it's font size"; "very sharp. Think how Claude looks"; "Claude-sharp chrome plus GPT-grade motion") ==== */
 /* the working view: flat near-black over the sky (the sky at about 30 %, slowed in the sky's loop); no gradient, no glow */
 .hz #hz-scrim{transition:opacity .9s var(--hz-ease-out),background-color .9s var(--hz-ease-out)}
-.hz #main:not(:has(#hero)) #hz-scrim,.hz.hz-work #hz-scrim{opacity:1;
+.hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:1;
   background:linear-gradient(90deg,rgba(15,15,17,.74),rgba(15,15,17,.9) 26%,rgba(15,15,17,.9) 74%,rgba(15,15,17,.74))}   /* the sky at about 10-25 %, the reading on a near-solid ground */
 /* crisp ink on the dark ground: antialiased, no text-shadow on settled words, whole-pixel sizes */
 .hz #chat-inner{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:grayscale}
@@ -58249,7 +58275,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
   .hz .hz-card{padding:14px 12px}
 }
 /* one left edge for the question's column, the answer and the composer when the window is narrow (the composer sits 24 in) */
-@media (max-width:860px){.hz #main:not(:has(#hero)) #chat-inner{max-width:none;--hz-col-side:24px}}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #chat-inner{max-width:none;--hz-col-side:24px}}
 @media (prefers-reduced-motion:reduce){.hz .hz-card,.hz .pf-steps li{animation:none}}
 .hz.hz-calm .hz-card,.hz.hz-calm .pf-steps li{animation:none}
 /* ==== THE CHAT (6b590, per Patrick: "how the actual chat part behaves ... equally perfect, top-notch, beautiful";
@@ -58271,15 +58297,20 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
 .hz #composer:focus-within,.hz #composer.drop{border-color:var(--chat-line-2);box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
 .hz #input{font-family:var(--hz-font-chat);font-size:14px;font-weight:450;letter-spacing:-.005em;color:var(--chat-ink);
   -webkit-font-smoothing:auto;font-variant-numeric:tabular-nums;transition:height .15s var(--hz-ease-out)}
-.hz #main:not(:has(#hero)) #input{font-size:14px;line-height:24px}
+.hz #main:not(:where(.home)):not(#_) #input{font-size:14px;line-height:24px}
 .hz #input::placeholder{color:var(--chat-ink-4);opacity:1}
 .hz #crow .cbtn svg{width:16px;height:16px;stroke-width:1.5}
-.hz #main:not(:has(#hero)) #composer-wrap{background:linear-gradient(rgba(5,5,6,0),rgba(5,5,6,.9) 40px,rgba(5,5,6,.97))}
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:linear-gradient(rgba(5,5,6,0),rgba(5,5,6,.9) 40px,rgba(5,5,6,.97))}
 /* the follow-up that waits: said just above the box, never under it (the old line sat on the rim's pseudo-element,
    display none, so it never showed) */
 .hz #composer.queued::after{content:"";inset:-1px;font:inherit;color:inherit}
 .hz #chat-queued{position:absolute;left:16px;bottom:calc(100% + 8px);font:450 12px/16px var(--hz-font-chat);letter-spacing:-.005em;
-  color:var(--chat-ink-3);pointer-events:none;opacity:0;transition:opacity .15s var(--hz-ease-in-out);-webkit-font-smoothing:auto}
+  color:var(--chat-ink-3);pointer-events:none;opacity:0;transition:opacity .15s var(--hz-ease-in-out);-webkit-font-smoothing:auto;display:flex;gap:12px;align-items:baseline}
+.hz #chat-queued .cq-a{display:none;gap:12px}
+.hz #chat-queued.other .cq-a{display:inline-flex}
+.hz #composer.queued #chat-queued.other{pointer-events:auto}
+.hz #chat-queued .cq-a button{font:inherit;color:var(--chat-ink-2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.hz #chat-queued .cq-a button:hover,.hz #chat-queued .cq-a button:focus-visible{color:var(--chat-ink-1,currentColor)}
 .hz #composer.queued #chat-queued{opacity:1;transition-timing-function:var(--hz-ease-out)}
 /* ---- the send key and the stop key: the same 36 px key, a drawn arrow or a small square, crisp */
 .hz #send svg{width:16px;height:16px;stroke-width:1.5;transform:none}
@@ -58289,7 +58320,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
 .hz #chat-inner>.msg.ai{margin-bottom:24px}   /* the turn's rhythm on the 8 grid: the answer's keys, 24, the next question */
 /* one shared edge for the question, the answer and the composer: a classic scrollbar (a PC, a mouse) takes its room on
    both sides, so the column stays centred over the composer */
-.hz #main:not(:has(#hero)) #chat-scroll{scrollbar-gutter:stable both-edges}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll{scrollbar-gutter:stable both-edges}
 .hz .msg.user .body{font:450 14px/20px var(--hz-font-chat);letter-spacing:-.005em;color:var(--chat-ink);background:var(--chat-bubble);
   border-radius:14px;padding:10px 14px;max-width:min(560px,85%);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;
   -webkit-font-smoothing:auto;font-variant-numeric:tabular-nums;box-sizing:border-box}
@@ -58464,8 +58495,8 @@ html.hz #sidebar{background:var(--chat-panel);-webkit-backdrop-filter:none;backd
    the chips are never faded and nothing reads through them */
 .hz .msg.ai.hz-fn>.ftrail.stuck{background:linear-gradient(180deg,#0e0e10 calc(100% - 14px),rgba(14,14,16,0))}
 html.tl:not(.tl-fs).hz .msg.ai.hz-fn>.ftrail{top:72px}
-.hz #main:not(:has(#hero)) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 46px,#000 56px);mask-image:linear-gradient(180deg,transparent 46px,#000 56px)}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 62px,#000 72px);mask-image:linear-gradient(180deg,transparent 62px,#000 72px)}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 46px,#000 56px);mask-image:linear-gradient(180deg,transparent 46px,#000 56px)}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn-stuck{-webkit-mask-image:linear-gradient(180deg,transparent 62px,#000 72px);mask-image:linear-gradient(180deg,transparent 62px,#000 72px)}
 .hz .msg.ai.hz-fn>.ftrail:empty{display:none}
 .hz .hz-fn .ftc{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:6px;border:var(--chat-hw) solid rgba(255,255,255,.22);
   font:450 12px/1 var(--hz-font-ui);letter-spacing:-.005em;color:var(--ln-ink2);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
@@ -58889,7 +58920,7 @@ html:not(.hz) #sx-host{display:none}
   .hz #sx-host span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .hz #sx-host .sx-hico{display:block}
   .hz #sx-host .sx-hd{position:absolute;top:6px;right:6px;width:5px;height:5px}}
-.hz #main:not(:has(#hero)) #sx-host:not([hidden]){order:2;margin-left:auto;height:32px}
+.hz #main:not(:where(.home)):not(#_) #sx-host:not([hidden]){order:2;margin-left:auto;height:32px}
 /* the Code lane's Run key: neutral silver with words in it, never the ember and never a hue */
 .hz.hz-sx-code #composer.hastext #send:not(:disabled):not(.stop){background:#e9ebf0;color:#141416;box-shadow:none}
 .hz.hz-sx-code #composer.hastext #send:not(:disabled):not(.stop):hover{background:#fff;color:#141416}
@@ -59323,11 +59354,11 @@ html:not(.hz) #sx-lanehome{display:none}
    the column and the flow a near-solid flat band (#0e0e10 at 93 %, feathered over 160 px at its sides: a gradient, not a
    blur), so the sky shows through at most faintly and no star sits behind text */
 .hz #hz-scrim{transition:opacity 1.2s cubic-bezier(.2,.7,.2,1)}
-.hz #main:not(:has(#hero)) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}
-.hz.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}
+.hz #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work #hz-scrim{opacity:.7;background:#0e0e10}
+.hz.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-work.hz-ultra #hz-scrim{opacity:.4}
 .hz #hz-band{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s var(--hz-ease-out);
   background:linear-gradient(90deg,rgba(14,14,16,0) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px) - 160px),rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px)),rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px)),rgba(14,14,16,0) calc(var(--hz-bcx,50vw) + var(--hz-bhw,344px) + 160px))}
-.hz #main:not(:has(#hero)) #hz-band,.hz.hz-work #hz-band{opacity:1}
+.hz #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-work #hz-band{opacity:1}
 @media (prefers-reduced-motion:reduce){
   .hz #composer>.hz-ulit,.hz #composer>.hz-ulit>b,.hz #composer>.hz-uitint,.hz #composer>.hz-uline,.hz #hz-scrim,.hz #hz-band{transition:none!important}
   .hz #composer>.hz-ulit>i.r::before,.hz #composer>.hz-ulit>b>i::before,.hz #composer>.hz-ulit>i.h,.hz .hz-sl-core,.hz .hz-sl-rays{animation:none!important}
@@ -59369,7 +59400,7 @@ html:not(.hz) #sx-lanehome{display:none}
    rows, the composer's width, the title and its day in Inter, one-device-pixel hairlines, no counts, no glow; the
    lane's own chats; not on Funnels' home (its form holds the place). The composer stays on the golden point. ==== */
 #hz-history{display:none}
-.hz #main:has(#hero) #hz-history:not([hidden]){display:flex;flex-direction:column;width:100%;max-width:var(--hz-read-w,640px);margin:24px auto 0;pointer-events:auto}
+.hz #main:where(.home):not(#_) #hz-history:not([hidden]){display:flex;flex-direction:column;width:100%;max-width:var(--hz-read-w,640px);margin:24px auto 0;pointer-events:auto}
 .hz.hz-sx-fn #hz-history,.hz.hz-intro #hz-history{display:none!important}
 .hz .hz-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:24px;height:40px;padding:0 8px;box-sizing:border-box;
   border:0;border-top:var(--chat-hw,1px) solid rgba(255,255,255,.07);border-radius:0;background:transparent;font:450 12px/40px var(--hz-font-ui);letter-spacing:-.005em;
@@ -59605,23 +59636,23 @@ body.novideo .imp-row,body.novideo .imp-bar i{transition:none}
    the sidebar's top row gives the lights its left and keeps the pen at its right, and the lockup
    stays in the header. The bare header and the sidebar's top row drag the window. In full screen
    the lights are gone and so is their zone: the shell marks html.tl-fs. */
-html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top,
-html.tl:not(.tl-fs).hz.sbhide body:not(:has(#main #hero)) #hz-top{padding-left:96px}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #hz-top{height:72px}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
+html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_) #hz-top{padding-left:96px}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #hz-top{height:72px}
 html.tl:not(.tl-fs).hz #hz-top{pointer-events:auto}
 html.tl:not(.tl-fs).hz #brand-row .vghost{display:none}
 html.tl:not(.tl-fs) #brand-row #newchat{margin-left:auto}
 /* Classic in the shell: its sidebar is the only place the lockup shows, so the lockup stays and
    starts 20 px right of the green button, the row's centre on the lights' line (16 + 7 + 26 / 2) */
 html.tl:not(.tl-fs):not(.hz) #brand-row{padding-left:78px;margin-top:7px}
-html.tl:not(.tl-fs).hz.hz-sbopen #main:has(#hero) #hz-mark,html.tl:not(.tl-fs).hz:not(.sbhide) #main:not(:has(#hero)) #hz-mark{display:inline-block}
+html.tl:not(.tl-fs).hz.hz-sbopen #main:where(.home):not(#_) #hz-mark,html.tl:not(.tl-fs).hz:not(.sbhide) #main:not(:where(.home)):not(#_) #hz-mark{display:inline-block}
 /* the lanes stay centred on the header whatever the corner takes: on the home the two side groups
    share the room equally (the spacers step out), and where the header reserves the lights' 72 px
    the right group carries the same 72 px, so the reservation moves nothing */
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-brand,html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right{flex:1 1 0;min-width:0}
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right{justify-content:flex-end}
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-top>.hz-sp{flex:0 0 0}
-html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-right{padding-left:72px}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-brand,html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-right{flex:1 1 0;min-width:0}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-right{justify-content:flex-end}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-top>.hz-sp{flex:0 0 0}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-right{padding-left:72px}
 /* ==== THE HEADER, THE COLUMN AND THE SIDEBAR (6b624): begin ====
    Per Patrick, beta 4 ("I want this UI to be perfect"), from the audit of the chat page: at 900 and 760 with the
    sidebar open the lanes took their own row and sat on the answer; the composer was not under the reading column
@@ -59634,30 +59665,30 @@ html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-ri
    header with a 16 px fade below it (the home keeps its sky). These rules come last, so they win by order over the
    older header rules the gauntlet still pins. */
 .hz #hz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:16px;padding:0 24px}
-.hz #main:not(:has(#hero)) #hz-top{height:64px;padding:0 24px}
+.hz #main:not(:where(.home)):not(#_) #hz-top{height:64px;padding:0 24px}
 .hz #hz-top>.hz-sp{display:none}
 .hz #hz-brand{grid-column:1;grid-row:1;justify-self:start;max-width:100%;gap:12px}
 .hz #hz-lanes,.hz #hz-lanemenu{grid-column:2;grid-row:1}
 .hz #hz-right{grid-column:3;grid-row:1;justify-self:end;min-width:0;gap:12px}
-html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right,html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-right{padding-left:0}
+html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-right,html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-right{padding-left:0}
 /* the Mac shell's light zone: where the header reserves it on the left it reserves the same on the right, so the centre
    column stays the window's centre */
-html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top,
-html.tl:not(.tl-fs).hz.sbhide body:not(:has(#main #hero)) #hz-top{padding-right:96px}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
+html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_) #hz-top{padding-right:96px}
 /* HALF A SCREEN IN THE MAC SHELL (beta 5, per Patrick: "allow half-screen"; the window goes down to 640 pt): at 760 and
    under the sidebar is a drawer over the page, so whatever the sidebar's setting the header starts at the window's left
    edge, under the lights, and keeps their zone (both sides, so the lanes stay centred) unless the drawer is open over it */
 @media (max-width:760px){
-  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top,
-  html.tl:not(.tl-fs).hz body:not(:has(#main #hero)):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}
+  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
+  html.tl:not(.tl-fs).hz body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}
 }
 /* the band: opaque under the header in the working views, a short fade below it; nothing reads through the header */
-.hz #main:not(:has(#hero)) #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-16px;z-index:-1;pointer-events:none;
+.hz #main:not(:where(.home)):not(#_) #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-16px;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,#0f0f11 0,#0f0f11 calc(100% - 16px),rgba(15,15,17,0))}
-.hz #main:not(:has(#hero)) #chat-scroll.scrolled{-webkit-mask-image:none;mask-image:none}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:none;mask-image:none}
 /* the conversation starts 32 px below the header (64 + 32), the lanes never under it */
-.hz #main:not(:has(#hero)) #chat-inner,.hz #main:has(#hz-top.hz-hd5):not(:has(#hero)) #chat-inner{padding-top:96px}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz #main:has(#hz-top.hz-hd5):not(:has(#hero)) #chat-inner{padding-top:104px}
+.hz #main:not(:where(.home)):not(#_) #chat-inner,.hz #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:96px}
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner,html.tl:not(.tl-fs).hz #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
 .hz.hz-flow .msg.ai>aside.behind{top:104px}
 /* the menu, the wordmark and the title (13 px at 450 after a one-device-pixel hairline) */
 .hz #hz-sb{width:36px;height:36px;border-radius:8px}
@@ -59703,8 +59734,8 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
 /* ---- THE COLUMN (6b624): the composer under the reading column at every width. hzColFit measures the column in the
    same pass that sets hz-flow and writes --hz-read-w, --hz-gutter and --hz-marg-w, so this one rule places the composer
    (the narrower windows' own margin rules are overruled by order); under 860 px the column is centred, 640 at most */
-.hz #main:not(:has(#hero)) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
-@media (max-width:860px){.hz #main:not(:has(#hero)) #chat-inner{max-width:calc(640px + 2 * var(--hz-col-side,24px))}}
+.hz #main:not(:where(.home)):not(#_) #composer{max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
+@media (max-width:860px){.hz #main:not(:where(.home)):not(#_) #chat-inner{max-width:calc(640px + 2 * var(--hz-col-side,24px))}}
 /* ---- THE SIDEBAR'S ROWS (6b624): flat (13 px, 30 high, hover #1a1a1d, the chosen #1f1f22, radius 8); a ⋯ key per
    row and the same menu on a right-click (Pin, Rename, Delete), F2 renames, the arrows, Home and End move along the
    list; the rename field fills the row; the unread dot sits at the row's end, clear of the title */
@@ -59741,7 +59772,8 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
 .hz.hz-kb #hz-top button:focus-visible,.hz.hz-kb #sidebar button:focus-visible,.hz.hz-kb #sidebar .chat-item:focus-visible,.hz.hz-kb #sb-menu button:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--hz-ember)}
 /* "Stopped" where the answer stopped: under the words it kept, not between the byline and them */
 .hz .msg.ai>.liveline.done.stopped{order:1;margin:8px 0 0}
-.hz .msg.ai:has(>.liveline.done.stopped)>:not(.who):not(.body):not(.liveline):not(aside){order:2}
+/* (6b740) a class on the message, not :has(): a :has() on every answer made each streamed frame restyle the whole page (about 300 elements) */
+.hz .msg.ai.lstopped>:not(.who):not(.body):not(.liveline):not(aside){order:2}
 /* the question's flight to its row (Full): no glow, the row's own ink; the title takes over as it lands */
 .hz-ghost{text-shadow:none;color:#e6e7eb}
 .hz #chat-list .chat-item .ct{transition:opacity .12s cubic-bezier(.2,.7,.2,1)}
@@ -59758,7 +59790,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
 .hz #hz-sky{background:radial-gradient(120% 90% at 72% 0%,#0c0c0f 0%,#0a0a0c 50%,#030305 100%)}
 .hz:not(.hz-full) #hz-aurw{display:none}
 .hz #hz-moonglow,.hz #hz-cglow{display:none}
-.hz #main:not(:has(#hero)) #composer-wrap{background:linear-gradient(transparent,rgba(3,3,5,.5) 70%)}
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:linear-gradient(transparent,rgba(3,3,5,.5) 70%)}
 /* ==== THE DEMO'S LOOK (6b631): end ==== */
 /* ==== THE DECLUTTER (6b665): begin ====
    Per Patrick, on beta 3 at Ultra: "This still just feels clogged. Like, I want VFX." Beta 4 and 5 had already taken
@@ -59769,24 +59801,24 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
    there, the sidebar's day headers in plain case. Effects stay in the sky; no control shines. */
 /* the sky behind the conversation: Balanced and Full show it (Calm keeps 6b621's quiet ground); the reading band stays
    as the column's local scrim, lighter; text AA measured over the brightest sky behind it (NOTES 6b665) */
-.hz.hz-bal #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}
-.hz.hz-bal.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}
-.hz.hz-full #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}
-.hz.hz-full.hz-ultra #main:not(:has(#hero)) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}
-.hz.hz-bal #main:not(:has(#hero)) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}
-.hz.hz-full #main:not(:has(#hero)) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}
+.hz.hz-bal #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work #hz-scrim{opacity:.45}
+.hz.hz-bal.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-bal.hz-work.hz-ultra #hz-scrim{opacity:.25}
+.hz.hz-full #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work #hz-scrim{opacity:.35}
+.hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}
+.hz.hz-bal #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-bal.hz-work #hz-band{opacity:.62}
+.hz.hz-full #main:not(:where(.home)):not(#_) #hz-band,.hz.hz-full.hz-work #hz-band{opacity:.55}
 /* the text dissolves where the header and the composer start: a mask on the chat itself, so the sky runs on unbroken
    (no flat band under the header, no scrim under the composer) and nothing of the conversation shows below the box.
    --cwh is the composer's height from the chat's foot (chatRoom). A funnel's stuck question keeps its own mask. */
-html.hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
+html.hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){
   -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 52px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px));
   mask-image:linear-gradient(180deg,transparent 0,transparent 52px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}
-html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
+html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){
   -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 60px,#000 100px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px));
   mask-image:linear-gradient(180deg,transparent 0,transparent 60px,#000 100px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}
-.hz #main:not(:has(#hero)):not(:has(#chat-scroll.fn-stuck)) #hz-top::before{background:none}
-.hz #main:not(:has(#hero)) #composer-wrap{background:none}
-.hz #main:not(:has(#hero)) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}   /* the end clear of the fade */
+.hz #main:not(:where(.home)):not(#_):not(:where(.fnstuck)):not(#_):not(.zz) #hz-top::before{background:none}
+.hz #main:not(:where(.home)):not(#_) #composer-wrap{background:none}
+.hz #main:not(:where(.home)):not(#_) #chat-scroll #chat-inner{padding-bottom:max(150px,calc(var(--cwh,0px) + 56px))}   /* the end clear of the fade */
 /* the header: no lone status dot (the machines are in Settings); the gear is the one Settings */
 .hz #hz-machines{display:none}
 .hz #sb-foot #settings-btn{display:none}
@@ -59932,7 +59964,7 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
    Michroma for the wordmark alone; no font host. Sizes on one scale (since 6b694: 11 / 12 / 14 / 16 / 20), then the greeting
    and the big numerals. The legacy names (--sans --helv --disp --fr-ui --sl-ui) are folded onto the --hz-font-* ones at the top. */
 .hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}
-.hz #input,.hz #main:not(:has(#hero)) #input{font-size:16px;line-height:24px}   /* one composer size, home and chat (the home's was 15, the chat's 17) */
+.hz #input,.hz #main:not(:where(.home)):not(#_) #input{font-size:16px;line-height:24px}   /* one composer size, home and chat (the home's was 15, the chat's 17) */
 /* ==== TYPE-1 (6b692): end ==== */
 /* ==== TYPE-2 (6b694, per Patrick: "tighten up the font too, maybe smaller font again"): the scale one notch down ====
    11 labels / 12 small text / 14 rows and Settings / 16 the answer, the composer and headings / 20 pane titles, then the greeting at .9 of 6b692's and
@@ -61310,6 +61342,7 @@ let messages=[], generating=false, abortCtl=null;
 // an Edit & resend pressed while an answer is being written (6b343): the answer
 // is stopped, and the edit opens once the stop has finished and saved
 let pendingEdit=null,genChat=null;  // genChat: the chat whose answer is being written
+let genLive=null,genSeq=0;          // genLive: the answer on its way, for the queued line, the watchdog and the orphan sweep (6b698)
 // (6b570) a follow-up typed while an answer is on its way is sent when it lands (sendQueued); the
 // "Answer on this Mac" key asks the next send to run here once (hereOnce: the server's name)
 let sendQueued=false,hereOnce=null;
@@ -62377,7 +62410,7 @@ function startTask(name,stage){
 }
 // the warning card: big grey triangle, the headline, the why, two ways out
 function riskCard(t){
-  const hero=$("#hero"); if(hero)hero.remove();
+  const hero=$("#hero"); if(hero){hero.remove();heroSync();}
   const sg=$("#suggest"); if(sg)sg.hidden=true;
   const div=document.createElement("div");
   div.className="msg ai";
@@ -63039,6 +63072,9 @@ new MutationObserver(ms=>{
 }).observe(document.documentElement,{childList:true,subtree:true});
 
 function renderMD(raw){
+  // renderMD(raw, true) returns the answer's top-level blocks as an array of HTML strings, whose join is renderMD(raw) exactly:
+  // the stream's incremental paint (mdPatch, 6b740) keeps the blocks that did not change
+  const asParts=arguments[1]===true;
   // pull out think blocks first (DeepSeek R1); each stands on its own lines (6b623), so it is a block and never
   // a paragraph's first words
   let thinks=[];
@@ -63330,17 +63366,20 @@ function renderMD(raw){
         push("<h"+k+">"+inl(hd)+"</h"+k+">");i++;continue;}
       push(para(p));
     }
-    return {h:out.join(""),gap:gap};
+    return {h:out.join(""),gap:gap,parts:out};
   };
-  s=blocks(s,false).h;
+  const top=blocks(s,false),parts=top.parts.slice();
+  s=top.h;
   // the notes, under everything, in the order their refs appeared
   if(fnDefs.size){
     for(const k of fnDefs.keys())fnNum(k);
     const notes=[...fnDefs].map(([k,v])=>[fnNum(k),v]).sort((a,b)=>a[0]-b[0]);
-    s+='<section class="fnotes" aria-label="Notes"><ol>'+notes.map(([n,v])=>'<li data-fn="'+n+'" data-n="'+n+'" value="'+n+'">'
+    const fnh='<section class="fnotes" aria-label="Notes"><ol>'+notes.map(([n,v])=>'<li data-fn="'+n+'" data-n="'+n+'" value="'+n+'">'
       +blocks(v,true).h.split(P0).join("").split(P1).join("")+"</li>").join("")+"</ol></section>";
+    s+=fnh;parts.push(fnh);
   }
-  // the code cards come back whole (6b528), then the think blocks
+  // the code cards come back whole (6b528), then the think blocks (per block, so the blocks can be kept apart)
+  const fin=s=>{
   s=s.replace(/\u0000CC(\d+)\u0000/g,(_,i)=>ccs[+i]||"");
   s=s.replace(/\u0000DL(\d+)\u0000/g,(_,i)=>dlBox(dls[+i]));
   s=s.replace(/\u0000AN(\d+)\u0000/g,(_,i)=>ans[+i]||"");
@@ -63359,10 +63398,34 @@ function renderMD(raw){
   s=s.replace(/\u0000THINK(\d+)\u0000/g,(_,i)=>
     '<details><summary>Reasoning</summary><div class="think-body">'+esc(thinks[+i]).replace(/\n/g,"<br>")+"</div></details>");
   return s;
+  };
+  return asParts?parts.map(fin):fin(s);
 }
 
 /* ----------------------------------------------------------- chat ui */
 const inner=$("#chat-inner"), scroller=$("#chat-scroll");
+// THE HOME CLASS (6b741): "the home screen is showing" as a class, set where #hero appears and goes (heroSync, called at each place,
+// and by the observer as a net), instead of a :has() on #main and body: a :has() on a high ancestor made every node the stream
+// inserted restyle the page. The rules keep their specificity: :where(.home) adds none, each :not(#_) adds the id the :has() argument had.
+var heroOn=null;
+function heroSync(){
+  const on=!!document.getElementById("hero");
+  if(on===heroOn)return;
+  heroOn=on;
+  const m=document.getElementById("main");if(m)m.classList.toggle("home",on);
+  document.body.classList.toggle("hero-on",on);
+}
+heroSync();
+if(window.MutationObserver)new MutationObserver(heroSync).observe(inner,{childList:true});
+// the same for the two other :has() subjects on #main: the header folded its lanes (#hz-top.hz-hd5) and a funnel's trail sticks
+// (#chat-scroll.fn-stuck); mainSync runs where those two classes are written
+function mainSync(){
+  const m=document.getElementById("main");if(!m)return;
+  const top=document.getElementById("hz-top"),sc=document.getElementById("chat-scroll");
+  const hd=!!(top&&m.contains(top)&&top.classList.contains("hz-hd5")),st=!!(sc&&m.contains(sc)&&sc.classList.contains("fn-stuck"));
+  if(m.classList.contains("hd5")!==hd)m.classList.toggle("hd5",hd);
+  if(m.classList.contains("fnstuck")!==st)m.classList.toggle("fnstuck",st);
+}
 // scrolled or not (integration): Horizon fades what passes under the header only once something has
 scroller.addEventListener("scroll",()=>{const on=scroller.scrollTop>4;if(scroller.classList.contains("scrolled")!==on)scroller.classList.toggle("scrolled",on);},{passive:true});
 /* While a blend is RUNNING: a clean progress bar \u2014 model answers stay
@@ -64409,7 +64472,7 @@ function editResend(text){
   const i=messages.findIndex(m=>m.role==="user"&&m.content===text);
   if(i<0)return;
   messages.splice(i,messages.length-i);
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   messages.forEach(m=>addMsg(m.role==="user"?"user":"assistant",
     m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));
   input.value=String(text).replace(/\n?\ud83d\udcc4 .*$/,"").trim();
@@ -64812,7 +64875,7 @@ function liveLineDone(div,info){
   else if(info.rate&&info.rate.tps>0)st.push("~"+(info.rate.tps>=100?Math.round(info.rate.tps):info.rate.tps.toFixed(1))+" tok/s");
   const who=[...new Set((info.usage||[]).filter(Boolean).map(c=>c.m))];
   let html=liveLineHTML({text:info.stopped?"Stopped":(t>0?"Done in "+fmtSecs(t):"Done"),who:who},st,true);
-  if(info.stopped)html=html.replace('class="liveline done"','class="liveline done stopped"');   // 6b570: a Stop says so
+  if(info.stopped){html=html.replace('class="liveline done"','class="liveline done stopped"');div.classList.add("lstopped");}   // 6b570: a Stop says so
   if(el)el.outerHTML=html;else{const w=div.querySelector(":scope>.who");(w||div).insertAdjacentHTML("afterend",html);}
 }
 // THE WRITING STAR (6b544, per Patrick; the css block of the same name says what it looks like).
@@ -64826,7 +64889,7 @@ const hzStar={el:null,div:null,x:NaN,y:NaN,tx:NaN,ty:NaN,raf:0,on:false,marks:[]
 function hzStarOK(){return isHz()&&typeof hzMotionOK==="function"&&hzMotionOK()&&typeof hzFxLevel==="function"&&hzFxLevel()!=="calm";}
 function hzStarStart(div){
   hzStarLand(null);                                    // one star at a time
-  hzStar.marks=[];hzStar.div=div;
+  hzStar.marks=[];hzStar.div=div;hzStar.pend=null;hzStar.pendT=null;if(hzStar.tm){clearTimeout(hzStar.tm);hzStar.tm=0;}
   if(!div||!hzStarOK())return;
   let el=div.querySelector(":scope>.hz-star");
   if(!el){el=document.createElement("i");el.className="hz-star";el.setAttribute("aria-hidden","true");div.appendChild(el);}
@@ -64834,10 +64897,100 @@ function hzStarStart(div){
   if(!hzStar.raf)hzStar.raf=requestAnimationFrame(hzStarFrame);
 }
 // the prose's text nodes in order (never the sources row or a code card), each with its start offset
+const HZ_TEXT={acceptNode:n=>n.parentElement&&n.parentElement.closest(".srcrow,.codecard,pre,.apcard")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT};
 function hzStarNodes(body){
-  const out=[];const w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest(".srcrow,.codecard,pre,.apcard")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const out=[];const w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,HZ_TEXT);
   let n,len=0;while((n=w.nextNode())){out.push({n:n,a:len});len+=n.data.length;}
   return {nodes:out,len:len};
+}
+// THE INCREMENTAL PAINT (6b740, per Patrick: "very fluid, very clean... it's still clunky"). Every drip frame used to set
+// body.innerHTML to the whole answer: every block rebuilt, restyled and laid out again for one new word (at 6x CPU about
+// 5 s of layout in a 6.5 s stream, 100-130 ms tasks). renderMD(text, true) still renders the whole text each frame (so a
+// construct that changes earlier output, a list that turns out a table, a fence closing, a footnote, shows up in its
+// block's HTML), but mdPatch keeps the blocks whose HTML did not change as the very same nodes and replaces only the
+// ones that did: in a stream that is the last, still-growing block. A record per block holds its html, its nodes and the
+// length of its text (the offsets of hzStarTail), so the reveal and the star walk the changed blocks alone.
+const MD_TPL=document.createElement("template");
+function mdLen(ns){
+  let len=0;
+  for(const x of ns){
+    if(x.nodeType===3){len+=x.data.length;continue;}
+    if(x.nodeType!==1||x.matches(".srcrow,.codecard,pre,.apcard"))continue;
+    const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT,HZ_TEXT);let n;while((n=w.nextNode()))len+=n.data.length;
+  }
+  return len;
+}
+// the records still own, in order, every child of the body (a foreign node or a cleared body means a full build)
+function mdIntact(body,st){
+  let n=body.firstChild;
+  for(const r of st.p)for(const x of r.ns){if(x!==n)return false;n=n.nextSibling;}
+  return n===null;
+}
+function mdPatch(body,parts){
+  let st=body._mdp;
+  if(st&&!mdIntact(body,st))st=null;
+  if(!st){body.textContent="";st=body._mdp={p:[]};}
+  const old=st.p,n=parts.length;
+  let a=0;const m=Math.min(old.length,n);
+  while(a<m&&old[a].h===parts[a])a++;
+  let b=0;while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;
+  let ref=null;
+  for(let i=old.length-b;i<old.length&&!ref;i++)ref=old[i].ns[0]||null;
+  let gone=0;
+  for(let i=a;i<old.length-b;i++)for(const x of old[i].ns){x.remove();gone++;}
+  const mid=[],frag=document.createDocumentFragment();let flow=false;
+  for(let i=a;i<n-b;i++){
+    MD_TPL.innerHTML=parts[i];
+    const ns=Array.from(MD_TPL.content.childNodes),r={h:parts[i],ns:ns,len:mdLen(ns),ink:0};
+    if(parts[i].indexOf("flowchart")>=0)flow=true;
+    for(const x of ns)frag.appendChild(x);
+    mid.push(r);
+  }
+  if(mid.length)body.insertBefore(frag,ref);
+  st.p=old.slice(0,a).concat(mid,old.slice(old.length-b));
+  return {from:a,changed:!!(mid.length||gone),flow:flow};
+}
+// the changed blocks' text nodes with their offsets into the whole answer's text (what hzStarNodes gives, for a tail);
+// the blocks before `from` are not walked, their lengths were counted when they were made
+function hzStarTail(body,from){
+  const st=body._mdp;let off=0;
+  for(let i=0;i<from&&i<st.p.length;i++)off+=st.p[i].len;
+  const base=off,out=[];
+  for(let i=from;i<st.p.length;i++){
+    for(const x of st.p[i].ns){
+      if(x.nodeType===3){out.push({n:x,a:off});off+=x.data.length;continue;}
+      if(x.nodeType!==1||x.matches(".srcrow,.codecard,pre,.apcard"))continue;
+      const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT,HZ_TEXT);let n;
+      while((n=w.nextNode())){out.push({n:n,a:off});off+=n.data.length;}
+    }
+  }
+  return {nodes:out,len:off,base:base};
+}
+// the last text node with a word in it (the star's aim), from the last block back
+function hzStarLast(body){
+  const st=body._mdp;
+  if(!st)return null;
+  for(let i=st.p.length-1;i>=0;i--){
+    if(!st.p[i].len)continue;
+    const ns=[];
+    for(const x of st.p[i].ns){
+      if(x.nodeType===3){ns.push(x);continue;}
+      if(x.nodeType!==1||x.matches(".srcrow,.codecard,pre,.apcard"))continue;
+      const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT,HZ_TEXT);let n;while((n=w.nextNode()))ns.push(n);
+    }
+    for(let k=ns.length-1;k>=0;k--)if(/\S/.test(ns[k].data))return ns[k];
+  }
+  return null;
+}
+// a block that stopped changing keeps the words that faded in as plain text again (a finished .hz-ink box is a
+// word in a box; the stream used to rebuild it as text on the next paint)
+function hzInkUnwrap(rec){
+  for(const x of rec.ns){
+    if(x.nodeType!==1)continue;
+    const ss=x.querySelectorAll(".hz-ink,.hz-chg");if(!ss.length)continue;
+    ss.forEach(sp=>sp.replaceWith(...sp.childNodes));x.normalize();
+  }
+  rec.ink=0;
 }
 // THE INK (6b555, per Patrick: the preview's look in the app; beta/DESIGN.md "The ink: how an answer streams"):
 // the words painted in the last 320 ms (segs, newest first: [a,b) with the age of their paint) are wrapped one
@@ -64901,6 +65054,7 @@ function hzSwapMark(body,oldWords){
   if(ch==null){body.classList.add("hz-chgall");setTimeout(()=>body.classList.remove("hz-chgall"),300);return;}
   for(let k=ch.length-1;k>=0;k--){const x=words[ch[k]],n=x.n;if(x.b<n.data.length)n.splitText(x.b);const mid=x.a>0?n.splitText(x.a):n;
     const sp=document.createElement("span");sp.className="hz-chg";mid.parentNode.insertBefore(sp,mid);sp.appendChild(mid);}
+  if(ch.length&&body._mdp){const now=performance.now();for(const r of body._mdp.p)r.ink=now;hzStarQueue(body,null,0);}   // the boxes go once they have faded (6b740)
 }
 function hzStarWrap(nodes,segs){
   const ink=[],calm=hzFxLevel()==="calm",A=segs[segs.length-1].a,B=segs[0].b,now=performance.now(),rz=hzStar.rise;
@@ -64920,28 +65074,52 @@ function hzStarWrap(nodes,segs){
   }
   return ink;
 }
-// after a paint of the stream: the reveal, then the aim (one layout read, here and nowhere else)
-function hzStarPaint(body){
+// after a paint of the stream: the reveal (writes only), then the reads in the NEXT frame's callback, before that
+// frame paints anything (hzStarQueue): the frame's own layout is already clean by then, so the paint forces none (6b740)
+function hzStarPaint(body,info){
   if(!isHz()||!hzMotionOK()||!body)return;
-  const now=performance.now(),m=hzStar.marks,t=hzStarNodes(body);
+  const now=performance.now(),m=hzStar.marks,t=info&&body._mdp?hzStarTail(body,info.from):hzStarNodes(body);
   if(m.length&&m[m.length-1].len>t.len)m.length=0;          // a RESET: the text started over
   m.push({len:t.len,t:now});while(m.length>2&&now-m[1].t>200)m.shift();   // 6b580: the fade is 180 ms, so a word is plain text again within 200 ms
   const segs=[];for(let k=m.length-1;k>0;k--){const a=m[k-1].len,b=m[k].len;if(b>a)segs.push({a:a,b:b,age:now-m[k].t});}
-  if(hzStar.noInk){hzStar.noInk=false;m.length=0;m.push({len:t.len,t:now});hzStar.lineTop=null;hzStarAim(body);return;}   // the swap's paint: nothing fades but the changed words (6b580)
+  if(hzStar.noInk){hzStar.noInk=false;m.length=0;m.push({len:t.len,t:now});hzStar.lineTop=null;hzStar.pend=null;hzStarQueue(body,null,now);return;}   // the swap's paint: nothing fades but the changed words (6b580)
   const ink=segs.length?hzStarWrap(t.nodes,segs):null;
-  // A NEW LINE RISES (6b580): when the newest word sits lower than the last paint's, the words on that new line rise
-  // 4 px into place (one read: the newest words' tops, here, with the aim's)
-  if(ink&&ink.length&&hzFxLevel()!=="calm"){const bt=body.getBoundingClientRect().top,top0=ink[0].getBoundingClientRect().top-bt;
-    if(hzStar.lineTop!=null&&top0>hzStar.lineTop+2){let a=+ink[0].dataset.a;
-      for(const x of ink){if(Math.abs(x.getBoundingClientRect().top-bt-top0)>2)break;a=+x.dataset.a;if(!x.classList.contains("rise")){x.classList.add("rise");x.style.animationDelay=x.style.animationDelay+", 0ms";}}
-      hzStar.rise={a:a,t:now};}
-    hzStar.lineTop=top0;}
-  hzStarAim(body);          // a fresh walk: the wrap split the tail node, so the list above is stale
+  const st=body._mdp;if(st&&ink&&ink.length)for(let i=info?info.from:0;i<st.p.length;i++)st.p[i].ink=now;   // these blocks hold word boxes until they settle
+  hzStarQueue(body,ink,now);
+}
+// the reads, once per frame, batched: the newest words' tops (a new line rises 4 px into place, 6b580) and the aim, every
+// read before any write (6b698); then the settled blocks give their word boxes back
+function hzStarQueue(body,ink,now){
+  const s=hzStar;
+  if(ink&&ink.length){s.pend=ink.concat(s.pend||[]);if(s.pend.length>600)s.pend.length=600;if(s.pendT==null)s.pendT=now;}   // newest first
+  s.body=body;
+  if(s.rq)return;
+  s.rq=requestAnimationFrame(hzStarRead);
+}
+function hzStarRead(){
+  const s=hzStar;s.rq=0;
+  const body=s.body;if(!body||!body.isConnected)return;
+  const now=performance.now(),ink=(s.pend||[]).filter(x=>x.isConnected),t0=s.pendT!=null?s.pendT:now;s.pend=null;s.pendT=null;
+  const calm=hzFxLevel()==="calm";
+  let bt=0,tops=null;
+  if(ink.length&&!calm){bt=body.getBoundingClientRect().top;tops=ink.map(x=>x.getBoundingClientRect().top-bt);}
+  hzStarAim(body);
+  if(tops){
+    const top0=tops[0];
+    if(s.lineTop!=null&&top0>s.lineTop+2){let a=+ink[0].dataset.a;const upd=[];
+      for(let k=0;k<ink.length;k++){if(Math.abs(tops[k]-top0)>2)break;a=+ink[k].dataset.a;upd.push(ink[k]);}
+      for(const x of upd)if(!x.classList.contains("rise")){x.classList.add("rise");x.style.animationDelay=x.style.animationDelay+", 0ms";}
+      s.rise={a:a,t:t0};}
+    s.lineTop=top0;}
+  const st=body._mdp;
+  if(st){let wait=false;
+    for(const r of st.p)if(r.ink){if(now-r.ink>450)hzInkUnwrap(r);else wait=true;}
+    if(wait&&!s.tm)s.tm=setTimeout(()=>{s.tm=0;hzStarQueue(s.body,null,0);},480);}
 }
 function hzStarAim(body){
   const s=hzStar;if(!s.on||!s.el||s.div!==body.parentElement)return;
-  const ns=hzStarNodes(body).nodes;let last=null;
-  for(let k=ns.length-1;k>=0;k--){if(/\S/.test(ns[k].n.data)){last=ns[k].n;break;}}
+  let last=hzStarLast(body);
+  if(!last){const ns=hzStarNodes(body).nodes;for(let k=ns.length-1;k>=0;k--){if(/\S/.test(ns[k].n.data)){last=ns[k].n;break;}}}
   if(!last)return;
   const e=last.data.replace(/\s+$/,"").length,r=document.createRange();r.setStart(last,Math.max(0,e-1));r.setEnd(last,e);
   const rr=r.getBoundingClientRect(),mr=s.div.getBoundingClientRect();s.reads++;
@@ -65013,7 +65191,7 @@ function trustLine(div,kind,gb){
   const old=div.querySelector(':scope>.chat-err[data-trust="'+kind+'"]');if(old)old.remove();
   const row=document.createElement("div");row.className="chat-err trustline";row.dataset.trust=kind;
   row.setAttribute("role",kind==="low"?"status":"alert");
-  const t=kind==="cut"?"The connection dropped."
+  const t=kind==="cut"?(gb==="stuck"?"Nothing new for 10 minutes, so it was stopped.":"The connection dropped.")
     :kind==="nosave"?"Couldn\u2019t save this answer: your disk is full. It\u2019s still on screen."
     :"Your disk is almost full ("+(Math.round((+gb||0)*10)/10)+" GB free). New answers may not save.";
   row.innerHTML='<span class="chat-err-t"></span>'+(kind==="cut"
@@ -65091,7 +65269,7 @@ function answerLanded(){
   try{document.dispatchEvent(new Event("hz-answer-done"));}catch(e){}
 }
 function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
-  const hero=$("#hero"); if(hero)hero.remove();
+  const hero=$("#hero"); if(hero){hero.remove();heroSync();}
   const sg=$("#suggest"); if(sg)sg.hidden=true;   // hero's gone, so are these
   const sl=$("#skyload"); if(sl)sl.hidden=true;
   const m=extra||{};
@@ -65149,7 +65327,7 @@ function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
           return st;})(),true));
   if(role!=="user"&&m.role&&m.stopped&&!m.run&&!(m.usage&&m.usage.length))
     div.querySelector(":scope>.who").insertAdjacentHTML("afterend",liveLineHTML({text:"Stopped",who:[]},[],true));
-  {const ll=div.querySelector(":scope>.liveline.done");if(ll&&m.stopped)ll.classList.add("stopped");}   // 6b570
+  {const ll=div.querySelector(":scope>.liveline.done");if(ll&&m.stopped){ll.classList.add("stopped");div.classList.add("lstopped");}}   // 6b570
   if(form)body.appendChild(formCard(form));
   if(role!=="user"&&m.role&&m.offer)offerRow(div,m.offer);   // a reopened chat keeps the way on (6b570)
   if(role!=="user"&&m.role&&m.cut&&!m.stopped)trustLine(div,"cut");   // and says a cut answer was cut (6b620; one line, 6b627's server marks it too)
@@ -65676,11 +65854,21 @@ function chatToBottom(smooth){
 }
 function chatJumpPaint(){
   const b=$("#jumpdown");
-  if(b)b.hidden=!(((generating||chatUnseen)&&!chatPinned&&chatGap()>CHAT_SLACK)||chatFar());
+  if(b){const hide=!(((generating||chatUnseen)&&!chatPinned&&chatGap()>CHAT_SLACK)||chatFar());
+    if(b.hidden!==hide)b.hidden=hide;}   // (6b740) only when it changes: an attribute written every streamed frame restyled the key each time
 }
 // THE JUMP KEY, FAR UP THE PAGE (6b624, per Patrick: "I want this UI to be perfect"): the key also shows whenever the
 // reader is about a screen or more above the end of a conversation, answer or no answer (6b590's fade and place)
 function chatFar(){return !chatPinned&&!$("#hero")&&scroller.clientHeight>0&&chatGap()>scroller.clientHeight*.9;}
+// the stream's follow-the-end, once per frame and in the NEXT frame's callback: autoScroll reads the scroller's layout (chatMoved,
+// chatRoom, chatGap), which right after a paint forced a layout in the middle of the drip's task (6b741); at the start of a frame
+// the layout is already clean
+var asqRaf=0,asqChat=null;
+var asqMode="ease";
+function autoScrollSoon(chat,mode){
+  asqChat=chat;asqMode=mode||"ease";if(asqRaf)return;
+  asqRaf=requestAnimationFrame(()=>{asqRaf=0;if(curChat===asqChat)autoScroll(asqMode);});
+}
 function autoScroll(smooth){
   chatMoved();                      // a drag that hasn't fired its event yet
   if(chatPinned){if(smooth==="ease")chatEase();else chatToBottom(smooth);}
@@ -65703,7 +65891,17 @@ function chatEase(){
     chatLastTop=scroller.scrollTop;chatEaseRaf=requestAnimationFrame(step);};
   chatEaseRaf=requestAnimationFrame(step);
 }
-function chatPin(smooth){chatPinned=true;chatUnseen=false;if(chatBulk)return;chatToBottom(smooth);chatJumpPaint();}
+function chatPin(smooth){chatPinned=true;chatUnseen=false;if(chatBulk)return;chatPinSoon(smooth);}
+// THE PIN, IN THE NEXT FRAME'S CALLBACK (6b741): chatToBottom reads the scroller's layout, and a send pins twice (the question, the
+// answer's box) with writes between them: each read forced a layout of the page that had just turned from the home into a chat (at 6x
+// CPU about 25 ms each, in the task that is the Send). Now they are one read, once per frame, at the start of the next frame, where
+// the layout is already clean; the smooth glide it starts is async anyway
+var chatSoonRaf=0,chatSoonSmooth=false;
+function chatPinSoon(smooth){
+  chatSoonSmooth=chatSoonSmooth||!!smooth;
+  if(chatSoonRaf)return;
+  chatSoonRaf=requestAnimationFrame(()=>{chatSoonRaf=0;const s=chatSoonSmooth;chatSoonSmooth=false;if(!chatPinned)return;chatToBottom(s);chatJumpPaint();});
+}
 scroller.addEventListener("wheel",e=>{
   if(!(e.deltaY<0)||scroller.scrollTop<=0||e.defaultPrevented)return;
   // a box inside the answer that scrolls up itself (a long code card, a
@@ -65870,15 +66068,17 @@ async function send(){
   const turn={chat_id:myChat,lane:(chats.find(x=>x.id===myChat)||{}).lane||uiMode,
     after_len:myMessages.length-1,after_hash:chatHash(myMessages,myMessages.length-1)};
   generating=true; document.body.classList.add("gen"); genChat=myChat;
+  const gid=++genSeq;genLive={gid:gid,chat:myChat,t0:performance.now(),msgs:myMessages,uDiv:uDiv,aiDiv:null,wd:false,clear:null,beat:null};   // (6b698)
   if(globalThis.hzReady)hzOnSend();           // Horizon: the shockwave, the live aurora (6b526)
   chatSendKey(true);   // the stop key (6b590): a drawn square, not a "■" glyph
   const aiDiv=addMsg("assistant","",null,null,null,null,null,null,{live:true,mode:tier,effort:typeof hzEffortWire==="function"?hzEffortWire():""}); const body=aiDiv.querySelector(".body");
+  genLive.aiDiv=aiDiv;
   if(globalThis.hzReady&&typeof hzStarStart==="function")hzStarStart(aiDiv);   // the writing star (6b544)
   aiDiv.classList.add("live");     // soft mask on the newest line
   // the pulsing caret is RETIRED (6b257, per Patrick): the first 5s
   // are a quiet pinwheel; machinery only fades in if the run earns it
   body.innerHTML='<span class="statusline"><i class="cspin"></i></span>';
-  autoScroll(true);                // the spinner line in sight too (6b425)
+  autoScrollSoon(curChat,true);    // the spinner line in sight too (6b425), read in the next frame's callback (6b741)
 
   resetSteps(body);
   if(agent==="Remote"&&uiMode==="code"&&isHz())aiDiv.classList.add("hz-coderun");   // its runs, never an empty flow (6b622)
@@ -65894,6 +66094,27 @@ async function send(){
   liveLinePaint(aiDiv);
   const liveT=setInterval(()=>{if(!document.hidden)liveLinePaint(aiDiv);},200);
   const robQT=setInterval(()=>robQuietTick(aiDiv,full),500);   // a long silence mid-answer is said (6b627)
+  // THE WATCHDOG (6b698, per Patrick: "very fluid, very clean"): no answer holds the page for ever. The server's heartbeat
+  // re-sends the last STATUS every 20 s, so a stream that gives no byte for WD.quiet (75 s) is dead, not slow: it is cut as
+  // "The connection dropped" (with Try again), the generating flag and the queue go free. A stream whose bytes are only
+  // that heartbeat (nothing in the words, the status, the steps or the drafts changing) for WD.stuck (10 min) is cut too,
+  // unless an approval card is waiting on the person. WD is a page global only a test sets.
+  const myCtl=abortCtl;
+  let stallCut="",wdLast=performance.now(),wdProg=wdLast,wdSig="",stallRej=null;
+  const stallP=new Promise((_,no)=>{stallRej=no;});stallP.catch(()=>{});
+  const WD=Object.assign({quiet:75000,stuck:600000,tick:5000},globalThis.__caiWd||{});
+  const wdT=setInterval(()=>{
+    const now=performance.now();let why="";
+    if(now-wdLast>WD.quiet)why="quiet";
+    else{
+      const sig=full.length+"|"+status+"|"+steps.length+"|"+drafts.length+"|"+rbSeen+"|"+stepRunning.join(",");
+      if(sig!==wdSig){wdSig=sig;wdProg=now;}
+      else if(now-wdProg>WD.stuck&&!aiDiv.querySelector(".apcard:not(.decided)"))why="stuck";
+    }
+    if(why&&!stallCut){stallCut=why;try{myCtl.abort();}catch(e){}stallRej(new DOMException("Stalled","AbortError"));}
+  },WD.tick);
+  genLive.wd=true;genLive.beat=()=>performance.now()-wdLast;
+  genLive.clear=()=>{clearInterval(liveT);clearInterval(robQT);clearInterval(wdT);};
   // the writer's pace (6b515): the server's RATE frame when it sent one, else
   // the page's own clock from the first character shown after the last RESET
   let rateInfo=null,genT0=0,genCut=-1,lastChunkT=0;
@@ -65947,7 +66168,7 @@ async function send(){
     const tr=chatTrunc;chatTrunc=null;
     if(tr&&tr.id===myChat)turn.rewind={op:"truncate",id:tr.id,
       to_len:tr.to,prefix_hash:tr.hash};
-    const resp=await api("/api/chat",{
+    const resp=await Promise.race([stallP,api("/api/chat",{
       method:"POST",headers:{"Content-Type":"application/json"},
       signal:abortCtl.signal,
       body:JSON.stringify(Object.assign(annExtra,advUse
@@ -65962,7 +66183,8 @@ async function send(){
           here:hereFrom?true:undefined,            // "Answer on this Mac" (6b570)
           // the Remote agent (6b249) carries the autonomy throttle
           autonomy:agent==="Remote"?autonomy:undefined},turn)),
-    });
+    })]);
+    wdLast=performance.now();
     // refused before anything was saved (a store it can't read answers
     // 503): the line is shown as the error it is, and the question leaves
     // the page's copy too, since the server kept nothing (review of 6b322)
@@ -66031,12 +66253,14 @@ async function send(){
       // byline's word carries the status until the first text lands
       if(txt&&!aiDiv.classList.contains("writing"))aiDiv.classList.add("writing");   // the working line steps aside as the words arrive (6b580): nothing moves at the landing
       const part=txt.length<full.length||!streamEnded;   // a part-written answer is closed for the renderer (6b580)
-      body.innerHTML=annIn(myChat,()=>renderMD((part&&isHz()?hzMdClose(txt):txt).replace(/\n?\[\[PLACES\]\][\s\S]*$/,"")))
-        // the sources sit under the words they back, from the first line on (6b528)
-        +(searched&&sources&&sources.length?srcRow(sources):"");
-      if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body);   // the reveal and the star's aim (6b544)
-      requestAnimationFrame(()=>wireFlow(body));
-      if(curChat===myChat)autoScroll("ease");   // an eased follow of the reading edge (6b580)
+      // INCREMENTAL (6b740): the answer's blocks, and only the ones whose html changed are replaced (mdPatch)
+      const parts=annIn(myChat,()=>renderMD((part&&isHz()?hzMdClose(txt):txt).replace(/\n?\[\[PLACES\]\][\s\S]*$/,""),true));
+      // the sources sit under the words they back, from the first line on (6b528)
+      if(searched&&sources&&sources.length)parts.push(srcRow(sources));
+      const pt=mdPatch(body,parts);
+      if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body,pt);   // the reveal and the star's aim (6b544)
+      if(pt.flow)requestAnimationFrame(()=>wireFlow(body));
+      if(curChat===myChat)autoScrollSoon(myChat);   // an eased follow of the reading edge (6b580), read in the next frame's callback (6b741)
     };
     // THE CADENCE (6b580, per Patrick: "a prettier streaming or query delivery effect. Keep it super clean, super
     // smooth"). A small buffer between the wire and the page: the words leave it at a steady rate that follows the
@@ -66109,7 +66333,8 @@ async function send(){
     let raw="";
     const apSeen=new Set();     // approval cards already drawn (6b309)
     while(true){
-      const {done,value}=await reader.read();
+      const {done,value}=await Promise.race([reader.read(),stallP]);
+      wdLast=performance.now();
       if(done)break;
       raw+=dec.decode(value,{stream:true});
       // pull progress markers out so they never land in the answer;
@@ -66239,12 +66464,16 @@ async function send(){
     // the swap's height pin and classes go with the stream (6b539)
     body.style.minHeight="";body.classList.remove("swapwait","swapout","swapin");
   }catch(err){
-    if(err.name==="AbortError")wasAborted=true;
+    if(err.name==="AbortError"&&!stallCut)wasAborted=true;
     else{
       // the wire died but drafts already arrived: the best draft IS the
       // answer — only surface the error when we truly have nothing
       const rescued=drafts.filter(x=>!/^\(no answer/.test(x.t));
-      if(!full.trim()&&rescued.length)full=rescued[0].t;
+      if(stallCut){   // the watchdog cut it (6b698): what came stays, the line says so, Try again is there
+        cutInfo=cutInfo||{stall:stallCut};
+        if(!full.trim())full=rescued.length?rescued[0].t:"⚠️ "+(stallCut==="stuck"?"Nothing new for 10 minutes, so it was stopped.":"The connection dropped.");
+      }
+      else if(!full.trim()&&rescued.length)full=rescued[0].t;
       else full+="\n\n⚠️ "+err.message;
     }
   }
@@ -66253,6 +66482,7 @@ async function send(){
   aiDiv.classList.remove("live");
   clearInterval(liveT);
   clearInterval(robQT);robQuietTick(aiDiv,null);   // (6b627)
+  clearInterval(wdT);setTimeout(()=>robOrphan(gid),4000);   // nothing below awaits: if the flag is still up in 4 s, something threw (6b698)
   const secs0=(performance.now()-t0)/1000;
   // the spine settles (6b528): every node done, the run's numbers, the sources
   collapseSteps(searched?sources:null,{drafts:drafts,usage:usage,run:runInfo,secs:secs0,
@@ -66319,7 +66549,7 @@ async function send(){
     document.visibilityState!=="hidden");
   // the way on under a server pick that couldn't answer (6b570), and the line when this Mac took it
   if(offer&&!wasAborted)offerRow(aiDiv,offer);
-  if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut");      // (6b620)
+  if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut",cutInfo.stall==="stuck"?"stuck":"");      // (6b620; 6b698: the watchdog's two)
   if(saveInfo&&saveInfo.fail&&full)trustLine(aiDiv,"nosave");
   else if(saveInfo&&saveInfo.low)trustLine(aiDiv,"low",saveInfo.low);
   if(hereFrom&&full&&!isErr&&!wasAborted)
@@ -66378,7 +66608,7 @@ async function send(){
     // switch-away-and-back? paint the finished answer in
     if(curChat===myChat&&!inner.contains(aiDiv)){
       messages=myMessages;
-      inner.innerHTML="";
+      inner.innerHTML="";heroSync();
       myMessages.forEach(m=>addMsg(m.role==="user"?"user":"assistant",
         m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));
     }
@@ -66392,7 +66622,7 @@ async function send(){
       body:JSON.stringify({text:stripTokens(full)})});
   }
   setToks(0,"idle");
-  generating=false;abortCtl=null;genChat=null;document.body.classList.remove("gen");
+  generating=false;abortCtl=null;genChat=null;genLive=null;document.body.classList.remove("gen");
   if(globalThis.hzReady)hzOnLand(wasAborted);  // Horizon: the sky settles (6b526)
   srvBoost=false;     // the bars go back to their normal rate (6b461)
   chatSendKey(false);   // back to the send arrow (6b590)
@@ -66401,7 +66631,7 @@ async function send(){
   chatJumpPaint();                 // the ↓ is a streaming control only
   input.focus();
   // the chat as saved (the stream has closed, so the answer is on disk)
-  const saved=await syncChat(myChat,null,wasAborted?myMessages.length:0);
+  const saved=await syncChat(myChat,null,wasAborted||stallCut?myMessages.length:0);
   if(goesUnread&&saved&&unreadDecision(true,false,false,saved.id,curChat,
       document.visibilityState!=="hidden"))setUnread(saved.id,true);
   if(saved&&!saved.named&&full&&!isErr){
@@ -66728,7 +66958,7 @@ const askCtx=ms=>ms.filter((m,k)=>!(m.role==="user"&&(ms[k+1]||{}).role==="user"
 const sameMsgs=(a,b)=>(a||[]).length===(b||[]).length
   &&chatHash(a,(a||[]).length)===chatHash(b,(b||[]).length);
 function redrawOpen(){
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   if(!messages.length){resetHero();return;}
   const sc=chats.find(x=>x.id===curChat),by=sc&&sc.src&&sc.src.name;   // 6b529
   chatBulk++;
@@ -67150,7 +67380,7 @@ function syncSuggest(){
 }
 
 function resetHero(){
-  inner.innerHTML='<div id="hero"><p class="greet">'+esc(greeting())+'</p></div>';
+  inner.innerHTML='<div id="hero"><p class="greet">'+esc(greeting())+'</p></div>';heroSync();
   paintSuggest();
   if(globalThis.hzReady)hzHomePaint();        // Horizon's words and rows (6b526)
   if(typeof sxLaneSoon==="function")sxLaneSoon();                               // the lane's home (6b625)
@@ -67642,12 +67872,13 @@ function loadChat(id){
   chatPlaceSave();                 // where the chat being left was read to (6b590)
   curChat=id;
   messages=c.messages.slice();
-  inner.innerHTML="";
+  inner.innerHTML="";heroSync();
   const by=c.src&&c.src.name;     // a chat brought from another app (6b529)
   // only the messages brought in carry the other app's byline (integration); an answer written here signs with SIGN_BRAND
   chatBulk++;
   try{messages.forEach(m=>addMsg(m.role==="user"?"user":"assistant",m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m,m.imp?by:"",m.model));}
   finally{chatBulk--;}
+  robReattach(id);                 // its answer still being written comes back live (6b698)
   noAnswerPaint();                 // a question left with no answer says so (beta 4)
   fnHzRest(c);                     // Horizon: a funnel reopens as its flow, at rest (6b622)
   renderChats();
@@ -67729,7 +67960,8 @@ let fnState=null,fnAnswer=null;
    to a 12 s cap; after that a quiet tile. A new stage, a pick, or
    leaving the funnel stops them all. */
 const FN_IMG_TRIES=5,FN_IMG_BASE=1500,FN_IMG_CAP=12000;
-let fnImgGen=0,fnImgAb=null;
+let fnImgGen=0,fnImgAb=null,fnStepAb=null;
+const FN_STEP_S=240;   // (6b698) the most a funnel stage waits
 // the first ask of each card is spread over 2 s, so six don't land at once
 let fnImgJitter=()=>Math.floor(Math.random()*2000);
 // the wait before try n (0 = the first), or -1 once they're spent
@@ -67807,13 +68039,17 @@ async function fnStep(pick){
   // just showed) and, at the end, the summary (0b 5.5, 6b322); the reply
   // carries the chat as saved and the page adopts it
   const fid=fnState.chat,fn=messages.length-1;
+  // (6b698) a stage that never answers is let go after FN_STEP_S, with Try again (it waited for ever, with no Stop)
+  const fnAbC=new AbortController(),fnAbT=setTimeout(()=>fnAbC.abort(),FN_STEP_S*1000);
+  fnStepAb=fnAbC;
   try{
-    d=await(await api("/api/funnel",{method:"POST",
+    d=await(await api("/api/funnel",{method:"POST",signal:fnAbC.signal,
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify(Object.assign({},fnState,{chat_id:fid,
         cloud:fnCloudLoaded?fnCloudOn:undefined,
         after_len:fn,after_hash:chatHash(messages,fn)}))})).json();
-  }catch(e){d={err:"Couldn\u2019t reach the model. Try again."};}
+  }catch(e){d=e&&e.name==="AbortError"?{bench:true,err:"That took too long. Try again."}:{err:"Couldn\u2019t reach the model. Try again."};}
+  clearTimeout(fnAbT);if(fnStepAb===fnAbC)fnStepAb=null;
   fnPg.stop();
   // adopted only while the page still has the chat: one deleted or
   // erased mid-stage stays gone (review of 6b322)
@@ -67929,7 +68165,7 @@ $("#fn-go").addEventListener("click",()=>{
     images:$("#fn-type").value==="images",picks:[],asked:[],
     effort:eff==="fast"?"fast":"normal",
     run:"fn"+Math.random().toString(36).slice(2,10)+Date.now().toString(36)};   // the wait's progress is read by it (6b650)
-  curChat=newChatId();messages=[];inner.innerHTML="";
+  curChat=newChatId();messages=[];inner.innerHTML="";heroSync();
   addMsg("user","Funnel: "+goal);
   messages.push({role:"user",content:"Funnel: "+goal});
   chats.unshift({id:curChat,lane:"funnel",title:("Funnel: "+goal).slice(0,48),
@@ -67955,7 +68191,7 @@ function fnHzStick(){
   sc.querySelectorAll(".hz-fn>.ftrail").forEach(t=>{const w=t.previousElementSibling;
     const on=t.childElementCount>0&&!!w&&t.getBoundingClientRect().top-w.getBoundingClientRect().bottom>13;
     if(t.classList.contains("stuck")!==on)t.classList.toggle("stuck",on);if(on)any=true;});
-  if(sc.classList.contains("fn-stuck")!==any)sc.classList.toggle("fn-stuck",any);
+  if(sc.classList.contains("fn-stuck")!==any){sc.classList.toggle("fn-stuck",any);mainSync();}
 }
 function fnHzStickWire(){
   if(fnHzStickOn)return;const sc=$("#chat-scroll");if(!sc)return;fnHzStickOn=true;let q=false;
@@ -68272,16 +68508,20 @@ document.addEventListener("keydown",e=>{
     if(srvAllClose()){e.preventDefault();return;}
     if(engMenuEsc()){e.preventDefault();return;}
     if(typeof sxHostEsc==="function"&&sxHostEsc()){e.preventDefault();return;}   // the host sheet (6b625)
+    if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}   // a funnel stage still waiting is let go, with Try again (6b698)
     if(robStopHere()){e.preventDefault();abortCtl.abort();return;}   // only in the chat that is answering (6b627)
+    if(sendQueued){e.preventDefault();sendQueued=false;{const qc=$("#composer");if(qc)qc.classList.remove("queued");}return;}   // a follow-up waiting on the other chat is let go; its words stay in the box (6b698)
     // close whatever modal is open, outermost last
     if(srvSheetAt){srvSheetClose();e.preventDefault();return;}
     if(impAskRun){impAskClose(false);e.preventDefault();return;}   // the drop's ask
     if(impEsc()){e.preventDefault();return;}     // bring your chats (6b529)
-    for(const sel of ["#bmc-veil","#bmv-veil","#new-veil","#update-veil",
-                      "#about-veil","#setup-veil"]){
-      const el=$(sel);
-      if(el&&!el.hidden){el.hidden=true;return;}
-    }
+    // the topmost veil, by stacking (6b698: Advanced, the studio gear, tasks, the clean-up and the what's-new sheet had no Escape)
+    {const vs=[...document.querySelectorAll('[id$="-veil"]')].filter(v=>!v.hidden)
+      .sort((a,b)=>(+getComputedStyle(b).zIndex||0)-(+getComputedStyle(a).zIndex||0));
+     if(vs.length){const v=vs[0];e.preventDefault();
+       if(v.id==="bmc-veil"&&typeof bmCloudClose==="function")bmCloudClose();else v.hidden=true;
+       if(v.id==="gear-veil"&&typeof paintStudios==="function")paintStudios();
+       return;}}
     return;
   }
   // ↑ in an empty box opens your last question in place, as Save and Cancel (6b590)
@@ -69794,6 +70034,20 @@ document.addEventListener("keyup",e=>{
 },true);
 addEventListener("blur",dictAway);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)dictAway();});
+// DICTATION CANNOT STICK (6b698): a start that has not finished in 10 s is let go (the mic key back, the hotkey clean), and a
+// listening that runs 5 minutes ends with the words kept
+{let sSince=0,rSince=0;
+ setInterval(()=>{
+  const now=performance.now();
+  if(dictStarting){if(!sSince)sSince=now;
+    else if(now-sSince>10000){sSince=0;dictStarting=false;dictPend=false;
+      try{micDetach(false);dictDrop();}catch(e){}
+      dictLit(false);dictKey({type:"end"},0);input.placeholder="Dictation didn’t start. Try again.";}}
+  else sSince=0;
+  if(recording){if(!rSince)rSince=now;
+    else if(now-rSince>300000){rSince=0;dictAct("stop");input.placeholder="Stopped listening after 5 minutes.";}}
+  else rSince=0;
+ },2000);}
 // the warm microphone (6b345) ends with a new chat and with the page itself
 // (a profile change reloads it, and profileChanged lets go first)
 $("#newchat").addEventListener("click",micGone);
@@ -70282,6 +70536,8 @@ function finishSetupChrome(st,stars,anyDl){
     setupNote.textContent="";
   }
   setupGo.dataset.act="";
+  if(anyDl&&/Waiting to resume/.test(dlLeft("batch",st.have_b,st.want_b,null,st.checking)||""))
+    setupNote.textContent="No progress. It carries on when the connection is back. You can close this.";   // (6b698)
   if(anyDl){
     setupGo.disabled=true;setupGo.textContent="Downloading\u2026";
   }else if(setupManual){
@@ -74004,7 +74260,7 @@ $("#forget-go").addEventListener("click",async ev=>{
   if(r&&r.ok){
     if(fgScopes().indexOf("chats")>=0){
       chats=[];messages=[];curChat=null;
-      renderChats();inner.innerHTML="";resetHero();
+      renderChats();inner.innerHTML="";heroSync();resetHero();
     }
     b.textContent="Erased";
     $("#forget-word").value="";
@@ -74085,7 +74341,7 @@ $("#about-forget").addEventListener("click",()=>{
 
 /* --------------------------------------------------------- self-update */
 const upVeil=$("#update-veil"),upBar=$("#up-bar"),upGo=$("#up-go");
-let upInfo=null,lastUpCheck=0;
+let upInfo=null,lastUpCheck=0,upT0n=Date.now();
 async function checkUpdate(){
   lastUpCheck=Date.now();
   try{
@@ -74116,10 +74372,18 @@ upGo.addEventListener("click",async()=>{
   }
   upGo.disabled=true;upGo.textContent="Downloading\u2026";
   upBar.hidden=false;
-  await api("/api/update/install",{method:"POST"});
+  // (6b698) never stuck on "Downloading": a refusal, a copy that never starts, or a download that stands still is said, and the key comes back
+  const upFail=(why)=>{upGo.disabled=false;upGo.textContent="Try again";upBar.hidden=true;$("#up-detail").textContent=why;};
+  let ir=null;try{ir=await(await api("/api/update/install",{method:"POST"})).json();}catch(e){}
+  if(!ir||ir.ok===false){upFail((ir&&ir.err)||"Couldn\u2019t start the update. Try again.");return;}
+  const upT0=Date.now();let upLast=Date.now(),upPct=-1,upIdle=0;
   const poll=setInterval(async()=>{
     let st;try{st=await(await api("/api/update/status")).json();}
-    catch(e){return;}   // the app is restarting — the fetch will fail
+    catch(e){if(Date.now()-upLast>120000){clearInterval(poll);upFail("The app stopped answering. Try again.");}return;}   // the app is restarting — the fetch will fail
+    upLast=Date.now();
+    if(st.state==="idle"&&++upIdle>=4){clearInterval(poll);upFail("The update didn\u2019t start. Try again.");return;}
+    if(st.pct!==upPct||st.state!=="downloading"){upPct=st.pct;upT0n=Date.now();}
+    if(st.state==="downloading"&&Date.now()-upT0n>120000){clearInterval(poll);upFail("The download stopped. Check the connection and try again.");return;}
     upBar.querySelector("i").style.width=(st.pct||0)+"%";
     if(st.state==="installing")upGo.textContent="Installing\u2026";
     if(st.state==="restarting"){
@@ -75681,7 +75945,7 @@ function hzHeaderFit(){
     for(const k of HZ_HD){const f=hzHeaderSides(top);if(!f.l&&!f.r)break;
       if(!top.classList.contains(k)&&((f.l&&HZ_HD_SIDE[k].includes("l"))||(f.r&&HZ_HD_SIDE[k].includes("r"))))top.classList.add(k);}
     if(!top.classList.contains("hz-hd5"))hzLaneMenuOpen(false);}
-  finally{hzS.hdFit=false;}
+  finally{hzS.hdFit=false;mainSync();}
 }
 // THE LANES AS A MENU (6b624): under 940 px of header room one compact key names the lane ("Chat", "Code", "Funnels")
 // and opens the lanes as a short list under it; a pick, Esc, a click elsewhere or the focus leaving closes it. The list
@@ -76567,7 +76831,7 @@ function hzDebugApply(){
   if(d.effort!=null&&/^[0-4]$/.test(d.effort)){hzS.effort=+d.effort;hzEffortPaint();}
   if(d.state==="menu"){setTimeout(hzMenuOpen,600);}
   if(d.state==="thinking"||d.state==="boom"||d.state==="landed"){
-    const hero=$("#hero");if(hero)hero.remove();
+    const hero=$("#hero");if(hero){hero.remove();heroSync();}
     if(typeof addMsg==="function"){addMsg("user",d.text||"Which of my two job offers makes more sense if I want to move abroad next year?");
       const ai=addMsg("assistant","");const b=ai.querySelector(".body");if(b)b.innerHTML='<span class="statusline"><i class="cspin"></i> Reading both offers</span>';}
     hzPlaceEffort();hzTitlePaint();
@@ -76631,7 +76895,10 @@ function hzInit(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(root.classList.contains("hz"))hzGlowFit();});
   const inner=$("#chat-inner");
   if(inner&&window.MutationObserver)new MutationObserver(()=>{if(!root.classList.contains("hz"))return;
-    hzPlaceEffort();hzTitlePaint();hzSidebarLabel();setTimeout(hzGlowFit,80);
+    // the header's three paints read the header's layout (hzHeaderFit): once per frame, in the next frame's callback, not in the
+    // microtask that follows the Send's DOM changes (6b741); a hidden page, which runs no frames, gets them from a timer
+    if(!hzS.hdq){const go=()=>{if(!hzS.hdq)return;hzS.hdq=0;hzPlaceEffort();hzTitlePaint();hzSidebarLabel();};hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);}
+    setTimeout(hzGlowFit,80);
     const home=!!$("#hero");if(home&&!hzS.home){hzWashBloom();hzHomePaint();}hzS.home=home;root.classList.toggle("hz-work",!home);}).observe(inner,{childList:true});
   hzS.home=!!$("#hero");root.classList.toggle("hz-work",!hzS.home);   // a working view: the flat ground over the dimmed sky (6b580)
   hzBandWire();   // the reading band behind the column (6b621)
@@ -77039,8 +77306,13 @@ function chatInit(){
   });
   input.addEventListener("paste",chatPaste);
   {const c=$("#composer");if(c&&!$("#chat-queued")){const q=document.createElement("div");q.id="chat-queued";q.setAttribute("aria-live","polite");
-    q.textContent="";c.appendChild(q);
-    new MutationObserver(()=>{if(c.classList.contains("queued"))q.textContent=robQueuedLine();}).observe(c,{attributes:true,attributeFilter:["class"]});}}
+    c.appendChild(q);robQueuedPaint();
+    new MutationObserver(()=>{if(c.classList.contains("queued"))robQueuedPaint();}).observe(c,{attributes:true,attributeFilter:["class"]});
+    q.addEventListener("click",e=>{   // Open it / Stop it and send (6b698)
+      const b=e.target.closest&&e.target.closest("button");if(!b)return;
+      if(b.classList.contains("cq-open")){if(genLive)loadChat(genLive.chat);if(isHz())input.focus({preventScroll:true});}
+      else if(b.classList.contains("cq-stop")){if(generating&&abortCtl)abortCtl.abort();}   // the follow-up in the box goes the moment it lands
+    });}}
   const comp=$("#composer");let dn=0;
   addEventListener("dragenter",e=>{if(hasFiles(e)&&comp){dn++;comp.classList.add("drop");}});
   addEventListener("dragleave",e=>{if(hasFiles(e)&&comp&&--dn<=0){dn=0;comp.classList.remove("drop");}});
@@ -77070,11 +77342,73 @@ function robStopHere(){
 function robKeySync(){
   if(typeof chatSendKey==="function")chatSendKey(robStopHere());
   const q=document.getElementById("chat-queued"),c=document.getElementById("composer");
-  if(q&&c&&c.classList.contains("queued"))q.textContent=robQueuedLine();
+  if(q&&c&&c.classList.contains("queued"))robQueuedPaint();
 }
 function robQueuedLine(){
-  return generating&&genChat!=null&&curChat!==genChat?"Sends when the other chat’s answer is done"
+  return generating&&genChat!=null&&curChat!==genChat?"Sends after the other chat"
     :"Sends when this answer is done";
+}
+// THE QUEUED LINE SAYS WHAT IT WAITS ON (6b698, per Patrick: it said "Sends when the other chat's answer is done" and
+// nothing else, for as long as that answer took, or for ever). Another chat's answer shows its live words and clock
+// ("Researching 1:42"), with Open it (that chat, the answer still writing) and Stop it and send (the other answer stops,
+// keeping what it has, and this one goes). The line repaints every second while it shows.
+function robLiveWords(){
+  const L=genLive;if(!L)return "";
+  const st=String(typeof stepStatus==="string"?stepStatus:"");
+  let w=/wak/i.test(st)?"Waking a server":/search|research|read|source|look/i.test(st)?"Researching"
+    :/writ|polish|merge|compos|sharpen/i.test(st)?"Writing":/load|download/i.test(st)?"Loading a model":"Thinking";
+  if(L.aiDiv&&L.aiDiv.classList.contains("writing"))w="Writing";
+  const sec=Math.max(0,Math.round((performance.now()-L.t0)/1000));
+  let t=w+" "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+  const q=L.beat?Math.round(L.beat()/1000):0;
+  if(q>=30)t+=" · quiet for "+q+" s";
+  return t;
+}
+function robQueuedPaint(){
+  const q=document.getElementById("chat-queued");if(!q)return;
+  let t=q.querySelector(".cq-t");
+  if(!t){
+    q.innerHTML='<span class="cq-t"></span><span class="cq-a"><button type="button" class="cq-open">Open it</button><button type="button" class="cq-stop">Stop it and send</button></span>';
+    t=q.querySelector(".cq-t");
+  }
+  const other=!!(generating&&genChat!=null&&curChat!==genChat);
+  const txt=other?robQueuedLine()+" · "+robLiveWords():robQueuedLine();
+  if(t.textContent!==txt)t.textContent=txt;
+  q.classList.toggle("other",other);
+}
+// A FLAG THAT COULD NOT COME DOWN (6b698): send() puts `generating` up and brings it down in the code after the stream,
+// which paints a lot. If any of that threw, the flag stayed up, every later question queued behind an answer that was
+// long over, and nothing ever sent. Nothing after the stream awaits, so a flag still up 4 s after it ended is that;
+// a send whose watchdog never armed (it threw first) is the same, seen from the 1 s sweep below.
+function robRelease(){
+  const L=genLive;
+  try{if(L&&L.clear)L.clear();}catch(e){}
+  generating=false;abortCtl=null;genChat=null;genLive=null;document.body.classList.remove("gen");
+  try{setToks(0,"idle");}catch(e){}
+  try{srvBoost=false;}catch(e){}
+  try{chatSendKey(false);}catch(e){}
+  try{document.querySelectorAll("#chat-inner .msg.ai.live").forEach(d=>d.classList.remove("live"));}catch(e){}
+  if(sendQueued){
+    sendQueued=false;{const qc=document.getElementById("composer");if(qc)qc.classList.remove("queued");}
+    if(input.value.trim())setTimeout(sendSafe,60);
+  }
+}
+function robOrphan(gid){if(generating&&genSeq===gid)robRelease();}
+setInterval(()=>{
+  if(generating&&genLive&&!genLive.wd&&performance.now()-genLive.t0>5000)robRelease();
+  const c=document.getElementById("composer");
+  if(c&&c.classList.contains("queued")&&!document.hidden)robQueuedPaint();
+},1000);
+// a chat opened while its answer is still being written gets that answer back, live (6b698): the page's saved copy has
+// only what the server wrote so far, and the writing bubble had been left behind
+function robReattach(id){
+  const L=genLive;if(!L||L.chat!==id||!L.aiDiv||inner.contains(L.aiDiv))return;
+  messages=L.msgs;
+  inner.innerHTML="";heroSync();
+  chatBulk++;
+  try{L.msgs.forEach(m=>addMsg(m.role==="user"?"user":"assistant",m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));}
+  finally{chatBulk--;}
+  inner.appendChild(L.aiDiv);
 }
 // AN ANSWER CUT OFF SAYS SO. The engine died mid-answer (or its connection broke): the server sends CUT and saves the
 // turn with cut: true. The live line says "Cut off" instead of "Done in", and one line under the words says what

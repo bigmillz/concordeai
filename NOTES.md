@@ -23656,3 +23656,141 @@ refresh. A servers.json row at http://127.0.0.1:9 with a fake MAC and sleep on g
 the gauntlet (the page's wake-js in node on stand-in probes and a clock; the phase rule, the hooks and the CSS as text), six
 mutants each; the 6b625 card pin's two mutant anchors follow the new lines. Frames: an offscreen WKWebView at 1440 (night),
 Balanced, Full and Calm.
+
+## 6b720 — fluid-1: no answer holds the page for ever (per Patrick: "very fluid, very clean")
+
+**The jam.** A question typed on the home screen in Deep said "Sends when the other chat's answer is done" for ever: another chat's
+answer still held `generating`/`genChat`, with no progress shown, no way to send now and no timeout. Which can happen: both. A Deep
+answer legitimately runs minutes (each server call may wait SRV_FIRST_S = 600 s for its turn and a load, and a council makes several);
+and a stream that goes silent (a dead connection, a hung step under the server's heartbeat) had no end on the page, since
+`reader.read()` had no timeout. The wake of a sleeping server is already bounded (SRV_WAKE_ASK_S 10 s with Skip, SRV_WAKE_WAIT_S 60 s,
+and it says so); left alone (wake-1 owns that card).
+
+**Fixes, each with its proof in the 6b720 block of the gauntlet (live, through the page, with mutants).**
+- *Watchdog* (send): no byte for 75 s (the heartbeat is every 20 s) cuts the answer as "The connection dropped" with Try again (what
+  came stays, `rec.cut`); only-heartbeat for 10 min (words, status, steps, drafts unchanged; not while an approval card waits) cuts
+  as "Nothing new for 10 minutes, so it was stopped." Both release `generating`, the key and the queue. `window.__caiWd` is the
+  page-global a test sets ({quiet, stuck, tick}). The fetch and each read race a stall promise, so a platform whose stream ignores
+  abort still ends.
+- *Orphan sweep*: nothing after the stream awaits, so a flag still up 4 s after it ended (or a send whose watchdog never armed in 5 s)
+  means something threw; `robRelease()` brings it down and sends the queued follow-up.
+- *Queued line*: "Sends after the other chat · Researching 1:42" (live words from the status, a clock, "quiet for N s" past 30 s),
+  Open it (the chat, with its answer live again: `robReattach`, also on any chat-list click) and Stop it and send (aborts the other
+  answer, saved as stopped; the follow-up goes as it lands). Escape lets a waiting follow-up go, the words stay in the box.
+- *Escapes*: Escape closes the topmost `-veil` by z-index (Advanced, studio gear, tasks, clean-up, what's new had none), a funnel stage
+  waits at most 240 s then offers Try again (Escape ends it), the update key never sticks on "Downloading" (refusal up front for an
+  offer with no checksum or bundle; idle, a stalled download and a dead app each end with a line and Try again), dictation's start is
+  let go after 10 s and a listening ends at 5 minutes, the first-run download dialog says when it makes no progress, the Remote
+  agent's approval wait stops when the page leaves (it held the run 10 min).
+- *Test hook* `stream-hang` (dev copies): "§hang silent | beat | ok | words" as a message.
+- *Stalls*: reads before writes in hzStarPaint's rise loop. The per-frame full re-render of the answer (innerHTML of the whole text
+  each drip frame, then one forced layout) is the remaining cost: ~5 s of layout in a 6.5 s stream at 6x CPU slowdown, no long task at 1x.
+  Incremental rendering is the real fix; not done here.
+
+**Copy, old to new.** "Sends when the other chat’s answer is done" to "Sends after the other chat · Researching 1:42"; new "Open it",
+"Stop it and send"; new "Nothing new for 10 minutes, so it was stopped."; new "Dictation didn’t start. Try again.", "Stopped listening
+after 5 minutes.", "That took too long. Try again." (funnel), "This update can’t be installed from here.", "The update didn’t start. Try
+again.", "The download stopped. Check the connection and try again.", "No progress. It carries on when the connection is back. You can close this."
+
+## 6b740 — stream-1: the answer streams by patching its last block, not by rebuilding all of it (per Patrick: "very fluid, very clean… it's still clunky")
+
+**The cause (found in 6b720, fixed here).** Every drip frame set `body.innerHTML` to the markdown of the WHOLE answer so far, so one new
+word rebuilt, restyled and laid out every block above it, and `hzStarPaint` then forced a layout read on the fresh tree. On a fast Mac it
+hid; at 6x CPU slowdown it was 100-130 ms tasks and ~5 s of layout in a 6.5 s stream, and a long answer got worse with every word.
+
+**What it does now.**
+- `renderMD(raw, true)` returns the answer's top-level blocks as an array of HTML strings (`renderMD(raw)` is still their join, exactly;
+  the notes section is a block of its own). The WHOLE text is still rendered each frame, so a construct that changes earlier output (a
+  list that turns out a table, a fence closing, a footnote number) simply shows up as a changed block's HTML.
+- `mdPatch(body, parts)` keeps a record per block (`{h, ns, len, ink}`). The head and the tail whose html is unchanged stay as the same
+  nodes; only the middle is removed and re-made (one `<template>` per changed block). A body whose children the records no longer own (a
+  cleared body, a foreign node) is rebuilt whole. The sources row is one more block.
+- `hzStarPaint(body, info)` walks only the changed blocks (`hzStarTail`: offsets are the kept blocks' cached text lengths plus the walk),
+  wraps the new words in `.hz-ink` as before (still only words in the last 200 ms; kept blocks already carry theirs), and queues the
+  reads. `hzStarAim` finds its last text node from the last block back (`hzStarLast`). A block that stops changing gives its word boxes
+  back as plain text 450 ms later (`hzInkUnwrap`), so the DOM matches what a one-shot render gives.
+- **The layout reads moved out of the paint.** The rise detection (the newest words' tops) and the star's aim run once per frame in
+  `hzStarRead`, a rAF callback queued by the paint, so it runs at the start of the NEXT frame, before that frame's own work, with the
+  layout already clean: the paint forces none. All reads, then all writes (the rise classes), as in 6b698. The star trails its target by
+  one frame (it is eased over 55 ms anyway). `wireFlow` runs only when a flow block was made.
+- The draft-to-final swap is unchanged in look: the paint with `noInk`, then `hzSwapMark` marks the changed words (`.hz-chg`), now also
+  handing them back after 450 ms; blocks the polish left alone are not touched at all (they used to be rebuilt).
+
+**The other half of the cost: a `:has()` on every answer.** Once the DOM work was small, a trace showed ONE style recalculation of
+~320 elements (the whole page) per frame, 1-2 ms at 1x and 10+ ms at 6x, from the style invalidation of `:has()` subjects (body, #main,
+.msg.ai) on every node insertion. The culprit in combination with the rest was
+`.hz .msg.ai:has(>.liveline.done.stopped)>:not(...){order:2}` (a stopped answer's lines after "Stopped"): it is a class now,
+`.msg.ai.lstopped`, set where the stopped line is made (live and a reopened chat). Dropping it alone took the per-frame page restyle
+from 320 elements to ~70. What remained was the `:has(#hero)` family on `#main` and `body`: done in 6b741, below. Also `chatJumpPaint` writes the jump key's
+`hidden` only when it changes (an attribute written every frame restyled it).
+
+**Numbers** (Chromium headless, 1320x860, the stream fed by a `fetch` stand-in: a rich answer with headings, nested lists, a table,
+code, links and notes; 6.5 s = 526 words, 30 s = ~1,900 words; CPU 1x and 6x; main-thread seconds from CDP Performance metrics; base
+and this build run alternately on the same machine, so the load is shared; "long" = a task over 50 ms, counted after Send):
+- 6.5 s at 6x (two runs each): task time 10.2 / 10.4 s before, 6.5 / 6.3 s after; layout 1.09 to 0.55-0.60 s; style recalc 5.0 to 2.3 s;
+  rAF gap p95 33.4 ms to 16.8 ms. One long task each, 83-84 ms before and 64-67 ms after, ~100 ms after Send: the first frame (the
+  home screen becomes the chat), not the stream.
+- 30 s at 6x: wall 51.8 s to 32.6 s; task time 49.6 s to 24.9 s; layout 7.0 s to 2.0 s; style 22.2 s to 8.2 s; script 8.7 s to 6.1 s;
+  long tasks in the stream **30 (51-78 ms) to 0** (the 104 of the first run was the same build under more load); gap p95 50 ms to 16.7 ms.
+- 1x, 30 s: layout 1.63 s to 0.67 s, style 5.06 s to 3.23 s, task time 11.5 s to 8.6 s; no long task, p95 16.7 ms, before or after.
+- The stream's own max rAF gap after the change is 83-100 ms at 6x, all on the first frame.
+- WKWebView (an offscreen window; 1x only, no CPU throttle exists there): p95 19 / 18 ms (6.5 s) and 21 / 22 ms (30 s), before / after;
+  the base's 6.5 s run had one 117 ms frame, this build's none (max 19). A fast Mac hides it in either engine.
+- What is left per frame at 6x is the style recalculation (~35%) from the `:has(#hero)` family and the new nodes themselves, and the
+  one layout per frame the follow-the-end scroll needs.
+
+**Proof the look is unchanged.** (1) In the page, every word-stop prefix of nine answers (nested lists, tables, fences, footnotes, setext,
+quotes, think, flow, plus every character of the small ones; ~2,000 prefixes, with RESET-like jumps back) patched onto one element
+gives exactly the one-shot render's `innerHTML`; the blocks join to the one-shot string; the tail walk's offsets equal the full walk's;
+90% of nodes survive a paint. (2) Built from the same stream, the base (fluid-1) and this build give identical body HTML (ink boxes
+stripped), identical text and identical landed HTML at 25, 90, 170 and 230 of 247 chunks; mid-stream and end screenshots differ by
+~0.04% of pixels (the sky's stars) at three of the four points; at the fourth the two builds differ by ~6%, but so do two runs of the
+same build (a scrollbar or sidebar settling), so it is not this change.
+
+**Tests (6b740 block).** Source pins for the patch, the parts, the callback's order (every read before any write), the class; each
+pinned line removed in turn is caught. Live through the page on a stand-in stream held twice and reset once: the DOM is always the
+one-shot render, the first blocks are the same node objects at the second hold, no `.hz-ink` left in a settled block, zero layout reads
+under `hzStarPaint` (a stack check on `getBoundingClientRect`) and some under `hzStarRead`, the landed answer is the one-shot render, a
+RESET fades the changed words (`.hz-chg` seen) and ends on the new text. Eight mutants served to the page (blocks all rebuilt, reads back in the paint, notes dropped, boxes never returned, tail offsets lost, a changed middle block kept, the swap's marks lost or never returned), each caught. renderMD itself: the base page's and this page's output is identical for 266 inputs (the 53 gold cases of 6b623 and prefixes of a long answer), and the parts join to it. 6b544's star pin
+changed to the new call `hzStarPaint(body,pt)`.
+
+**Not verified.** A hidden (backgrounded) page: rAF stops, the queued reads wait (the list is capped at 600 words) and run on return.
+Classic (non-Horizon) mode streams through the same patch but never ran the reveal. The WKWebView numbers are 1x only.
+
+## 6b741 — stream-1, the rest: no `:has()` on #main or body, and the Send frame (per Patrick: "very fluid, very clean")
+
+**`:has(#hero)` is a class.** About 100 selectors keyed on `#main:has(#hero)`, `#main:not(:has(#hero))` and `body:has(#main #hero)` made every
+node a streamed frame inserted invalidate and restyle ~70 elements of the page (6b740 got it from 320). Now `#main.home` and
+`body.hero-on` say "the home screen is showing", set by `heroSync()` at every place #hero is drawn or goes (the 7 `inner.innerHTML=""`, the
+greeting, the 3 `hero.remove()`) and by a MutationObserver on #chat-inner as a net. The two other `:has()` on `#main` went the same way:
+`#main.hd5` (the header folded its lanes; `mainSync()` at the end of `hzHeaderFit`) and `#main.fnstuck` (a funnel's trail sticks;
+`mainSync()` in `fnHzStick`). **Specificity is kept exactly**: `:where(.home)` adds none and each `:not(#_)` (no element has that id) adds
+the id the `:has()` argument had, `:not(.zz)` the class of `#hz-top.hz-hd5`; so `#main:has(#hero)` (2,0,0) is `#main:where(.home):not(#_)`
+(2,0,0), `#main:not(:has(#hero))` is `#main:not(:where(.home)):not(#_)`, `body:has(#main #hero)` is `body:where(.hero-on):not(#_):not(#_)`.
+Each rule keeps its text and order; only the condition changed. The 29 test strings that named these selectors were re-written by the
+same substitution (mutation pairs included) and every one of them is found in the served page.
+*Proof the look is unchanged*: computed style of EVERY element (all ~350 properties, sorted) plus its box, base (fluid-1) against this build, in
+home, a chat, Settings, Code, Funnels and home again, at 1440 and 760 wide (12 states, 1,100-1,900 elements each, animations and
+transitions stopped so both sit at rest): the only differences are the sidebar's live memory and GPU meter widths. `#main`'s classes
+follow the screen (home on, a chat off, hd5 at 760 in a chat).
+
+**The Send frame.** Home becoming a chat is one big restyle, and four reads forced it again and again (3 layouts in the Send's task, each
+~25 ms at 6x, in a task that ran 85 ms). Reads are now batched into the next frame's callback, where layout is clean: `chatPin` goes through
+`chatPinSoon` (one `chatToBottom` per frame, the smooth glide it starts is async anyway), the Send's spinner-line scroll and the stream's
+follow go through `autoScrollSoon` (the mode rides along: true or "ease"), and the header's three paints (title, effort, sidebar label)
+that the #chat-inner observer ran in the microtask after the Send now run in one rAF (a timer 120 ms later for a page that is hidden and
+runs no frames). The node harness of 6b425's follow test got a stand-in `requestAnimationFrame` and a `frame()` after the jump key.
+
+**Numbers** (same harness; base = fluid-1; alternating runs on a loaded machine, load average 4-5):
+- 30 s stream at 6x: long tasks **133 (max 124 ms) to 0**; rAF gap p95 50.1 ms to 16.8 ms, max 183 ms to 67 ms; wall 54.4 s to 33.0 s;
+  task time 53.0 s to 23.4 s; style recalc 24.2 s to 4.5 s; layout 7.4 s to 2.2 s; script 9.1 s to 6.7 s.
+- 6.5 s stream at 6x (two runs each): long tasks 6 and 9 (the Send's 128 and 71 ms, the rest in the stream) to 0 and 2 (57 and 69 ms at the
+  Send, under the heaviest load; 0 in three other runs of this build); task time 11.7 / 12.7 s to 5.1 / 8.2 s; style 5.9 / 6.6 s to 1.1 / 2.0 s;
+  gap p95 50 ms to 16.7 ms.
+- 1x: 6.5 s style 1.04 s to 0.26 s, task time 2.17 s to 1.12 s; 30 s style 4.50 s to 2.30 s, layout 1.42 s to 1.00 s; no long task either way.
+
+**Tests.** The 6b740 block gained pins for the class, the sync calls (counted: 7 clears, 3 removals), the callbacks, the absence of every
+`:has()` on #main/body and the specificity trick; a live check that the home class is off in a chat and on in the same task as the
+greeting is drawn; a mutant for it. 6b425's follow test: the stand-in frame. The mdPatch/home/Send changes are not run through the full gauntlet.
+
+**Not verified.** WKWebView for the Send frame (no CPU throttle); the Send's long task is load-sensitive at 6x (0 in most runs, 57-69 ms in one).
