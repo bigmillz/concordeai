@@ -5,6 +5,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <CoreVideo/CoreVideo.h>
 #import <ImageIO/ImageIO.h>
+#import <AVFoundation/AVFoundation.h>
 #include <mach/mach_time.h>
 #include <algorithm>
 #include <atomic>
@@ -168,6 +169,14 @@ static void fill(void* base, const Fld (&tab)[N], NSDictionary* d) {
   id<MTLRenderPipelineState> _pAur, _pShow, _pFeed, _pBlur;
   id<MTLTexture> _tA, _tB, _tH1, _tV1, _tH2, _tV2, _tSk, _tVid, _tHold;   // the trails (ping-pong A/B), the bloom's chain, the footage
   bool _feedOn, _blurOn;
+  AVPlayer* _player;
+  AVPlayerItemVideoOutput* _vout;
+  CVMetalTextureCacheRef _tcache;
+  CVMetalTextureRef _cvTex[3];     // the last three decoded frames stay alive while the GPU may still read them
+  int _cvIdx;
+  std::atomic<bool> _ready;
+  double _restartAt;               // the loop seam: the held frame dissolves into the new start over 1.4 s
+  bool _hold;
   double _dtOverride, _lastTs;
   int _stillFrames;
   id<MTLTexture> _tBlack, _tClear, _tAur, _tStars;
@@ -359,6 +368,71 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   if ([st[@"frames"] isKindOfClass:NSNumber.class]) _stillFrames = [st[@"frames"] intValue];
   if ([st[@"vidImage"] isKindOfClass:NSString.class]) _tVid = [self textureFromImage:st[@"vidImage"]];
   if ([st[@"scale"] isKindOfClass:NSNumber.class]) [self setRenderScale:[st[@"scale"] floatValue]];
+}
+
+- (BOOL)footageReady { return _ready; }
+
+- (void)playClip:(NSURL*)url cookies:(NSArray<NSHTTPCookie*>*)cookies {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_player) {
+      [NSNotificationCenter.defaultCenter removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification object:self->_player.currentItem];
+      [self->_player pause];
+      self->_player = nil;
+    }
+    if (!url) { self->_vout = nil; self->_ready = false; return; }
+    NSDictionary* o = cookies.count ? @{AVURLAssetHTTPCookiesKey : cookies} : @{};
+    AVURLAsset* a = [AVURLAsset URLAssetWithURL:url options:o];
+    AVPlayerItem* it = [AVPlayerItem playerItemWithAsset:a];
+    self->_vout = [[AVPlayerItemVideoOutput alloc] initWithPixelBufferAttributes:@{
+      (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA),
+      (id)kCVPixelBufferMetalCompatibilityKey : @YES}];
+    [it addOutput:self->_vout];
+    self->_player = [AVPlayer playerWithPlayerItem:it];
+    self->_player.muted = YES;
+    self->_player.actionAtItemEnd = AVPlayerActionAtItemEndNone;
+    self->_ready = false;
+    if (self->_hold) self->_restartAt = now_s();   // dissolve from the held last frame
+    [NSNotificationCenter.defaultCenter addObserverForName:AVPlayerItemDidPlayToEndTimeNotification object:it queue:nil
+                                                usingBlock:^(NSNotification*) { if (self.onEnded) self.onEnded(); }];
+    [self->_player play];
+  });
+}
+
+// the newest decoded frame as a Metal texture (render thread), if there is a new one
+- (void)pullFootage:(id<MTLCommandBuffer>)cb {
+  AVPlayerItemVideoOutput* vo = _vout;
+  if (!vo) return;
+  CMTime t = [vo itemTimeForHostTime:CACurrentMediaTime()];
+  if (![vo hasNewPixelBufferForItemTime:t]) return;
+  CVPixelBufferRef pb = [vo copyPixelBufferForItemTime:t itemTimeForDisplay:nil];
+  if (!pb) return;
+  if (!_tcache) CVMetalTextureCacheCreate(kCFAllocatorDefault, nullptr, _dev, nullptr, &_tcache);
+  CVMetalTextureRef ct = nullptr;
+  if (CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, _tcache, pb, nullptr, MTLPixelFormatBGRA8Unorm,
+        CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), 0, &ct) == kCVReturnSuccess && ct) {
+    _cvIdx = (_cvIdx + 1) % 3;
+    if (_cvTex[_cvIdx]) CFRelease(_cvTex[_cvIdx]);
+    _cvTex[_cvIdx] = ct;
+    _tVid = CVMetalTextureGetTexture(ct);
+    _ready = true;
+    // through the clip's last second the newest frame is kept (the seam's held frame)
+    AVPlayerItem* it = _player.currentItem;
+    double dur = CMTimeGetSeconds(it.duration), cur = CMTimeGetSeconds(t);
+    if (dur > 0 && dur - cur < 1.0) {
+      if (!_tHold || _tHold.width != _tVid.width || _tHold.height != _tVid.height) {
+        MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                                       width:_tVid.width height:_tVid.height mipmapped:NO];
+        td.usage = MTLTextureUsageShaderRead;
+        td.storageMode = MTLStorageModePrivate;
+        _tHold = [_dev newTextureWithDescriptor:td];
+      }
+      id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+      [bl copyFromTexture:_tVid toTexture:_tHold];
+      [bl endEncoding];
+      _hold = true;
+    }
+  }
+  CVPixelBufferRelease(pb);
 }
 
 - (void)start {
@@ -563,7 +637,13 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [e endEncoding];
   };
+  [self pullFootage:cb];
   id<MTLTexture> vid = _tVid ? _tVid : _tBlack;
+  if (_restartAt > 0) {   // the seam: smootherstep over 1.4 s from the held frame into the new start
+    double u = std::min(1.0, (now_s() - _restartAt) / 1.4);
+    su.hmix = (float)(u * u * u * (u * (u * 6 - 15) + 10));
+    if (u >= 1) { _restartAt = 0; _hold = false; }
+  }
   if (_feedOn) {
     FeedU fu;
     fu.vmap = su.vmap;

@@ -217,5 +217,5 @@ if(APPLE)
   add_executable(sky_spike spikes/sky/sky_spike.mm src/mac/sky.mm)
   target_compile_options(sky_spike PRIVATE -fobjc-arc -Werror)
   target_link_libraries(sky_spike PRIVATE "-framework Cocoa" "-framework WebKit" "-framework Metal"
-    "-framework QuartzCore" "-framework CoreVideo")
+    "-framework QuartzCore" "-framework CoreVideo" "-framework AVFoundation" "-framework CoreMedia" "-framework ImageIO")
 endif()

@@ -222,6 +222,17 @@ int main(int argc, char** argv) {
         printf("%s\n", [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:b options:0 error:nil] encoding:NSUTF8StringEncoding].UTF8String);
         return 0;
       }
+      if (argc >= 6 && std::string(argv[5]) == "--video" && argc >= 7) {   // play a clip offscreen, then draw
+        [sky playClip:[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[6]]] cookies:nil];
+        NSData* last = nil;
+        for (int i = 0; i < 80; i++) {
+          [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+          last = [sky stillWithState:st width:w height:h];
+        }
+        fprintf(stderr, "footageReady=%d\n", sky.footageReady);
+        [last writeToFile:[NSString stringWithUTF8String:argv[3]] atomically:YES];
+        return 0;
+      }
       NSData* px = [sky stillWithState:st width:w height:h];
       [px writeToFile:[NSString stringWithUTF8String:argv[3]] atomically:YES];
       return 0;
