@@ -208,3 +208,14 @@ if(CONCORDE_FUZZ)
   target_compile_options(fuzz_rewrite PRIVATE -fsanitize=fuzzer,undefined -fno-sanitize-recover=undefined -g -O1)
   target_link_options(fuzz_rewrite PRIVATE -fsanitize=fuzzer,undefined)
 endif()
+
+# THE NATIVE SKY'S HARNESS (6b695): sky.mm under a transparent web view in a
+# window nobody sees (alpha 0, no Dock icon). Not part of the app; it prints the
+# sky's frame pacing as JSON. Build and run:
+#   cmake -S cpp -B /tmp/skyb -G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64 && ninja -C /tmp/skyb sky_spike
+if(APPLE)
+  add_executable(sky_spike spikes/sky/sky_spike.mm src/mac/sky.mm)
+  target_compile_options(sky_spike PRIVATE -fobjc-arc -Werror)
+  target_link_libraries(sky_spike PRIVATE "-framework Cocoa" "-framework WebKit" "-framework Metal"
+    "-framework QuartzCore" "-framework CoreVideo")
+endif()
