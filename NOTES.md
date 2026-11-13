@@ -23594,3 +23594,26 @@ What the numbers say:
   released after 10 idle minutes.
 - The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
 - Copy: nothing new on screen. "Ask anything" is the only text touched, as before.
+
+## 6b694 — type-2: the scale one notch down, tighter (7.0 beta 6, per Patrick: "tighten up the font too, maybe smaller font again")
+
+On beta-6 (type-1 + voice-2). One pass over every px font size, the same snap as 6b692's: 11 labels / 12 small text / 14 rows and Settings (were 15) / 16 the answer,
+the composer and headings (were 17) / 20 pane titles (were 22); 12.5 / 13 -> 12, the wordmark lockups (12.5, 11.5, 10.25) left alone. Px line-heights follow the size when they were under
+28 (11, 12 -> 16, 14 -> 20, 16 -> 24). The answer is 16 / 1.6 (headings 16 / 600), its list numbers on its own 25.6 px line. The composer's text is 16 on 24 at home and in a chat (it was 15 at home and 17
+in a chat: the home's rule lost to a later one), so the composer is 2 px lower at rest (97 / 93, were 99 / 95; its centre is still seated at the same golden point, 0.649 of a 900 px window, measured before and
+after). The greeting is 0.9 of what it was (clamp(40px, 5.6vw, 86px); 36 / 10.4vw / 50 on a phone), its trace and glow untouched. Inter carries -.07 px of tracking from the body (about -.005em at 14; inherited as a
+length; code / pre / kbd reset to 0, the serif's answer already was 0) and tabular figures in Settings, the sidebar, the meters and answer tables. Smoothing stays `auto`. Measured in an offscreen WKWebView at 760 and 1440
+over home, a chat, every Settings pane and the Advanced dialog, against the type-1 build: nothing clipped, nothing scrolls sideways, nothing newly wrapped.
+**A 6b692 miss, fixed here:** 6b640's mutant on the greeting rule still replaced beta 5's text, so after 6b692 it was a no-op and the check could never pass; it now replaces the current rule.
+Pins: the 6b692 block moved to the new scale (allowed sizes 11 12 14 16 20 + the big numerals + the wordmark's three; 13 and 15 / 17 are mutants), TYPE-2's four lines, the composer's 97 / 93 and 24 px line, the answer's 1.6.
+(No dev port is private: helpers' dev.sh kill whatever holds the port they pick, so a copy on 9971 / 9972 was replaced twice under this run; ports 9976 and 9979 held.)
+
+## 6b695 — no Nightly on a Developer-ID-signed Mac (7.0 beta 6, per Patrick, who hit "It isn't signed by ConcordeAI's developer")
+
+The CI nightlies are ad hoc signed; update_trust refuses an ad hoc update when the running app carries a Developer ID, so a signed install on the Nightly channel could only fail at the last step.
+`running_devid_signed()` (codesign -dvv of the running bundle, read once into `_DEVID_SIGNED`, a MACHINE_STATE entry; only on a Mac, only the app a person opened, never a dev copy) and `nightly_offered()`.
+On a signed Mac: `update_channel()` reads a stored "nightly" as "beta" (so `_channel_release()` and the update check do too), the Update channel control is rendered without its Nightly option (`__NIGHTLY_OPT__`),
+and the page shows a stored nightly as Beta. Windows, a dev copy and an ad hoc Mac behave as before; update_trust and its message are untouched. No copy changed (an option is hidden, nothing is reworded).
+Pins: the five cases with the machine's facts stubbed (signed Mac, ad hoc Mac, Windows, dev copy, stored stable / beta), no codesign call off a Mac or in a dev copy, the token and the client's fallback, update_trust still there;
+six mutants (the rule off, the Mac gate off, the dev-copy gate off, the offer always on, the page always offering it, "any Authority" for "Developer ID"), each caught.
+**6b693's `_refine`** (the dictation refiner's state dict) was not declared; it is in MACHINE_STATE now, which clears the profiles lint's `undeclared _refine`.

@@ -1101,7 +1101,7 @@ check("no ungated weather-claim greetings",
 # lockup; 6b285 (per Patrick, the VPN scheme) took it out of the main
 # window altogether — it lives at the top of Settings → About only
 check("corner wordmark clean, version out of the main window",
-      "font-size:13px" in page
+      "font-size:12px" in page
       and 'class="vsub"' not in page.split("</aside>")[0]
       and 'id="ver-foot"' not in page
       and 'id="up-version"' in page)
@@ -41001,7 +41001,7 @@ check("the answer's actions, the code cards' line numbers, the spine's steps and
       and "/* HORIZON TOKENS (6b526) */" in page and "--hz-ink-read:#e8ebf5;" in page
       and ".hz .msg.ai{display:grid;grid-template-columns:minmax(0,640px);align-items:start;margin:0 0 40px}" in page   # 6b580: one column; the flow's 240 only with room
       and ".hz.hz-flow .msg.ai{grid-template-columns:minmax(0,640px) 240px;column-gap:40px}" in page
-      and ".msg.ai .body{font-family:var(--hz-font-read);font-size:17px;line-height:1.65;" in page
+      and ".msg.ai .body{font-family:var(--hz-font-read);font-size:16px;line-height:1.65;" in page
       and "--hz-font-read:'Source Serif 4','Charter','Iowan Old Style',Georgia,serif;" in page   # the answer's serif (6b690); Inter stays the UI's (6b580)
       and "@media (max-width:860px){\n  .hz .msg.ai{grid-template-columns:minmax(0,1fr)}" in page
       and "millen.codeLines" in page and "millen.rail" in page and "millen.showModels" in page
@@ -45246,7 +45246,7 @@ def _c542_details(css, pg, js):
             and "// DETAILS (6b542) went with the column (6b580): the proof line under the answer opens its card (proofPaint)" in pg)
 check("6b542 Details is retired (6b580): no Details link and no fold under the answer; the flow and the proof line say how it was made; the mutant is caught",
       _c542_details(_hz_css, page, _hz_js)
-      and not _c542_details(_hz_css + ".hz .hz-details{font:13px var(--hz-font-ui)}", page, _hz_js), "")
+      and not _c542_details(_hz_css + ".hz .hz-details{font:12px var(--hz-font-ui)}", page, _hz_js), "")
 # BALANCE: the golden-ratio placement, run in node (the pure rule the page sets the wrap's padding from)
 _c542_bal_js = _jsfn(_hz_js, "function hzBalanceFor(H,compH){")   # (6b555) nothing under the composer any more
 def _c542_balance(src):
@@ -45581,8 +45581,8 @@ def _sl_glass(css):
             and ".hz #about-veil #about-card{width:min(672px,calc(100vw - 32px));height:min(640px,calc(100vh - 48px));max-height:none;" in css
             and "grid-template-columns:216px minmax(0,1fr);border-radius:14px;border:1px solid var(--sl-hair2);background:var(--sl-dense);" in css
             and "--text:var(--sl-ink);--dim:var(--sl-ink2);--faint:var(--sl-ink3);" in css   # the panes' older rules read the new inks
-            and ".hz #about-veil #up-version{font:500 22px/1.3 var(--sl-ui);letter-spacing:-.012em;text-transform:none;" in css   # no wide display face
-            and "font:400 15px/1.4 var(--sl-ui);font-style:normal;color:var(--sl-ink)}" in css                                  # no italic channel label
+            and ".hz #about-veil #up-version{font:500 20px/1.3 var(--sl-ui);letter-spacing:-.012em;text-transform:none;" in css   # no wide display face
+            and "font:400 14px/1.4 var(--sl-ui);font-style:normal;color:var(--sl-ink)}" in css                                  # no italic channel label
             and ".hz #about-veil .about-btn.primary{margin-left:auto;padding:0 24px;background:rgba(255,255,255,.09);" in css   # Close is a key, not a white pill
             and "#10204a" not in css and "#070a16" not in css and "--hz-deep" not in css and "--hz-accent" not in css)
 
@@ -45781,11 +45781,11 @@ def _ch554_round(block):
     return ("50%" not in re.sub(r"(left|top):50%|translate[XY]?\([^)]*\)", "", nc) and "radial-gradient" not in nc and "circle" not in nc
             and "999px" not in nc and not re.search(r"@keyframes \w*[Rr]ing", nc))
 def _ch554_height(css):
-    """the composer at rest, from its css: border + padding + one 26 px line + the gap + the row's keys = 99 on the home,
-    95 on a phone"""
+    """the composer at rest, from its css: border + padding + one 24 px line (26 until 6b694) + the gap + the row's keys = 97 on the home,
+    93 on a phone"""
     g_ = lambda rx: re.search(rx, css)
     home = g_(r"\.hz #composer\{border-radius:var\(--hz-r-panel\);padding:(\d+)px (\d+)px (\d+)px (\d+)px;gap:(\d+)px;background:var\(--hz-glass-grad\);border:1px solid")
-    inp = g_(r"\.hz #input\{font:17px/(\d+)px var\(--hz-font-ui\);color:var\(--hz-ink\);padding:0 2px;min-height:(\d+)px;max-height:(\d+)px;overflow-y:auto\}")
+    inp = g_(r"\.hz #input\{font:16px/(\d+)px var\(--hz-font-ui\);color:var\(--hz-ink\);padding:0 2px;min-height:(\d+)px;max-height:(\d+)px;overflow-y:auto\}")
     key = g_(r"\.hz \.cbtn\{width:(\d+)px;height:(\d+)px;border-radius:8px;")
     send = g_(r"\.hz #send\{width:(\d+)px;height:(\d+)px;border-radius:8px;")
     pick = g_(r"\.hz \.hz-pick\{height:(\d+)px;border-radius:8px;")
@@ -45852,15 +45852,15 @@ def _ch554_tokens(css):
         "--hz-shadow:0 1px 2px rgba(0,0,0,.18),0 12px 32px -8px rgba(0,0,0,.34),0 40px 96px -32px rgba(0,0,0,.55);",
         "--hz-ease-spring:cubic-bezier(.16,1,.3,1);", "--hz-t-fast:120ms; --hz-t-mid:200ms; --hz-t-slow:320ms;", "--hz-r-panel:14px; --hz-r-ctl:8px; --hz-r-chip:6px; --hz-r-tag:4px;"))
 _ch554_h = _ch554_height(_hz_css)
-check("6b555 the composer, flat and low: 99 px at rest on the home and 95 on a phone (its css: 13 / 14 / 12 / 16, one 26 px line, a 10 px gap, the 36 px row; 13 / 12 / 12 / 14 and a 32 px row on a phone), typed text growing it to 156 px, the glass the one material (blur 30, saturate 108, the top highlight, the inner shadow at the foot), its focus a silver line; the mutants are caught",
-      _ch554_h is not None and _ch554_h["home"] == 99 and _ch554_h["phone"] == 95 and _ch554_h["pad"] == (13, 14, 12, 16) and _ch554_h["ppad"] == (13, 12, 12, 14)
-      and _ch554_h["line"] == 26 and _ch554_h["max"] == 156
+check("6b555 the composer, flat and low: 97 px at rest on the home and 93 on a phone (99 / 95 until 6b694; its css: 13 / 14 / 12 / 16, one 24 px line, a 10 px gap, the 36 px row; 13 / 12 / 12 / 14 and a 32 px row on a phone), typed text growing it to 156 px, the glass the one material (blur 30, saturate 108, the top highlight, the inner shadow at the foot), its focus a silver line; the mutants are caught",
+      _ch554_h is not None and _ch554_h["home"] == 97 and _ch554_h["phone"] == 93 and _ch554_h["pad"] == (13, 14, 12, 16) and _ch554_h["ppad"] == (13, 12, 12, 14)
+      and _ch554_h["line"] == 24 and _ch554_h["max"] == 156
       and "box-shadow:inset 0 1px 0 var(--hz-spec),var(--hz-glass-inner),var(--hz-shadow);" in _hz_css
       and "--hz-glass-inner:inset 0 -1px 0 rgba(0,0,0,.28),inset 0 -12px 18px -14px rgba(0,0,0,.45);" in _hz_css
       and "const HZ_PHI=0.618,HZ_HEAD=72;" in _hz_js and 'new ResizeObserver(()=>{if(root.classList.contains("hz"))hzGlowFit();}).observe($("#composer"));' in _hz_js   # re-seated at the golden point as it grows
-      and (_ch554_height(_hz_css.replace("padding:13px 14px 12px 16px;gap:10px;", "padding:18px 14px 12px 16px;gap:10px;")) or {}).get("home") != 99   # taller again
-      and (_ch554_height(_hz_css.replace("padding:0 2px;min-height:26px;max-height:156px;", "padding:0 2px;min-height:52px;max-height:156px;")) or {}).get("home") != 99   # two lines at rest
-      and (_ch554_height(_hz_css.replace(".hz #crow .cbtn,.hz #crow #model-chip{width:32px;height:32px}", ".hz #crow .cbtn,.hz #crow #model-chip{width:40px;height:40px}")) or {}).get("phone") != 95,
+      and (_ch554_height(_hz_css.replace("padding:13px 14px 12px 16px;gap:10px;", "padding:18px 14px 12px 16px;gap:10px;")) or {}).get("home") != 97   # taller again
+      and (_ch554_height(_hz_css.replace("padding:0 2px;min-height:24px;max-height:156px;", "padding:0 2px;min-height:48px;max-height:156px;")) or {}).get("home") != 97   # two lines at rest
+      and (_ch554_height(_hz_css.replace(".hz #crow .cbtn,.hz #crow #model-chip{width:32px;height:32px}", ".hz #crow .cbtn,.hz #crow #model-chip{width:40px;height:40px}")) or {}).get("phone") != 93,
       "%r" % (_ch554_h,))
 check("6b555 no shine on the composer's keys: send, attach and mic flat at every level, Ultra included (no gradient, sheen, filter, glow, pulse or lift; hairlines and blur-free rings only); the send key silver only with text (beta 4), a flat white on hover, a 1 px press; the mic's listening state a plain fill; the mutants are caught",
       _ch554_flat(_hz_css)
@@ -45901,8 +45901,8 @@ check("6b555 no circles or rings in the chrome's css (no 50 % radius, no radial 
       and not _hz_scoped(_ch554_block + "\n#composer{padding:13px}"), "")
 check("6b555 the Horizon tokens at beta/DESIGN.md's values: the ground #030305, the inks, champagne hairlines, the frosted glass and its dense kin, two soft shadows, one easing family with no bounce, 120 / 200 / 320 ms, radii 14 / 8 / 6 / 4; the greeting tracked -0.03em (-0.02em on a phone) at the display size; the mutant is caught",
       _ch554_tokens(_hz_css)
-      and ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(44px,6.2vw,96px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
-      and "@media (max-width:600px){.hz #hero .greet{font-size:clamp(40px,11.5vw,56px);letter-spacing:-.015em}}" in _hz_css
+      and ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(40px,5.6vw,86px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
+      and "@media (max-width:600px){.hz #hero .greet{font-size:clamp(36px,10.4vw,50px);letter-spacing:-.015em}}" in _hz_css
       and not _ch554_tokens(_hz_css.replace("--hz-night:#030305;", "--hz-night:#04050a;")), "")
 # ==== beta-3 the chrome (6b555): end ====
 
@@ -46067,7 +46067,7 @@ def _sl549(css, js, pg):
             # the native thumb as wide as the pill is tall: its steps fall under the drawn ones
             and ".hz .hz-sl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--hz-ph);height:36px;" in css
             # the level: normal case, the UI face, no spaced caps
-            and ".hz .hz-elevel{position:relative;font:500 13px var(--hz-font-ui);color:var(--hz-ink-2);min-width:56px;letter-spacing:.005em;white-space:nowrap}" in css
+            and ".hz .hz-elevel{position:relative;font:500 12px var(--hz-font-ui);color:var(--hz-ink-2);min-width:56px;letter-spacing:.005em;white-space:nowrap}" in css
             and not any("text-transform" in b or "hz-font-mono" in b for _, b in _sl549_rules(css, "hz-elevel"))
             # Calm and reduced motion: the same look, still
             and ".hz.hz-calm .hz-sl *,.hz.hz-calm .hz-sl *::before,.hz.hz-calm .hz-sl *::after{transition:none}" in css
@@ -48336,7 +48336,7 @@ def _px_css_ok(css):
             and "--sx-s0:#0e0e10;--sx-s1:#141416;--sx-s2:#1a1a1d;--sx-s3:#1f1f22;--sx-s4:#2a2a2f" in r_ and "--sx-lab:rgba(255,255,255,.5)" in r_
             and ".hz #about-veil:not([hidden]){animation:sxFade .18s var(--sx-e) both}" in r_ and "@keyframes sxRise{from{transform:translateY(6px)}to{transform:none}}" in r_
             and ".hz #about-veil .sx-slab{display:none}" in r_
-            and ".hz #about-veil .snav{display:flex;align-items:center;gap:9px;height:28px;flex:none;padding:0 8px;border:0;border-radius:7px;background:none;color:rgba(255,255,255,.78);font:450 13px/1 var(--hz-font-ui);" in r_
+            and ".hz #about-veil .snav{display:flex;align-items:center;gap:9px;height:28px;flex:none;padding:0 8px;border:0;border-radius:7px;background:none;color:rgba(255,255,255,.78);font:450 12px/1 var(--hz-font-ui);" in r_
             and ".hz #about-veil .snav:hover{background:rgba(255,255,255,.05);" in r_ and ".hz #about-veil .snav.on{background:rgba(255,255,255,.1);" in r_
             and ".hz #about-veil .snav .sx-ico{width:16px;height:16px;flex:none;" in r_ and ".hz #about-veil #about-foot{display:none}" in r_
             and ".hz #about-veil #sx-x{position:absolute;top:12px;right:12px;" in r_
@@ -49397,7 +49397,7 @@ def _fr_shell(f):
         "no words for developers on screen": all(w not in rs for w in (
             "set CONCORDE_PYTHON", "Open the Python app once", "Set CONCORDE_SERVER", "opens on its own",
             "xcode-select", "can't find its Python engine")),
-        "the screen": "Setting up ConcordeAI" in page_ and "font:15px/1.5 Inter,-apple-system" in page_
+        "the screen": "Setting up ConcordeAI" in page_ and "font:14px/1.5 Inter,-apple-system" in page_
                       and '<div class="bar"><i id="fill"></i></div>' in page_ and "window.__boot=function(i,n,name,pct,item){" in page_
                       and "far=Math.max(far," in page_ and "border-radius:50%" not in page_ and "999px" not in page_
                       and "box-shadow" not in page_,
@@ -49706,7 +49706,7 @@ def _h640_ok(r):
 def _h640_static(css, js):
     hl = _jsfn(js, "function hzHeadline(g,text){"); sh = _jsfn(js, "async function hzHeadlineShow(g){")
     fit = _jsfn(js, "function hzGreetFit(g){"); gr = _jsfn(js, "function hzGreeting(){"); hp = _jsfn(js, "function hzHomePaint(){")
-    return (".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(44px,6.2vw,96px);line-height:1.04;letter-spacing:-.02em;" in css
+    return (".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(40px,5.6vw,86px);line-height:1.04;letter-spacing:-.02em;" in css
             and "hzGreetFit(g)" in hl and "await hzTraceIn(g," in sh and "hzHeadline(g,hzGreeting())" in hp
             and "hzGreetPick(HZ_HEADLINES,c,last,Math.random())" in gr and "hzGreetMemo.key!==key" in gr
             and "g.getBoundingClientRect().height>lh*1.4||g.scrollWidth>room" in fit and "k>.72" in fit and 'g.style.fontSize="";' in fit)
@@ -49718,7 +49718,7 @@ check("6b640 the headlines: a pool by hour (wrapping past midnight), lane and vi
       and not _h640_ok(_h640_m1) and not _h640_ok(_h640_m2)
       and not _h640_static(_hz_css, _hz_js.replace("await hzTraceIn(g,", "await Promise.resolve(g,"))
       and not _h640_static(_hz_css, _hz_js.replace("g.getBoundingClientRect().height>lh*1.4||g.scrollWidth>room", "true"))
-      and not _h640_static(_hz_css.replace("font-size:clamp(44px,6.2vw,96px);line-height:1;letter-spacing:-.03em;", "font-size:clamp(36px,5vw,72px);line-height:1;letter-spacing:-.03em;", 1), _hz_js),
+      and not _h640_static(_hz_css.replace("font-size:clamp(40px,5.6vw,86px);line-height:1.04;letter-spacing:-.02em;", "font-size:clamp(36px,5vw,72px);line-height:1;letter-spacing:-.03em;", 1), _hz_js),
       json.dumps({"ok": _h640_r, "m1": _h640_m1, "m2": _h640_m2})[:600])
 
 # FUNNELS (6b640, the walkthrough and Patrick: "the stage counter never says Stage 6 after 5 of 5"; "the final pick
@@ -53789,31 +53789,31 @@ print("== tight-1 (6b690): the answer in Source Serif 4 (bundled-ready), Setting
 # perfect." Pinned two ways, each with mutants the same predicate must catch: the page's rules to the letter, and the font
 # wiring in the source (the face is served from fonts/ when the file is there; the file itself awaits his approval).
 _T690 = [
-    ".hz .msg.ai .body{font-size:17px;line-height:1.62;letter-spacing:0;font-weight:400;font-optical-sizing:auto;color:#ebe8e3}",
-    ".hz .msg.user .body{font-family:var(--hz-font-ui);font-size:17px;line-height:1.5;",
+    ".hz .msg.ai .body{font-size:16px;line-height:1.6;letter-spacing:0;font-weight:400;font-optical-sizing:auto;color:#ebe8e3}",
+    ".hz .msg.user .body{font-family:var(--hz-font-ui);font-size:16px;line-height:1.5;",
     ".hz .msg.ai .body sup.fnref{font:500 11px/1 var(--hz-font-ui);",
     ".hz .msg.ai .body code,.hz .msg.ai .body pre,.hz .msg.ai .body kbd,.hz .msg.ai .body table{font-family:var(--hz-font-mono)}",
     ".hz #about-veil #about-card{width:min(800px,calc(100vw - 32px));height:min(620px,calc(100vh - 48px));min-height:0;max-height:none;grid-template-columns:212px minmax(0,1fr)}",
-    ".hz #about-veil .snav{height:40px;gap:10px;padding:0 14px;border-radius:10px;font:500 15px/1 var(--hz-font-ui);",
+    ".hz #about-veil .snav{height:40px;gap:10px;padding:0 14px;border-radius:10px;font:500 14px/1 var(--hz-font-ui);",
     ".hz #about-veil #snav-models{padding-left:14px}",
-    ".hz #about-veil .set-h{margin:0 0 20px;font:650 22px/28px var(--hz-font-ui);letter-spacing:-.016em}",
-    ".hz #about-veil .sl-seg button{height:32px;padding:0 16px;border-radius:8px;font:550 15px/1 var(--hz-font-ui)}",
+    ".hz #about-veil .set-h{margin:0 0 20px;font:650 20px/28px var(--hz-font-ui);letter-spacing:-.016em}",
+    ".hz #about-veil .sl-seg button{height:32px;padding:0 16px;border-radius:8px;font:550 14px/1 var(--hz-font-ui)}",
     ".hz #about-veil .ros-row{min-height:64px;",
-    ".hz #about-veil .ros-row .rn{font:600 15px/20px var(--hz-font-ui)}",
-    ".hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet{height:36px;padding:0 16px;border-radius:18px;font:600 15px/1 var(--hz-font-ui)}",
-    "height:42px;min-height:42px;padding:0 14px;border-radius:10px;font:450 15px/1 var(--hz-font-ui)}",
+    ".hz #about-veil .ros-row .rn{font:600 14px/20px var(--hz-font-ui)}",
+    ".hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet{height:36px;padding:0 16px;border-radius:18px;font:600 14px/1 var(--hz-font-ui)}",
+    "height:42px;min-height:42px;padding:0 14px;border-radius:10px;font:450 14px/1 var(--hz-font-ui)}",
     ".hz #about-veil .switch,.hz #about-veil input[type=checkbox].sx-sw{width:40px;height:24px;border-radius:8px}",
     ".hz #about-veil .toggle-row.on .switch::after,.hz #about-veil input[type=checkbox].sx-sw:checked::after{left:4px;transform:translateX(16px)}",
-    ".hz #about-veil .ckm{font:450 13px/20px var(--hz-font-ui);letter-spacing:0;padding:2px 0}",
+    ".hz #about-veil .ckm{font:450 12px/16px var(--hz-font-ui);letter-spacing:0;padding:2px 0}",
     ".hz #about-veil #sx-cloud-more{height:auto;padding:10px 0;margin:-10px 0}",
-    ".hz #about-veil .us-title{font:650 22px/28px var(--hz-font-ui);letter-spacing:-.016em}",
+    ".hz #about-veil .us-title{font:650 20px/28px var(--hz-font-ui);letter-spacing:-.016em}",
     ".hz #about-veil #roster:not(.managing) .ros-row:not(:has(.rin,.rgo)){padding-right:2px}",
     ".hz .fl-stog{height:28px;margin:-6px -6px}",
 ]
 def _t690_ok(p_):
     return all(x_ in p_ for x_ in _T690) and p_.rindex("TIGHT-1 (6b690, per Patrick") > p_.rindex("THE DECLUTTER (6b665): end")
 _t690_mut = [(x_, page.replace(x_, "", 1)) for x_ in _T690]
-check("6b690 the served page carries the answer's serif (17/1.62, Inter kept around it), Settings' chunkier sizes (800 x 620, nav 40 at 15, "
+check("6b690 the served page carries the answer's serif (16/1.6 since 6b694, Inter kept around it), Settings' chunkier sizes (800 x 620, nav 40 at 15, "
       "title 22/650, tabs 32 at 14, list rows 64, keys 36, inputs 42, switches 40 x 24) and the small fixes, after the declutter's block",
       _t690_ok(page), "")
 check("6b690 each of those rules, removed in turn, is caught", all(not _t690_ok(m_) for _, m_ in _t690_mut),
@@ -53834,11 +53834,11 @@ print("== tight-2 (6b691): the small dialogs one family, the drawer's scrim, the
 _T691 = [
     ".hz :is(#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#clean-card,#setup-card,#task-card,#new-veil #about-card,#update-veil #about-card){border-radius:16px;background:#191a1e;border:1px solid #26272c;box-shadow:0 24px 80px rgba(0,0,0,.6);padding:20px;text-align:left}",
     ".hz :is(#sx-host-sheet,#imp-sheet){border-radius:16px}",
-    "{display:block;margin:0 0 12px;font:600 17px/24px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;text-align:left;color:#fff}",
+    "{display:block;margin:0 0 12px;font:600 16px/24px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;text-align:left;color:#fff}",
     ".adv-h{font:500 11px/16px var(--hz-font-ui);letter-spacing:.06em;text-transform:uppercase;color:#8d93a3}",
-    ".hz :is(#new-detail,#up-detail,#updated-sub,#setup-sub){font:400 13px/20px var(--hz-font-ui);color:#a9adb8;margin:0 0 12px;text-align:left}",
+    ".hz :is(#new-detail,#up-detail,#updated-sub,#setup-sub){font:400 12px/16px var(--hz-font-ui);color:#a9adb8;margin:0 0 12px;text-align:left}",
     ".hz #setup-sub:empty{display:none}",
-    "height:36px;min-height:36px;margin:0;padding:0 16px;border-radius:18px;font:600 15px/1 var(--hz-font-ui);background:transparent;border:1px solid rgba(255,255,255,.16);color:#e6e6ea;",
+    "height:36px;min-height:36px;margin:0;padding:0 16px;border-radius:18px;font:600 14px/1 var(--hz-font-ui);background:transparent;border:1px solid rgba(255,255,255,.16);color:#e6e6ea;",
     ") :is(#adv-save,#bmc-go,#srvset-go,#srvall-close,#bmv-close,#gear-ok,#updated-ok,#setup-go,#new-get,#new-retry,#up-go){background:#f2f2f4;border-color:transparent;color:#0b0c10}",
     ".sh-foot,#adv-foot):not([hidden]),.hz #setup-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:16px 0 0;padding:0;border:0}",
     ".hz :is(#new-veil,#update-veil) #about-card{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:8px;width:min(400px,calc(100vw - 32px));height:auto}",
@@ -53853,7 +53853,7 @@ _T691 = [
     ".hz #wiz-card{display:flex;flex-direction:column;min-height:min(572px,calc(100vh - 48px))}",
     ".hz #wiz-foot{margin-top:auto}",
     ".hz #wiz-skip{top:8px;right:8px;padding:8px 10px;line-height:16px}",
-    ".hz .msg.ai .body ol>li::before{top:0;font-size:13px;line-height:28px}",
+    ".hz .msg.ai .body ol>li::before{top:0;font-size:12px;line-height:25.6px}",   # the answer's own line, 16 x 1.6 (6b694; was 28 at 17 x 1.62)
     ".hz #about-veil #us-plot{max-width:100%;overflow:hidden}",
     ".hz #about-veil #us-svg{display:block;width:100%;max-width:100%;height:auto}",
     'id="bmc-title">Run in the cloud?</div>',
@@ -53886,18 +53886,23 @@ _T692 = [
     "  --helv:var(--sans);",
     "  --disp:'Michroma',var(--sans);",
     "--sl-ui:var(--hz-font-ui);--sl-mono:var(--hz-font-mono)}",
-    "--hz-t-micro:11px; --hz-t-label:12px; --hz-t-small:13px; --hz-t-ui:15px; --hz-t-title:17px; --hz-t-read:17px; --hz-t-head:22px;",
+    "--hz-t-micro:11px; --hz-t-label:11px; --hz-t-small:12px; --hz-t-ui:14px; --hz-t-title:16px; --hz-t-read:16px; --hz-t-head:20px;",
     "#wiz-card{--fr-ui:var(--hz-font-ui,var(--sans));",
-    ".hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}",
+    ".hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility;letter-spacing:-.07px}",
     ".hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}",
-    ".hz #main:not(:has(#hero)) #input{font-size:17px}",
+    ".hz #input,.hz #main:not(:has(#hero)) #input{font-size:16px;line-height:24px}",
+    # TYPE-2 (6b694): serif and mono keep their own tracking, tabular figures where numbers line up, the greeting a notch down, the list numbers on the answer's line
+    ".hz :is(code,pre,kbd,samp){letter-spacing:0}",
+    ".hz :is(#about-veil,#telemetry,.chat-item,.cfoot,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}",
+    "{.hz #hero .greet{font-size:clamp(36px,10.4vw,50px);",
+    ".hz .msg.ai .body ol>li::before{top:0;font-size:12px;line-height:25.6px}",
     ".imp-title{margin:0;font-family:var(--hz-font-ui);font-weight:600;",
     'ctx.font="600 "+fs+"px Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif";',
     "px 'Michroma',Inter,sans-serif\";",
     ".vghost{\n  font-family:var(--disp);text-transform:uppercase;\n  font-size:12.5px;letter-spacing:.15em;",
 ]
 _RX692 = re.compile(r"font-size:\s*(\d+\.?\d*)px|\bfont:\s*(?:(?:italic|oblique|normal|bold|small-caps|\d{3})\s+)*(\d+\.?\d*)px")
-_ALLOWED692 = {11.0, 12.0, 13.0, 15.0, 17.0, 22.0, 28.0, 30.0, 32.0, 40.0, 64.0,
+_ALLOWED692 = {11.0, 12.0, 14.0, 16.0, 20.0, 28.0, 30.0, 32.0, 40.0, 64.0,
                12.5, 11.5, 10.25}   # the last three are the wordmark's own sizes (the header's .vghost, the sidebar's and Settings' lockups): artwork, not interface type; at 760 the header's wordmark only just fits
 def _t692_ok(p_):
     sizes_ = {float(m_.group(1) or m_.group(2)) for m_ in _RX692.finditer(p_)}
@@ -53906,18 +53911,20 @@ def _t692_ok(p_):
             and "googleapis" not in p_ and "gstatic" not in p_ and "Georgia,serif;" in p_ and "ui-serif" not in p_)
 _t692_mut = [(x_, page.replace(x_, "", 1)) for x_ in _T692]
 check("6b692 the served page names three faces and the system's mono: Inter for the interface, the serif for the greeting and the answer, "
-      "Michroma for the wordmark; the legacy variables fold onto them; the sizes are one scale (11 12 13 15 17 22, then the big numerals); "
+      "Michroma for the wordmark; the legacy variables fold onto them; the sizes are one scale (11 12 14 16 20 since 6b694, then the big numerals); "
       "no Space Grotesk, no Plex, no font host, WebKit's own smoothing", _t692_ok(page), str(sorted({float(m_.group(1) or m_.group(2)) for m_ in _RX692.finditer(page)} - _ALLOWED692)))
 check("6b692 each of those lines, removed in turn, is caught", all(not _t692_ok(m_) for _, m_ in _t692_mut),
       str([x_[:50] for x_, m_ in _t692_mut if _t692_ok(m_)]))
 check("6b692 a stray size, an old face or the Google sheet put back are each caught",
-      not _t692_ok(page.replace("</style>", ".x{font-size:14.5px}</style>", 1))
-      and not _t692_ok(page.replace("</style>", ".x{font:600 10px/12px var(--sans)}</style>", 1))
+      not _t692_ok(page.replace("</style>", ".x{font-size:15px}</style>", 1))
+      and not _t692_ok(page.replace("</style>", ".x{font:600 10px/16px var(--sans)}</style>", 1))
       and not _t692_ok(page.replace("--hz-font-display:var(--hz-font-read);", "--hz-font-display:'Space Grotesk',system-ui,sans-serif;", 1))
       and not _t692_ok(page.replace("<style>", '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><style>', 1))
-      and not _t692_ok(page.replace("-webkit-font-smoothing:auto;text-rendering", "-webkit-font-smoothing:antialiased;text-rendering", 1)), "")
+      and not _t692_ok(page.replace("-webkit-font-smoothing:auto;text-rendering", "-webkit-font-smoothing:antialiased;text-rendering", 1))
+      and not _t692_ok(page.replace("</style>", ".x{font-size:13px}</style>", 1))      # 13 is gone from the scale (6b694)
+      and not _t692_ok(page.replace("</style>", ".x{font:500 17px/24px var(--hz-font-ui)}</style>", 1)), "")
 check("6b692 the greeting is the answer's serif at 450 (500 in Full) with optical size on, -0.02em; the trace and the glow rules are untouched",
-      ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(44px,6.2vw,96px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
+      ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(40px,5.6vw,86px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
       and ".hz.hz-full #hero .greet{font-weight:500;--hz-ag-rest:.78;--hz-ag-close:.38}" in _hz_css
       and "font-family:var(--hz-font-display);font-weight:500;font-size:clamp(44px" not in _hz_css
       and "o.font=cs.fontStyle+\" \"+cs.fontWeight+\" \"+cs.fontSize+\" \"+cs.fontFamily;" in _hz_js, "")
@@ -53926,6 +53933,50 @@ check("6b692 the CSP names no font host and the head carries no font link",
       and "style-src 'self' 'unsafe-inline' https://unpkg.com; " in _MILLENAI_SRC and "__FONT_LINKS__" not in _MILLENAI_SRC
       and 'rel="preconnect"' not in page, "")
 # ==== 6b692 type-1: end ====
+
+# ==== 6b695 no nightly on a Developer-ID-signed Mac: begin ====
+print("== no nightly channel on a Developer-ID-signed Mac (6b695) ==")
+def _n695(src, mac=True, default_app=True, devid=True, stored="nightly"):
+    """update_channel() and the Settings offer, from the source, with the machine's facts stubbed"""
+    a_ = src.index("_DEVID_SIGNED = [None]")
+    b_ = src.index("def _channel_release():")
+    calls_ = []
+    class _R:
+        stderr = ("Authority=Developer ID Application: ConcordeAI (WNFPCU5A66)\n" if devid else "Authority=Apple Development: somebody (ABCDE12345)\nSignature=adhoc\n"); stdout = ""
+    ns_ = {"IS_MAC": mac, "DEFAULT_APP": default_app, "APP_NIGHTLY": "", "APP_BETA": 1, "APP_RC": 0,
+           "_app_bundle_path": lambda: "/Applications/ConcordeAI.app",   # (the real one answers None off a Mac: the rule must not lean on it)
+           "subprocess": type("S", (), {"run": staticmethod(lambda *a, **k: (calls_.append(a), _R)[1])}),
+           "machine_prefs": lambda: {"update_channel": stored} if stored else {}}
+    exec(src[a_:b_], ns_)
+    return ns_["update_channel"](), ns_["nightly_offered"](), len(calls_)
+def _n695_ok(src):
+    try:
+        signed = _n695(src)
+        return (signed[:2] == ("beta", False)                                       # a signed Mac: nightly reads as beta, not offered
+                and _n695(src, stored="stable")[0] == "stable" and _n695(src, stored="beta")[0] == "beta"
+                and _n695(src, devid=False)[:2] == ("nightly", True)                 # a Mac build that is itself ad hoc: as before
+                and _n695(src, mac=False)[:2] == ("nightly", True)                   # Windows: as before
+                and _n695(src, default_app=False)[:2] == ("nightly", True)           # a dev copy: as before
+                and _n695(src, mac=False)[2] == 0 and _n695(src, default_app=False)[2] == 0   # no codesign call there
+                and '.replace("__NIGHTLY_OPT__", \'<option value="nightly">Nightly</option>\' if nightly_offered() else "")' in src
+                and "          __NIGHTLY_OPT__</select></label>" in src
+                and 'if(!$("#upchan").value)$("#upchan").value="beta";' in src
+                and "def update_trust(" in src and "It isn\\u2019t signed by ConcordeAI\\u2019s developer" in src)   # the updater's check stays
+    except Exception:
+        return False
+check("6b695 on a Developer-ID-signed Mac a stored nightly is read as beta and Nightly is not offered; Windows, a dev copy and an ad hoc Mac behave as before; the updater's signature check stays",
+      _n695_ok(_MILLENAI_SRC) and "__NIGHTLY_OPT__" not in page and '<option value="nightly">Nightly</option>' in page, "")
+_n695_mut = [
+    _MILLENAI_SRC.replace('if ch == "nightly" and not nightly_offered():', 'if False:', 1),
+    _MILLENAI_SRC.replace("app = _app_bundle_path() if (IS_MAC and DEFAULT_APP) else None", "app = _app_bundle_path() if IS_MAC else None", 1),
+    _MILLENAI_SRC.replace("app = _app_bundle_path() if (IS_MAC and DEFAULT_APP) else None", "app = _app_bundle_path() if DEFAULT_APP else None", 1),
+    _MILLENAI_SRC.replace("    return not running_devid_signed()", "    return True", 1),
+    _MILLENAI_SRC.replace('if nightly_offered() else "")', 'if True else "")', 1),
+    _MILLENAI_SRC.replace('"Authority=Developer ID Application:" in ((d.stderr', '"Authority=" in ((d.stderr', 1),
+]
+check("6b695 each of those, undone in turn, is caught", all(m_ != _MILLENAI_SRC and not _n695_ok(m_) for m_ in _n695_mut),
+      str([i_ for i_, m_ in enumerate(_n695_mut) if m_ == _MILLENAI_SRC or _n695_ok(m_)]))
+# ==== 6b695 no nightly on a Developer-ID-signed Mac: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
