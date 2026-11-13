@@ -23836,3 +23836,8 @@ dialog), clipped text, nested scrollers, page errors. Nothing clipped, nothing u
   free of those, else a port from the system, so two copies never meet.
 Left alone, on purpose: the sidebar still says "Recents" above a search's results (copy, Patrick's), Funnels' form keeps its 32 px family (Settings is 40).
 Pins: the 6b763 trio (the rules and the trace's follow, each changed in turn, caught; the free-port helper in the blocks).
+
+**6b763, after the first full run of beta-7 (re-anchored to fluid-1's lines):** `syncChat(myChat,null,wasAborted||stallCut?...)` (the Edit and resend check crashed the run on the old text);
+`dlLeft("batch",` is asked six times, `,null,st.checking)` four (the setup panel's resume note, 6b720); the single-answer chain's first branch is the quiet stand-in hook, so
+the cloud-vision line is `elif images and ...`; the genChat clear exists twice (robRelease), so its mutant removes every copy. Every `page.index(` / `src.index(`
+literal in the gauntlet (1,537) was checked against the served page and the source: no other missing anchor (the rest read their own fixtures or other files).

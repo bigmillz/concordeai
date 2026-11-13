@@ -5639,12 +5639,13 @@ check("time left: hours and minutes, an hour, under a minute, 72 h at most (node
 # every bar asks the one helper, and nothing reads the server's old
 # eta_min or the old formatter any more
 check("time left: the setup panel, strip, studio cards, Manage, Update models and the card share it",
-      page.count('dlLeft("batch",') == 5 and page.count('dlLeft("modup",') == 1
+      page.count('dlLeft("batch",') == 6 and   # (6b720: the setup panel's resume note asks it too)
+       page.count('dlLeft("modup",') == 1
       and "dlEta" not in page and "eta_min" not in page
       and '"have_b": have, "want_b": want,' in _MILLENAI_SRC
       and "have_b=have, want_b=want," in _MILLENAI_SRC
       and 'const left=dlLeft("batch",st.have_b,st.want_b,null,st.checking),' in page
-      and page.count(",null,st.checking)") == 3 and ",null,ls.checking)" in page
+      and page.count(",null,st.checking)") == 4 and ",null,ls.checking)" in page
       and ",null,s.checking)" in page
       # bytes counted once wherever a download is measured (review)
       and "_dir_bytes(_hf_model_dir" not in _MILLENAI_SRC)
@@ -9721,7 +9722,7 @@ check("review: funnel Try again, deferred rewinds, refused requests, Cmd+Q",
 # now stops the answer as Stop does and opens the edit once send() has
 # finished saving, so the partial answer and the rewind land in order.
 _er = page[page.index("function editResend(text){"):page.index("function addMsg(")]
-_sd = page[page.index("const saved=await syncChat(myChat,null,wasAborted?myMessages.length:0);"):][:1100]   # (beta 4) 6b626's title lines sit before the edit's
+_sd = page[page.index("const saved=await syncChat(myChat,null,wasAborted||stallCut?myMessages.length:0);"):][:1100]   # (beta 4) 6b626's title lines sit before the edit's
 _nc = page[page.index('function chatFresh(){'):][:200]   # New chat's body (6b628), re-pinned
 def _edit_ok(er, sd, nc, decl):
     return ("let pendingEdit=null," in decl
@@ -9748,7 +9749,7 @@ _edit_mut = {
 check("review: Edit & resend while an answer is being written stops it, waits for the save, then edits",
       _edit_ok(_er, _sd, _nc, _decl) and not any(_edit_ok(*m) for m in _edit_mut.values())
       and _gc_ok(page) and not _gc_ok(page.replace("genChat=myChat;", "", 1))
-      and not _gc_ok(page.replace("abortCtl=null;genChat=null;", "abortCtl=null;", 1)),
+      and not _gc_ok(page.replace("abortCtl=null;genChat=null;", "abortCtl=null;")),   # every copy (fluid-1's robRelease clears it too)
       "%r" % [k for k, m in _edit_mut.items() if _edit_ok(*m)])
 
 # A server's action chips sit on ONE line and Remove is a red cross chip at its end (6b348, per
@@ -43747,7 +43748,8 @@ def _c560_all(src):
         return dict(out, **{"the handler's post-pass is where the dispatch can reach it": False})
     out["the post-pass is defined once, before the dispatch, so every single-writer path can run it"] = (
         src.count("def _single_polish():") == 1
-        and hd.index("def _single_polish():") < hd.index("            if images and _vis_cloud and _cloud_vision():"))
+        and hd.index("def _single_polish():") < hd.index("            elif images and _vis_cloud and _cloud_vision():")   # (6b720: the quiet stand-in hook is the chain's first branch now)
+        )
     out["a mode's server seat answer (or its fallback's) goes through the post-pass"] = (
         "                        polish=_revise if _pol else None)\n"
         "                    # the server's answer gets the same post-pass (6b560):" in hd
