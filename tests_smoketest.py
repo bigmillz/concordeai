@@ -53963,7 +53963,7 @@ def _u732_day(js, css, msl, host):
             and "float sc = mix(15., 2.4, e);" in msl and "if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);" in msl
             and "return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);" in msl                                           # everything but the peaks clamped at 1
             and "pk += float3(1., .97, .90) * gl * 6.;" in msl
-            and "if(pan.w*orb2.z*(1.-orb.x)>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky   # the fallback: a sparse glitter
+            and "if(pan.w*orb2.z*(1.-orb.w)>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky   # the fallback: a sparse glitter
             and "const dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))))" in sky
             and "_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;" in host and "_layer.wantsExtendedDynamicRangeContent = YES;" in host        # EDR behind a flag
             and "MTLPixelFormatRGBA16Float" in host and "kCGColorSpaceExtendedSRGB" in host and "_edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f));" in host   # ramped over ~.25 s
@@ -53986,7 +53986,7 @@ def _u733_footage(js, msl):
             and "if (u.nx > 0. && u.orb2.w > .001 && (int(u.nxm) & 32)) {" in msl                                                                # native glitter on the footage
             and "float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.2, .45, el);" in msl                                  # the sea only: blue-green over red, bright enough
             and "float2 cg = pc / 2.4, cl = floor(cg);" in msl and "float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);" in msl
-            and "if(pan.w*orb2.w*(1.-orb.x)>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.2,.45,L(earth));" in sky   # the fallback's sparse glitter, on the water's highlights only
+            and "if(pan.w*orb2.w*(1.-orb.w)>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.2,.45,L(earth));" in sky   # the fallback's sparse glitter, on the water's highlights only
             and "rd=exp(-dot(cf,cf)*30.)" in sky and "vec3(1.,.93,.8)*rd*step(.995,gh)" in sky)   # round and warm, never a square
 def _u733_folds(js, msl, host):
     try:
@@ -54042,21 +54042,17 @@ def _u735_journey(js, msl):
         sky = _jsfn(js, "function hzSkyBoot(){")
     except ValueError:
         return False
-    return ("DJ={DIVE:3300,FADE0:2000,FADE:900,CAM0:2000,PUSH:250,OUT:1900}" in sky and "jd=pbDay&&!!pbAt&&dm>.5" in sky
+    return ("DJ={DIVE:3000,FADE0:1900,FADE:900,CAM0:1900,PUSH:250,OUT:1800}" in sky and "jd=pbDay&&!!pbAt&&dm>.5" in sky
             and "pbDay=FS.dm>.5&&hzS.heroCached===true;" in sky and "async function hzHeroProbe(){" in js and "hzHeroProbe();" in js           # chosen at the click, only with a shipped clip
             and "e=ss5(Math.max(0,Math.min(1,mj/DJ.DIVE)))" in sky and "FS.sk=ae*dm*(1-fade);" in sky                                # the high sky in with Ultra, gone as the footage comes up
-            and "FS.cld=.6*ss5(Math.max(0,Math.min(1,(mj-150)/650)))*(1-ss5(Math.max(0,Math.min(1,(mj-DJ.FADE0)/900))));" in sky                        # the clouds in over the middle, out by 3.4 s: never a flash
-            and "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and ",still?0:ultraE*FS.fvis);" in sky                  # still (Calm, reduced motion): no journey
-            and "static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
-            and "if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);" in msl and "float dz = (z0 - zBot) / 5.;" in msl and "for (int i = 0; i < 5; i++) {" in msl                      # three sheets
-            and "static inline float cloudDensity(float3 p, float t) {" in msl and "float tl = exp(-cloudDensity(p + Ls * .38, t) * 3.6);" in msl and "pk += float3(1., .96, .86) * a * T * tl * smth(.55, 1., d) * .9;" in msl   # the sun on the cloud tops, for EDR
+            and "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and "cloudLayer" not in msl and "cloudDensity" not in msl and "FS.cld=.6" not in sky and ",still?0:ultraE*FS.fvis);" in sky                  # still (Calm, reduced motion): no journey
             and True)                                                            # the sun leaves the frame as the camera dives
-check("6b731 the day journey: one camera from orbit through three cloud sheets to the drone shot over the shipped clip (about 5.5 s, the Earth in with Ultra's ease and gone under the last cloud, the clouds in and out, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
+check("6b731 the day journey: one camera from a bright sky haze (no globe, no clouds: Pat rejected both) to the drone shot over the shipped clip (about 3.7 s, the haze in with Ultra's ease, brightening, dissolving into the footage, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
       _u735_journey(_hz_js, _u696_m)
       and not _u735_journey(_hz_js.replace("pbDay=FS.dm>.5&&hzS.heroCached===true;", "pbDay=true;"), _u696_m)                                       # a journey with no clip to land in
-      and not _u735_journey(_hz_js.replace("(1-ss5(Math.max(0,Math.min(1,(mj-DJ.FADE0)/900))))", "1"), _u696_m)                                        # clouds that never leave
+      and not _u735_journey(_hz_js, _u696_m + "\nstatic inline float3 cloudLayer(")                                                   # the clouds back (rejected 2026-11-13)
       and not _u735_journey(_hz_js.replace("FS.sk=ae*dm*(1-fade);", "FS.sk=ae*dm;"), _u696_m)                                              # the sky over the sea for good
-      and not _u735_journey(_hz_js, _u696_m.replace("float dz = (z0 - zBot) / 5.;", "float dz = (z0 - zBot) / 1.;"))      # one step: a flat sheet, no volume
+      and not _u735_journey(_hz_js.replace("DJ={DIVE:3000,FADE0:1900,", "DJ={DIVE:3000,FADE0:600,"), _u696_m)                                  # the footage over the sky at once
       and not _u735_journey(_hz_js.replace(",still?0:ultraE*FS.fvis);", ",ultraE*FS.fvis);"), _u696_m), "")                                                        # a journey in Calm
 def _u736_scrim(js, css):
     # THE LIST IN THE COMPOSER'S MATERIAL OVER BRIGHT FOOTAGE (6b731 follow-up 9): a frosted-glass card, no scrim shape
@@ -54065,7 +54061,7 @@ def _u736_scrim(js, css):
             and ".hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}" in css and ".hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}" in css
             and "::before{background:rgba(3,9,13" not in css and "-webkit-mask-composite:source-in" not in css.split("THE LIST IN THE COMPOSER")[1].split("*/")[1][:900]
             and '.hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}' in css and '.hz.hz-film.hz-film-open .hz-lb.b{transform:translateY(100%)}' in css
-            and 'root.classList.toggle("hz-film-open",fday&&performance.now()-(hzS.ultraAt||0)>3800);' in js
+            and 'root.classList.toggle("hz-film-open",fopen&&due<=0);' in js
             and "hz-lb.t::after" not in css and "hz-lb::after" not in css
             and ".hz.hz-fday #hz-top::before{content:\"\";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}" in css
             and ".hz.hz-fday #hz-top .hz-ib,.hz.hz-fday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7))" in css
@@ -54076,7 +54072,7 @@ check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glas
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}", ""))                                          # ink not lifted
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}", ""))                            # bars that never retract
       and not _u736_scrim(_hz_js.replace('(hzS.clip.t==="Turquoise shallows from above"||', '(true||'), _hz_css)                                     # glass on every footage
-      and not _u736_scrim(_hz_js.replace("&&performance.now()-(hzS.ultraAt||0)>3800", ""), _hz_css)
+      and not _u736_scrim(_hz_js.replace("fopen&&due<=0", "fopen"), _hz_css)
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday #hz-top::before{content", ".hz #hz-top::before{content"))                                 # a top gradient on every sky
       and not _u736_scrim(_hz_js, _hz_css.replace("drop-shadow(0 1px 1px rgba(46,28,14,.55)) ", "")), "")                                           # bars gone before the journey lands
 check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shallows, surf, night) and Ctrl+Alt+R (replay) and starts at Full and Ultra when never set; HZ_DEV is only true in a dev copy",
@@ -54087,9 +54083,17 @@ check("6b731 follow-up 11: the home's balance is re-run by a ResizeObserver on t
       "box._hzRO=new ResizeObserver(()=>{setTimeout(()=>{if(typeof hzBalance===\"function\")hzBalance();},0);});box._hzRO.observe(box);" in _MILLENAI_SRC, "")
 check("6b731 follow-up 12: Ultra toned down about a quarter (the greeting's bloom smaller and fainter, the composer's lit edge and glow softer, the starburst and glints fewer and dimmer in both shaders, less saturation and exposure lift, the day arrival about 65 % as long, the arrival once per launch, the bars' own timer); the mutants are caught",
       all(x in _hz_css for x in ("{left:-14%;right:-14%;top:-50%;bottom:-50%}", "{--hz-ag-rest:.5;--hz-ag-close:.27}", "{filter:opacity(.7)}", "rgba(80,130,255,.15),0 2px 30px rgba(159,192,255,.08)"))
-      and all(x in _MILLENAI_SRC for x in ("1.+.28*orb2.x", "pan.z*2.1;}", "FS.dm*(still?0:ultraE)*FS.fvis)", "DJ={DIVE:3300,FADE0:2000,FADE:900,CAM0:2000,PUSH:250,OUT:1900}", "hzS.openT=setTimeout(hzFilm,", "footHold(nowT)", "mj>5200?1:footHold(nowT)"))
+      and all(x in _MILLENAI_SRC for x in ("1.+.28*orb2.x", "pan.z*2.1;}", "FS.dm*(still?0:ultraE)*FS.fvis)", "DJ={DIVE:3000,FADE0:1900,FADE:900,CAM0:1900,PUSH:250,OUT:1800}", "hzS.openT=setTimeout(hzFilm,", "footHold(nowT)", "mj>5200?1:footHold(nowT)"))
       and all(x in _u696_m for x in ("1. + .28 * u.orb2.x", "gl * 9.8;", "gl * 5.6;", "Hs), 0.), 900.)"))
       and ".24*FS.hero*FS.dm" in _MILLENAI_SRC and "(1+.35*FS.hero" not in _MILLENAI_SRC and "gl * 14." not in _u696_m, "")
+check("6b731 follow-up 14: night Ultra is clean sky and a real northern light (a soft green core, teal, a faint violet at the tops, in both shaders; no dot matrix, no motes, no footage under the list; the bars retract at rest by night too), the day arrival a soft sky haze that brightens and dissolves into the footage (no clouds); the mutants are caught",
+      all(x in _MILLENAI_SRC for x in ("float cg=min(cool,1.);c=mix(c,mix(vec3(.52,.90,.70),mix(vec3(.44,.80,.82),vec3(.66,.56,.90),smoothstep(.12,.5,d)),smoothstep(0.,.2,d)),cg);", "vec3 lean=mix(col,bv*lu,cool*.7*(1.-min(cool,1.)));",
+            "*(1.-.2*(0.))" if False else "gl.uniform1f(pS.U.mon,ultraE*lvm*Math.min(1,(nowT-f.t0)/600)*0);", "FS.fvis=1-ae*(1-dm);", "if(i===4&&was!==4){hzHeroClip();}",
+            "const fopen=ult&&(fday||!!$(\"#hero\")),due=3800-(performance.now()-(hzS.ultraAt||0));", "vec3(.93,.96,1.),.65*orb.y),orb.w);}"))
+      and all(x in _u696_m for x in ("float cg = min(u.cool, 1.);", "float3(.52, .90, .70)", "u.cool * .7 * (1. - min(u.cool, 1.))", "float3(.93, .96, 1.), .65 * u.orb.y);"))
+      and "cloudLayer" not in _u696_m and "hzMotes(true)" not in _MILLENAI_SRC.replace("function hzMotes(on)", ""), "")
+check("6b731 follow-up 14: the aurora's rich and cool uniforms are really set (a mid-line // comment had swallowed them, leaving Ultra's aurora silver)",
+      'gl.uniform1f(pA.U.c4,skyMode==="full"?.38*c2E:0);gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));' in _MILLENAI_SRC, "")
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

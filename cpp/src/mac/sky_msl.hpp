@@ -126,6 +126,8 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
               (1. - .4 * u.fa + .4 * u.fa * (.5 + .5 * sin(x * 3.5 - u.ft * .2 + fk * 2.))) *
               (1. + .35 * rp * (2.67 * pow(.5 + .5 * sin(xn * 9. - u.ft * .35 + fk * 1.7), 2.) - 1.)) * (1. + .6 * sgv);
     float3 c = mix(float3(.62, .78, 1.), mix(float3(.7, .6, 1.), float3(.6, .46, 1.), .6 * min(u.cool, 1.)), smth(0., .3, d));
+    float cg = min(u.cool, 1.);   // at Ultra a real northern light, soft and low in saturation: a green core, teal, and a faint violet at the curtain tops (6b731 follow-up 14)
+    c = mix(c, mix(float3(.52, .90, .70), mix(float3(.44, .80, .82), float3(.66, .56, .90), smth(.12, .5, d)), smth(0., .2, d)), cg);
     c = mix(c, pal(x * .35 + t * .15 + fk * .3), .18);
     col += c * a * cwk;
   }
@@ -136,7 +138,7 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
   float3 bv = mix(float3(.56, .72, 1.), float3(.65, .55, 1.), clamp(smth(.45, .85, uv.y) + .25 * u.cool, 0., 1.));
   float3 lw = float3(.2126, .7152, .0722);
   float l0 = dot(col, lw);
-  float3 lean = mix(col, bv * lu, u.cool * .7);
+  float3 lean = mix(col, bv * lu, u.cool * .7 * (1. - min(u.cool, 1.)));
   float gc = (u.grt.y + u.grt.w) * .5, gh = (u.grt.w - u.grt.y) * .5;
   float gb = u.grt.z > u.grt.x ? 1. - smth(gh, gh + .22, abs(uv.y - gc)) : 0.;
   float cu = min(u.cool, 1.0);
@@ -214,7 +216,7 @@ static inline float vnoise(float2 p) {
 }
 static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
   float2 CS = u.res / u.dscale;
-  float e = u.orb.y, k = u.pan.w * u.orb2.z * (1. - u.orb.x);
+  float e = u.orb.y, k = u.pan.w * u.orb2.z * (1. - u.orb.w);
   float t = u.time;
   float sc = mix(15., 2.4, e);                                   // features per width: many from altitude, few up close
   float2 w = (pc - CS * .5) / CS.x * sc + float2(t * .006, t * .0035);
@@ -269,73 +271,7 @@ static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread
 }
 
 
-// ------------------------------------------------------- THE DIVE'S CLOUDS (the day journey, native): a short raymarch through a 3D density
-// The camera falls from above a cloud deck, through it, and out below it, looking down. Each pixel's ray is marched in seven steps through the deck (z 0..1.1)
-// over a 3D value-noise FBM density (a billow shape, soft edges, a height profile that thins the deck's top and base). Each step is lit by a single-scattering
-// approximation from the sun: two density taps toward it give the transmittance (bright silver-gold where the sun reaches, soft blue-grey in the shadowed
-// undersides), a powder term darkens thin edges and lifts thick cores, and a forward-scatter glow gathers toward the sun's side; the light shafts come through the
-// gaps (what the deck does not cover). The camera's fall is the parallax: the deck's far parts move slower than its near ones as it rushes up past the view.
-// u.orb2.y is the amount (the page ramps it in over the dive's middle and out by 3.4 s: never a flash); the sun-lit tops go to pk for EDR. Marching and lighting
-// run only while the amount is up (a second and a half), so the cost is the dive's alone.
-static inline float hash3(float3 p) {
-  float3 p3 = fract(p * .1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-static inline float vnoise3(float3 p) {
-  float3 i = floor(p), f = fract(p);
-  f = f * f * (3. - 2. * f);
-  return mix(mix(mix(hash3(i), hash3(i + float3(1, 0, 0)), f.x), mix(hash3(i + float3(0, 1, 0)), hash3(i + float3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash3(i + float3(0, 0, 1)), hash3(i + float3(1, 0, 1)), f.x), mix(hash3(i + float3(0, 1, 1)), hash3(i + float3(1, 1, 1)), f.x), f.y), f.z);
-}
-static inline float cloudDensity(float3 p, float t) {
-  float3 q = float3((p.x + t * .012) * 4.2, (p.y + t * .005) * 4.2, p.z * 3.2);   // about four billows across the view from above, tall as they are wide
-  float n = vnoise3(q * 1.15) * .6 + vnoise3(q * 2.3 + 5.1) * .28 + vnoise3(q * 4.7 + 9.3) * .12;   // 3 octaves: billows, then their edges
-  float prof = smth(-.05, .25, p.z) * (1. - smth(.8, 1.15, p.z));                                      // the deck thins at its base and its top
-  n = clamp((n - .5) * 2.4 + .5, 0., 1.);                                                               // the noise sums to a narrow band: stretch it so there are billows and clear gaps
-  return smth(.36, .92, n) * prof;
-}
-static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
-  float2 CS = u.res / u.dscale;
-  float e = u.orb.y, amt = u.orb2.y, t = u.time;
-  float zc = mix(2.8, -.35, smth(.05, .95, e));                              // the camera's height: above the deck, in it, then below it
-  float2 uvc = (pc - CS * .5) / CS.y;
-  float3 r = float3(uvc.x * .95, -uvc.y * .95, -1.);                          // looking down (z is up); the ray is not normalised: z falls by 1 per unit of the parameter
-  float3 Ls = normalize(float3(-.32, .26, .91));
-  float zTop = 1.15, zBot = -.05;
-  float z0 = min(zc, zTop);
-  float T = 1., dsum = 0.;
-  float3 L = float3(0.);
-  if (zc > zBot) {
-    float dz = (z0 - zBot) / 5.;
-    for (int i = 0; i < 5; i++) {
-      float z = z0 - (float(i) + .5) * dz;
-      float k = zc - z;                                                      // the ray parameter at this depth
-      float3 p = float3(u.cam.x * .004 + r.x * k, u.cam.y * .004 + r.y * k, z);
-      float d = cloudDensity(p, t);
-      if (d > .01) {
-        float tl = exp(-cloudDensity(p + Ls * .38, t) * 3.6);   // the sun's light through the cloud above this sample (one tap)
-        float powder = 1. - exp(-d * 3.2);
-        float3 shade = mix(float3(.42, .52, .68), float3(1.02, 1., .95), tl);
-        float fwd = pow(max(dot(normalize(float3(r.xy, 1.)), Ls), 0.), 5.) * .35;                     // the glow gathering toward the sun's side
-        float3 cc = shade * (.55 + .45 * powder) + float3(1., .96, .88) * fwd * tl;
-        float a = 1. - exp(-d * dz * 11.);
-        L += cc * a * T;
-        pk += float3(1., .96, .86) * a * T * tl * smth(.55, 1., d) * .9;
-        T *= 1. - a;
-        dsum += a;
-      }
-    }
-  }
-  float gaps = 1. - clamp(dsum, 0., 1.);
-  float2 sun = float2(.16 * CS.x, .10 * CS.y);
-  float2 dsun = pc - sun;
-  float ang = atan2(dsun.y, dsun.x);
-  float shafts = pow(max(0., 1. - length(dsun) / (CS.x * 1.2)), 2.) * (.6 + .4 * sin(ang * 8. + t * .15)) * (.7 + .3 * sin(ang * 4. - t * .1 + 1.)) *
-                 smth(CS.x * .12, CS.x * .55, length(dsun)) * gaps;                       // the shafts come through the gaps
-  float3 outc = col * mix(1., T, amt) + L * amt + float3(1., .90, .72) * shafts * amt * .12;
-  return outc;
-}
+// (The dive's procedural clouds were here: Pat rejected them as paper cutouts on 2026-11-13, 6b731 follow-up 14. The day arrival is a soft sky haze, below.)
 
 static inline float4 moonRamp(float r) {
   return float4(mix(float3(.965, .95, .92), float3(.84, .85, .87), smth(0., .9, r)), .22 * exp(-r * r * 5.5));
@@ -451,9 +387,9 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float3 pk = float3(0.);   // light beyond SDR white (the sun's core, the glints, the city peaks): added only on an EDR layer
   if (u.orb.w > .001) {   // the day arrival opens in a bright high sky (the page's share, orb.w); the clouds sink through it
     float sv = clamp(pc.y / (u.res.y / u.dscale), 0., 1.);
-    col = mix(col, mix(float3(.30, .52, .88), float3(.72, .84, .97), sv * sv), u.orb.w);
+    float3 hz = mix(mix(float3(.34, .56, .90), float3(.80, .89, .98), sv * sv), float3(.93, .96, 1.), .65 * u.orb.y);   // white-blue, gently brightening as the camera sinks
+    col = mix(col, hz, u.orb.w);
   }
-  if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);   // by day, the dive's cloud sheets: over the sky, under the haze and the matrix
   if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
   // NATIVE ONLY: THE SUN'S GLITTER ON REAL WATER (the day Ultra's hero): over the aerial footage, a sparkle per ~1.6 px cell with its own tilt and twinkle (a new
   // pattern every display frame), masked to the sea by the footage's own colour (blue-green over red, and bright enough), strongest on the right where the sun's
@@ -470,7 +406,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
       float spec = pow(max(dot(nsr, Hs), 0.), 900.);
       float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);
       float path = smth(.25, .95, pc.x / (u.res.x / u.dscale)) * (.5 + .5 * smth(.05, .8, 1. - pc.y / (u.res.y / u.dscale)));
-      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.pan.w * (1. - u.orb.x) * u.pan.z;   // pan.z: the clip's share of glitter (the calm shallows 1, the foam .2)
+      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.pan.w * (1. - u.orb.w) * u.pan.z;   // pan.z: the clip's share of glitter (the calm shallows 1, the foam .2)
       col += float3(1., .97, .90) * gl * 9.8;
       pk += float3(1., .97, .90) * gl * 5.6;
     }
