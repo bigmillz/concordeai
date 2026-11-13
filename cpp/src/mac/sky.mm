@@ -92,7 +92,7 @@ struct ShowU {
   simd_float4 pcam, pcm2, film, pan;   // the film moment (6b696)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
-      hiT, hmix, lim, starsOn, dbl, blim, pad0;
+      hiT, hmix, lim, starsOn, dbl, blim, nx;
 };
 struct AurU {
   simd_float4 grt;
@@ -759,6 +759,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f;}   // native only (6b696): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
     if (_rates) {
       if (_packetAt < 0) _packetAt = ts;
       float dt = (float)std::min(ts - _packetAt, 10.0 * 60);

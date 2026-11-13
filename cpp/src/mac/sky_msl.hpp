@@ -46,7 +46,8 @@ struct ShowU {
   float4 pcam, pcm2, film, pan;   // the film moment (6b696): the camera, the haze and roll, the rest's grain, the footage's pan
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
-      hiT, hmix, lim, starsOn, dbl, blim, pad0;
+      hiT, hmix, lim, starsOn, dbl, blim,
+      nx;   // native only (6b696): how far the Metal sky goes beyond the page's GLSL at Ultra; the host sets it, the page never does
 };
 
 struct AurU {
@@ -172,7 +173,21 @@ static inline float starLayer(constant ShowU& u, float2 p, float cell, float kee
   float core = ((h - keep) / (1. - keep)) * (exp(-d2 / (sz * sz)) + .14 * exp(-d2 / (sz * sz * 10.))) * twk / sqrt(st);
   float gb = (u.glint + .16) * smth(.955, .99, h) * (.55 + .45 * sin(u.time * (.9 + 1.3 * hash(c + 2.2)) + hash(c + 4.4) * 6.283));
   float sx = exp(-abs(across) * 1.7) * exp(-abs(along) / 3.2), sy = exp(-abs(along) * 1.7) * exp(-abs(across) / 3.2);
+  // NATIVE ONLY (nx, 6b696): the brightest stars bloom wider, a soft halo that lives under the core (restraint: the top fifth of the
+  // layer's stars only, a tenth of the core's light)
+  core += u.nx * .10 * smth(.9, 1., h) * exp(-d2 / (sz * sz * 70.)) * twk;
   return core + gb * (sx + sy) * .55;
+}
+// NATIVE ONLY: an anamorphic flare on the very brightest highlight (one star in forty): a long, thin horizontal streak, cool, that
+// breathes with the star's own twinkle; none on the others
+static inline float flareLayer(constant ShowU& u, float2 p, float cell, float2 cq) {
+  float2 c = floor(p / cell), f = p - c * cell;
+  float h = hash(c);
+  if (h < .975) return 0.;
+  float2 o = (float2(hash(c + 1.7), hash(c + 3.1)) * .8 + .1) * cell;
+  float2 rel = rot(-(u.time * .002618 + u.twist), f - o);   // the field turns; the streak stays level on the screen
+  float tw = .55 + .45 * sin(u.time * (.9 + 1.3 * hash(c + 2.2)) + hash(c + 4.4) * 6.283);
+  return u.nx * smth(.975, .995, h) * tw * exp(-abs(rel.x) / (cell * .55)) * exp(-rel.y * rel.y / 1.6) * .32;
 }
 // THE CAMERA (6b696): where a screen point sits in the layer behind it; see camP in millenai.py's SHOW
 static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
@@ -229,6 +244,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float st = starLayer(u, q, 46., .84, .8, cq) + starLayer(u, qm + 31., 19., .93, .55, cq + 31.) * .5 +
              starLayer(u, qf + 57., 12., .955, .42, cq + 57.) * .3;
   float warmStar = step(.985, hash(floor(q / 46.) + 9.));
+  float3 flareC = u.nx > 0. ? float3(.55, .72, 1.) * flareLayer(u, q, 46., cq) * smth(.98, .4, s) * u.starB * (1. - .6 * u.pcm2.z) : float3(0.);
   sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z);
   // the real stars (the catalogue's brightest, placed for this place and hour) over the field
   float2 uM = (pM - u.cam) / (u.res / u.dscale);
@@ -274,6 +290,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float ed = smth(.78, 1., max(abs(e.x), abs(e.y)));
     col = screenB(col, spec(atan2(e.y, e.x) * .159 + u.time * .03) * ed * u.vg);
   }
+  col += flareC;
   // THE HAZE (6b696): the drone climbing out of mist (see the page's SHOW)
   if (u.pcm2.z > .001) {
     float hz = u.pcm2.z;
@@ -303,6 +320,11 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   col *= 1. - .3 * exp(-dot(col, float3(.3, .59, .11)) * 28.);
   float g = fract(52.9829189 * fract(dot(floor(uv * u.res) + floor(fract(u.time * 7.) * 64.) * float2(5.588238, 5.588238), float2(.06711056, .00583715)))) - .5;
   col += g * .012;
+  // NATIVE ONLY: one warm key against cool shadow (a split tone: the shadows lean cool, the lights lean warm, at most 5 %)
+  if (u.nx > 0.) {
+    float lk = lum(col);
+    col *= mix(float3(.97, .99, 1.04), float3(1.04, 1., .95), smth(.05, .6, lk)) * u.nx + (1. - u.nx);
+  }
   // FILM GRAIN (6b696): fine and soft, 24 patterns a second, heavier in the mids; under the page, never on text
   if (u.film.x > .0005) {
     float2 gp = floor(uv * u.res / (1.35 * u.dscale) + .37);

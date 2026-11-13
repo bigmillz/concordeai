@@ -53915,6 +53915,24 @@ check("6b696 the Metal mirror: the page's four new uniforms exist in the MSL str
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 432,", "static_assert(sizeof(ShowU) == 368,"))         # a stale size
       and not _u696_msl(_hz_js, _u696_m.replace("* hz * (.4 + .6 * s)", "* hz * (.8 + .6 * s)"), _u696_h)                                          # a haze the GLSL lacks
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("_show.pcam = {1, 1, 1, 1};", "")), "")                                                 # a camera that is zero until the page speaks
+def _u696_native(js, msl, host):
+    # NATIVE ONLY: the Metal sky's extras at Ultra hang off one field the page never sends (nx), set by the host from the matrix's
+    # level, off under SKY_PARITY=1 (the pixel proof), and every use of it is behind its own guard
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    return (re.search(r"\bnx\b", sky) is None and "float nx" not in msl.split("struct AurU")[1]
+            and "nx;   // native only (6b696)" in msl and "su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f;" in host and 'getenv("SKY_PARITY")' in host
+            and "static inline float flareLayer(constant ShowU& u" in msl and "if (h < .975) return 0.;" in msl             # the flare: the brightest one star in forty only
+            and "core += u.nx * .10 * smth(.9, 1., h)" in msl                                                             # a tenth of a core's light as halo
+            and "col *= mix(float3(.97, .99, 1.04), float3(1.04, 1., .95), smth(.05, .6, lk)) * u.nx + (1. - u.nx);" in msl)   # at most 5 % split tone
+check("6b696 the native Ultra's extras (Metal only): a wider halo on the brightest fifth of the near stars, a level cool anamorphic flare on one star in forty, a split tone (shadows cool, lights warm, at most 5 %), all behind one host-set field the page never sends and off under SKY_PARITY=1; the mutants are caught",
+      _u696_native(_hz_js, _u696_m, _u696_h)
+      and not _u696_native(_hz_js, _u696_m.replace("if (h < .975) return 0.;", "if (h < .5) return 0.;"), _u696_h)                  # flares on every star
+      and not _u696_native(_hz_js, _u696_m, _u696_h.replace('getenv("SKY_PARITY")', 'getenv("SKY_PARITX")'))                           # no way to prove the port
+      and not _u696_native(_hz_js, _u696_m.replace("* u.nx + (1. - u.nx);", "+ (1. - u.nx);"), _u696_h)                             # a tone that is always on
+      and not _u696_native(_hz_js.replace("pbAt=antAt;pbOff=0;", "pbAt=antAt;pbOff=0;let nx=1;"), _u696_m, _u696_h), "")             # the page reaching for it
 # ==== 6b696 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
