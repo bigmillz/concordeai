@@ -54024,6 +54024,31 @@ check("6b731 the northern lights' extra folds (two more independent curtains sta
       and not _u733_folds(_hz_js.replace('gl.uniform1f(pA.U.c3,skyMode==="full"?.5*c2E:0);', 'gl.uniform1f(pA.U.c3,.5*c2E);'), _u696_m, _u696_h)                  # folds in Balanced
       and not _u733_folds(_hz_js, _u696_m.replace("float shk = fk < 1.5 ? 0. : (fk < 2.5 ? -.16 : .18) * u.asp;", "float shk = 0.;"), _u696_h)               # folds stacked on one another
       and not _u733_folds(_hz_js.replace('*(skyMode==="full"?1.08:1):', '*(skyMode==="full"?1.4:1):'), _u696_m, _u696_h), "")                               # a loud lift
+def _u734_clips(js, src, lic):
+    # THE SHIPPED DAY CLIPS (6b731): the two Pexels clips inside the app, their licences, the hero swap, the footage line's regression guard
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+        hero = _jsfn(js, "async function hzHeroClip(){")
+    except ValueError:
+        return False
+    fl = [l_ for l_ in js.split("\n") if "gl.uniform1f(pS.U.foot," in l_]
+    return (len(fl) == 1 and "gl.uniform1f(pS.U.rise," in fl[0] and "gl.uniform1f(pS.U.hiT," in fl[0]
+            and fl[0].index("gl.uniform1f(pS.U.rise,") < (fl[0].index("//") if "//" in fl[0] else 10**9)                                              # a comment never swallows the uniforms after it (it did once: no footage at all)
+            and '"bundled:turquoise-shallows",' in src and '"bundled:breaking-surf",' in src
+            and 'return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vfx", SKY_SOURCES[i][8:] + ".mp4")' in src and 'os.environ.get("CONCORDE_APPSTORE") == "1"' in src
+            and 'x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above"' in hero and 'hzBucket(hzHourNow())!=="day"' in hero and 'hzFxLevel()==="calm"||hzS.reduced' in hero
+            and "others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]" in hero                                                    # the two alternate
+            and "hzHeroClip();}" in js and 'Breaking surf from above"?.2:1,0);' in sky
+            and "Nino Souza" in lic and "Mikhail Nilov" in lic and "Pexels License" in lic and "10727189" in lic and "8336059" in lic
+            and "tiny and unidentifiable" in lic and "CONCORDE_APPSTORE=1" in lic)
+_u734_src = _MILLENAI_SRC; _u734_lic = open("LICENSES/PEXELS.txt").read()
+check("6b731 the shipped day clips (Pexels, Nino Souza's shallows and Mikhail Nilov's surf, graded, slowed, looped, under 25 MB together, left out of the App Store build, licences recorded with the surfer's trim), the day Ultra's swap between them, glitter strong on the shallows and subtle on the foam, the footage uniforms never swallowed by a comment; the mutants are caught",
+      _u734_clips(_hz_js, _u734_src, _u734_lic)
+      and os.path.getsize("vfx/turquoise-shallows.mp4") + os.path.getsize("vfx/breaking-surf.mp4") < 25e6
+      and not _u734_clips(_hz_js.replace("gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day", "// by day gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day"), _u734_src, _u734_lic)   # the comment eating the uniforms
+      and not _u734_clips(_hz_js.replace("others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]", "heroes[0]"), _u734_src, _u734_lic)                 # always the same clip
+      and not _u734_clips(_hz_js, _u734_src.replace('os.environ.get("CONCORDE_APPSTORE") == "1"', 'False'), _u734_lic)                                                        # in the store build
+      and not _u734_clips(_hz_js, _u734_src, _u734_lic.replace("tiny and unidentifiable", "")), "")                                                                         # no record of the surfer
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

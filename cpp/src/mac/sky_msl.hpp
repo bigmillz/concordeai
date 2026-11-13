@@ -487,7 +487,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
       float spec = pow(max(dot(nsr, Hs), 0.), 700.);
       float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);
       float path = smth(.25, .95, pc.x / (u.res.x / u.dscale)) * (.5 + .5 * smth(.05, .8, 1. - pc.y / (u.res.y / u.dscale)));
-      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.orb.x * smth(0., .6, 1. - u.orb.y + .25);
+      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.orb.x * u.pan.z * smth(0., .6, 1. - u.orb.y + .25);   // pan.z: the clip's share of glitter (the calm shallows 1, the foam .2)
       col += float3(1., .97, .90) * gl * 14.;
       pk += float3(1., .97, .90) * gl * 8.;
     }

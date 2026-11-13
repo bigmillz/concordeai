@@ -41582,6 +41582,14 @@ SKY_SOURCES = [
     "https://sylvan.apple.com/Videos/comp_LW_L001_C006_PSNK_DENOISE_v02_SDR_PS_FINAL_20180709_SDR_2K_AVC.mov",
     "https://sylvan.apple.com/Videos/comp_GMT060_117NC_363D_1034_AUSTRALIA_v35_SDR_PS_FINAL_20180731_SDR_2K_AVC.mov",
     "https://sylvan.apple.com/Videos/comp_C004_C003_PS_v01_SDR_PS_20180925_SDR_2K_AVC.mov",
+    # THE TURQUOISE SHALLOWS (6b731, per Patrick: a drone's top-down view of clear shallows, "the glitter is the magic"): the one clip that ships
+    # INSIDE the app (vfx/turquoise-shallows.mp4: a 1920x1080 H.264 loop of 12 s, slowed, graded, trimmed and cross-faded from "Top View of a Turquoise Sea and a
+    # Sandy Beach" by Nino Souza, Pexels 10727189, Pexels License: LICENSES/PEXELS.txt). Nothing is downloaded for it, and the App Store build leaves it out
+    # until the store's rules are checked (CONCORDE_APPSTORE=1 hides it). It is the day Ultra's clip (hzHeroClip).
+    "bundled:turquoise-shallows",
+    # THE BREAKING SURF (6b731, per Patrick: "crashing surf"): the second shipped clip, day Ultra alternates with the shallows: "Drone Footage of a Beach" by Mikhail
+    # Nilov, Pexels 8336059, Pexels License (LICENSES/PEXELS.txt), trimmed to 0.3-8.0 s (a surfer enters at 8.8 s: left out), graded, slowed, looped; vfx/breaking-surf.mp4.
+    "bundled:breaking-surf",
 ]
 
 # Clips that read DARK (Apple's own labels: the Night city passes, the
@@ -41607,6 +41615,8 @@ SKY_DARK = [0, 3, 4, 6, 8, 11, 14, 16, 23, 25, 27, 31, 36, 42, 47, 52,
 # carry his own values (SKY_HZ_PICKED), which win.
 SKY_HZ_TAGS = {
     "SE_A016": ("sea", "day", "Seals"),
+    "bundled:turquoise-shallows": ("sea", "day", "Turquoise shallows from above"),
+    "bundled:breaking-surf": ("sea", "day", "Breaking surf from above"),
     "comp_A114_C001": ("space", "day", "Southern California to Baja"),
     "comp_GL_G002": ("land", "day", "The Greenland coast"),
     "comp_GMT026": ("space", "night", "Korea and Japan at night"),
@@ -41715,6 +41725,8 @@ SKY_HZ_PICKED = {
     "g201_CA_A016": ("day dusk", .2, 1.6, .97, .6, "A kelp forest"),
     "comp_A105_C003": ("dawn day dusk", .28, .66, .9, .7, "Sunrise from orbit"),
     "comp_GMT110": ("night", .3, .62, .42, .7, "Aurora over Antarctica"),
+    "bundled:turquoise-shallows": ("day", .2, 1.6, .97, 1., "Turquoise shallows from above"),
+    "bundled:breaking-surf": ("day", .2, 1.6, .97, 1., "Breaking surf from above"),
 }
 # (kind, timeOfDay) -> (when, foot, rise, hi, rate)
 SKY_HZ_BLEND = {
@@ -42098,6 +42110,10 @@ def _sky_dir() -> str:
 
 
 def _sky_path(i: int) -> str:
+    if SKY_SOURCES[i].startswith("bundled:"):   # a clip that ships in the app (6b731): beside this file's vfx folder; none in the App Store build
+        if os.environ.get("CONCORDE_APPSTORE") == "1":
+            return os.path.join(_sky_dir(), "absent-" + SKY_SOURCES[i][8:] + ".mov")
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vfx", SKY_SOURCES[i][8:] + ".mp4")
     # keyed by URL hash, not list index — editing SKY_SOURCES must never
     # make a cached file impersonate a different clip
     h = hashlib.sha1(SKY_SOURCES[i].encode()).hexdigest()[:10]
@@ -42309,6 +42325,8 @@ def sky_status(i: int, warm: bool = False) -> dict:
         return {"status": "error", "pct": 0, "note": "no such clip"}
     if os.path.exists(_sky_path(i)):
         return {"status": "ready", "pct": 100}
+    if SKY_SOURCES[i].startswith("bundled:"):   # never fetched: it is in the app or it is not in this build
+        return {"status": "error", "pct": 0, "note": "not in this build"}
     with _sky_lock:
         job = _sky_jobs.get(i)
         if job and job.get("status") != "error":
@@ -74562,7 +74580,7 @@ function hzSkyBoot(){
     // pale aqua over sand to deep teal from two noise octaves, and a sparse glitter (about one cell in 130, a few hundred on screen). One pass, 60 fps.
     // THE SUN'S GLITTER on the aerial footage, the fallback's: the sea only (blue-green over red in the graded footage, and bright enough), one cell in 140 (a few hundred on screen), strongest on the right
     +"if(orb.x*orb2.w>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.04,.22,L(earth));vec2 cl=floor(pc/6.);float gh=hash(cl+3.7);"
-    +"col+=vec3(1.,.97,.9)*step(.993,gh)*pow(.5+.5*sin(time*(8.+13.*hash(cl+19.9))+gh*70.),6.)*wm*smoothstep(.25,.95,pc.x/(res.x/dscale))*orb.x*orb2.w*3.;}"
+    +"col+=vec3(1.,.97,.9)*step(.993,gh)*pow(.5+.5*sin(time*(8.+13.*hash(cl+19.9))+gh*70.),6.)*wm*smoothstep(.25,.95,pc.x/(res.x/dscale))*orb.x*orb2.w*pan.z*3.;}"
     +"if(orb.x*orb2.z>.001){vec2 CS=res/dscale;vec2 w=(pc-CS*.5)/CS.x*mix(15.,2.4,orb.y)+vec2(time*.006,time*.0035);"
     +"float dp=vn(w*.55+3.1)*.62+vn(w*1.3+9.7)*.38,sh=smoothstep(.28,.78,dp);vec3 wc=mix(mix(vec3(.6,.93,.88),vec3(.1,.66,.68),smoothstep(0.,.55,sh)),vec3(.015,.27,.36),smoothstep(.5,1.,sh));"
     +"wc=mix(wc,vec3(.88,.8,.62)*.7,(1.-smoothstep(0.,.36,sh))*.42);wc=mix(wc,vec3(.74,.91,.93),(1.-orb.y)*.22);"
@@ -75065,7 +75083,7 @@ function hzSkyBoot(){
     const lit=hzS.moon?hzS.moon.lit:.5,wax=!hzS.moon||hzS.moon.waxing,mR=Math.max(innerWidth,innerHeight)*.9;   // the moonlight: off the corner on the Moon's real side, no disc, no edge
     gl.uniform2f(pS.U.mpos,wax?innerWidth*1.08:-innerWidth*.08,-innerHeight*.12);gl.uniform1f(pS.U.mrad,mR);gl.uniform1f(pS.U.moon,.08+.62*lit);gl.uniform1f(pS.U.dscale,S.W/innerWidth);
     S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)*(1-Math.exp(-dn/.36));   // the footage eases by time, not by frame: the 60 Hz pace at 120 too (6b553); 12 % in a working view (6b621)
-    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+3.2*FS.dm*(still?0:ultraE)):0);   // by day at Ultra the aerial comes up (x4.2: it is the hero)gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);
+    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+3.2*FS.dm*(still?0:ultraE)):0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day at Ultra the aerial comes up (x4.2: it is the hero)
     gl.uniform1f(pS.U.starsOn,hzS.starCv?1:0);gl.uniform1f(pS.U.hmix,hmix);gl.uniform1f(pS.U.lim,feedOn&&!warm?1:0);
     matrixUniforms(nowT,dt);
     const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr));
@@ -75079,7 +75097,7 @@ function hzSkyBoot(){
     {const e=still?1:1-Math.exp(-dt/2);for(let i=0;i<4;i++)for(let j=0;j<3;j++)gp[i][j]+=(GP[i][j]-gp[i][j])*e;}   // the grade eases toward the hour's palette, never a step
     const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=(.86-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
     gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
-    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
+    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,hzS.clip&&hzS.clip.t==="Breaking surf from above"?.2:1,0);gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)
     skyFx(nowT,t,dt);PC.on=false;
     if(warm&&pfx){pfx.clear();pfx.star(-60,-60,1,[0,0,0],.01,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);pfx.draw(innerWidth,innerHeight,true);}   // the stars' program draws once on the first frame, so the first Ultra never stalls
@@ -75236,6 +75254,17 @@ function hzSeamWire(v){
     hzS.seamOut=true;};      // from here the sky keeps the newest frame (6b555: no dip)
   v.onended=()=>{v.currentTime=0;if(hzS.mediaOn&&!hzS.reduced){const p=v.play();if(p&&p.catch)p.catch(()=>{});}};
   v.onseeked=()=>{if(!hzS.seamOut)return;hzS.seamOut=false;if(hzS.sky&&hzS.sky.dissolve)hzS.sky.dissolve();};   // and dissolves from it into the new start, 1.4 s
+}
+// THE DAY ULTRA'S CLIP (6b731, per Patrick: the drone's turquoise shallows): choosing Ultra by day (the day bucket) swaps the footage to the clip that ships
+// in the app, if it is there (it is not in the App Store build) and effects are on; the same swap every clip change uses (the footage eases out and the new one in).
+// Calm and reduced motion keep what they have. Leaving Ultra leaves the clip to play on; the next open or the hour's change picks as ever.
+async function hzHeroClip(){
+  if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK()||hzBucket(hzHourNow())!=="day")return;
+  const heroes=HZ_CLIPS.filter(x=>x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above");if(!heroes.length)return;
+  const cur=hzS.clip?hzS.clip.i:-1,others=heroes.filter(x=>x.i!==cur),c=others.length?others[Math.floor(Math.random()*others.length)]:heroes[0];   // the two alternate: never the one already playing
+  if(!c||c.i===cur)return;
+  try{const sc=await(await api("/api/sky/cached")).json();if((sc.cached||[]).indexOf(c.i)<0)return;}catch(e){return;}
+  if(hzS.effI===4)hzClipLoad(c);
 }
 function hzClipLoad(c){
   const v=$("#hz-vid");if(!v)return;
@@ -75795,7 +75824,7 @@ function hzEffortPaint(){
   root.classList.toggle("hz-ultra",i===4);root.classList.toggle("hz-maxe",i===3);
   // arriving at Ultra ignites it once; leaving drains it (a page that opens at Ultra just rests there)
   if(i===4&&was!=null&&was!==4)hzIgnite();else if(was===4&&i!==4)hzUltraOut();else if(i===4&&was==null)hzSkyUltra(true,false);   // opening at Ultra: it rests there (6b555)
-  if(i===4&&was!==4)hzMotes(true);else if(was===4&&i!==4)hzMotes(false);   // the motes round the composer (6b621)
+  if(i===4&&was!==4){hzMotes(true);hzHeroClip();}else if(was===4&&i!==4)hzMotes(false);   // the motes round the composer (6b621); by day the shallows' clip (6b731)
   if(hzS.sky)hzS.sky.level(hzModeIndex(typeof tier==="string"?tier:""),i);
   hzFilm();   // the bars (6b730)
   hzSlFeel(sl,u);   // the spring, the pull and the sky following the hand (6b621)
