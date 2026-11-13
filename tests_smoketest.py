@@ -48726,10 +48726,10 @@ def _px_live(width, mode="full", mutation=None):
         return json.loads(r_.stdout)
     except Exception as e_:
         return {"err": repr(e_)}
-def _px_tight_ok(t, phone=False):   # (6b691, tight-1's chunkier Settings) rows 56 (the channel's 3-way control wraps under its label on a phone: 82), the roster's 64, the pane's padding 32 (16 on a phone)
+def _px_tight_ok(t, phone=False):   # (6b691, tight-1's chunkier Settings) rows 56 (the channel's 3-way control wraps under its label on a phone: 84, was 82 until 6b762's 40 px track), the roster's 64, the pane's padding 32 (16 on a phone)
     return (t.get("wordy") == [] and t.get("rd") == 0 and (t.get("tips") or 0) > 0 and (t.get("gh") or [""])[0] == "Installed"
             and t.get("prose") == ["none", "none", "none"] and t.get("wn") == ["none", "block", "true", "none"] and t.get("long") == [] and t.get("cards") == []
-            and sorted(t.get("rows") or []) == ([56, 82] if phone else [56]) and (t.get("nrows") or 0) >= 5 and 0 < (t.get("ver") or 0) <= 20
+            and sorted(t.get("rows") or []) == ([56, 84] if phone else [56]) and (t.get("nrows") or 0) >= 5 and 0 < (t.get("ver") or 0) <= 20
             and 0 < (t.get("rosH") or 0) <= 64 and t.get("pad") == ("16px" if phone else "32px")
             and _px_night_ok(t.get("night") or {}))
 def _px_night_ok(n):
