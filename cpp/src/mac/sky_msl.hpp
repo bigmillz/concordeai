@@ -359,36 +359,71 @@ static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread
 }
 
 
-// ------------------------------------------------------- THE DIVE'S CLOUDS (the day journey, native)
-// Three procedural cloud sheets between the camera and the planet while it dives from orbit to the water: each its own depth (the nearer, the faster it rushes
-// toward the camera and the larger its features), thin where the noise is low and bright and soft-edged where it is high, lit warm from the sun's side, with a few
-// soft light shafts from the sun through the haze. u.orb2.y is the amount (the page ramps it in and out; never a flash); the sheets' highlights go to pk for EDR.
-static inline float fbm3(float2 p) {
-  return vnoise(p) * .55 + vnoise(p * 2.07 + 3.1) * .3 + vnoise(p * 4.3 + 7.7) * .15;
+// ------------------------------------------------------- THE DIVE'S CLOUDS (the day journey, native): a short raymarch through a 3D density
+// The camera falls from above a cloud deck, through it, and out below it, looking down. Each pixel's ray is marched in seven steps through the deck (z 0..1.1)
+// over a 3D value-noise FBM density (a billow shape, soft edges, a height profile that thins the deck's top and base). Each step is lit by a single-scattering
+// approximation from the sun: two density taps toward it give the transmittance (bright silver-gold where the sun reaches, soft blue-grey in the shadowed
+// undersides), a powder term darkens thin edges and lifts thick cores, and a forward-scatter glow gathers toward the sun's side; the light shafts come through the
+// gaps (what the deck does not cover). The camera's fall is the parallax: the deck's far parts move slower than its near ones as it rushes up past the view.
+// u.orb2.y is the amount (the page ramps it in over the dive's middle and out by 3.4 s: never a flash); the sun-lit tops go to pk for EDR. Marching and lighting
+// run only while the amount is up (a second and a half), so the cost is the dive's alone.
+static inline float hash3(float3 p) {
+  float3 p3 = fract(p * .1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+static inline float vnoise3(float3 p) {
+  float3 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hash3(i), hash3(i + float3(1, 0, 0)), f.x), mix(hash3(i + float3(0, 1, 0)), hash3(i + float3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash3(i + float3(0, 0, 1)), hash3(i + float3(1, 0, 1)), f.x), mix(hash3(i + float3(0, 1, 1)), hash3(i + float3(1, 1, 1)), f.x), f.y), f.z);
+}
+static inline float cloudDensity(float3 p, float t) {
+  float3 q = float3(p.x + t * .012, p.y + t * .005, p.z * 1.7);
+  float n = vnoise3(q * 1.15) * .6 + vnoise3(q * 2.3 + 5.1) * .28 + vnoise3(q * 4.7 + 9.3) * .12;   // 3 octaves: billows, then their edges
+  float prof = smth(-.05, .25, p.z) * (1. - smth(.8, 1.15, p.z));                                      // the deck thins at its base and its top
+  return smth(.46, .70, n) * prof;
 }
 static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
   float2 CS = u.res / u.dscale;
   float e = u.orb.y, amt = u.orb2.y, t = u.time;
-  float2 sun = float2(.16 * CS.x, .10 * CS.y);
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i);
-    float s = 1. + e * (1.6 + fi * 1.9);                                   // the sheet's approach: nearer ones grow faster
-    float2 q = (pc - CS * .5) / CS.x / s * (2.6 + fi * 1.4) + float2(t * (.012 + fi * .006), t * .004) + fi * 9.1;
-    float dn = fbm3(q);
-    float cov = smth(.44 - .02 * fi, .56, dn);   // soft-edged billows, clear sky between
-    float win = exp(-sq((e - (.45 + fi * .2)) / .24));                       // each sheet passes the camera at its own moment
-    float a = cov * win * amt;
-    float lit = .55 + .45 * smth(.35, .85, fbm3(q * 1.7 + float2(1.3, 4.1)));
-    float sd = clamp(dot(normalize(pc - CS * .5 + float2(1e-3)), normalize(sun - CS * .5)) * .5 + .5, 0., 1.);
-    float3 cc = mix(float3(.80, .86, .94), float3(1.05, 1.02, .97), lit * (.5 + .5 * sd));
-    col = mix(col, cc, a * 1.);
-    pk += float3(1., .97, .92) * a * smth(.72, 1., dn) * sd * .8;       // the sun on the cloud tops
+  float zc = mix(2.8, -.35, smth(.05, .95, e));                              // the camera's height: above the deck, in it, then below it
+  float2 uvc = (pc - CS * .5) / CS.y;
+  float3 r = float3(uvc.x * .95, -uvc.y * .95, -1.);                          // looking down (z is up); the ray is not normalised: z falls by 1 per unit of the parameter
+  float3 Ls = normalize(float3(-.32, .26, .91));
+  float zTop = 1.15, zBot = -.05;
+  float z0 = min(zc, zTop);
+  float T = 1., dsum = 0.;
+  float3 L = float3(0.);
+  if (zc > zBot) {
+    float dz = (z0 - zBot) / 7.;
+    for (int i = 0; i < 7; i++) {
+      float z = z0 - (float(i) + .5) * dz;
+      float k = zc - z;                                                      // the ray parameter at this depth
+      float3 p = float3(u.cam.x * .004 + r.x * k, u.cam.y * .004 + r.y * k, z);
+      float d = cloudDensity(p, t);
+      if (d > .01) {
+        float tl = exp(-(cloudDensity(p + Ls * .22, t) * 1.7 + cloudDensity(p + Ls * .6, t) * 2.3));   // the sun's light through the cloud above this sample
+        float powder = 1. - exp(-d * 3.2);
+        float3 shade = mix(float3(.42, .52, .68), float3(1.08, .99, .82), tl);
+        float fwd = pow(max(dot(normalize(float3(r.xy, 1.)), Ls), 0.), 5.) * .35;                     // the glow gathering toward the sun's side
+        float3 cc = shade * (.55 + .45 * powder) + float3(1., .92, .76) * fwd * tl;
+        float a = 1. - exp(-d * dz * 7.5);
+        L += cc * a * T;
+        pk += float3(1., .96, .86) * a * T * tl * smth(.55, 1., d) * .9;
+        T *= 1. - a;
+        dsum += a;
+      }
+    }
   }
+  float gaps = 1. - clamp(dsum, 0., 1.);
+  float2 sun = float2(.16 * CS.x, .10 * CS.y);
   float2 dsun = pc - sun;
   float ang = atan2(dsun.y, dsun.x);
-  float shafts = pow(max(0., 1. - length(dsun) / (CS.x * 1.2)), 2.) * (.6 + .4 * sin(ang * 8. + t * .15)) * (.7 + .3 * sin(ang * 4. - t * .1 + 1.)) * smth(CS.x * .12, CS.x * .55, length(dsun));   // soft, with no pinch at the sun
-  col += float3(1., .90, .72) * shafts * amt * .09;
-  return col;
+  float shafts = pow(max(0., 1. - length(dsun) / (CS.x * 1.2)), 2.) * (.6 + .4 * sin(ang * 8. + t * .15)) * (.7 + .3 * sin(ang * 4. - t * .1 + 1.)) *
+                 smth(CS.x * .12, CS.x * .55, length(dsun)) * gaps;                       // the shafts come through the gaps
+  float3 outc = col * mix(1., T, amt) + L * amt + float3(1., .90, .72) * shafts * amt * .12;
+  return outc;
 }
 
 static inline float4 moonRamp(float r) {

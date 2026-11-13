@@ -54061,15 +54061,15 @@ def _u735_journey(js, msl):
             and "FS.cld=ss5(Math.max(0,Math.min(1,(e-.3)/.3)))*(1-ss5(Math.max(0,Math.min(1,(mj-2500)/900))));" in sky                        # the clouds in over the middle, out by 3.4 s: never a flash
             and "gl.uniform4f(pS.U.orb2,1,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and ",still?0:ultraE*FS.fvis);" in sky                  # still (Calm, reduced motion): no journey
             and "static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
-            and "if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);" in msl and "for (int i = 0; i < 3; i++) {" in msl                      # three sheets
-            and "float cov = smth(.44 - .02 * fi, .56, dn);" in msl and "pk += float3(1., .97, .92) * a * smth(.72, 1., dn) * sd * .8;" in msl   # the sun on the cloud tops, for EDR
+            and "if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);" in msl and "float dz = (z0 - zBot) / 7.;" in msl and "for (int i = 0; i < 7; i++) {" in msl                      # three sheets
+            and "static inline float cloudDensity(float3 p, float t) {" in msl and "float tl = exp(-(cloudDensity(p + Ls * .22, t) * 1.7 + cloudDensity(p + Ls * .6, t) * 2.3));" in msl and "pk += float3(1., .96, .86) * a * T * tl * smth(.55, 1., d) * .9;" in msl   # the sun on the cloud tops, for EDR
             and "float k = u.orb.x;" in msl and "* (1. - smth(.3, .75, e));" in msl)                                                            # the sun leaves the frame as the camera dives
 check("6b731 the day journey: one camera from orbit through three cloud sheets to the drone shot over the shipped clip (about 5.5 s, the Earth in with Ultra's ease and gone under the last cloud, the clouds in and out, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
       _u735_journey(_hz_js, _u696_m)
       and not _u735_journey(_hz_js.replace("pbDay=FS.dm>.5&&hzS.heroCached===true;", "pbDay=true;"), _u696_m)                                       # a journey with no clip to land in
       and not _u735_journey(_hz_js.replace("(1-ss5(Math.max(0,Math.min(1,(mj-2500)/900))))", "1"), _u696_m)                                        # clouds that never leave
       and not _u735_journey(_hz_js.replace("FS.oa=ae*((1-dm)+dm*(1-fade));", "FS.oa=ae;"), _u696_m)                                              # the Earth over the water for good
-      and not _u735_journey(_hz_js, _u696_m.replace("for (int i = 0; i < 3; i++) {\n    float fi", "for (int i = 0; i < 1; i++) {\n    float fi"))      # one sheet, no parallax
+      and not _u735_journey(_hz_js, _u696_m.replace("float dz = (z0 - zBot) / 7.;", "float dz = (z0 - zBot) / 1.;"))      # one step: a flat sheet, no volume
       and not _u735_journey(_hz_js.replace(",still?0:ultraE*FS.fvis);", ",ultraE*FS.fvis);"), _u696_m), "")                                                        # a journey in Calm
 # ==== 6b730 ultra-film: end ====
 
