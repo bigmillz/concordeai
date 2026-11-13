@@ -203,7 +203,7 @@ static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
 // between them, a thin Rayleigh-ish limb, an ocean glint and the sun cresting the limb with a starburst and a soft
 // anamorphic streak. orb = (amount, closeness 1 > 0, the sun's crest 0 > 1, the planet's turn), orb2 = (limb gain, tilt).
 constexpr sampler SKE(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
-static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight) {
+static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight, thread float3& pk) {
   float2 CS = u.res / u.dscale;
   float e = u.orb.y, crest = u.orb.z;
   float Rf = .75 * CS.x;
@@ -215,7 +215,7 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   float rr = length(d) / R;
   float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));   // the sun: behind the limb at the start, cresting it
   float3 add = float3(0.);
-  float k = u.orb.x;
+  float k = u.orb.x * (1. - u.orb2.z);                          // by day the water takes the Earth's place
   float tpx = (rr - 1.) * R;                                  // px beyond the limb
   if (rr < 1.) {
     float3 n = float3(d.x / R, d.y / R, sqrt(max(0., 1. - rr * rr)));
@@ -240,7 +240,8 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
     nc *= mix(1., .45 + 1.1 * gn, mag);
     float3 nbloom = pow(tNight.sample(SKE, tuv, level(lod + 3.)).rgb, float3(.9)) * smth(.25, 1., e);
     float lit = smth(-.04, .30, dl);
-    float3 night = (pow(nc, float3(.8)) * 1. + nbloom * .6) * float3(1.45, 1.05, .62) * (1. - smth(-.02, .22, dl));   // the cities: warm, only in the dark
+    float3 night = (pow(nc, float3(.8)) * 1. + nbloom * .6) * float3(1.45, 1.05, .62) * (1. - smth(-.02, .22, dl));
+    pk += float3(1.45, 1.05, .62) * smth(.55, 1., dot(nc, float3(.3333))) * .5 * (1. - smth(-.02, .22, dl)) * k;   // the city-light peaks, for the EDR screens   // the cities: warm, only in the dark
     float3 dark = float3(.004, .006, .012) + float3(.01, .016, .03) * (1. - lit);                  // the unlit sea and land, faintly blue
     float3 surf = dayc * lit * (1. + .5 * smth(0., .14, dl) * (1. - smth(.14, .4, dl)) * float3(.5, .2, -.1)) + night + dark;
     // the ocean's glint near the sun: only where the day map is blue
@@ -265,11 +266,11 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   {
     float2 dn = normalize(d + float2(1e-4));
     float ang = atan2(dn.y, dn.x);
-    float nside = smth(.97, .6, dot(dn, normalize(S.xy))) * smth(.0, -.5, dn.y);
-    float ry = (.35 + .65 * pow(.5 + .5 * sin(ang * 170. + u.time * .30 + 4. * sin(ang * 23. - u.time * .17)), 2.)) * (.55 + .45 * sin(ang * 41. - u.time * .21 + 1.7));   // upright rays tens of pixels apart, a slow sway
+    float nside = smth(.99, .5, dot(dn, normalize(S.xy))) * smth(-.1, -.45, dn.y);
+    float ry = (.35 + .65 * pow(.5 + .5 * sin(ang * 170. + u.time * .30 + 4. * sin(ang * 23. - u.time * .17)), 2.)) * (.55 + .45 * sin(ang * 41. - u.time * .21 + 1.7)) * (.8 + .2 * sin(ang * 260. - u.time * 1.9));   // upright rays tens of pixels apart, a slow sway and a fine shimmer (120 Hz: u.time is the host's own clock)
     float bandp = exp(-sq((tpx - 26.) / 18.)) * smth(-2., 4., tpx) + .45 * exp(-sq((tpx - 56.) / 26.)) * smth(12., 30., tpx);   // rays stand on the limb and thin as they climb
     float3 ac = mix(float3(.22, 1., .55), float3(.62, .42, 1.), smth(8., 52., tpx));
-    add += ac * bandp * nside * ry * 1.5 * (1. - u.orb.y);
+    add += ac * bandp * nside * ry * 3.2 * (1. - u.orb.y);
   }
   // the sun on the limb: a core, a glow, a thin two-spike lens flare and a soft level streak; it rises over 1 s, never a flash
   float2 Sp = C + normalize(S.xy) * R;
@@ -285,8 +286,76 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   spike *= exp(-dist / (24. + 70. * c));
   float streak = exp(-abs(ds.y) / 4.5) * exp(-abs(ds.x) / (50. + 170. * c)) * .36;
   add += (float3(1., .93, .80) * (core + spike * .9) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z));
+  pk += float3(1., .93, .80) * core * c * k * .9;   // the sun's core, for the EDR screens
   return col + add * k;
 }
+
+// ------------------------------------------- THE DAY VARIANT: turquoise shallows from a drone (procedural, native)
+// By day (orb2.z = the day's share) Ultra opens on a top-down view of shallow tropical water instead of the Earth: depth from pale aqua over a sandy
+// bottom to deep teal, layered wave normals, caustics on the sand, two soft dark shapes (rays or cloud shadows) drifting under the surface, and the
+// sun's glitter: a sparkle per ~2 px cell, each with its own tilt and its own twinkle (a new pattern every frame, so it shimmers at the screen's rate),
+// strongest on the right as in a drone's view toward the sun. The pull-back rises from close (large features) to altitude (small, hazed).
+static inline float vnoise(float2 p) {
+  float2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + float2(1., 0.)), f.x), mix(hash(i + float2(0., 1.)), hash(i + float2(1., 1.)), f.x), f.y);
+}
+static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
+  float2 CS = u.res / u.dscale;
+  float e = u.orb.y, k = u.orb.x * u.orb2.z;
+  float t = u.time;
+  float sc = mix(15., 2.4, e);                                   // features per width: many from altitude, few up close
+  float2 w = (pc - CS * .5) / CS.x * sc + float2(t * .006, t * .0035);
+  float dep = vnoise(w * .55 + 3.1) * .62 + vnoise(w * 1.3 + 9.7) * .28 + vnoise(w * 3.1) * .1;
+  float sh = smth(.28, .78, dep);                                // 0 sand and pale shallows, 1 deep
+  // waves: the gradient of a few travelling sines
+  float2 g = float2(0.);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i), an = 1.1 + fi * 1.7;
+    float2 dir = float2(cos(an), sin(an));
+    float ph = dot(w, dir) * (5. + fi * 3.3) + t * (.55 + fi * .21);
+    g += dir * cos(ph) * (.05 / (1. + fi * .7));
+  }
+  float3 n = normalize(float3(-g * 3., 1.));
+  // caustics: the classic iterated-warp light net (four turns), bright threads on the sand, fading with depth
+  float cs;
+  {
+    float2 p = fmod(w * 6.2831853 * 1.4, 6.2831853) - 250.;
+    float2 ii = p;
+    float cc = 1., inten = .005, tt0 = t * .5 + 23.;
+    for (int q = 0; q < 4; q++) {
+      float tt = tt0 * (1. - 3.5 / float(q + 1));
+      ii = p + float2(cos(tt - ii.x) + sin(tt + ii.y), sin(tt - ii.y) + cos(tt + ii.x));
+      cc += 1. / length(float2(p.x / (sin(ii.x + tt) / inten), p.y / (cos(ii.y + tt) / inten)));
+    }
+    cc /= 4.;
+    cs = pow(abs(1.17 - pow(cc, 1.4)), 8.) * (1. - sh);
+  }
+  float3 pale = float3(.60, .93, .88), mid = float3(.10, .66, .68), deep = float3(.015, .27, .36), sand = float3(.88, .80, .62);
+  float3 c = mix(mix(pale, mid, smth(.0, .55, sh)), deep, smth(.5, 1., sh));
+  c = mix(c, sand * (.55 + .35 * cs) * float3(.95, .98, .9), (1. - smth(.0, .36, sh)) * .42);
+  c += float3(.85, 1., .95) * min(cs, 1.5) * .32;
+  // soft dark shapes gliding under the surface
+  float2 s1 = (w - float2(sin(t * .013) * 1.8 * sc * .1, cos(t * .011) * 1.2 * sc * .1)) * float2(1., 2.3);
+  float2 s2 = (w - float2(-3. + cos(t * .009) * sc * .15, 2. + sin(t * .012) * sc * .1)) * float2(2.1, 1.);
+  c *= 1. - .34 * exp(-dot(s1, s1) * .05) - .24 * exp(-dot(s2, s2) * .06);
+  // the sky's reflection, a little at grazing angles, and the haze of altitude
+  c += float3(.5, .75, .85) * pow(1. - n.z, 2.) * .6;
+  c = mix(c, float3(.74, .91, .93), (1. - e) * .22);
+  // the glitter: one sparkle per cell, its own tilt and twinkle; strongest to the right, where the sun's reflection runs
+  float2 cell = floor(pc / 2.2);
+  float h1 = hash(cell), h2 = hash(cell + 7.3), h3 = hash(cell + 13.1);
+  float3 ns = normalize(float3(n.xy + (float2(h1, h2) - .5) * .85, 1.));
+  float3 H = normalize(float3(.62, -.22, 1.72));
+  float spec = pow(max(dot(ns, H), 0.), 900.);
+  float tw = pow(.5 + .5 * sin(t * (7. + 11. * h3) + h1 * 50.), 5.);
+  float path = smth(.30, .95, pc.x / CS.x) * (.55 + .45 * smth(.1, .9, 1. - pc.y / CS.y));
+  float gl = spec * tw * path * (1. - sh * .35);
+  c += float3(1., .97, .90) * gl * 3.2;
+  pk += float3(1., .97, .90) * gl * 6.;                          // the glints' extra light, for the EDR screens
+  return mix(col, c, k);
+}
+
 static inline float4 moonRamp(float r) {
   return float4(mix(float3(.965, .95, .92), float3(.84, .85, .87), smth(0., .9, r)), .22 * exp(-r * r * 5.5));
 }
@@ -398,7 +467,9 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float sh = acc / 10. * exp(-dl / (u.mrad * 1.2)) * u.moon * (.05 + .22 * u.pcm2.z) * u.nx;
     col = screenB(col, float3(1., .86, .66) * sh);
   }
-  if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight);   // the orbital sunrise: over the sky, under the haze and the matrix
+  float3 pk = float3(0.);   // light beyond SDR white (the sun's core, the glints, the city peaks): added only on an EDR layer
+  if (u.orb.x > .001 && u.orb2.z < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);   // the orbital sunrise: over the sky, under the haze and the matrix
+  if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day, the shallows
   // THE HAZE (6b730): the drone climbing out of mist (see the page's SHOW)
   if (u.pcm2.z > .001) {
     float hz = u.pcm2.z;
@@ -441,7 +512,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float lc = lum(col);
     col += gn * u.film.x * (.35 + .65 * smth(.02, .35, lc)) * (1. - .5 * smth(.6, 1., lc));
   }
-  return float4(clamp(col, 0., 1.), 1.0);
+  return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);   // nxp1: the EDR headroom (0 on an SDR layer)
 }
 
 // ----------------------------------------------------- the trails (FEED, BLUR)

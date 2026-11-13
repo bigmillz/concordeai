@@ -196,7 +196,10 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   std::atomic<bool> _ready;
   double _restartAt;               // the loop seam: the held frame dissolves into the new start over 1.4 s
   bool _hold;
-  id<MTLRenderPipelineState> _pPfx;
+  id<MTLRenderPipelineState> _pPfx, _pShowE, _pPfxE;   // the same two for an EDR (rgba16Float) target
+  BOOL _edr;                      // EDR highlights (6b731, behind SKY_EDR=1): the layer is float16 and may exceed 1 where the sun, the glints and the city peaks are
+  float _edrMax, _edrK;
+  double _edrAt;
   std::vector<float> _pv;              // the particle vertices (nine floats each), from the latest packet
   // packet interpolation: what was on screen at the packet's arrival eases to the packet over about one packet interval
   ShowU _fromShow, _toShow;
@@ -256,6 +259,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     };
     _pPattern = pipe(@"pattern_fs", MTLPixelFormatBGRA8Unorm);
     _pShow = pipe(@"show_fs", MTLPixelFormatBGRA8Unorm);
+    _pShowE = pipe(@"show_fs", MTLPixelFormatRGBA16Float);
     _pAur = pipe(@"aur_fs", MTLPixelFormatRGBA8Unorm);
     _pFeed = pipe(@"feed_fs", MTLPixelFormatRGBA8Unorm);
     _pBlur = pipe(@"blur_fs", MTLPixelFormatRGBA8Unorm);
@@ -271,6 +275,8 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
       d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOne;
       NSError* pe = nil;
       _pPfx = [_dev newRenderPipelineStateWithDescriptor:d error:&pe];
+      d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA16Float;
+      _pPfxE = [_dev newRenderPipelineStateWithDescriptor:d error:&pe];
       if (!_pPfx && error) *error = [NSString stringWithFormat:@"pipeline pfx: %@", pe.localizedDescription];
     }
     if (!_pPfx || !_pPattern || !_pShow || !_pAur || !_pFeed || !_pBlur) return nil;
@@ -338,9 +344,17 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   _layer = (CAMetalLayer*)_view.layer;
   _layer.device = _dev;
-  _layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+  _edr = getenv("SKY_EDR") && atoi(getenv("SKY_EDR")) == 1;
+  _edrMax = 1.f; _edrK = 0.f; _edrAt = 0;
+  if (_edr) {   // EDR: a float16 layer in extended sRGB; values above 1 show brighter than white on an XDR display (6b731, off by default)
+    _layer.pixelFormat = MTLPixelFormatRGBA16Float;
+    _layer.wantsExtendedDynamicRangeContent = YES;
+    if (@available(macOS 10.15, *)) { NSScreen* sc = NSScreen.mainScreen; _edrMax = sc ? (float)sc.maximumExtendedDynamicRangeColorComponentValue : 1.f; }
+  } else {
+    _layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+  }
   // the page's canvas is sRGB; the layer says so, and the compositor converts to the display as it does the canvas
-  CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGColorSpaceRef srgb = CGColorSpaceCreateWithName(_edr ? kCGColorSpaceExtendedSRGB : kCGColorSpaceSRGB);
   _layer.colorspace = srgb;
   CGColorSpaceRelease(srgb);
   _layer.opaque = YES;                  // the sky is the bottom of the stack: no blending in the compositor
@@ -797,7 +811,12 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
-    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 31.f; su.nxm = msk;}   // native only (6b730): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 31.f; su.nxm = msk;
+      // the EDR headroom, ramped in over ~.25 s (never a flash): only on a float16 layer, only at Ultra
+      if (_edr && su.nx > .5f) { double nw = now_s(); float dtp = (float)std::min(.1, std::max(0., nw - _edrAt)); _edrAt = nw; _edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f)); }
+      else if (_edr) { _edrK *= .9f; }
+      su.nxp1 = _edr ? std::max(0.f, _edrMax - 1.f) * _edrK : 0.f;
+      if (getenv("SKY_EDR_STILL") && su.nx > .5f) su.nxp1 = 2.f;}   // native only (6b730): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
     if (_rates) {
       if (_packetAt < 0) _packetAt = ts;
       float dt = (float)std::min(ts - _packetAt, 10.0 * 60);
@@ -904,7 +923,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
   rp.colorAttachments[0].storeAction = MTLStoreActionStore;
   id<MTLRenderCommandEncoder> en = [cb renderCommandEncoderWithDescriptor:rp];
-  [en setRenderPipelineState:_pShow];
+  const BOOL half = tex.pixelFormat == MTLPixelFormatRGBA16Float;
+  [en setRenderPipelineState:half ? _pShowE : _pShow];
   [en setFragmentBytes:&su length:sizeof su atIndex:0];
   id<MTLTexture> texs[8] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars};
   for (int i = 0; i < 8; i++) [en setFragmentTexture:texs[i] atIndex:i];
@@ -912,7 +932,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   [en setFragmentTexture:_tNight ? _tNight : _tClear atIndex:9];
   [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
   if (!pvLocal.empty() && _css.x > 0) {   // the particles, additive, over the sky
-    [en setRenderPipelineState:_pPfx];
+    [en setRenderPipelineState:half ? _pPfxE : _pPfx];
     [en setVertexBuffer:[_dev newBufferWithBytes:pvLocal.data() length:pvLocal.size() * 4 options:MTLResourceStorageModeShared] offset:0 atIndex:0];   // up to 9600 vertices: past setVertexBytes's 4 KB
     float res[4] = {_css.x, _css.y, 0, 0};
     [en setVertexBytes:res length:sizeof res atIndex:1];
@@ -924,7 +944,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
 
 - (NSData*)stillWithState:(NSDictionary*)st width:(int)w height:(int)h {
   [self applyState:st];
-  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+  const BOOL edrStill = getenv("SKY_EDR_STILL") != nullptr;   // the harness: a float16 frame (raw half floats), headroom 3, to prove the EDR path without a screen
+  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:edrStill ? MTLPixelFormatRGBA16Float : MTLPixelFormatBGRA8Unorm
                                                                                  width:w height:h mipmapped:NO];
   td.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
   td.storageMode = MTLStorageModeShared;
@@ -937,8 +958,9 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
     [cb commit];
     [cb waitUntilCompleted];
   }
-  NSMutableData* out = [NSMutableData dataWithLength:(size_t)w * h * 4];
-  [tex getBytes:out.mutableBytes bytesPerRow:(size_t)w * 4 fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
+  const size_t bpp = edrStill ? 8 : 4;
+  NSMutableData* out = [NSMutableData dataWithLength:(size_t)w * h * bpp];
+  [tex getBytes:out.mutableBytes bytesPerRow:(size_t)w * bpp fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
   return out;
 }
 

@@ -23705,3 +23705,20 @@ the fallback); at the rest framing the visible limb is mostly sunward so it show
 (the existing falloff and the greeting's dimming band untouched; the AUR shader is unchanged, so no new Metal work and parity holds). Not done: more folds (the two overlapping lobes are the old ones).
 (5) Dynamic backgrounds checked: rest stills at night / dawn / day / dusk, Balanced and Full, sky-metal vs ultra-film (`rest-4hours-*-before-after.png`): the clip for each hour still plays (city, SF fog, coral reef, Bay Bridge),
 the grade follows the hour, the mean differs by .5-3 of 255 (the wider curtain and random stars). Nothing in the film code runs below Ultra. Not built: the day variant (procedural turquoise shallows with sun glitter), asked for after the Earth; the WebGL fallback and native have no water yet. GAUNTLET_TODO
+
+**6b731 follow-up 2 (the same day): the day variant, EDR behind a flag, the greeting's shadow, the limb aurora.**
+*The day variant* (native `waterLayer`, `sky_msl.hpp`; the page's lighter fallback in SHOW): by day (`FS.dm`: 0 below 6:30, 1 from 8:00 to 17:00, 0 from 18:30, smootherstep) Ultra opens on a top-down view of shallow
+tropical water in place of the Earth: depth from pale aqua over a sandy bottom to deep teal (3 noise octaves), layered wave normals (4 travelling sines), the classic iterated-warp caustic net on the sand, two soft dark shapes
+drifting under the surface, sky reflection at grazing angles, and the sun's glitter: one sparkle per ~2.2 px cell, each with its own tilt (hash) and its own twinkle phase (`t` is the host's own clock, so it changes every
+display frame, 120 Hz native), strongest on the right (the sun's path). The pull-back's closeness is the altitude (features 2.4 per width close, 15 from altitude, hazed). Fallback: noise depth, sand, haze and a sparse glitter
+(~1 cell in 130, a few hundred on screen), one pass. The Earth takes the night (cross-faded at dawn and dusk). Water covers the frame, so by day Ultra shows the shallows, not the footage: the clip layer still plays below it and returns
+below Ultra. Not tuned: the sand tiles faintly (the caustic net repeats), and the water is moody (the app's exposure and vignette).
+*EDR (behind `SKY_EDR=1`, off by default; unjudged on a screen).* The layer becomes rgba16Float with `wantsExtendedDynamicRangeContent` in extended sRGB (`kCGColorSpaceExtendedSRGB`); the headroom (the screen's
+`maximumExtendedDynamicRangeColorComponentValue` - 1) ramps in over ~.25 s at Ultra. In the shader only `pk` goes past 1: the sun's core, the water's glints and the city-light peaks, added as `pk * nxp1`, capped at 1 + headroom;
+everything else is clamped at 1. Proven offscreen only: a float16 frame (`SKY_EDR_STILL=1`, headroom 2) shows pixels above 1 only at those places (max 3.9 on the Earth, up to ~6 on glints after capping); the SDR path is unchanged
+(parity bal / ultra / film / rest max 1/255). A watched run on an XDR display is still owed: whether it glows, whether the EDR ramp reads as a flash, and the colour management of the extended layer.
+*The greeting's shadow*: `.hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}` (its own element filter; the glow system is untouched, so no glow check changed).
+*The limb aurora*: ~2x brighter, wider over the polar limb, a fine 1.9 rad/s shimmer on the host's clock. *Not done*: 2-3 extra independent curtain folds at rest and Full's lift (the AUR shader is shared with the page's WebGL and
+needs a parity pass; the page's widening (6b731 follow-up 1) is the only northern-lights change).
+*Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display, 600 frames, a quiet reading):* film scene 1.06 ms (0.85 with the native extras off), Earth 1.27, water 1.46 (close and altitude alike), p95 within .01 of the mean: all far
+under 6 ms. The float16 path was not timed (the bench target is BGRA8).

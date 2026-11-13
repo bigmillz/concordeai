@@ -53940,15 +53940,15 @@ def _u731_earth(js, msl, host, lic):
         sky = _jsfn(js, "function hzSkyBoot(){")
     except ValueError:
         return False
-    return ("static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight) {" in msl
+    return ("static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight, thread float3& pk) {" in msl
             and "float R = Rf * exp(1.3 * e);" in msl and "float Rf = .75 * CS.x;" in msl                              # seven times the orbit's radius up close
             and "float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));" in msl                                 # the sun behind the limb, then cresting it
             and "tDay.sample(SKE, tuv, level(lodD))" in msl and "tNight.sample(SKE, tuv, level(lod))" in msl and "float lod = max(0., lraw);" in msl   # the maps, mip chosen by geometry (no seam)
             and "spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);" in msl and "float streak = exp(-abs(ds.y) / 4.5)" in msl and "float c = smth(0., 1., crest);" in msl   # the starburst and the level streak, ramped
-            and "if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight);" in msl
+            and "if (u.orb.x > .001 && u.orb2.z < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);" in msl
             and "texture2d<float> tDay [[texture(8)]], texture2d<float> tNight [[texture(9)]]" in msl
             and 'bluemarble_2004_08.jpg' in host and 'blackmarble_2016.jpg' in host and "getenv(\"SKY_EARTH_DIR\")" in host and "[en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];" in host
-            and "if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
+            and "float oK=orb.x*(1.-orb2.z);if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
             and "vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));" in sky and "texture2D(day" not in sky
             and "FS.oa=ae;FS.oe=p;FS.ocr=pbAt?ss5(cu):1;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
             and "cu=Math.max(0,Math.min(1,(msA-(FILM.IN+FILM.HOLD+FILM.OUT*.5))/(FILM.OUT*.5+500)))" in sky                    # the crest over the pull's second half and half a second more
@@ -53964,6 +53964,31 @@ check("6b731 the orbital sunrise: a lit sphere (NASA Blue Marble day side, Black
       and not _u731_earth(_hz_js, _u696_m, _u696_h, _u731_lic.replace("public domain", "licensed"))                                   # no licence note
       and not _u731_earth(_hz_js.replace("FS.oa=ae;", "FS.oa=1;"), _u696_m, _u696_h, _u731_lic)                                      # an Earth in Calm
       and not _u731_earth(_hz_js.replace("(FILM.IN+FILM.HOLD+FILM.OUT*.5)", "(FILM.IN)"), _u696_m, _u696_h, _u731_lic), "")            # the sun up at once
+def _u732_day(js, css, msl, host):
+    # THE DAY VARIANT, EDR AND THE GREETING'S SHADOW (6b731 follow-up)
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    return ("static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
+            and "float2 cell = floor(pc / 2.2);" in msl and "float tw = pow(.5 + .5 * sin(t * (7. + 11. * h3) + h1 * 50.), 5.);" in msl      # a sparkle per cell, twinkling on the clock
+            and "float sc = mix(15., 2.4, e);" in msl and "if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);" in msl
+            and "float k = u.orb.x * (1. - u.orb2.z);" in msl                                                                               # the water takes the Earth's place by day
+            and "return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);" in msl                                           # everything but the peaks clamped at 1
+            and "pk += float3(1., .97, .90) * gl * 6.;" in msl and "pk += float3(1., .93, .80) * core * c * k * .9;" in msl
+            and "if(orb.x*orb2.z>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm,0);" in sky   # the fallback: a sparse glitter
+            and "FS.dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))));" in sky
+            and "_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;" in host and "_layer.wantsExtendedDynamicRangeContent = YES;" in host        # EDR behind a flag
+            and "MTLPixelFormatRGBA16Float" in host and "kCGColorSpaceExtendedSRGB" in host and "_edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f));" in host   # ramped over ~.25 s
+            and "static_assert(sizeof(ShowU) == 480," in host
+            and ".hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}" in css)
+check("6b731 the day variant (procedural turquoise shallows with sun glitter, native; a sparse-glitter fallback), the EDR path (float16 layer behind SKY_EDR=1, highlights above 1 only for the sun core, the glints and the city peaks, ramped), the greeting's soft shadow at Ultra; the mutants are caught",
+      _u732_day(_hz_js, _hz_css, _u696_m, _u696_h)
+      and not _u732_day(_hz_js, _hz_css, _u696_m.replace("return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);", "return float4(clamp(col, 0., 1.) + col * u.nxp1, 1.0);"), _u696_h)      # every pixel brighter than white
+      and not _u732_day(_hz_js, _hz_css, _u696_m.replace("float tw = pow(.5 + .5 * sin(t * (7. + 11. * h3) + h1 * 50.), 5.);", "float tw = 1.;"), _u696_h)                  # a glitter that never twinkles
+      and not _u732_day(_hz_js, _hz_css, _u696_m, _u696_h.replace("_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;", "_edr = YES;"))        # EDR on for everyone
+      and not _u732_day(_hz_js.replace("(hr-6.5)/1.5", "(hr-2.5)/1.5"), _hz_css, _u696_m, _u696_h)                                                              # the shallows at night
+      and not _u732_day(_hz_js, _hz_css.replace(".hz.hz-film #hero .greet{filter:", ".hz #hero .greet{filter:"), _u696_m, _u696_h), "")                       # a shadow below Ultra
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
