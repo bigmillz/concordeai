@@ -46402,7 +46402,7 @@ def _cs553_seam(js, pg):
             and "if(hzS.seamOut&&hasVid&&!restartAt){try{gl.bindTexture(gl.TEXTURE_2D,htex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,vid);held=true;heldAt=nowT;}" in js
             and "S.dissolve=function(){if(held)restartAt=performance.now();};" in js
             and "if(restartAt){const u=Math.min(1,(nowT-restartAt)/1400);hmix=ss5(u);" in js and "nowT-heldAt>3000" in js
-            and '"vec3 raw=pow(mix(texture2D(hold,V(uv)).rgb,texture2D(vid,V(uv)).rgb,hmix),vec3(1.12))*expo;' in js
+            and '"vec3 raw=pow(mix(texture2D(hold,V(uV)).rgb,texture2D(vid,V(uV)).rgb,hmix),vec3(1.12))*expo;' in js
             # no flashes: the footage's lights rise no faster than the attack limiter (.8 of full scale a second), the knee
             and "gl.uniform1f(pF.U.atk,Math.min(.1,dt*.8));" in js and '"vec3 lit=min(c*hi,p.rgb*decay+vec3(atk));"' in js
             and '"rawHi=mix(rawHi,min(rawHi,tc.rgb*1.15+.01),lim);"' in js and '"earth=mix(earth,.45+(earth-.45)/(1.+(earth-.45)*2.5),step(.45,earth));"' in js
