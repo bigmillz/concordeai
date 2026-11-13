@@ -85,6 +85,22 @@ with open(_NO_WEB, "w") as _fh_nw:
     json.dump({"queries": [], "pages": {}}, _fh_nw)
 
 
+def _free_gauntlet_port(*prefer):
+    """A port for a block's own copy that nothing holds right now (6b763): the preferred ones in order, else one the system hands out,
+    so two copies (a helper's, a neighbouring block's) never meet on a number written into a block."""
+    import socket as _sk
+    for p_ in prefer:
+        with _sk.socket(_sk.AF_INET, _sk.SOCK_STREAM) as s_:
+            try:
+                s_.bind(("127.0.0.1", p_))
+                return p_
+            except OSError:
+                continue
+    with _sk.socket(_sk.AF_INET, _sk.SOCK_STREAM) as s_:
+        s_.bind(("127.0.0.1", 0))
+        return s_.getsockname()[1]
+
+
 class Instance:
     """One windowless dev copy of the app in a folder of its own."""
 
@@ -54261,7 +54277,7 @@ if not (_pw720 and _cr720 and shutil.which("node")):
 else:
     _F720_NOWEB = os.path.join(_SMOKE_TMP, "f720-noweb.json")
     open(_F720_NOWEB, "w").write('{"queries": [], "pages": {}}')
-    _I720 = Instance(9966, "FLUID", env={"MILLENAI_TEST_HOOKS": "stream-hang,local-record,search-fixture=" + _F720_NOWEB}).start()
+    _I720 = Instance(_free_gauntlet_port(9903, 9902, 9901), "FLUID", env={"MILLENAI_TEST_HOOKS": "stream-hang,local-record,search-fixture=" + _F720_NOWEB}).start()
     try:
         urllib.request.urlopen(urllib.request.Request(_I720.base + "/api/prefs", data=json.dumps({"wizard_done": True, "seen_opening": True}).encode(),
                                                        headers=dict(_I720.headers, **{"Content-Type": "application/json"}), method="POST"), timeout=10).read()
@@ -54558,7 +54574,7 @@ _pw740, _cr740 = _f570_pw()
 if not (_pw740 and _cr740 and shutil.which("node")):
     print("  SKIP  stream-1 (page, live): no Playwright and Chromium on this machine")
 else:
-    _I740 = Instance(9967, "STREAM1", env={"MILLENAI_TEST_HOOKS": "local-record"}).start()
+    _I740 = Instance(_free_gauntlet_port(9903, 9902, 9901), "STREAM1", env={"MILLENAI_TEST_HOOKS": "local-record"}).start()
     try:
         urllib.request.urlopen(urllib.request.Request(_I740.base + "/api/prefs", data=json.dumps({"wizard_done": True, "seen_opening": True}).encode(),
                                                        headers=dict(_I740.headers, **{"Content-Type": "application/json"}), method="POST"), timeout=10).read()
@@ -54633,6 +54649,45 @@ _p762_mut = [_p762_chg(r_) for r_ in _P762_RULES]
 check("6b762 each of those rules, changed in turn, is caught", all(m_ != page and not _p762_ok(m_) for m_ in _p762_mut),
       str([i_ for i_, m_ in enumerate(_p762_mut) if m_ == page or _p762_ok(m_)]))
 # ==== 6b762 perfect-1: end ====
+
+# ==== 6b763 perfect-2: begin ====
+print("== the rest of the app on the same rules (6b763) ==")
+_P763_CSS = [
+    ".hz #sx-fnhome #fn-cloud-row #fn-cloud{-webkit-appearance:none;appearance:none;display:block;position:relative;flex:none;width:40px;height:24px;",
+    ".hz #sx-fnhome #fn-cloud-row #fn-cloud:checked{background:#8fb3f5}",
+    ".hz #sx-fnhome #fn-cloud-row #fn-cloud:checked::after{transform:translateX(16px)}",
+    ".hz :is(#bmc-card,#srvset-card,#srvall-card,#gear-card,#updated-card,#clean-card,#setup-card){width:min(440px,calc(100vw - 32px));max-width:none;box-sizing:border-box}",
+    ".hz #bmv-card{width:min(640px,calc(100vw - 32px));box-sizing:border-box}",
+    ".hz.hz-kb :is(#hz-lanes button,#sidebar .chat-item,#hz-top button,#sidebar button,",
+    ".hz.hz-kb #crow #send:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}",
+    ".hz #about-veil .sl-seg button:active,.hz #about-veil .sl-menu:active,.hz #about-veil .sx-advb:active,.hz #about-veil .sx-link:active{transform:scale(.98)}",
+    ".hz .cgroup .fold .fchev{display:inline-block;width:6px;height:6px;border:0;",
+]
+_P763_JS = [
+    "let fx0=r.left,fy0=r.top;",
+    "{const rr=el.getBoundingClientRect();if(Math.abs(rr.left-fx0)>.5||Math.abs(rr.top-fy0)>.5){fx0=rr.left;fy0=rr.top;cv.style.left=(fx0-M)+\"px\";cv.style.top=(fy0-M)+\"px\";}}",
+]
+def _p763_ok(pg):
+    try:
+        a_ = pg.index("/* ==== PERFECT-2 (6b763")
+        b_ = pg.index("/* ==== PERFECT-2 (6b763): end ==== */")
+    except ValueError:
+        return False
+    return all(r_ in pg[a_:b_] for r_ in _P763_CSS) and all(j_ in pg for j_ in _P763_JS)
+check("6b763 the Funnels cloud box is the Settings switch (40 x 24, a 16 px knob, ice when on), the small dialogs one 440 width (Compare runs 640), one ice keyboard ring in the lanes, sidebar, composer and Funnels, a hairline chevron on the sidebar's fold, the greeting's trace layer follows its text (no second headline while a hero settles)",
+      _p763_ok(page), "")
+def _p763_chg(r_):
+    i_ = page.rindex(r_)
+    return page[:i_] + r_.replace("40px", "30px").replace("440px", "400px").replace("159,192,255", "232,65,90").replace("fx0", "fz0").replace("scale(.98)", "scale(1)").replace("#8fb3f5", "#ff0000").replace(":is(", ":not(").replace("6px", "8px") + page[i_ + len(r_):]
+_p763_mut = [_p763_chg(r_) for r_ in _P763_CSS + _P763_JS]
+check("6b763 each of those, changed in turn, is caught", all(m_ != page and not _p763_ok(m_) for m_ in _p763_mut),
+      str([i_ for i_, m_ in enumerate(_p763_mut) if m_ == page or _p763_ok(m_)]))
+# the gauntlet's own copies pick their ports: no block writes a port number into an Instance any more
+check("6b763 the fluid-1 and stream-1 blocks' copies take a free port (the preferred 9903, 9902, 9901, else the system's), never a number written into the block",
+      "def _free_gauntlet_port(*prefer):" in open(__file__).read() and 'Instance(_free_gauntlet_port(9903, 9902, 9901), "FLUID"' in open(__file__).read()
+      and 'Instance(_free_gauntlet_port(9903, 9902, 9901), "STREAM1"' in open(__file__).read()
+      and 'Instance(9966' not in open(__file__).read().replace("'Instance(9966'", "") and 'Instance(9967' not in open(__file__).read().replace("'Instance(9967'", ""), "")
+# ==== 6b763 perfect-2: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

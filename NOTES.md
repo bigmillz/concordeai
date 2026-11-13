@@ -23814,3 +23814,25 @@ Not changed, on purpose: copy (nothing reworded), the 800 x 620 sheet, the 11/12
 Pins: the 6b762 pair (the eleven rules in the block, each changed in turn, caught) at the end of the gauntlet; the 6b590 motion clause's composer size
 moves from 15 to 16 px (6b692 made it one size; the clause had been red since), 6b690's pin on the 42 px field is a statement about the older rule
 and still holds as text.
+
+## 6b763 — perfect-2: the rest of the app on the same rules (7.0 beta 7, per the lead: "continue Part B ... same depth as Settings")
+
+Home, a long chat, Code, Funnels, the sidebar with search, the palette, the undo toast and 15 dialogs were walked at 1440, 1100 and 760 (Balanced for
+everything; Calm and Full for the lanes, the chat, the sidebar and the palette) in an offscreen WKWebView: `elementFromPoint` on every control (scoped to the open
+dialog), clipped text, nested scrollers, page errors. Nothing clipped, nothing unhittable, no error. What was wrong, and the fix (PERFECT-2, at the end of the CSS):
+- **The ghosted double greeting** (a chat switched to Code: the greeting hero is still rising when the light trace reads its rect, so the trace layer, a fixed
+  canvas, sat where the text WAS and faded out over a second headline 25 px lower). The trace layer now follows its text every frame (`hzTraceIn`: a rect
+  read in the frame it draws, set only when it moved more than half a pixel). Frames at 100 to 1800 ms in Balanced and Full: one headline throughout.
+- **Funnels' "Include cloud models"** was a 16 px grey native checkbox; it is the Settings switch (40 x 24, 16 px knob, ice when on), still the same input.
+- **The small dialogs** were 417 to 446 wide by their content; they are 440 (the two notices stay 400, Compare runs is 640, Advanced 520, the sheets as set).
+- **The keyboard ring** is ice in the lanes, the sidebar, the header, the composer's Send, the answer's actions and Funnels (it was the ember hairline outside
+  Settings); the older rules keep their text, the new ones come later.
+- **Pressed**: the Settings segmented keys, menus, Advanced rows, links, rail items, the close key and switches had hover but no pressed state; Funnels'
+  effort keys had no hover or pressed state.
+- **The sidebar's fold arrow** was a solid triangle; it is the hairline chevron the menus use.
+- **Keyboard** (synthetic KeyboardEvents; the harness has no real key source): the Settings segmented controls are a radiogroup with a roving tab stop, Arrow
+  Left/Right, Home and End move and select; Tab and Shift+Tab wrap inside the sheet; Esc closes it. All as intended.
+- **Gauntlet ports**: the fluid-1 and stream-1 blocks no longer write 9966 and 9967 into their `Instance(...)`; `_free_gauntlet_port(9903, 9902, 9901)` takes the first
+  free of those, else a port from the system, so two copies never meet.
+Left alone, on purpose: the sidebar still says "Recents" above a search's results (copy, Patrick's), Funnels' form keeps its 32 px family (Settings is 40).
+Pins: the 6b763 trio (the rules and the trace's follow, each changed in turn, caught; the free-port helper in the blocks).

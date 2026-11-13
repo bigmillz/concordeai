@@ -60065,6 +60065,39 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 .hz.hz-kb #about-veil .snav:focus-visible{outline-offset:-1px}
 .hz.hz-kb #about-veil .toggle-row:focus-visible .switch{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
 /* ==== PERFECT-1 (6b762): end ==== */
+/* ==== PERFECT-2 (6b763, per Patrick: "the Funnels checkbox: use the Settings switch"): the one switch ====
+   Include cloud models is the Settings switch (40 x 24, a 16 px knob, ice when on), a native checkbox drawn flat, so its keyboard, label click and
+   saved state are the ones it had. */
+.hz #sx-fnhome #fn-cloud-row{gap:12px;font:500 14px/20px var(--hz-font-ui)}
+.hz #sx-fnhome #fn-cloud-row #fn-cloud{-webkit-appearance:none;appearance:none;display:block;position:relative;flex:none;width:40px;height:24px;min-height:0;margin:0;padding:0;border:0;border-radius:8px;
+  background:rgba(255,255,255,.14);box-shadow:none;cursor:pointer;transition:background .18s var(--hz-ease-out)}
+.hz #sx-fnhome #fn-cloud-row #fn-cloud::after{content:"";display:block;position:absolute;top:4px;left:4px;width:16px;height:16px;border:0;border-radius:5px;background:#fff;transition:transform .18s var(--hz-ease-out)}
+.hz #sx-fnhome #fn-cloud-row #fn-cloud:checked{background:#8fb3f5}
+.hz #sx-fnhome #fn-cloud-row #fn-cloud:checked::after{transform:translateX(16px)}
+.hz.hz-kb #sx-fnhome #fn-cloud-row #fn-cloud:focus-visible{outline:1px solid rgba(159,192,255,.8);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.hz #sx-fnhome #fn-cloud-row #fn-cloud,.hz #sx-fnhome #fn-cloud-row #fn-cloud::after{transition:none}}
+/* the small dialogs are one width (per Patrick: one family): 440 (they were 417 to 446 by their content), the two notices 400 and Compare runs 640 as set */
+.hz :is(#bmc-card,#srvset-card,#srvall-card,#gear-card,#updated-card,#clean-card,#setup-card){width:min(440px,calc(100vw - 32px));max-width:none;box-sizing:border-box}
+.hz #bmv-card{width:min(640px,calc(100vw - 32px));box-sizing:border-box}
+/* the keyboard ring is ice everywhere, not only in Settings (the older rules above keep their text; these come later and win): one 1 px hairline */
+.hz.hz-kb :is(#hz-lanes button,#sidebar .chat-item,#hz-top button,#sidebar button,#sb-menu button,.mab,.umore,.uedit-row button,.chat-err-go,#jumpdown,.rob-go,.apbtn,.fopt,.hz-row,#sx-host,.pf-num>summary,.fl-shownum,.fl-stog,.hz-fn .hz-stage .fopt,.msg .apcard.hz-ap .apbtn):focus-visible{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
+.hz.hz-kb #crow #send:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
+.hz.hz-kb #composer.hastext #send:not(:disabled):not(.stop):focus-visible{box-shadow:0 0 0 2px var(--hz-night),0 0 0 3px rgba(159,192,255,.8)}
+.hz.hz-kb :is(#sx-fnhome #fn-go,.hz-stage.verdict>.fncard .fn-not>summary):focus-visible{outline-color:rgba(159,192,255,.8)}
+.hz #imp-veil :is(button,[tabindex],input,#imp-ask button):focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
+.hz .fseg input:focus-visible+span,.hz #sx-fnhome #fn-effort input:focus-visible+span{outline:1px solid rgba(159,192,255,.8);outline-offset:0}
+.hz #sx-fnhome #fn-effort label:hover span{color:var(--sx-ink)}
+.hz #sx-fnhome #fn-effort label:active span{transform:scale(.97)}
+/* pressed, one step in every Settings control that only had a hover (a pill and a link already did) */
+.hz #about-veil .sl-seg button:active,.hz #about-veil .sl-menu:active,.hz #about-veil .sx-advb:active,.hz #about-veil .sx-link:active{transform:scale(.98)}
+.hz #about-veil .snav:active{background:rgba(255,255,255,.14)}
+.hz #about-veil #sx-x:active{background:rgba(255,255,255,.14)}
+.hz #about-veil .toggle-row:active .switch,.hz #about-veil input[type=checkbox].sx-sw:active{filter:brightness(1.12)}
+/* the fold's arrow in the sidebar is a hairline chevron, the one the menus use, not a solid triangle */
+.hz .cgroup .fold .fchev{display:inline-block;width:6px;height:6px;border:0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;border-radius:0;
+  transform:rotate(-45deg);margin:0 2px 0 1px;opacity:.8;transition:transform .15s var(--hz-ease-out)}
+.hz .cgroup .fold[aria-expanded="true"] .fchev{transform:translateY(-2px) rotate(45deg)}
+/* ==== PERFECT-2 (6b763): end ==== */
 </style>
 </head>
 <body>
@@ -75746,7 +75779,12 @@ async function hzTraceIn(el,opts){
   return new Promise(res=>{
     settle=res;
     const start=performance.now(),total=TE+.65;let told=false;
+    let fx0=r.left,fy0=r.top;
+    // the light follows its text (6b763, per Patrick: never two readable headlines): a hero that is still rising or settling when the
+    // trace starts (a lane switched from a chat) moves the greeting after its rect was read; the layer is set where the text is NOW,
+    // so the fade-out never leaves a copy where the text used to be
     function f(n){if(!alive)return res();
+      {const rr=el.getBoundingClientRect();if(Math.abs(rr.left-fx0)>.5||Math.abs(rr.top-fy0)>.5){fx0=rr.left;fy0=rr.top;cv.style.left=(fx0-M)+"px";cv.style.top=(fy0-M)+"px";}}
       let t=(n-start)/1000;if(hzS.freezeAt!=null)t=Math.min(t,Math.max(0,hzS.freezeAt-(start-hzS.introT0)/1000));
       gl.useProgram(pI);quad(pI);gl.bindFramebuffer(gl.FRAMEBUFFER,RI.f);gl.viewport(0,0,w,h);
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(pI.U.map,0);gl.uniform1f(pI.U.t,t);gl.uniform1f(pI.U.TE,TE);
