@@ -21759,7 +21759,7 @@ _SV_MUT = [
      '    if not isinstance(g, dict):\n        return None'),
     ("no /v1/info asked", '            if gpu is None and time.monotonic() < end - 1:', '            if False:'),
     ("a chip for an unpaired server", "filter(s=>s.paired&&s.gpu&&SRV_GPU[s.gpu.vendor])", "filter(s=>s.gpu&&SRV_GPU[s.gpu.vendor])"),
-    ("a silent server's chip not dimmed", '(st.reachable===false||st.err?" off":"")', '""'),
+    ("a silent server's chip not dimmed", '(wkr?" waking":st.reachable===false||st.err?" off":"")', '(wkr?" waking":"")'),   # (6b710: a waking chip says so first)
     ("the chips never painted", "  paintEngMenuServers();\n  paintSrvChips();\n}", "  paintEngMenuServers();\n}"),
     ("a server-led council warms a catalog name inside it", "            for label, target in ({} if server_label(model_name)\n"
      "                                  else MODEL_ROUTES).items():",
@@ -22639,7 +22639,9 @@ def _soc_flyout(src):
         and "        ev.stopPropagation();hideTierPop();closeEngMenus();openAdv();});" in src
         and src.count("    wireModeRow(el);\n") == 2,
         # Esc and an outside click
-        "esc wired": "    if(engMenuEsc()){e.preventDefault();return;}\n    if(typeof sxHostEsc===\"function\"&&sxHostEsc()){e.preventDefault();return;}   // the host sheet (6b625)\n    if(robStopHere()){" in src,   # the menu, then the host sheet, before any stop (6b625, 6b627)
+        "esc wired": "    if(engMenuEsc()){e.preventDefault();return;}\n    if(typeof sxHostEsc===\"function\"&&sxHostEsc()){e.preventDefault();return;}   // the host sheet (6b625)\n"
+                     "    if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}   // a funnel stage still waiting is let go, with Try again (6b698)\n"
+                     "    if(robStopHere()){" in src,   # the menu, then the host sheet, before any stop (6b625, 6b627); a waiting funnel stage is a stop too (6b720)
         "outside": "  if(em&&!e.target.closest(\"#engmenu\")&&!e.target.closest(\"#engsub\")\n"
                    "     &&!e.target.closest(\"#tierpop\")\n"
                    "     &&!e.target.closest(\"#model-chip\"))closeEngMenus();" in src
@@ -22893,8 +22895,8 @@ _SO_MUT = [
     ("Escape not wired", "    if(engMenuEsc()){e.preventDefault();return;}\n", ""),
     ("a pick leaving the menu open", "    setTier(t);hideTierPop();closeEngMenus();\n  });", "    setTier(t);hideTierPop();\n  });"),
     ("no chevron on a server's row", "      +'<span class=\"echev\">\\u203a</span></div>';", "      +'</div>';"),
-    ("an asleep server not said", "  return (srvAsleep(s)?'<div class=\"engnote\">asleep \u00b7 wakes when you ask</div>':\"\")",
-     "  return (\"\""),
+    ("an asleep server not said", "+'</div>':srvAsleep(s)?'<div class=\"engnote\">asleep \u00b7 wakes when you ask</div>':\"\")",
+     "+'</div>':\"\")"),   # (6b710: a waking server's word comes first, the asleep line after it)
     ("no treatment for a server with no models", '  const why=(s.status||{}).err||!(s.only||{}).ok&&ms.length?"not answering":ms.length?"":"no models listed";',
      '  const why="";'),
     ("a server's name not escaped in its row", "      +'<span class=\"enm\">'+esc(s.name)+'</span>'\n      +'<span class=\"edsc\">'+esc(srvAsleep(s)?",
@@ -29247,8 +29249,10 @@ _RF_SRV_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_VOCAB = ("):_MILLENAI_SRC.
 def _rf_srv(src=None, **over):
     """The refinement's server code on stand-ins: whisper returns what `say` says it heard."""
     import threading as _t
-    log = {"asked": [], "warm": 0}
+    log = {"asked": [], "warm": 0, "armed": []}
     ns = {"re": re, "sys": sys, "time": time, "threading": _t, "TEST_HOOKS": frozenset(),
+          # the idle release is armed through ctx_timer (6b764: the profile lint's rule), recorded, never run here
+          "ctx_timer": lambda interval, fn, args=(), ctx=None: type("T", (), {"start": lambda s: log["armed"].append((interval, fn.__name__))})(),
           "_whisper_lock": _t.Lock(), "_whisper_warmed": {"v": False},
           "_whisper_libs": lambda: True, "_whisper_weights": lambda: True,
           "ctx_thread": lambda target, **kw: type("T", (), {"start": lambda s: (log.__setitem__("warm", log["warm"] + 1), target())})(),
@@ -29309,7 +29313,7 @@ def _rf_srv_run(src=None):
         kept = ns["_refine"]["loaded"] is True
         ns["_refine"]["last"] = time.time() - ns["DICT_REFINE_IDLE_S"] - 1
         ns["_refine_release"]()
-        r["idle"] = kept and ns["_refine"]["loaded"] is False
+        r["idle"] = kept and ns["_refine"]["loaded"] is False and log["armed"] == [(ns["DICT_REFINE_IDLE_S"] + 5, "_refine_release")]
     except Exception as _e:
         r["err"] = repr(_e)
     return r
@@ -33921,8 +33925,10 @@ def _g56c_pins(src):
     out["profile_writer"] = ("ctx.write_bytes(" in sect and not re.search(r"\bopen\(|os\.open\(|fdopen|stage_path|_media_land|write_text|write_bytes\(b", sect))
     out["no_workflow"] = not re.search(r"class_type|CheckpointLoader|KSampler|UNETLoader|ckpt_name|safetensors", gen + sect)
     out["public"] = '"gen": e.get("gen"),' in src and '"sleep": e.get("sleep"), "wakeable": bool(e.get("wake")),' in src
-    out["refresh_points"] = (src.count("server_gen_refresh(") == 4 and "                server_gen_refresh(e)        # what it can make (6b356)" in src
-                             and "                        server_gen_refresh(_se)" in src and "            server_gen_refresh(e)\n" in src)
+    # (6b710: the wake probe asks once more at Awake, so a woken server's card shows what it can make)
+    out["refresh_points"] = (src.count("server_gen_refresh(") == 5 and "                server_gen_refresh(e)        # what it can make (6b356)" in src
+                             and "                        server_gen_refresh(_se)" in src and "            server_gen_refresh(e)\n" in src
+                             and '    if ph == "ready":\n        server_gen_refresh(e)\n    return {"ok": True, "phase": ph, "server": _srv_public(e)}' in src)
     out["pool"] = '    if e.get("gen") is not None and False' not in src
     return all(out.values()), out
 
@@ -35766,7 +35772,9 @@ def _b41_pins(src):
             and 'id="bmc-go" class="about-btn slim" disabled>Run</button>' in src
             and '<input type="checkbox" id="bmc-ok"> This may cost money</label>' in src
             and 'role="dialog" aria-modal="true" aria-labelledby="bmc-title"' in src
-            and 'for(const sel of ["#bmc-veil","#bmv-veil","#new-veil"' in src,
+            # Escape closes it through bmCloudClose, the plan forgotten (6b720: the topmost veil by stacking, not a list)
+            and "    {const vs=[...document.querySelectorAll('[id$=\"-veil\"]')].filter(v=>!v.hidden)" in src
+            and 'if(v.id==="bmc-veil"&&typeof bmCloudClose==="function")bmCloudClose();else v.hidden=true;' in src,
         "the dialog's words: the cost line comes from the server, the counts and the estimate note are there":
             '$("#bmc-warn").textContent=j.warning;' in src and "At most \"+j.max+\" a run." in src
             and "No prices held for these models, so no estimate." in src
@@ -43267,10 +43275,21 @@ def _ls_unkept(src):
     return sorted(keys - keep - moved), len(keys)
 _lsu, _lsn = _ls_unkept(_MILLENAI_SRC)
 _lsu_m, _ = _ls_unkept(_MILLENAI_SRC.replace('"millen.recentsDays","millen.foldPinned",', '"millen.foldPinned",', 1))
+# (6b764) a key written with a suffix, "millen.wake."+id (6b710's wake times), is a prefix entry in KEEP_LS
+# ("millen.wake."), and the sweep keeps by lsKept, which reads an entry ending in "." as a prefix: run in node
+_lsu_m2, _ = _ls_unkept(_MILLENAI_SRC.replace('\n  "millen.wake."];', '];', 1))
+_lsk_seg = _MILLENAI_SRC[_MILLENAI_SRC.index("const KEEP_LS=["):_MILLENAI_SRC.index("let P={};", _MILLENAI_SRC.index("const KEEP_LS=["))]
+try:
+    _lsk = _node_json(_lsk_seg + 'process.stdout.write(JSON.stringify(["millen.wake.a1b2c3d4","millen.recentsDays",'
+                      '"millen.wakeful","millen.wake","millen.junk","millen.usage.rangeX"].map(lsKept)));', "lskept764.js")
+except Exception as e_:
+    _lsk = repr(e_)
 check("every millen.* key the page writes to browser storage is kept by storeBoot's sweep or moved to prefs.json (the Recents range and folds outlive the second relaunch); a mutant without the range is caught",
-      _lsu == [] and _lsn >= 20 and _lsu_m == ["millen.recentsDays"]
-      and "lsKeys().forEach(k=>{if(k!==null&&!KEEP_LS.includes(k)&&!(k in PREF_OF)" in _MILLENAI_SRC,
-      "%r" % [_lsu, _lsn, _lsu_m])
+      _lsu == [] and _lsn >= 20 and _lsu_m == ["millen.recentsDays"] and _lsu_m2 == ["millen.wake."]
+      and _lsk == [True, True, False, False, False, False]
+      and "lsKeys().forEach(k=>{if(k!==null&&!lsKept(k)&&!(k in PREF_OF)" in _MILLENAI_SRC
+      and "KEEP_LS.includes(" not in _MILLENAI_SRC,
+      "%r" % [_lsu, _lsn, _lsu_m, _lsu_m2, _lsk])
 # THE CHANNEL FOLLOWS THE BUILD (7.0 beta, per Patrick): a stored choice wins, the old checkbox means beta;
 # with nothing chosen a nightly build is on nightly, a beta or RC build on beta (so a friend who came by a beta
 # keeps getting betas), anything else on stable; Settings' menu shows the same default. Run for real out of the
@@ -43313,17 +43332,32 @@ check("X-Models names whole models: never a name cut in pieces, up to 2,000 char
 # green button's right edge at TL_X + 60, the toggle at the reserved padding. The check
 # reads the numbers from the source and the CSS, so a smaller reservation, lights moved
 # right or off the row, or a header row of another height fails it.
+# (6b741 made the home a class: body:where(.hero-on):not(#_):not(#_) and #main:not(:where(.home)):not(#_) stand
+# where body:has(#main #hero) and #main:not(:has(#hero)) were, same specificity.) A number not found is named in
+# "missing" and the check fails on it, never an AttributeError that ends the run (6b764).
 def _corner_geo(rs, css):
-    tx = float(re.search(r"const TL_X: f64 = ([\d.]+);", rs).group(1))
-    ty = float(re.search(r"const TL_Y: f64 = ([\d.]+);", rs).group(1))
-    pad = int(re.search(r"html\.tl:not\(\.tl-fs\)\.hz\.sbhide body:not\(:has\(#main #hero\)\) #hz-top\{padding-left:(\d+)px\}", css).group(1))
-    row = int(re.search(r"html\.tl:not\(\.tl-fs\)\.hz #main:not\(:has\(#hero\)\) #hz-top\{height:(\d+)px\}", css).group(1))
-    rpad = int(re.search(r"#hz-right\{padding-left:(\d+)px\}", css).group(1))
-    return {"gap": pad - (tx + 2 * 23 + 14), "centre": ty - 2, "row": row, "pad": pad, "rpad": rpad, "tx": tx}
+    miss = []
+
+    def num(rx, s, what):
+        m = re.search(rx, s)
+        if m is None:
+            miss.append(what)
+            return None
+        return float(m.group(1))
+    tx = num(r"const TL_X: f64 = ([\d.]+);", rs, "TL_X")
+    ty = num(r"const TL_Y: f64 = ([\d.]+);", rs, "TL_Y")
+    pad = num(r"html\.tl:not\(\.tl-fs\)\.hz\.sbhide body:not\(:where\(\.hero-on\)\):not\(#_\):not\(#_\) #hz-top\{padding-left:(\d+)px\}", css,
+              "the reservation (sbhide, not the home)")
+    row = num(r"html\.tl:not\(\.tl-fs\)\.hz #main:not\(:where\(\.home\)\):not\(#_\) #hz-top\{height:(\d+)px\}", css, "the header row")
+    rpad = num(r"#hz-right\{padding-left:(\d+)px\}", css, "the right group's padding")
+    if miss:
+        return {"missing": miss}
+    return {"gap": pad - (tx + 2 * 23 + 14), "centre": ty - 2, "row": row, "pad": pad, "rpad": rpad, "tx": tx, "missing": []}
 _cn_css = page[page.index("/* ---- THE MAC SHELL'S CORNER"):page.index("</style>", page.index("/* ---- THE MAC SHELL'S CORNER"))]
 _cn = _corner_geo(_rs_main, _cn_css)
 check("the Mac shell's corner: the lights sit centred on the 72 px header row, the toggle starts 16 px or more right of the green button, the reservation keeps the 8 px grid and the lanes centred; the page asks for it only under the shell on a Mac, and the bare header drags",
-      ".title_bar_style(tauri::TitleBarStyle::Overlay)" in _rs_main
+      not _cn["missing"]
+      and ".title_bar_style(tauri::TitleBarStyle::Overlay)" in _rs_main
       and ".traffic_light_position(tauri::LogicalPosition::new(TL_X, TL_Y))" in _rs_main
       and "TitleBarStyle::Transparent" not in _rs_main
       and _cn["gap"] >= 16 and _cn["centre"] == _cn["row"] / 2 and _cn["row"] == 72
@@ -43343,7 +43377,8 @@ _cn_m = [_corner_geo(_rs_main, _cn_css.replace("#hz-top{padding-left:96px}", "#h
          _corner_geo(_rs_main.replace("const TL_Y: f64 = 38.0;", "const TL_Y: f64 = 46.0;"), _cn_css),
          _corner_geo(_rs_main, _cn_css.replace("#hz-top{height:72px}", "#hz-top{height:56px}"))]
 check("the Mac shell's corner, mutants: a short reservation, lights off the row's centre and a 56 px row are each caught",
-      _cn_m[0]["gap"] < 16 and _cn_m[1]["centre"] != _cn_m[1]["row"] / 2
+      not any(m_["missing"] for m_ in _cn_m)
+      and _cn_m[0]["gap"] < 16 and _cn_m[1]["centre"] != _cn_m[1]["row"] / 2
       and _cn_m[2]["centre"] != _cn_m[2]["row"] / 2, "%r" % _cn_m)
 # THE MENU BAR, CURATED (per Patrick: "basically looked like one perfect window"): the app
 # menu, Edit, View, Window and nothing else; no default-menu builder, no File or Help, no

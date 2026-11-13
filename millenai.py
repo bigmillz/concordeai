@@ -20605,9 +20605,9 @@ def _refine_release():
 
 def _refine_arm():
     _refine["last"] = time.time()
-    t = threading.Timer(DICT_REFINE_IDLE_S + 5, _refine_release)
-    t.daemon = True
-    t.start()
+    # a daemon timer through ctx_timer, like every thread the app starts (the
+    # profile rules, 6b329); the release touches only machine state (_refine)
+    ctx_timer(DICT_REFINE_IDLE_S + 5, _refine_release).start()
 
 
 def _refine_ready() -> bool:
@@ -31975,10 +31975,9 @@ def _srv_standin_check(e) -> dict:
     """A dev copy's `wake-standin` hook: the check of a server that is only a file, run/wake-standin.json
     ({"phase": "off|connecting|models|ready"}), so the wake's states can be driven and looked at with no server."""
     ph = "off"
-    try:
-        with open(os.path.join(DEV_HOME, "run", "wake-standin.json"), encoding="utf-8") as f:
-            ph = str((json.load(f) or {}).get("phase") or "off")
-    except (OSError, ValueError, AttributeError):
+    try:        # through the shared reader: the sleep and wake section opens no file of its own (6b346's pin, 6b764)
+        ph = str((_read_file_json(os.path.join(DEV_HOME, "run", "wake-standin.json"), dict, {}) or {}).get("phase") or "off")
+    except StoreReadError:
         pass
     seen = {"at": time.time(), "reachable": ph != "off", "auth": ph in ("models", "ready"), "latency_ms": 4,
             "models": [{"name": "gemma-4-26b", "size": 1}] if ph == "ready" else [], "version": "", "err": "",
@@ -61260,7 +61259,12 @@ const KEEP_LS=["millen.model","millen.council","millen.video","millen.perf",
   // the sidebar's Recents range and folds (6b467, 6b470) and the Usage pane's range: per machine.
   // Left off this list they were read at launch, then swept here, so the next launch forgot them
   "millen.recentsDays","millen.foldPinned","millen.foldRecents","millen.usage.range",
-  "millen.hz_greet_last"];   // the headline shown last, so the next visit picks another (beta 4)
+  "millen.hz_greet_last",   // the headline shown last, so the next visit picks another (beta 4)
+  // a server's last five wake times (6b710), one key a server (millen.wake.<id>): kept by its prefix, so
+  // "usually about N s" outlives a relaunch (6b764: the sweep took them at every launch)
+  "millen.wake."];
+// an entry that ends in "." keeps every key under it
+function lsKept(k){return KEEP_LS.some(x=>x===k||x.endsWith(".")&&k.startsWith(x));}
 let P={};                        // the person's settings, as prefs.json holds them
 const prefMine=new Set();        // set here before prefs.json answered
 let prefQ=Promise.resolve();
@@ -61332,7 +61336,7 @@ async function storeBoot(){
     }catch(e){}
   }
   if(after&&rootPage)Object.keys(PREF_OF).forEach(k=>{if(PREF_OF[k] in after)lsDel(k);});
-  lsKeys().forEach(k=>{if(k!==null&&!KEEP_LS.includes(k)&&!(k in PREF_OF)
+  lsKeys().forEach(k=>{if(k!==null&&!lsKept(k)&&!(k in PREF_OF)
     &&!(k==="millen.micwarm"&&micOld&&!micMoved))lsDel(k);});
   // a key whose post failed still counts for this session, read-only;
   // what prefs.json already held wins over it

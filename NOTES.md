@@ -23841,3 +23841,36 @@ Pins: the 6b763 trio (the rules and the trace's follow, each changed in turn, ca
 `dlLeft("batch",` is asked six times, `,null,st.checking)` four (the setup panel's resume note, 6b720); the single-answer chain's first branch is the quiet stand-in hook, so
 the cloud-vision line is `elif images and ...`; the genChat clear exists twice (robRelease), so its mutant removes every copy. Every `page.index(` / `src.index(`
 literal in the gauntlet (1,537) was checked against the served page and the source: no other missing anchor (the rest read their own fixtures or other files).
+
+## 6b764 — beta-7, run Y's reds: three product fixes, six stale pins, and the crash
+
+Run Y was 1449 PASS, 8 FAIL, then a crash at the Mac shell's corner. Each red, what caused it, and the fix:
+- **The crash (stale pin).** `_corner_geo` read the corner's numbers with `re.search(...).group(1)` on `body:not(:has(#main #hero))` and
+  `#main:not(:has(#hero))`. 6b741 turned those into `body:not(:where(.hero-on)):not(#_):not(#_)` and `#main:not(:where(.home)):not(#_)`
+  (same specificity, same rule, same 96 px and 72 px). The CSS is right; the two regexes follow it. `_corner_geo` now names any number it
+  can't find under `missing`, and the check and its mutants fail on that instead of ending the run with an AttributeError. Every
+  `re.search/match` with a literal pattern after the corner (68) was matched against the served page, the source and the repo's files:
+  the ones that match nothing read runtime output or are negative checks. Every literal `.index(` anchor (1,449) was checked again too.
+- **profiles lint (product).** `_refine_arm` (voice-2's idle release of the whisper weights) started a raw `threading.Timer`; it uses
+  `ctx_timer` now (the only way this file starts a timer). The refine test's namespace gets a `ctx_timer` stand-in that records the arming,
+  and its "idle" part checks the release is armed once, at DICT_REFINE_IDLE_S + 5 s (before, a missing name would have been swallowed by
+  the warm's broad except).
+- **servers mutant "a silent server's chip not dimmed" (stale pin).** 6b710 put the waking class first:
+  `(wkr?" waking":st.reachable===false||st.err?" off":"")`; the mutant takes the " off" branch away from that line.
+- **server-only mutant "an asleep server not said" (stale pin).** 6b710's mode note says the waking phase first, then the asleep line;
+  the mutant drops the asleep branch after it. Both mutants checked caught (node).
+- **engine menu "esc wired" (stale pin).** Esc still goes the menu first, then the host sheet. 6b720 put a waiting funnel stage's abort
+  (`fnStepAb`) between the host sheet and the answer's stop, on purpose. The pin includes that line. e3 False is what the check expects
+  (nothing left to close), not a failure.
+- **auto sleep "nolog" (product, small).** The sleep and wake section must open no file. 6b710's dev-only `_srv_standin_check` read
+  `run/wake-standin.json` with `open(`. It reads through `_read_file_json` now, with the same results: missing, bad or non-dict means "off".
+- **server pictures "refresh_points" (stale pin).** 6b710's wake probe asks the server what it can make once, at Awake, so a woken server's
+  card fills in. That's 4 callers, not 3, and the pin names the new one.
+- **benchmark pane (stale pin).** 6b720 replaced the Escape list of six veils with "the topmost veil by stacking", and the cloud-run dialog
+  closes through `bmCloudClose` (the plan forgotten). The pin names those lines.
+- **browser storage (product).** wake-1 keeps the last five wake times per server in `millen.wake.<id>`. storeBoot's sweep kept only exact
+  KEEP_LS names, so it deleted them at every launch, and "usually about N s*" never outlived a relaunch. KEEP_LS has `"millen.wake."`, and
+  the sweep keeps by `lsKept(k)`, where an entry ending in "." keeps every key under it. The check also checks that a mutant without the
+  entry is caught, runs lsKept in node (millen.wake.<id> kept; millen.wakeful, millen.wake and a junk key not) and pins the sweep's text.
+  storeBoot in node: millen.wake.a1b2 and millen.recentsDays stay, the junk keys go.
+Checked with the checks' own code (exec'd from the gauntlet) against a dev copy's served page (9965) and the source, not a full run.
