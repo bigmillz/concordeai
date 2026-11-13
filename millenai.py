@@ -74750,7 +74750,7 @@ function hzSkyBoot(){
   const dayK=h=>{const u=Math.max(0,Math.min(1,h<12.25?(h-6)/2.5:(19-h)/2.5));return u*u*(3-2*u);};
   const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-ss5((ms-FILM.IN-FILM.HOLD)/FILM.OUT):0;
   const hazeAt=ms=>ms<=0?0:Math.max(0,Math.min(ss5(Math.min(1,ms/520)),1-ss5(Math.min(1,(ms-520)/3000))));
-  const FS={dm:0,oa:0,oe:0,ocr:1,oph:0,zN:1,zM:1,zF:1,zV:1,zA:1,roll:0,rise:0,haze:0,grain:0,vig:0,warm:0,gain:0,px:0,py:0,p:0};
+  const FS={hero:0,dm:0,oa:0,oe:0,ocr:1,oph:0,zN:1,zM:1,zF:1,zV:1,zA:1,roll:0,rise:0,haze:0,grain:0,vig:0,warm:0,gain:0,px:0,py:0,p:0};
   function filmState(nowT,dt,still,hr){
     let p=0,hz=0;
     if(pbAt){const ms=nowT-pbAt;let a=still?0:1;if(pbOff){const f=(nowT-pbOff)/400;a*=f>=1?0:1-ss5(f);}
@@ -74760,7 +74760,7 @@ function hzSkyBoot(){
     const kz=1+FILM.KB*(.5-.5*Math.cos(2*Math.PI*kbT/FILM.KBT))*K*ae,Z=FILM.Z;
     FS.p=p;FS.zN=1+Z[0]*p;FS.zM=1+Z[1]*p;FS.zF=1+Z[2]*p;FS.zV=(1+Z[3]*p)*kz;FS.zA=(1+Z[4]*p)*(1+(kz-1)*.5);
     FS.roll=pbSign*FILM.ROLL*p;FS.rise=FILM.RISE*innerHeight*p;FS.haze=hz;
-    FS.grain=(skyMode==="full"?.045:.027)*ae*hm;FS.vig=(skyMode==="full"?.2:.12)*ae;FS.warm=dayK(hr)*Math.max(ae,hz);FS.gain=.6*dayK(hr)*ae;
+    FS.grain=(skyMode==="full"?.045:.027)*ae*hm;FS.vig=(skyMode==="full"?.2:.12)*ae;FS.warm=dayK(hr)*Math.max(ae,hz)*(FS.hero?.15:1);FS.gain=(FS.hero?.35:.6)*dayK(hr)*ae;
     FS.px=9*Math.sin(2*Math.PI*kbT/200)*K*ae;FS.py=5*Math.sin(2*Math.PI*kbT/260+1)*K*ae;
     // THE ORBITAL SUNRISE (6b731): the Earth rises with the pull-back (closeness = the pull's own state, so it backs out from just above the
     // surface to orbit), the sun cresting the limb over the second half of the pull and half a second after (smootherstep, never a flash),
@@ -75083,19 +75083,20 @@ function hzSkyBoot(){
     const lit=hzS.moon?hzS.moon.lit:.5,wax=!hzS.moon||hzS.moon.waxing,mR=Math.max(innerWidth,innerHeight)*.9;   // the moonlight: off the corner on the Moon's real side, no disc, no edge
     gl.uniform2f(pS.U.mpos,wax?innerWidth*1.08:-innerWidth*.08,-innerHeight*.12);gl.uniform1f(pS.U.mrad,mR);gl.uniform1f(pS.U.moon,.08+.62*lit);gl.uniform1f(pS.U.dscale,S.W/innerWidth);
     S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)*(1-Math.exp(-dn/.36));   // the footage eases by time, not by frame: the 60 Hz pace at 120 too (6b553); 12 % in a working view (6b621)
-    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+3.2*FS.dm*(still?0:ultraE)):0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day at Ultra the aerial comes up (x4.2: it is the hero)
+    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE)):0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day at Ultra the aerial comes up (x4.2: it is the hero)
     gl.uniform1f(pS.U.starsOn,hzS.starCv?1:0);gl.uniform1f(pS.U.hmix,hmix);gl.uniform1f(pS.U.lim,feedOn&&!warm?1:0);
     matrixUniforms(nowT,dt);
-    const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr));
+    const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr)*(1-FS.hero*FS.dm*(still?0:ultraE)));   // the shipped clips keep their cyan: the never-navy fold and the blue cut ease off at Ultra by day
     gl.uniform3f(pS.U.skyTop,SK[1],SK[2],SK[3]);gl.uniform3f(pS.U.skyMid,SK[4],SK[5],SK[6]);gl.uniform3f(pS.U.skyLow,SK[7],SK[8],SK[9]);
     gl.uniform1f(pS.U.boost,S.boost);gl.uniform1f(pS.U.calm,calm);gl.uniform1f(pS.U.fw,fw);gl.uniform1f(pS.U.tw,tw);gl.uniform1f(pS.U.twist,twistNow);gl.uniform1f(pS.U.arc,arcNow);
-    gl.uniform1f(pS.U.starB,starB);gl.uniform1f(pS.U.glint,ultraE*(1+1.6*flareNow));gl.uniform1f(pS.U.dbl,.65-.3*(lift()?ultraE:0));
+    gl.uniform1f(pS.U.starB,starB);gl.uniform1f(pS.U.glint,ultraE*(1+1.6*flareNow));gl.uniform1f(pS.U.dbl,(.65-.3*(lift()?ultraE:0))*(1-FS.hero*FS.dm*(still?0:ultraE)));
     gl.uniform3f(pS.U.wv,waveX,waveR,0);gl.uniform1f(pS.U.wa,waveA);gl.uniform1f(pS.U.ww,7);gl.uniform1f(pS.U.vg,vg);gl.uniform2f(pS.U.ctw,innerWidth*.5,innerHeight*.12);
     gl.uniform1f(pS.U.expo,G[4]*(.92+.16*lit)*(1+.08*ultraE)*.9*br[0]);   // a touch darker (the beauty pass); the held breath dims it
     camX=still?0:4*Math.sin(t*2*Math.PI/97);camY=still?0:3*Math.sin(t*2*Math.PI/131+1.3);gl.uniform2f(pS.U.cam,camX,camY);   // a barely-there drift of the whole sky
     if(nowT-hourAt>20000){hourAt=nowT;GP=hzMoodAt(hr);document.documentElement.style.setProperty("--hz-hour-light","rgb("+GP[2].map(v=>Math.round(v*255)).join(",")+")");}   // the hour, read every 20 s; a hint of it in the greeting's bloom
     {const e=still?1:1-Math.exp(-dt/2);for(let i=0;i<4;i++)for(let j=0;j<3;j++)gp[i][j]+=(GP[i][j]-gp[i][j])*e;}   // the grade eases toward the hour's palette, never a step
-    const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=(.86-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
+    FS.hero=hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above")?1:0;   // the two shipped clips are already graded: at Ultra by day the app's hour grade keeps all of their own colour
+    const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=((FS.hero?1:.86)-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
     gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
     gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,hzS.clip&&hzS.clip.t==="Breaking surf from above"?.2:1,0);gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)

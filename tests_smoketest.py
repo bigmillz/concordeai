@@ -40210,7 +40210,7 @@ check("horizon: the night is one GPU canvas over the app's own aerial (same-orig
       '<video id="hz-vid" muted playsinline preload="auto" crossorigin="anonymous"></video>' in page   # no native loop: the seam fades through (6b553)
       and 'v.src="/static/sky/"+c.i+".mov";' in _hz_js and "v.playbackRate=c.rate;" in _hz_js
       and "float hi=smoothstep(hiT,hiT+.54,l);" in _hz_js and "smoothstep(0.,rise,uv.y)" in _hz_js
-      and "gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+3.2*FS.dm*(still?0:ultraE)):0);" in _hz_js
+      and "gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE)):0);" in _hz_js
       and 'powerPreference:"high-performance"' in _hz_js and "gap=hzS.gen&&hzS.genLocal?1000/15:0;" in _hz_js   # (6b542 on beta-1) no gap below Full any more
       and 'document.documentElement.classList.add("hz-novfx")' in _hz_js and ".hz.hz-novfx #hz-vid{opacity:1;" in _hz_css
       and "S.level=function(m,e){e=Math.max(0,Math.min(4,e));S.lvl=[.2,.28,.45,.58,.66][Math.max(0,Math.min(4,m))]+Math.min(e,3)*.035+Math.max(0,e-3)*.14;S.setNeon();};" in _hz_js   # (6b621) Ultra lifts the curtain .14 more   # the preview's level (6b555): Ultra lifts by its own light
@@ -49019,7 +49019,7 @@ def _u621_aur(js):
             # LESS BLUE AT REST (per Patrick: "the rest looks awfully blue"): the curtain at .55 of its chroma until Ultra,
             # its rays in the band above the greeting (1.35 x the falloff at rest), the footage's blue excess cut
             and "(1.+.45*rich)*mix(.55,1.,min(cool,1.))" in aur and "*(1.35-.35*min(cool,1.))/" in aur
-            and '"earth.b-=max(earth.b-.5*(earth.r+earth.g),0.)*dbl;"' in sky and "gl.uniform1f(pS.U.dbl,.65-.3*(lift()?ultraE:0));" in sky
+            and '"earth.b-=max(earth.b-.5*(earth.r+earth.g),0.)*dbl;"' in sky and "gl.uniform1f(pS.U.dbl,(.65-.3*(lift()?ultraE:0))*(1-FS.hero*FS.dm*(still?0:ultraE)));" in sky
             # WKWEBVIEW (per Patrick on the C++ Preview: "kind of lacking"): the GPU sky never fails silently (the shader's
             # compile or link log on the console and in hzS.gpuErr), proves it runs (S.draws, a dev-only badge), and no
             # pow() of a possibly negative base anywhere in it (undefined in GLSL ES; squares written out)
@@ -53994,7 +53994,7 @@ def _u733_footage(js, msl):
         sky = _jsfn(js, "function hzSkyBoot(){")
     except ValueError:
         return False
-    return ("FS.dm*(still?0:ultraE)" in sky and "(1+3.2*FS.dm*(still?0:ultraE))" in sky                                                         # the aerial comes up by day at Ultra
+    return ("FS.dm*(still?0:ultraE)" in sky and "(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))" in sky                                                         # the aerial comes up by day at Ultra
             and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky                                                      # the procedural water only when no clip is on disk
             and "if (u.nx > 0. && u.orb2.w > .001 && (int(u.nxm) & 32)) {" in msl                                                                # native glitter on the footage
             and "float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.04, .22, el);" in msl                                  # the sea only: blue-green over red, bright enough
@@ -54015,7 +54015,7 @@ def _u733_folds(js, msl, host):
             and "sgx, sga, c3, c4, pad2;" in host and "SF(AurU, c3, 1), SF(AurU, c4, 1)" in host)
 check("6b731 the day Ultra's real aerial footage (it comes up x4.2, the procedural water only when no clip is on disk) with the native sun glitter masked to the sea by the footage's colour, the fallback's sparse glitter; the mutants are caught",
       _u733_footage(_hz_js, _u696_m)
-      and not _u733_footage(_hz_js.replace("(1+3.2*FS.dm*(still?0:ultraE))", "1"), _u696_m)                                                         # the footage left dim
+      and not _u733_footage(_hz_js.replace("(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))", "1"), _u696_m)                                                         # the footage left dim
       and not _u733_footage(_hz_js.replace("fm.dm*(hasVid&&hzS.clip?0:1)", "fm.dm"), _u696_m)                                                      # the water over a clip
       and not _u733_footage(_hz_js, _u696_m.replace("max(earth.b, earth.g) - earth.r * 1.12", "1."))                                              # glitter on land too
       and not _u733_footage(_hz_js, _u696_m.replace("sin(u.time * (8. + 13. * h3) + h1 * 70.)", "1.")), "")                                       # a glitter that does not twinkle
