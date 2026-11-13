@@ -6,7 +6,8 @@
 // JSON object.
 //
 //   sky_spike [--seconds N] [--no-sky] [--offscreen] [--respect-occlusion]
-//             [--scene pattern|sky] [--still out.raw WxH t hour]
+//             [--scene pattern|sky] [--state state.json]
+//   sky_spike --still state.json out.raw WxH     (no window: one frame to a BGRA file)
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #include <sys/resource.h>
@@ -52,6 +53,7 @@ static NSString* const PAGE =
 @property double seconds;
 @property BOOL noSky, offscreen, respectOcc;
 @property NSString* scene;
+@property NSDictionary* state;
 @end
 
 @implementation Spike
@@ -88,6 +90,7 @@ static NSString* const PAGE =
     }
     self.sky.ignoreOcclusion = !self.respectOcc;
     self.sky.scene = self.scene;
+    if (self.state) [self.sky applyState:self.state];
   }
   [w orderFrontRegardless];
   [w makeKeyWindow];
@@ -203,6 +206,21 @@ static NSString* const PAGE =
 
 int main(int argc, char** argv) {
   @autoreleasepool {
+    if (argc >= 5 && std::string(argv[1]) == "--still") {
+      NSData* j = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:argv[2]]];
+      NSDictionary* st = j ? [NSJSONSerialization JSONObjectWithData:j options:0 error:nil] : nil;
+      int w = 0, h = 0;
+      sscanf(argv[4], "%dx%d", &w, &h);
+      NSString* err = nil;
+      CCSky* sky = [[CCSky alloc] initOffscreen:&err];
+      if (!sky || !st || w < 2 || h < 2) {
+        fprintf(stderr, "still failed: %s\n", err ? err.UTF8String : "bad arguments");
+        return 2;
+      }
+      NSData* px = [sky stillWithState:st width:w height:h];
+      [px writeToFile:[NSString stringWithUTF8String:argv[3]] atomically:YES];
+      return 0;
+    }
     NSApplication* app = NSApplication.sharedApplication;
     [app setActivationPolicy:NSApplicationActivationPolicyProhibited];  // no Dock icon, never frontmost
     Spike* s = [Spike new];
@@ -214,7 +232,10 @@ int main(int argc, char** argv) {
       else if (a == "--no-sky") s.noSky = YES;
       else if (a == "--offscreen") s.offscreen = YES;
       else if (a == "--respect-occlusion") s.respectOcc = YES;
-      else if (a == "--scene" && i + 1 < argc) s.scene = [NSString stringWithUTF8String:argv[++i]];
+      else if (a == "--state" && i + 1 < argc) {
+        NSData* j = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:argv[++i]]];
+        s.state = j ? [NSJSONSerialization JSONObjectWithData:j options:0 error:nil] : nil;
+      } else if (a == "--scene" && i + 1 < argc) s.scene = [NSString stringWithUTF8String:argv[++i]];
     }
     dispatch_async(dispatch_get_main_queue(), ^{ [s run]; });
     // a hard stop in case anything hangs

@@ -36,6 +36,251 @@ fragment float4 pattern_fs(VOut in [[stage_in]], constant PatternU& u [[buffer(0
   float3 c = base + float3(0.55, 0.7, 1.0) * bar * 0.6;
   return float4(c, 1.0);
 }
+// ---------------------------------------------------------------- phase 2
+// The GLSL's uniforms, as two structs the host fills by name (the page's
+// packet is these names). vec3 uniforms ride in a float4 (xyz).
+
+struct ShowU {
+  float4 vmap, mrect, mw0, mw1, marr;
+  float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
+  float2 px, res, mpos, ctw, cam, mup;
+  float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
+      hiT, hmix, lim, starsOn, dbl, blim, pad0;
+};
+
+struct AurU {
+  float4 grt;
+  float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, pad0, pad1, pad2;
+};
+
+// GLSL's smoothstep, the page's way round (edge0 may exceed edge1: it runs backwards)
+static inline float smth(float a, float b, float x) {
+  float t = clamp((x - a) / (b - a), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+static inline float sq(float v) { return v * v; }
+static inline float2 rot(float a, float2 v) {  // GLSL mat2(c,-s,s,c) * v
+  float c = cos(a), s = sin(a);
+  return float2(c * v.x + s * v.y, -s * v.x + c * v.y);
+}
+
+// ----------------------------------------------------------- the aurora (AUR)
+
+static inline float h1(float n) { return fract(sin(n) * 43758.5453123); }
+static inline float nz(float2 x) {
+  float2 p = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  float n = p.x + p.y * 57.0;
+  return mix(mix(h1(n), h1(n + 1.0), f.x), mix(h1(n + 57.0), h1(n + 58.0), f.x), f.y);
+}
+static inline float fbm(float2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    v += a * nz(p);
+    p = p * 2.03 + float2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+static inline float3 pal(float t) {
+  float3 a = float3(.56, .68, 1.), b = float3(.66, .56, 1.), c = float3(.8, .86, 1.), d = float3(.6, .62, 1.);
+  t = fract(t) * 4.0;
+  if (t < 1.0) return mix(a, b, smth(0., 1., t));
+  if (t < 2.0) return mix(b, c, smth(1., 2., t));
+  if (t < 3.0) return mix(c, d, smth(2., 3., t));
+  return mix(d, a, smth(3., 4., t));
+}
+
+fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float2 p = float2(uv.x * u.asp, uv.y);
+  float t = u.time;
+  float3 col = float3(0.0);
+  float rp = u.fa * (1.0 + .4 * min(u.cool, 1.0)), sgv = u.sga * exp(-sq((uv.x - u.sgx) / .12));
+  for (int k = 0; k < 2; k++) {
+    if (k == 1 && u.c2 < .005) break;
+    float fk = float(k);
+    float x = p.x + u.tam * (.12 * sin(p.x * 2.2 - u.tph) + .05 * sin(p.x * 5.1 + u.tph * 1.7 + fk)) +
+              u.fa * .06 * sin(p.x * 4. - u.ft * .13 + fk * 1.3);
+    x += u.tws * (p.y - .62) * sin(p.x * 2.6 - u.tph * .7 + fk * 1.9);
+    float xn = x + u.fa * (.35 * sin(u.ft * .045) + .2 * sin(u.ft * .071 + 1.3 + fk));
+    float wave = fbm(float2(xn * .9 + t * .6 + fk * 3.7, t * .2 + fk)) * 2. - 1.;
+    float wav = u.wam * (.07 * sin(x * 4.2 + u.lt * 1.2 + fk * 1.7) + .03 * sin(x * 7.3 - u.lt * .35 + fk));
+    float reach = u.rch * .08 * smth(.45, .95, nz(float2(x * 1.6 + fk * 3., u.lt * .18)));
+    float b0 = .6 + .1 * fk + .035 * wave + .012 * sin(x * 3.1 + t * 2. + fk) + .03 * (nz(float2(x * .8 + fk * 4., u.lt * .7)) - .5) + wav - reach;
+    float fl = u.flo + .1;
+    float hs = clamp(.5 + .5 * (b0 - fl) / .08, 0., 1.), base = mix(fl, b0, hs) + .08 * hs * (1. - hs);
+    float d = p.y - base;
+    float rays = smth(.25, .95, fbm(float2(xn * (18. + fk * 7.) + wave * 2. + t * (1.2 + fk * .5), d * .9 + t * .2)));
+    float body = smth(-(.014 + .085 * rays), 0., d) * smth(u.flo - .01, u.flo + .03, p.y) *
+                 exp(-max(d, 0.) * (4. + fk * 2.) * (1.35 - .35 * min(u.cool, 1.)) /
+                     (u.hb * mix(1., .7 + .6 * nz(float2(xn * (9. + fk * 3.5), u.ft * .07 + fk * 7.)), u.fa) * (1. + .3 * sgv)));
+    float fringe = exp(-abs(d) * 55.);
+    float a = (body * (.25 + rays * 1.4) + fringe * rays * .6) * (.55 - .15 * fk) *
+              (.7 + .3 * nz(float2(xn * 1.3 + fk * 5., u.lt))) * (.72 + .28 * nz(float2(xn * 16. + fk * 9., d * 5. - u.lt * 1.4))) *
+              (1. - .4 * u.fa + .4 * u.fa * (.5 + .5 * sin(x * 3.5 - u.ft * .2 + fk * 2.))) *
+              (1. + .35 * rp * (2.67 * pow(.5 + .5 * sin(xn * 9. - u.ft * .35 + fk * 1.7), 2.) - 1.)) * (1. + .6 * sgv);
+    float3 c = mix(float3(.62, .78, 1.), mix(float3(.7, .6, 1.), float3(.6, .46, 1.), .6 * min(u.cool, 1.)), smth(0., .3, d));
+    c = mix(c, pal(x * .35 + t * .15 + fk * .3), .18);
+    col += c * a * (k == 1 ? u.c2 : 1.0);
+  }
+  float o = u.spl * .1, env = max(smth(u.awd, u.awd * .3, abs(uv.x - u.acx + o)), smth(u.awd, u.awd * .3, abs(uv.x - u.acx - o)));
+  col *= env * smth(0., .05, uv.x) * smth(1., .95, uv.x) * smth(.99, .8, uv.y);
+  float lu = dot(col, float3(.299, .587, .114));
+  col = max(mix(float3(lu), col, (1. + .45 * u.rich) * mix(.55, 1., min(u.cool, 1.))), float3(0.0));
+  float3 bv = mix(float3(.56, .72, 1.), float3(.65, .55, 1.), clamp(smth(.45, .85, uv.y) + .25 * u.cool, 0., 1.));
+  float3 lw = float3(.2126, .7152, .0722);
+  float l0 = dot(col, lw);
+  float3 lean = mix(col, bv * lu, u.cool * .7);
+  float gc = (u.grt.y + u.grt.w) * .5, gh = (u.grt.w - u.grt.y) * .5;
+  float gb = u.grt.z > u.grt.x ? 1. - smth(gh, gh + .22, abs(uv.y - gc)) : 0.;
+  float cu = min(u.cool, 1.0);
+  col = lean * (l0 * (1. + .2 * cu * (1. - gb)) / max(dot(lean, lw), 1e-4));
+  col *= 1. - .3 * gb;
+  return float4(col * u.neon, 1.0);
+}
+
+// ------------------------------------------------------------ the sky (SHOW)
+
+static inline float lum(float3 c) { return dot(c, float3(.299, .587, .114)); }
+static inline float hash(float2 p) {
+  float3 p3 = fract(float3(p.xyx) * .1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+static inline float3 spec(float t) {
+  t = fract(t) * 4.;
+  float3 a = float3(.86, .91, 1.), b = float3(.56, .72, 1.), c = float3(.65, .55, 1.), d = float3(.78, .8, 1.);
+  if (t < 1.) return mix(a, b, t);
+  if (t < 2.) return mix(b, c, t - 1.);
+  if (t < 3.) return mix(c, d, t - 2.);
+  return mix(d, a, t - 3.);
+}
+static inline float starLayer(constant ShowU& u, float2 p, float cell, float keep, float sz, float2 cq) {
+  float2 c = floor(p / cell), f = p - c * cell;
+  float h = hash(c);
+  if (h < keep) return 0.;
+  float2 o = (float2(hash(c + 1.7), hash(c + 3.1)) * .8 + .1) * cell;
+  float2 rel = f - o;
+  float2 r = c * cell + o - cq;
+  float rl = max(length(r), 1.);
+  float2 td = float2(-r.y, r.x) / rl;
+  float along = dot(rel, td), across = dot(rel, float2(-td.y, td.x)), st = 1. + u.arc * min(1.6, rl * .0016);
+  float d2 = across * across + along * along / (st * st);
+  float twk = 1. - u.tw * .35 * (.5 + .5 * sin(u.time * (1.2 + 2.5 * hash(c + 5.3)) + hash(c + 7.9) * 6.283));
+  float core = ((h - keep) / (1. - keep)) * (exp(-d2 / (sz * sz)) + .14 * exp(-d2 / (sz * sz * 10.))) * twk / sqrt(st);
+  float gb = (u.glint + .16) * smth(.955, .99, h) * (.55 + .45 * sin(u.time * (.9 + 1.3 * hash(c + 2.2)) + hash(c + 4.4) * 6.283));
+  float sx = exp(-abs(across) * 1.7) * exp(-abs(along) / 3.2), sy = exp(-abs(along) * 1.7) * exp(-abs(across) / 3.2);
+  return core + gb * (sx + sy) * .55;
+}
+static inline float4 moonRamp(float r) {
+  return float4(mix(float3(.965, .95, .92), float3(.84, .85, .87), smth(0., .9, r)), .22 * exp(-r * r * 5.5));
+}
+static inline float3 screenB(float3 a, float3 b) { return 1. - (1. - a) * (1. - b); }
+static inline float3 gmap(constant ShowU& u, float l) {
+  return l < .5 ? mix(u.gS.xyz, u.gM.xyz, smth(0., .5, l)) : mix(u.gM.xyz, u.gH.xyz, smth(.5, 1., l));
+}
+static inline float3 gradeF(constant ShowU& u, float3 c) {
+  float l = lum(c);
+  return mix(gmap(u, l) * smth(0., .18, l), c, u.gx.x);
+}
+static inline float3 gradeL(constant ShowU& u, float3 c) {
+  float l = lum(c);
+  float3 m = gmap(u, min(1., .35 + l));
+  return mix(m * (l / max(lum(m), .02)), c, u.gx.x);
+}
+
+constexpr sampler SK(filter::linear, address::clamp_to_edge);
+
+// GL texture coordinates (v = 0 at the bottom) onto Metal's (v = 0 at the top)
+#define GLT(tex, c) tex.sample(SK, float2((c).x, 1.0 - (c).y))
+
+fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
+                        texture2d<float> tVid [[texture(0)]], texture2d<float> tTrail [[texture(1)]],
+                        texture2d<float> tBl1 [[texture(2)]], texture2d<float> tBl2 [[texture(3)]],
+                        texture2d<float> tStk [[texture(4)]], texture2d<float> tAur [[texture(5)]],
+                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]]) {
+  float2 uv = in.uv;
+  float2 pc = float2(uv.x, 1. - uv.y) * u.res / u.dscale + u.cam;
+  float s = 1. - uv.y;
+  float3 sky = s < .56 ? mix(u.skyTop.xyz, u.skyMid.xyz, smth(0., .56, s)) : mix(u.skyMid.xyz, u.skyLow.xyz, smth(.56, .72, s));
+  // the field turns about a centre above the column (the Ultra twist), handing over to the slow rest turn
+  float2 pt = rot(u.twist, pc - u.ctw);
+  float2 pole = float2(u.res.x / u.dscale * .5, -u.res.y / u.dscale * .9);
+  float2 q = pt + u.ctw - pole;
+  q = rot(u.time * .002618, q);
+  float2 cq = rot(u.time * .002618, u.ctw - pole);
+  // the Ultra sweep: one thin horizontal band of light rising from the composer
+  float dw = pc.y - u.wv.y;
+  float wr = u.wa > 0. ? (exp(-dw * dw / (u.ww * u.ww)) + .22 * exp(-dw * dw / (16. * u.ww * u.ww))) * u.wa : 0.;
+  // three depths: near, mid and far, turning at 1, .7 and .45 of the rest speed
+  float am = u.time * .002618 * .7, af = u.time * .002618 * .45;
+  float2 q0 = pt + u.ctw - pole;
+  float2 qm = rot(am, q0), qf = rot(af, q0);
+  float st = starLayer(u, q, 46., .84, .8, cq) + starLayer(u, qm + 31., 19., .93, .55, cq + 31.) * .5 +
+             starLayer(u, qf + 57., 12., .955, .42, cq + 57.) * .3;
+  float warmStar = step(.985, hash(floor(q / 46.) + 9.));
+  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr);
+  // the real stars (the catalogue's brightest, placed for this place and hour) over the field
+  float4 rs = tStars.sample(SK, float2(uv.x, 1. - uv.y));
+  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.)));
+  float r = length(pc - u.mpos) / u.mrad;
+  float4 mg = moonRamp(r);
+  float an = atan2(pc.y - u.mpos.y, pc.x - u.mpos.x);
+  float shafts = (.55 + .45 * sin(an * 17. + u.time * .013) * sin(an * 29. - u.time * .009)) * exp(-r * 1.7) * .08;
+  float3 moonL = (mg.rgb * mg.a + float3(.86, .86, .88) * shafts * (1. - u.calm)) * u.moon * mix(1., .75, u.calm);
+  float4 tc = GLT(tTrail, uv);
+  // NO FLASHES: the footage's lights may not rise faster than the trails' attack limiter; the loop seam dissolves
+  float2 vuv = uv * u.vmap.xy + u.vmap.zw;
+  float3 raw = pow(mix(GLT(tHold, vuv).rgb, GLT(tVid, vuv).rgb, u.hmix), float3(1.12)) * u.expo;
+  float rh = smth(u.hiT, u.hiT + .54, lum(raw));
+  float3 rawHi = raw * rh;
+  rawHi = mix(rawHi, min(rawHi, tc.rgb * 1.15 + .01), u.lim);
+  float3 base = gradeF(u, raw * (1. - rh) + rawHi) * u.gx.y;
+  float3 g1 = float3(GLT(tBl1, (uv + float2(u.px.x * 5., 0.))).r, GLT(tBl1, uv).g, GLT(tBl1, (uv - float2(u.px.x * 5., 0.))).b);
+  float3 g2 = GLT(tBl2, uv).rgb;
+  float sk = lum(GLT(tStk, uv).rgb);
+  float wf = u.foot * (1. - smth(0., u.rise, uv.y)), wl = min(1., u.foot * 2.4) * (1. - smth(0., u.rise * 1.07, uv.y));
+  float ef = smth(0., .08, uv.x) * smth(1., .92, uv.x) * smth(0., .12, uv.y);
+  float3 earth = (base * wf * u.fw + (gradeL(u, tc.rgb * .42 + g1 * .9 + g2 * 1.1 + float3(.55, .7, 1.) * sk * .45) * u.boost * wl + u.gH.xyz * tc.a * .1 * wl) * (1. - u.calm)) * ef;
+  earth = mix(earth, .45 + (earth - .45) / (1. + (earth - .45) * 2.5), step(float3(.45), earth));
+  earth.b -= max(earth.b - .5 * (earth.r + earth.g), 0.) * u.dbl;
+  // NEVER NAVY: the footage's cool cast folds toward its own grey by blim
+  float le = dot(earth, float3(.2126, .7152, .0722)), cw = clamp((max(earth.g, earth.b) - earth.r) / (le + .01), 0., 1.);
+  earth = mix(earth, float3(le), u.blim * cw);
+  float3 aur = GLT(tAur, uv).rgb;
+  float3 col = screenB(screenB(screenB(sky * (1. - u.gx.z * wf * u.fw * ef), earth), moonL), aur);
+  if (wr > .001) {
+    float3 wc = mix(float3(.98, .99, 1.), mix(float3(.56, .72, 1.), float3(.65, .55, 1.), uv.x), smth(.2 * u.ww, 1.4 * u.ww, abs(dw)));
+    col = screenB(col, wc * wr * .6);
+  }
+  if (u.vg > .001) {
+    float2 e = (uv - .5) * 2.;
+    float ed = smth(.78, 1., max(abs(e.x), abs(e.y)));
+    col = screenB(col, spec(atan2(e.y, e.x) * .159 + u.time * .03) * ed * u.vg);
+  }
+  // THE DOT MATRIX (Ultra): a fine LED grid in the band above the composer, with the sweeps and the arrival's wave
+  if (u.mon > .001) {
+    float2 qq = pc - u.cam;
+    if (qq.x > u.mrect.x && qq.x < u.mrect.z && qq.y > u.mrect.y && qq.y < u.mrect.w) {
+      float2 gg = (qq - u.mrect.xy) / 11., cell = floor(gg), fo = (fract(gg) - .5) * 11.;
+      float led = 1. - smth(.65, 1.15, max(abs(fo.x), abs(fo.y)));
+      float2 cc = u.mrect.xy + (cell + .5) * 11.;
+      float edg = smth(0., 30., cc.x - u.mrect.x) * smth(0., 30., u.mrect.z - cc.x) * smth(0., 22., cc.y - u.mrect.y) * smth(0., 8., u.mrect.w - cc.y);
+      float lw = .04 + .31 * u.mw0.w * exp(-sq((dot(cc, u.mw0.xy) - u.mw0.z) / 52.)) + .31 * u.mw1.w * exp(-sq((dot(cc, u.mw1.xy) - u.mw1.z) / 52.));
+      float af2 = abs(cc.x - u.marr.x) + (u.marr.y - cc.y) * 1.6;
+      lw += .45 * u.marr.w * exp(-sq((af2 - u.marr.z) / 40.)) + .42 * u.mup.y * exp(-sq((cc.y - u.mup.x) / 34.));
+      col = screenB(col, float3(.86, .92, 1.) * led * lw * edg * u.mon);
+    }
+  }
+  // darker and richer: a soft vignette, a gentle toe for the blacks, a fine dither (no banding)
+  float2 d = (uv - float2(.5, .48)) * float2(.9, 1.15);
+  col *= clamp(1. - dot(d, d) * 1.25, .16, 1.);
+  col *= 1. - .3 * exp(-dot(col, float3(.3, .59, .11)) * 28.);
+  float g = fract(52.9829189 * fract(dot(floor(uv * u.res) + floor(fract(u.time * 7.) * 64.) * float2(5.588238, 5.588238), float2(.06711056, .00583715)))) - .5;
+  col += g * .012;
+  return float4(clamp(col, 0., 1.), 1.0);
+}
 )MSL";
 
 }  // namespace concorde::mac
