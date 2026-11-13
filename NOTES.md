@@ -23874,3 +23874,52 @@ Run Y was 1449 PASS, 8 FAIL, then a crash at the Mac shell's corner. Each red, w
   entry is caught, runs lsKept in node (millen.wake.<id> kept; millen.wakeful, millen.wake and a junk key not) and pins the sweep's text.
   storeBoot in node: millen.wake.a1b2 and millen.recentsDays stay, the junk keys go.
 Checked with the checks' own code (exec'd from the gauntlet) against a dev copy's served page (9965) and the source, not a full run.
+
+## 6b765 — trim-1: suggested questions and Deep (Vera Rubin) removed (7.0 beta 7, per Patrick's popup answer, 2026-11-13)
+
+Branch `trim-1` from `beta-7` (feda026). Two features go entirely; the diff is the removal and nothing else, so `ultra-film` and
+`voice-3` merge over it.
+
+**Suggested questions (6b390, 6b438, 6b439, 6b451, 6b453, 6b555, 6b625).** Gone: the server pass that wrote starter questions from
+recent chat titles (`# ------------------------------------------- starter chips from your chats` up to the voice section: the
+prompt, the chip filter, the pool, the picking, the model calls to the server, a loaded local model or the cloud in Cloud Only,
+the `suggest-fake` hook), `GET /api/suggest`, `POST /api/suggest/refresh`, `GET /api/test/suggest`, the synced setting
+`suggest_own` (out of `SYNCED_SETTINGS` and `SYNCED_ALLOWED`), `suggest.json` out of `PERSONAL_NAMES`; the page's `#suggest` row
+and everything that painted it (`SUGG_SETS`, `suggLoad`, `paintSuggest`, `syncSuggest`, `suggFitWords`, the resize hook, its css),
+and Settings' "Personal suggestions" switch, note, Refresh and status (`#sugg-toggle`, `#sugg-note`, `#sugg-row`, `#sugg-refresh`,
+`#sugg-status`, their css and handlers, the sxAdv move). The recent-chats list stays.
+- `#suggest` was also Classic's home row in the Code and Funnels lanes (6b250's task chips with the ⋯, 6b253's decision chips with
+  the stuck chip). Those go with the row; `FUNNEL_SETS` and `FUNNEL_STUCK` had no other reader and go too. The task library (the
+  picker, `startTask`, `riskCard`) and `startFunnel` (the Funnels home calls it) stay. Horizon never showed the row (6b555).
+- 6b445's server-freshness window was `SUGGEST_SERVER_FRESH_S`; it is `SERVER_FRESH_S` now, beside `_srv_fresh_up`, same 600 s.
+- An older build's `suggest.json` (a summary of chat titles) is deleted with the chats by Forget chats (`base.remove`, a stale
+  profile let through). A `suggest_own` left in prefs.json is an unclassified key, inert, and isn't swept. No `millen.*` browser key
+  belonged to either feature, so KEEP_LS is unchanged.
+
+**Deep, the tier "Vera Rubin" (6b519, 6b521, the Deep name of 6b544).** Gone: the tier, `# ==== VERA RUBIN (6b519)` (the loop, the
+lanes, the judges, the load sampler and its `_rubin_vram` cache), `/api/tiers`' row, the handler's `_rubin` dispatch and its three
+guards, `RUBIN` from `_TURN_TAGS` and `FRAME_TAGS`, the console (`rubin-js`, `.rbcon` css), the menu row and pop-out, the chip, the
+send key's first-■ Stop, the time-left and Answer-now exceptions, the saved answer's record line, `hzModes`' fifth mode and
+`HZ_MODE_DESC`'s line. Modes: Fast · Thinking · Pro · Max.
+- **Aliases.** `MODE_ALIASES` sends "Deep", "Vera Rubin", "Omega" and "Odyssey" to Max (the Greek and 6b526 names for Fast,
+  Thinking and Pro are as they were). The page: `MODE_GONE={"Vera Rubin":"Max"}`; applyPrefs turns a saved Deep into Max and saves
+  that, silently; the time-left table (`millen.speeds`) drops Deep's entry at its next write; an answer Deep wrote before signs
+  "Concorde" alone, never the key. `MODE_NAMES` is `{}` (the shown name is the key for all four); the page carries no Greek name.
+- Not taken: `S.level`'s fifth value (index 4 is unreachable now; the line is ultra-film's to touch), `whereBadge` (6b334's
+  function, now with no caller in the page; its unit checks stay), `cloud_tier_pid` (6b440's parser, its only caller was the chips'
+  pass), and RUST_PLAN.md's route list (a plan, not code).
+
+**Gauntlet.** Deleted: "starter chips" (unit, page, live on 9903, 107 mutants), "6b519 Vera Rubin" (44 checks, 13 mutants), "funnel
+decision chips", 6b625's hidden-suggestions unit and live mutant, 6b451's Refresh row item, 6b440's "chips stay in the pick" item and
+its mutant (only the chips' pass held that code). Re-pinned: the synced set, 6b331's personal-file mutant, 6b445's freshness name,
+FRAME_TAGS, MODE_ALIASES, MODE_NAMES, HZ_MODE_DESC, 6b544's names (four modes; Deep and "Vera Rubin" resolve to Max; its mutants
+re-anchored), the bylines (spine and 6b570: "Concorde" for an old Deep answer; the harnesses carry `MODE_GONE`), 6b555's hide rule,
+quirks-1's persona slice (ends at `const LEN_NAMES=`), 6b334's badge item. 6b625's live run still counts `/api/suggest` calls (0).
+
+**Checked** (not a full run): a dev copy on 9966: the page has no unreplaced token, both script blocks pass `node --check`; headless
+Chromium (Playwright's) in Horizon and Classic: no page error, no `/api/suggest` request, `hzModes()` and the engine menu are Fast,
+Thinking, Pro, Max, Settings has none of the removed controls, a prefs.json tier "Vera Rubin" opened as Max and was saved as Max;
+`/api/chat` with tier Deep, Vera Rubin, Omega and Odyssey under `local-record` (stand-in models, no cloud key, no search): DONE
+mode Max, the same nine seats as Max. The four profile lints (exec'd from the gauntlet) pass: container 48, write 152, ctx-arg 134,
+callers 27. Every literal the gauntlet holds was checked against the new source; the edited checks (spine, 6b570 byline, 6b526
+aliases, 6b544 names) were run from the gauntlet's own code against the served page and pass.
