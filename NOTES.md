@@ -23448,3 +23448,43 @@ on a rule tight-1 had already replaced (rows are 56 there), so it changed nothin
 The "page not ready" drives from 6b628 on did not reproduce: 6b625, 6b628, 6b631, 6b644 (Chromium and the real WKWebView) and 6b665 with its mutants ran in two
 trimmed runs on tight-2 (53 and 40 checks) with nothing red but the one mutant above. The WKWebView run's FileNotFoundError, with no path, points at a missing
 browser binary or temp folder on that machine at that moment, not at the page.
+
+## 6b692 — type-1: one type system, Claude-like (7.0 beta 5+, per Patrick: "something still just feels off… it's fonts, the responsiveness of voice, everything")
+
+Branch `type-1` from origin/main (beta 5, 044755f). The page mixed six families (Space Grotesk, Inter, Source Serif 4, IBM Plex Mono, Michroma, and
+Helvetica Neue / Georgia / ui-serif / -apple-system by name in older rules) and 45 font sizes. Space Grotesk and Plex were fetched from Google at every launch.
+
+**Families, after.** Source Serif 4 (bundled) for the home greeting and the answer only; Inter (bundled) for every other word, titles and buttons included;
+`ui-monospace` (SF Mono on a Mac, Consolas / Cascadia on Windows) for code and numbers, no file; Michroma for the wordmark alone. The legacy names fold onto
+the `--hz-font-*` ones at the top of the CSS: `--sans`, `--helv`, `--fr-ui`, `--sl-ui` are Inter; `--mono`, `--sl-mono` the system mono; `--disp` is
+Michroma, used only by the wordmarks (#task-brand, #set-brand, #wiz-brand, .vghost); `--hz-font-display` is the answer's serif. The import sheet's titles
+(.imp-*), Updated / Clean's titles, the version line and the Vera Rubin title moved from the display face to Inter. The map's canvas chips draw in Inter.
+**No font host:** the Google `<link>`s, `WEB_FONT_FILES`, `FONT_REMOTE_LINKS`, `web_fonts_local()`, `font_links_html()` and the `__FONT_LINKS__` token are gone;
+the CSP no longer names fonts.googleapis.com or fonts.gstatic.com (style-src: self, inline, unpkg; font-src: self, data:); the dead SPLASH_HTML lost its link too.
+6b620's "local first" is superseded: there is nothing to fall back to. Confirmed in an offscreen WKWebView: `performance.getEntriesByType("resource")` lists no
+google or gstatic request (beta 5 listed the googleapis stylesheet).
+
+**The greeting.** Source Serif 4, weight 450 (500 in Full, was 600), `font-optical-sizing:auto` (the display cut at 96 px), -0.02em (-0.015em on a phone),
+line-height 1.04. The trace (hzTraceIn draws the computed face to a canvas and traces its outline) and the afterglow are untouched and follow the serif's
+outlines: checked mid-trace, at rest and in Full.
+
+**One scale.** Every px font size in the page was snapped by one pass (ties up): 7-11 -> 11, 11.5-12 -> 12, 12.5-13.5 -> 13, 14-16 -> 15, 16.5-19 -> 17, 20-24 -> 22;
+28 / 30 / 32 / 40 / 64 (the big numerals), the greeting's clamp() and the three wordmark lockups (12.5 header, 11.5 sidebar, 10.25 Settings: artwork; at 760 the header's wordmark only just fits, and 13 made the fit step turn it into the bare mark) are left. 45 distinct sizes became 6 + the big ones. Px line-heights went to the 4 px rhythm (18 -> 20,
+22 -> 24, ...), except `.hz #input` (17/26: the composer's height is pinned at 99 / 95). The chat composer is 17 like the home's. The tokens: `--hz-t-micro` 11,
+`-label` 12, `-small` 13, `-ui` 15 (was 14), `-title` 17, `-read` 17, `-head` 22. Answer headings are 17/600 serif (were 19). `em` sizes are untouched.
+The same pass ran over tests_smoketest.py, so the existing size pins moved with the CSS they quote.
+
+**Smoothing.** `-webkit-font-smoothing:antialiased` (set in ~25 places) is now `auto`, with `text-rendering:optimizeLegibility` on `.hz body`. In WKWebView on a Mac,
+light on dark, `auto` is visibly sturdier (mean ink luminance 41.8 -> 51.0 in one answer paragraph, 29 % more ink pixels above mid-grey) and is what Claude's desktop
+text looks like; `antialiased` is the thin one. Shots in scratchpad/ty1-shots/smoothing/.
+
+**Left alone, on purpose:** Inter ships as a roman variable only, so the few italic helper lines (Advanced's model notes, `.srv-cap`, some hints) are the browser's
+slant; an italic Inter file would make them true. ACCOUNT_CSS (a retired page) and the splash's old `#hello` keep their stacks.
+
+**Pins (tests_smoketest.py).** New block `6b692 type-1`: sixteen exact lines in the served page with a mutant each, a size-scale check over every font-size and `font:`
+in the page (a 14.5 px or 10 px rule added is caught), the old faces / Google sheet / antialiased put back are each caught, the greeting's rule, the CSP and the head.
+Re-pinned: the greeting rule (two places: 6b555's tokens check and the beta-3 greeting check; weight 450, optical sizing, 1.04, -0.02em, the phone's -0.015em, Full 500),
+6b580's ink check (it pinned the Google URL in the source), the horizon check that counted two fonts.googleapis.com in the page (now none), 6b620's fonts check
+(three faces, no half-local set, no Google), 6b690's fallback and @font-face checks, and the titles of two checks that named Space Grotesk. Run standalone against a
+dev copy on this branch and on beta 5 (a harness that executes every `check(` statement of the file with the page, source and live HTTP): the same 16 reds on both
+(the ones that need the gauntlet's node helpers or live state), none new. No full gauntlet was run.

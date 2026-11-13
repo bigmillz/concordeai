@@ -1101,7 +1101,7 @@ check("no ungated weather-claim greetings",
 # lockup; 6b285 (per Patrick, the VPN scheme) took it out of the main
 # window altogether — it lives at the top of Settings → About only
 check("corner wordmark clean, version out of the main window",
-      "font-size:12.5px" in page
+      "font-size:13px" in page
       and 'class="vsub"' not in page.split("</aside>")[0]
       and 'id="ver-foot"' not in page
       and 'id="up-version"' in page)
@@ -9761,16 +9761,16 @@ check("server action chips: Test, Pair again, Change token and a red cross Remov
 def _lab_ok(p):
     th = p[p.index("#telemetry .t-head{"):][:260]
     ml = p[p.index(".meter-label{"):][:260]
-    same = "font-size:11px;letter-spacing:.08em;line-height:15px;color:var(--dim)"
+    same = "font-size:11px;letter-spacing:.08em;line-height:16px;color:var(--dim)"
     return (same in th and same in ml and th.count("margin-bottom:7px") == 1
             and ml.count("margin-bottom:7px") == 1 and "min-height" not in ml)
 _lab_mut = [page.replace(".meter-label{\n  display:flex;justify-content:space-between;align-items:center;\n  font-size:11px;",
-                         ".meter-label{\n  display:flex;justify-content:space-between;align-items:center;\n  font-size:10.5px;", 1),
-            page.replace("letter-spacing:.08em;line-height:15px;color:var(--dim);margin-bottom:7px;\n}",
-                         "line-height:15px;color:var(--dim);margin-bottom:7px;\n}", 1),
-            page.replace("line-height:15px;color:var(--dim);margin-bottom:7px;\n}",
-                         "line-height:15px;color:var(--dim);margin-bottom:3px;min-height:18px;\n}", 1),
-            page.replace("#telemetry .t-head{\n  font-size:11px;letter-spacing:.08em;line-height:15px;",
+                         ".meter-label{\n  display:flex;justify-content:space-between;align-items:center;\n  font-size:12px;", 1),   # (6b692: was 11 -> 10.5 until the scale folded 10.5 onto 11)
+            page.replace("letter-spacing:.08em;line-height:16px;color:var(--dim);margin-bottom:7px;\n}",
+                         "line-height:16px;color:var(--dim);margin-bottom:7px;\n}", 1),
+            page.replace("line-height:16px;color:var(--dim);margin-bottom:7px;\n}",
+                         "line-height:16px;color:var(--dim);margin-bottom:3px;min-height:18px;\n}", 1),
+            page.replace("#telemetry .t-head{\n  font-size:11px;letter-spacing:.08em;line-height:16px;",
                          "#telemetry .t-head{\n  font-size:11px;letter-spacing:.08em;", 1)]
 check("sidebar meters: the chip, memory and server labels share one size, tracking, line and gap",
       _lab_ok(page) and not any(_lab_ok(m_) for m_ in _lab_mut) and all(m_ != page for m_ in _lab_mut),
@@ -18430,7 +18430,7 @@ _AL_SLIM = _SG_PAGE[_SG_PAGE.find(".about-btn.slim{"):][:220]
 _AL_ROW = _SG_PAGE[_SG_PAGE.find(".ctlrow,.wkey,.srv-tokf,"):][:700]
 _AL_CK = _SG_PAGE[_SG_PAGE.find("#cloudkey-row{"):][:120]
 _al_bad = [n for n, ok in [
-    ("slim 30px line", ".about-btn.slim{padding:7px 14px;font-size:12px;line-height:14px;\n"
+    ("slim 30px line", ".about-btn.slim{padding:7px 14px;font-size:12px;line-height:16px;\n"
      "  box-sizing:border-box;min-height:30px;margin-top:8px;" in _AL_SLIM),
     ("one row rule", ".ctlrow,.wkey,.srv-tokf,.srv-pair,.srv-acts,.srv-relaybtns,.srv-wakerow{\n"
      "  display:flex;align-items:center;min-width:0}" in _AL_ROW),
@@ -32925,7 +32925,7 @@ def _l42_run(src):
         cur is not None and "position:absolute" in cur.group(1) and "top:8px" in cur.group(1)
         and "right:10px" in cur.group(1)
         and _re42.search(r"\.set-card\.current\{[^}]*padding-top", css) is None
-        and ".set-card .cur{top:-6px;right:8px;padding:0 5px;line-height:10px;" in css
+        and ".set-card .cur{top:-6px;right:8px;padding:0 5px;line-height:12px;" in css
         and _re42.search(r"\.plan-card\{[^}]*position:relative", css) is not None)
     i0 = src.index("function esc(s){")
     esc = src[i0:src.index(";}\n", i0) + 3]
@@ -39754,8 +39754,8 @@ def _hz_no_external(css, js):
     return all(u.startswith("http://www.w3.org/2000/svg") for u in urls)
 
 
-check("horizon: the Horizon blocks reference no external URL (the app's pre-existing web-font stylesheet aside); the mutant is caught",
-      _hz_no_external(_hz_css, _hz_js) and page.count("fonts.googleapis.com") == 2
+check("horizon: the Horizon blocks reference no external URL (and since 6b692 the page names no font host at all); the mutant is caught",
+      _hz_no_external(_hz_css, _hz_js) and page.count("fonts.googleapis.com") == 0 and page.count("fonts.gstatic.com") == 0
       and not _hz_no_external(_hz_css + "\n.hz x{background:url(https://example.com/a.png)}", _hz_js), "")
 
 
@@ -40682,7 +40682,7 @@ check("the answer's actions, the code cards' line numbers, the spine's steps and
       and "/* HORIZON TOKENS (6b526) */" in page and "--hz-ink-read:#e8ebf5;" in page
       and ".hz .msg.ai{display:grid;grid-template-columns:minmax(0,640px);align-items:start;margin:0 0 40px}" in page   # 6b580: one column; the flow's 240 only with room
       and ".hz.hz-flow .msg.ai{grid-template-columns:minmax(0,640px) 240px;column-gap:40px}" in page
-      and ".msg.ai .body{font-family:var(--hz-font-read);font-size:16.5px;line-height:1.65;" in page
+      and ".msg.ai .body{font-family:var(--hz-font-read);font-size:17px;line-height:1.65;" in page
       and "--hz-font-read:'Source Serif 4','Charter','Iowan Old Style',Georgia,serif;" in page   # the answer's serif (6b690); Inter stays the UI's (6b580)
       and "@media (max-width:860px){\n  .hz .msg.ai{grid-template-columns:minmax(0,1fr)}" in page
       and "millen.codeLines" in page and "millen.rail" in page and "millen.showModels" in page
@@ -44054,7 +44054,7 @@ check("6b529 the page: the sheet is a modal dialog with a focus trap that Escape
       and "imp-glow" not in page          # its breathing oval went (per Patrick: no big circles or ovals in any effect)
       and "@media (prefers-reduced-motion:reduce){\n  .imp-dot.live" in page
       and "body.novideo .imp-dot.live" in page and ".msg.ai .who.imp{display:flex" in page
-      and "--hz-font-ui:'Inter'" in page and "Instrument Sans" not in page   # Inter for the UI (6b580); Space Grotesk the greeting's
+      and "--hz-font-ui:'Inter'" in page and "Instrument Sans" not in page   # Inter for the UI (6b580); the greeting is in the serif since 6b692
       and "Newsreader" not in page and "Geist Mono" not in page)
 # BRING YOUR CHATS, INTEGRATED (per Patrick: "integrate it more tightly, but not as a main
 # feature"): no pill on the home at any Effects level; Import Chats… in the app menu, wired to
@@ -44927,7 +44927,7 @@ def _c542_details(css, pg, js):
             and "// DETAILS (6b542) went with the column (6b580): the proof line under the answer opens its card (proofPaint)" in pg)
 check("6b542 Details is retired (6b580): no Details link and no fold under the answer; the flow and the proof line say how it was made; the mutant is caught",
       _c542_details(_hz_css, page, _hz_js)
-      and not _c542_details(_hz_css + ".hz .hz-details{font:12.5px var(--hz-font-ui)}", page, _hz_js), "")
+      and not _c542_details(_hz_css + ".hz .hz-details{font:13px var(--hz-font-ui)}", page, _hz_js), "")
 # BALANCE: the golden-ratio placement, run in node (the pure rule the page sets the wrap's padding from)
 _c542_bal_js = _jsfn(_hz_js, "function hzBalanceFor(H,compH){")   # (6b555) nothing under the composer any more
 def _c542_balance(src):
@@ -45042,7 +45042,7 @@ def _c542_bal(js, css):
             and 'at(3300,()=>root.classList.add("hz-markout"));' in js and 'at(4700,()=>hzIntroEnd(false));' in js
             and ".hz.hz-balopen #hz-intro-mark .hz-glint,.hz.hz-balopen #hz-intro-mark .hz-flare{display:none}" in css
             and 'if(mode==="one"){void g.offsetWidth;g.classList.add("shown");}' in js   # Calm: one node, shown at once (6b555)
-            and "--hz-ag-rest:.66;--hz-ag-close:.3;" in css and ".hz.hz-full #hero .greet{font-weight:600;--hz-ag-rest:.78;--hz-ag-close:.38}" in css   # the afterglow, Balanced and Full (6b555)
+            and "--hz-ag-rest:.66;--hz-ag-close:.3;" in css and ".hz.hz-full #hero .greet{font-weight:500;--hz-ag-rest:.78;--hz-ag-close:.38}" in css   # the afterglow, Balanced and Full (6b555)
             and ".hz:not(.hz-calm) #hero .greet.aglow{text-shadow:0 0 16px rgba(255,246,232,var(--hz-ag-close)),0 0 34px rgba(255,240,222,calc(var(--hz-ag-close) * .42))}" in css
             and "hzGreetIn" not in css
             and ".hz #composer{border-radius:var(--hz-r-panel);padding:13px 14px 12px 16px;gap:10px;background:var(--hz-glass-grad);" in css
@@ -45263,12 +45263,12 @@ def _sl_glass(css):
             and "grid-template-columns:216px minmax(0,1fr);border-radius:14px;border:1px solid var(--sl-hair2);background:var(--sl-dense);" in css
             and "--text:var(--sl-ink);--dim:var(--sl-ink2);--faint:var(--sl-ink3);" in css   # the panes' older rules read the new inks
             and ".hz #about-veil #up-version{font:500 22px/1.3 var(--sl-ui);letter-spacing:-.012em;text-transform:none;" in css   # no wide display face
-            and "font:400 14px/1.4 var(--sl-ui);font-style:normal;color:var(--sl-ink)}" in css                                  # no italic channel label
+            and "font:400 15px/1.4 var(--sl-ui);font-style:normal;color:var(--sl-ink)}" in css                                  # no italic channel label
             and ".hz #about-veil .about-btn.primary{margin-left:auto;padding:0 24px;background:rgba(255,255,255,.09);" in css   # Close is a key, not a white pill
             and "#10204a" not in css and "#070a16" not in css and "--hz-deep" not in css and "--hz-accent" not in css)
 
 
-check("6b551 Settings look: one neutral glass over a black scrim, champagne hairlines, the classic tokens re-set inside, Space Grotesk titles, Close a key; the mutants are caught",
+check("6b551 Settings look: one neutral glass over a black scrim, champagne hairlines, the classic tokens re-set inside, Inter titles, Close a key; the mutants are caught",
       _sl_glass(_sl_css) and _hz_scoped(_sl_css)
       and not _sl_glass(_sl_css.replace(".hz #about-veil{background:rgba(3,3,5,.72);", ".hz #about-veil{background:rgba(7,10,22,.72);"))
       and not _sl_glass(_sl_css + ".hz #about-veil #set-rail{background:var(--hz-deep)}")
@@ -45522,7 +45522,7 @@ def _ch554_ink(css, pg):
             and ".hz .msg.ai .body,.hz .msg.ai.live .body{text-wrap:wrap;font-kerning:normal}" in css and "font-kerning:none" not in css
             and "@keyframes hzLineRise{from{transform:translateY(4px)}to{transform:translateY(0)}}" in css   # a new line rises 4 px, never sideways
             and "@media (prefers-reduced-motion:reduce){.hz .hz-ink,.hz .hz-chg,.hz .msg.ai .body.hz-chgall{animation:none!important}}" in css
-            and "family=Space+Grotesk:wght@300..700&" in _MILLENAI_SRC
+            and "fonts.googleapis" not in _MILLENAI_SRC   # (6b692: no Google font sheet any more; it was pinned here)
             and "hzi?640:300);\n            dripTick();},hzi?220:170);" in _MILLENAI_SRC)       # Classic's swap keeps its 170 / 300
 def _ch554_tokens(css):
     return all(t in css for t in (
@@ -45582,8 +45582,8 @@ check("6b555 no circles or rings in the chrome's css (no 50 % radius, no radial 
       and not _hz_scoped(_ch554_block + "\n#composer{padding:13px}"), "")
 check("6b555 the Horizon tokens at beta/DESIGN.md's values: the ground #030305, the inks, champagne hairlines, the frosted glass and its dense kin, two soft shadows, one easing family with no bounce, 120 / 200 / 320 ms, radii 14 / 8 / 6 / 4; the greeting tracked -0.03em (-0.02em on a phone) at the display size; the mutant is caught",
       _ch554_tokens(_hz_css)
-      and ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:500;font-size:clamp(44px,6.2vw,96px);line-height:1;letter-spacing:-.03em;" in _hz_css
-      and "@media (max-width:600px){.hz #hero .greet{font-size:clamp(40px,11.5vw,56px);letter-spacing:-.02em}}" in _hz_css
+      and ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(44px,6.2vw,96px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
+      and "@media (max-width:600px){.hz #hero .greet{font-size:clamp(40px,11.5vw,56px);letter-spacing:-.015em}}" in _hz_css
       and not _ch554_tokens(_hz_css.replace("--hz-night:#030305;", "--hz-night:#04050a;")), "")
 # ==== beta-3 the chrome (6b555): end ====
 
@@ -49078,7 +49078,7 @@ def _fr_shell(f):
         "no words for developers on screen": all(w not in rs for w in (
             "set CONCORDE_PYTHON", "Open the Python app once", "Set CONCORDE_SERVER", "opens on its own",
             "xcode-select", "can't find its Python engine")),
-        "the screen": "Setting up ConcordeAI" in page_ and "font:14px/1.5 Inter,-apple-system" in page_
+        "the screen": "Setting up ConcordeAI" in page_ and "font:15px/1.5 Inter,-apple-system" in page_
                       and '<div class="bar"><i id="fill"></i></div>' in page_ and "window.__boot=function(i,n,name,pct,item){" in page_
                       and "far=Math.max(far," in page_ and "border-radius:50%" not in page_ and "999px" not in page_
                       and "box-shadow" not in page_,
@@ -49387,7 +49387,7 @@ def _h640_ok(r):
 def _h640_static(css, js):
     hl = _jsfn(js, "function hzHeadline(g,text){"); sh = _jsfn(js, "async function hzHeadlineShow(g){")
     fit = _jsfn(js, "function hzGreetFit(g){"); gr = _jsfn(js, "function hzGreeting(){"); hp = _jsfn(js, "function hzHomePaint(){")
-    return (".hz #hero .greet{font-family:var(--hz-font-display);font-weight:500;font-size:clamp(44px,6.2vw,96px);line-height:1;letter-spacing:-.03em;" in css
+    return (".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(44px,6.2vw,96px);line-height:1.04;letter-spacing:-.02em;" in css
             and "hzGreetFit(g)" in hl and "await hzTraceIn(g," in sh and "hzHeadline(g,hzGreeting())" in hp
             and "hzGreetPick(HZ_HEADLINES,c,last,Math.random())" in gr and "hzGreetMemo.key!==key" in gr
             and "g.getBoundingClientRect().height>lh*1.4||g.scrollWidth>room" in fit and "k>.72" in fit and 'g.style.fontSize="";' in fit)
@@ -52209,22 +52209,23 @@ def _t620_assets(src, files):
         open(os.path.join(d, f), "w").write("x")
     ns = {"re": re, "os": os, "resource": lambda *p: os.path.join(d, *p)}
     exec(src[src.index("HZ_FONT_FILES = ("):src.index("def hz_seen(")], ns)
-    return ns["font_links_html"](), ns["hz_font_css"](), ns["map_libs"]()
+    return None, ns["hz_font_css"](), ns["map_libs"]()   # (6b692: no font links any more; the slot stays so the indexes hold)
 
 
-_T620_FONTS = ["fonts/Michroma-Regular.ttf", "fonts/SpaceGrotesk-Variable.woff2", "fonts/IBMPlexMono-Regular.woff2",
-               "fonts/IBMPlexMono-Medium.woff2", "fonts/IBMPlexMono-SemiBold.woff2",
-               "fonts/InterVariable.woff2", "fonts/SourceSerif4Variable.woff2"]   # (6b690: the answer's serif too) (beta 4) Inter is one of the bundled faces now (not shipped: system-ui stands in)
+_T620_FONTS = ["fonts/Michroma-Regular.ttf",
+               "fonts/InterVariable.woff2", "fonts/SourceSerif4Variable.woff2"]   # (6b692: the three faces; Space Grotesk and Plex are gone)   # (6b690: the answer's serif too) (beta 4) Inter is one of the bundled faces now (not shipped: system-ui stands in)
 _t620_a0 = _t620_assets(_t620_src, _T620_FONTS[:1])
-_t620_a1 = _t620_assets(_t620_src, _T620_FONTS[:3])
+_t620_a1 = _t620_assets(_t620_src, _T620_FONTS[:2])
 _t620_a2 = _t620_assets(_t620_src, _T620_FONTS + ["vendor/leaflet.js", "vendor/maplibre-gl.css"])
-check("trust: fonts and the map's files come from this app when they are here and from Google and unpkg only when they "
-      "aren't (none are shipped yet: Patrick hasn't approved the downloads); a half-local font set keeps Google's whole; "
+check("trust: fonts come from this app only (6b692: no font host is named anywhere) and the map's files from this app when they are here "
+      "and from unpkg when they aren't; "
       "Leaflet's pinned files carry their published SRI (crossorigin), MapLibre's a TODO; /static/vendor/ serves only "
       "the names listed",
-      "fonts.googleapis.com/css2?family=Space+Grotesk" in _t620_a0[0] and "Space Grotesk" not in _t620_a0[1]
-      and "fonts.googleapis.com" in _t620_a1[0] and "Space Grotesk" not in _t620_a1[1]
-      and _t620_a2[0] == "" and '@font-face{font-family:"Space Grotesk";src:url(/static/fonts/SpaceGrotesk-Variable.woff2) format("woff2");font-weight:300 700;' in _t620_a2[1]
+      'font-family:"Michroma"' in _t620_a0[1] and 'font-family:"Inter"' not in _t620_a0[1]
+      and 'font-family:"Inter"' in _t620_a1[1] and 'font-family:"Source Serif 4"' not in _t620_a1[1]
+      and all(x_ in _t620_a2[1] for x_ in ('font-family:"Michroma"', 'font-family:"Inter"', 'font-family:"Source Serif 4"'))
+      and "Space Grotesk" not in _t620_a2[1] and "IBM Plex" not in _t620_a2[1]
+      and "fonts.googleapis" not in _t620_src and "fonts.gstatic" not in _t620_src and "WEB_FONT_FILES" not in _t620_src
       and _t620_a0[2]["leaflet.js"] == {"u": "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
                                         "i": "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="}
       and _t620_a0[2]["leaflet.css"]["i"] == "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
@@ -52233,10 +52234,10 @@ check("trust: fonts and the map's files come from this app when they are here an
       and _t620_a2[2]["maplibre-gl.css"]["u"] == "/static/vendor/maplibre-gl.css"
       and _t620_a2[2]["maplibre-gl.js"]["u"].startswith("https://unpkg.com/")
       and 'if(i){e.integrity=i;e.crossOrigin="anonymous";}' in page and "const MAP_LIBS={" in page
-      and "__FONT_LINKS__" not in page and "__MAP_LIBS__" not in page and page.count("fonts.googleapis.com") == 2
+      and "__FONT_LINKS__" not in page and "__MAP_LIBS__" not in page and "googleapis" not in page and "gstatic" not in page
       and req("/static/vendor/leaflet.js", token=False)[0] == 404 and req("/static/vendor/evil.js", token=False)[0] == 404
       and '[[ -d vendor ]] && ditto vendor "$BUNDLE/Contents/Resources/vendor"' in open("build_shell_dmg.sh").read(),
-      "%r" % [_t620_a0[0][:80], _t620_a1[0][:40], _t620_a2[0], _t620_a2[2]])
+      "%r" % [_t620_a0[1][:80], _t620_a1[1][:40], _t620_a2[2]])
 
 
 # ---- the small ones: RAM read once, no warm-up for a cloud answer, Calm's still curtains
@@ -53471,16 +53472,16 @@ print("== tight-1 (6b690): the answer in Source Serif 4 (bundled-ready), Setting
 _T690 = [
     ".hz .msg.ai .body{font-size:17px;line-height:1.62;letter-spacing:0;font-weight:400;font-optical-sizing:auto;color:#ebe8e3}",
     ".hz .msg.user .body{font-family:var(--hz-font-ui);font-size:17px;line-height:1.5;",
-    ".hz .msg.ai .body sup.fnref{font:500 10.5px/1 var(--hz-font-ui);",
+    ".hz .msg.ai .body sup.fnref{font:500 11px/1 var(--hz-font-ui);",
     ".hz .msg.ai .body code,.hz .msg.ai .body pre,.hz .msg.ai .body kbd,.hz .msg.ai .body table{font-family:var(--hz-font-mono)}",
     ".hz #about-veil #about-card{width:min(800px,calc(100vw - 32px));height:min(620px,calc(100vh - 48px));min-height:0;max-height:none;grid-template-columns:212px minmax(0,1fr)}",
     ".hz #about-veil .snav{height:40px;gap:10px;padding:0 14px;border-radius:10px;font:500 15px/1 var(--hz-font-ui);",
     ".hz #about-veil #snav-models{padding-left:14px}",
     ".hz #about-veil .set-h{margin:0 0 20px;font:650 22px/28px var(--hz-font-ui);letter-spacing:-.016em}",
-    ".hz #about-veil .sl-seg button{height:32px;padding:0 16px;border-radius:8px;font:550 14px/1 var(--hz-font-ui)}",
+    ".hz #about-veil .sl-seg button{height:32px;padding:0 16px;border-radius:8px;font:550 15px/1 var(--hz-font-ui)}",
     ".hz #about-veil .ros-row{min-height:64px;",
     ".hz #about-veil .ros-row .rn{font:600 15px/20px var(--hz-font-ui)}",
-    ".hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet{height:36px;padding:0 16px;border-radius:18px;font:600 14px/1 var(--hz-font-ui)}",
+    ".hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet{height:36px;padding:0 16px;border-radius:18px;font:600 15px/1 var(--hz-font-ui)}",
     "height:42px;min-height:42px;padding:0 14px;border-radius:10px;font:450 15px/1 var(--hz-font-ui)}",
     ".hz #about-veil .switch,.hz #about-veil input[type=checkbox].sx-sw{width:40px;height:24px;border-radius:8px}",
     ".hz #about-veil .toggle-row.on .switch::after,.hz #about-veil input[type=checkbox].sx-sw:checked::after{left:4px;transform:translateX(16px)}",
@@ -53498,14 +53499,14 @@ check("6b690 the served page carries the answer's serif (17/1.62, Inter kept aro
       _t690_ok(page), "")
 check("6b690 each of those rules, removed in turn, is caught", all(not _t690_ok(m_) for _, m_ in _t690_mut),
       str([x_[:50] for x_, m_ in _t690_mut if _t690_ok(m_)]))
-check("6b690 the stack falls to Charter / Iowan Old Style / Georgia when the face isn't bundled; nothing is fetched from Google for it",
+check("6b690 the stack falls to Charter / Iowan Old Style / Georgia when the face isn't bundled; nothing is fetched from anywhere for it",
       "Source Serif 4','Charter','Iowan Old Style',Georgia,serif" in page and "Source+Serif" not in page, "")
 _t690_a = _t620_assets(_t620_src, _T620_FONTS)
 _t690_b = _t620_assets(_t620_src, [f_ for f_ in _T620_FONTS if "SourceSerif" not in f_])
-check("6b690 SourceSerif4Variable.woff2 in fonts/ is served as @font-face 'Source Serif 4' (woff2, 200-900); absent, no rule and no half-local font set",
+check("6b690 SourceSerif4Variable.woff2 in fonts/ is served as @font-face 'Source Serif 4' (woff2, 200-900); absent, no rule (the rest are unaffected)",
       'font-family:"Source Serif 4"' in _t690_a[1] and "url(/static/fonts/SourceSerif4Variable.woff2) format(\"woff2\")" in _t690_a[1]
-      and "font-weight:200 900" in _t690_a[1] and 'font-family:"Source Serif 4"' not in _t690_b[1] and _t690_a[0] == "" and "googleapis" in _t690_b[0],
-      json.dumps([_t690_a[1][-200:], _t690_b[0][:40]]))
+      and "font-weight:200 900" in _t690_a[1] and 'font-family:"Source Serif 4"' not in _t690_b[1] and 'font-family:"Inter"' in _t690_b[1],
+      json.dumps([_t690_a[1][-200:], _t690_b[1][:40]]))
 # ==== 6b690 tight-1: end ====
 
 # ==== 6b691 tight-2: begin ====
@@ -53518,7 +53519,7 @@ _T691 = [
     ".adv-h{font:500 11px/16px var(--hz-font-ui);letter-spacing:.06em;text-transform:uppercase;color:#8d93a3}",
     ".hz :is(#new-detail,#up-detail,#updated-sub,#setup-sub){font:400 13px/20px var(--hz-font-ui);color:#a9adb8;margin:0 0 12px;text-align:left}",
     ".hz #setup-sub:empty{display:none}",
-    "height:36px;min-height:36px;margin:0;padding:0 16px;border-radius:18px;font:600 14px/1 var(--hz-font-ui);background:transparent;border:1px solid rgba(255,255,255,.16);color:#e6e6ea;",
+    "height:36px;min-height:36px;margin:0;padding:0 16px;border-radius:18px;font:600 15px/1 var(--hz-font-ui);background:transparent;border:1px solid rgba(255,255,255,.16);color:#e6e6ea;",
     ") :is(#adv-save,#bmc-go,#srvset-go,#srvall-close,#bmv-close,#gear-ok,#updated-ok,#setup-go,#new-get,#new-retry,#up-go){background:#f2f2f4;border-color:transparent;color:#0b0c10}",
     ".sh-foot,#adv-foot):not([hidden]),.hz #setup-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:16px 0 0;padding:0;border:0}",
     ".hz :is(#new-veil,#update-veil) #about-card{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:8px;width:min(400px,calc(100vw - 32px));height:auto}",
@@ -53532,8 +53533,8 @@ _T691 = [
     ".hz #undobar{bottom:112px}",
     ".hz #wiz-card{display:flex;flex-direction:column;min-height:min(572px,calc(100vh - 48px))}",
     ".hz #wiz-foot{margin-top:auto}",
-    ".hz #wiz-skip{top:8px;right:8px;padding:8px 10px;line-height:15px}",
-    ".hz .msg.ai .body ol>li::before{top:0;font-size:13px;line-height:27.54px}",
+    ".hz #wiz-skip{top:8px;right:8px;padding:8px 10px;line-height:16px}",
+    ".hz .msg.ai .body ol>li::before{top:0;font-size:13px;line-height:28px}",
     ".hz #about-veil #us-plot{max-width:100%;overflow:hidden}",
     ".hz #about-veil #us-svg{display:block;width:100%;max-width:100%;height:auto}",
     'id="bmc-title">Run in the cloud?</div>',
@@ -53552,6 +53553,60 @@ check("6b691 Updated has no sparkle glyph and the dialogs' titles are plain", "&
 check("6b691 the drawer's scrim is a box-shadow spread (clicks fall through to the chat, which closes it) and no element that grabs them",
       "body.sbopen::after" not in page and "#sb-scrim" not in page, "")
 # ==== 6b691 tight-2: end ====
+
+# ==== 6b692 type-1: begin ====
+print("== type-1 (6b692): one type system: the serif for the greeting and the answer, Inter for the rest, the system's mono, Michroma for the wordmark, one size scale, no font host ==")
+_MONO692 = "ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Cascadia Mono',monospace"
+_UI692 = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif"
+_T692 = [
+    "  --hz-font-ui:" + _UI692 + ";",
+    "  --hz-font-display:var(--hz-font-read);",
+    "  --hz-font-mono:" + _MONO692 + ";",
+    "  --mono:" + _MONO692 + ";",
+    "  --sans:" + _UI692 + ";",
+    "  --helv:var(--sans);",
+    "  --disp:'Michroma',var(--sans);",
+    "--sl-ui:var(--hz-font-ui);--sl-mono:var(--hz-font-mono)}",
+    "--hz-t-micro:11px; --hz-t-label:12px; --hz-t-small:13px; --hz-t-ui:15px; --hz-t-title:17px; --hz-t-read:17px; --hz-t-head:22px;",
+    "#wiz-card{--fr-ui:var(--hz-font-ui,var(--sans));",
+    ".hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}",
+    ".hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}",
+    ".hz #main:not(:has(#hero)) #input{font-size:17px}",
+    ".imp-title{margin:0;font-family:var(--hz-font-ui);font-weight:600;",
+    'ctx.font="600 "+fs+"px Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif";',
+    "px 'Michroma',Inter,sans-serif\";",
+    ".vghost{\n  font-family:var(--disp);text-transform:uppercase;\n  font-size:12.5px;letter-spacing:.15em;",
+]
+_RX692 = re.compile(r"font-size:\s*(\d+\.?\d*)px|\bfont:\s*(?:(?:italic|oblique|normal|bold|small-caps|\d{3})\s+)*(\d+\.?\d*)px")
+_ALLOWED692 = {11.0, 12.0, 13.0, 15.0, 17.0, 22.0, 28.0, 30.0, 32.0, 40.0, 64.0,
+               12.5, 11.5, 10.25}   # the last three are the wordmark's own sizes (the header's .vghost, the sidebar's and Settings' lockups): artwork, not interface type; at 760 the header's wordmark only just fits
+def _t692_ok(p_):
+    sizes_ = {float(m_.group(1) or m_.group(2)) for m_ in _RX692.finditer(p_)}
+    return (all(x_ in p_ for x_ in _T692) and not (sizes_ - _ALLOWED692)
+            and "'Space Grotesk'" not in p_ and "'IBM Plex Mono'" not in p_ and "-webkit-font-smoothing:antialiased" not in p_
+            and "googleapis" not in p_ and "gstatic" not in p_ and "Georgia,serif;" in p_ and "ui-serif" not in p_)
+_t692_mut = [(x_, page.replace(x_, "", 1)) for x_ in _T692]
+check("6b692 the served page names three faces and the system's mono: Inter for the interface, the serif for the greeting and the answer, "
+      "Michroma for the wordmark; the legacy variables fold onto them; the sizes are one scale (11 12 13 15 17 22, then the big numerals); "
+      "no Space Grotesk, no Plex, no font host, WebKit's own smoothing", _t692_ok(page), str(sorted({float(m_.group(1) or m_.group(2)) for m_ in _RX692.finditer(page)} - _ALLOWED692)))
+check("6b692 each of those lines, removed in turn, is caught", all(not _t692_ok(m_) for _, m_ in _t692_mut),
+      str([x_[:50] for x_, m_ in _t692_mut if _t692_ok(m_)]))
+check("6b692 a stray size, an old face or the Google sheet put back are each caught",
+      not _t692_ok(page.replace("</style>", ".x{font-size:14.5px}</style>", 1))
+      and not _t692_ok(page.replace("</style>", ".x{font:600 10px/12px var(--sans)}</style>", 1))
+      and not _t692_ok(page.replace("--hz-font-display:var(--hz-font-read);", "--hz-font-display:'Space Grotesk',system-ui,sans-serif;", 1))
+      and not _t692_ok(page.replace("<style>", '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><style>', 1))
+      and not _t692_ok(page.replace("-webkit-font-smoothing:auto;text-rendering", "-webkit-font-smoothing:antialiased;text-rendering", 1)), "")
+check("6b692 the greeting is the answer's serif at 450 (500 in Full) with optical size on, -0.02em; the trace and the glow rules are untouched",
+      ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(44px,6.2vw,96px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
+      and ".hz.hz-full #hero .greet{font-weight:500;--hz-ag-rest:.78;--hz-ag-close:.38}" in _hz_css
+      and "font-family:var(--hz-font-display);font-weight:500;font-size:clamp(44px" not in _hz_css
+      and "o.font=cs.fontStyle+\" \"+cs.fontWeight+\" \"+cs.fontSize+\" \"+cs.fontFamily;" in _hz_js, "")
+check("6b692 the CSP names no font host and the head carries no font link",
+      "fonts.googleapis" not in _MILLENAI_SRC and "fonts.gstatic" not in _MILLENAI_SRC and "font-src 'self' data:; " in _MILLENAI_SRC
+      and "style-src 'self' 'unsafe-inline' https://unpkg.com; " in _MILLENAI_SRC and "__FONT_LINKS__" not in _MILLENAI_SRC
+      and 'rel="preconnect"' not in page, "")
+# ==== 6b692 type-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
