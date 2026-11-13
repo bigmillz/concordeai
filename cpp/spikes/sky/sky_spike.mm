@@ -217,6 +217,11 @@ int main(int argc, char** argv) {
         fprintf(stderr, "still failed: %s\n", err ? err.UTF8String : "bad arguments");
         return 2;
       }
+      if (argc >= 6 && std::string(argv[5]) == "--bench") {
+        NSDictionary* b = [sky benchWithState:st width:w height:h frames:600];
+        printf("%s\n", [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:b options:0 error:nil] encoding:NSUTF8StringEncoding].UTF8String);
+        return 0;
+      }
       NSData* px = [sky stillWithState:st width:w height:h];
       [px writeToFile:[NSString stringWithUTF8String:argv[3]] atomically:YES];
       return 0;

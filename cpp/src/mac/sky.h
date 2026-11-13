@@ -35,6 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 // stills: one frame at the state given (applyState's dictionary), at a fixed clock, no display link, no
 // view (the comparison against the page's WebGL sky); BGRA8, w*4 bytes a row
 - (nullable NSData*)stillWithState:(NSDictionary*)st width:(int)w height:(int)h;
+- (NSDictionary*)benchWithState:(NSDictionary*)st width:(int)w height:(int)h frames:(int)n;
 - (nullable instancetype)initOffscreen:(NSString* _Nullable* _Nullable)error;
 @property(nonatomic) float renderScale;
 @end

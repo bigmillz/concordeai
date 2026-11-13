@@ -525,4 +525,23 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   return out;
 }
 
+- (NSDictionary*)benchWithState:(NSDictionary*)st width:(int)w height:(int)h frames:(int)n {
+  // GPU time per frame with no display: the sky into an offscreen target, one frame at a time
+  [self applyState:st];
+  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                                 width:w height:h mipmapped:NO];
+  td.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+  td.storageMode = MTLStorageModePrivate;
+  id<MTLTexture> tex = [_dev newTextureWithDescriptor:td];
+  Series gpu;
+  for (int i = 0; i < n; i++) {
+    id<MTLCommandBuffer> cb = [_q commandBuffer];
+    [self encodeFrame:cb target:tex t:i / 120.0 at:i / 120.0];
+    [cb commit];
+    [cb waitUntilCompleted];
+    if (i >= 20) gpu.add((cb.GPUEndTime - cb.GPUStartTime) * 1000);
+  }
+  return [gpu.summary(0) copy];
+}
+
 @end

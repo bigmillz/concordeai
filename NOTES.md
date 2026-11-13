@@ -23594,3 +23594,17 @@ What the numbers say:
   released after 10 idle minutes.
 - The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
 - Copy: nothing new on screen. "Ask anything" is the only text touched, as before.
+
+## 6b695 — sky-metal: the sky native, at the screen's rate, with no private API (phases 1-2 of 4; branch sky-metal from beta-6, per Patrick: "120 Hz smoothness", "maximum")
+
+**Why.** WKWebView caps page rendering near 60 fps; the only switch is the private PreferPageRenderingUpdatesNear60FPSEnabled feature (app.mm `allow_full_frame_rate`), which the App Store build cannot use. The public route is a CAMetalLayer in its own view UNDER the transparent web view, drawn from the view's CADisplayLink on a render thread of its own.
+
+**Built (cpp/src/mac/sky.h, sky.mm, sky_msl.hpp; harness cpp/spikes/sky/).**
+- Phase 1: `CCSky` seats the view below the web view (hitTest returns nil, so every click reaches the web view), drives `NSView displayLinkWithTarget:` (macOS 14+; CVDisplayLink before) at `CAFrameRateRangeMake(60,120,120)`, records tick/CPU/GPU/present series.
+- Phase 2: the SHOW and AUR GLSL ported to MSL (compiled at start from source, no offline toolchain). Verified bit-for-bit: tools/make_ref.py renders the page's OWN shader text in Chrome for Testing from the same uniform JSON (scenes/bal.json, ultra.json), `sky_spike --still` renders native; mean |diff| 0.000, max 1/255, over 1600x1000, with aurora, stars, moon, vignette, dither, Ultra twist and the dot matrix. The footage, trail and bloom textures are bound to 1x1 black until footage is ported.
+- The page's packet is the shaders' uniform names (`{show:{...}, aur:{...}, rates:{"show.time":1,...}, scale}`), applied by `applyState:`; `rates` extrapolates the clock fields between packets.
+- Layer colourspace is tagged sRGB (the page's canvas is). Render size is 1 px per CSS px (the page's Balanced), `renderScale` 1.5 for Full.
+
+**Traps found.** An alpha-0 on-screen window is NOT occluded (the display link runs, WebKit's rAF runs at 60); a window parked off-screen IS (nothing ticks). `MTLDrawable.presentedTime` is 0 for an alpha-0 window, so present times cannot be measured in the harness; the display link's own timestamps (the vsync clock), CPU encode and GPU time are. A sleeping display stops every tick (the harness then reports n=0). WKWebView drops a real click while the app is inactive; the harness hands the event to the web view directly (FirstClickWeb: acceptsFirstMouse).
+
+**Not done.** Phases 3-4: the CPU-side particles (field, wave, constellation, star signs, chandelier, shooting stars: millenai.py `skyFx`, drawn by the pfx program), the footage (AVPlayerItemVideoOutput into the shader's `vid`, so the hour's grade still applies; an AVPlayerLayer cannot be graded) and trails/bloom passes, the real-star texture, snapshot interpolation of packets, the page-side switch (`pywebview.platform==='concorde-cpp'` plus a `skyNative` capability; page keeps WebGL elsewhere), transparent html/body under it, and adding sky.mm to the ConcordeAI target. Nothing in the app or the page changes yet; no pins needed.
