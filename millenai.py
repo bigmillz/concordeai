@@ -74517,9 +74517,9 @@ function hzSkyBoot(){
     +"vec2 qm=mat2(cos(am),-sin(am),sin(am),cos(am))*q0m,qf=mat2(cos(af),-sin(af),sin(af),cos(af))*q0f;"
     +"float st=starLayer(q,46.,.84,.8,cq)+starLayer(qm+31.,19.,.93,.55,cq+31.)*.5+starLayer(qf+57.,12.,.955,.42,cq+57.)*.3;"
     +"float warmStar=step(.985,hash(floor(q/46.)+9.));"
-    +"sky+=mix(vec3(.92,.94,1.),vec3(1.,.98,.95),warmStar)*st*smoothstep(.98,.4,s)*starB*(1.+2.5*wr)*(1.-.6*pcm2.z);"
+    +"sky+=mix(vec3(.92,.94,1.),vec3(1.,.98,.95),warmStar)*st*smoothstep(.98,.4,s)*starB*(1.+2.5*wr)*(1.-.6*pcm2.z)*(1.-.9*orb.x*orb2.w);"
     // the real stars (the catalogue's brightest, placed for this place and hour) over the field
-    +"vec2 uM=(pM-cam)/(res/dscale);vec4 rs=texture2D(stars,vec2(uM.x,1.-uM.y));sky+=rs.rgb*rs.a*starsOn*smoothstep(1.,.5,s)*starB*(1.-tw*.3*(.5+.5*sin(time*2.3+hash(floor(pc/3.))*50.)))*(1.-.6*pcm2.z);"
+    +"vec2 uM=(pM-cam)/(res/dscale);vec4 rs=texture2D(stars,vec2(uM.x,1.-uM.y));sky+=rs.rgb*rs.a*starsOn*smoothstep(1.,.5,s)*starB*(1.-tw*.3*(.5+.5*sin(time*2.3+hash(floor(pc/3.))*50.)))*(1.-.6*pcm2.z)*(1.-.9*orb.x*orb2.w);"
     +"float r=length(pF-mpos)/mrad;vec4 mg=moonRamp(r);float an=atan(pF.y-mpos.y,pF.x-mpos.x);"
     +"float shafts=(.55+.45*sin(an*17.+time*.013)*sin(an*29.-time*.009))*exp(-r*1.7)*.08;"
     +"vec3 moonL=(mg.rgb*mg.a+vec3(.86,.86,.88)*shafts*(1.-calm))*moon*mix(1.,.75,calm);"
@@ -74539,13 +74539,13 @@ function hzSkyBoot(){
     +"float le=dot(earth,vec3(.2126,.7152,.0722)),cw=clamp((max(earth.g,earth.b)-earth.r)/(le+.01),0.,1.);earth=mix(earth,vec3(le),blim*cw);"
     +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);"   // by day at Ultra the footage leans warm and comes up (6b730, film.w: up to +60 %): the reference's apricot light
 
-    +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb*(1.-orb.x*(1.-orb.y)));"
+    +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb*(1.-orb.x*(1.-orb.y))*(1.-.85*orb.x*orb2.w));"
     +"if(wr>.001){vec3 wc=mix(vec3(.98,.99,1.),mix(vec3(.56,.72,1.),vec3(.65,.55,1.),uv.x),smoothstep(.2*ww,1.4*ww,abs(dw)));col=screen(col,wc*wr*.6);}"
     +"if(vg>.001){vec2 e=(uv-.5)*2.;float ed=smoothstep(.78,1.,max(abs(e.x),abs(e.y)));col=screen(col,spec(atan(e.y,e.x)*.159+time*.03)*ed*vg);}"
     // THE ORBITAL SUNRISE, the WebGL fallback (6b731, per Patrick: the Earth from orbit, the sun cresting the limb). The same sphere, limb,
     // terminator and sun as the native sky's (cpp/src/mac/sky_msl.hpp earthLayer), without the NASA maps (they ship with the shell): the
     // land is a few sines, the cities a sparse speckle on it, one pass, no mip lookups. The native sky draws the real maps.
-    +"float oK=orb.x*(1.-orb2.z);if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);vec2 C=vec2(mix(1.05*CS.x,.6*CS.x,e),mix(1.3*CS.y,.5*CS.y+R*.6,e));"
+    +"float oK=orb.x*(1.-orb2.w);if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);vec2 C=vec2(mix(1.05*CS.x,.6*CS.x,e),mix(1.3*CS.y,.5*CS.y+R*.6,e));"
     +"vec2 dd=pc-C;float rr=length(dd)/R;vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));vec3 ac=vec3(0.);"
     +"if(rr<1.){vec3 n=vec3(dd/R,sqrt(max(0.,1.-rr*rr)));float ct=cos(orb2.y),st2=sin(orb2.y),cp=cos(orb.w),sp=sin(orb.w);vec3 p3=vec3(n.x,ct*n.y-st2*n.z,st2*n.y+ct*n.z);p3=vec3(cp*p3.x+sp*p3.z,p3.y,-sp*p3.x+cp*p3.z);"
     +"vec2 tu=vec2(atan(p3.x,p3.z)/6.2831853+.5,.5+asin(clamp(p3.y,-1.,1.))/3.1415927);float dl=dot(n,S),lit=smoothstep(-.04,.3,dl);"
@@ -74560,6 +74560,9 @@ function hzSkyBoot(){
     +"ac+=(vec3(1.,.93,.8)*(core+spk*.9)+vec3(.72,.84,1.)*stk)*cc*(1.-.5*smoothstep(0.,1.,-S.z));col+=ac*oK;}"
     // THE DAY VARIANT, the WebGL fallback (6b731): the shallows without the native sky's caustics net or its per-pixel glitter: depth colour from
     // pale aqua over sand to deep teal from two noise octaves, and a sparse glitter (about one cell in 130, a few hundred on screen). One pass, 60 fps.
+    // THE SUN'S GLITTER on the aerial footage, the fallback's: the sea only (blue-green over red in the graded footage, and bright enough), one cell in 140 (a few hundred on screen), strongest on the right
+    +"if(orb.x*orb2.w>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.04,.22,L(earth));vec2 cl=floor(pc/6.);float gh=hash(cl+3.7);"
+    +"col+=vec3(1.,.97,.9)*step(.993,gh)*pow(.5+.5*sin(time*(8.+13.*hash(cl+19.9))+gh*70.),6.)*wm*smoothstep(.25,.95,pc.x/(res.x/dscale))*orb.x*orb2.w*3.;}"
     +"if(orb.x*orb2.z>.001){vec2 CS=res/dscale;vec2 w=(pc-CS*.5)/CS.x*mix(15.,2.4,orb.y)+vec2(time*.006,time*.0035);"
     +"float dp=vn(w*.55+3.1)*.62+vn(w*1.3+9.7)*.38,sh=smoothstep(.28,.78,dp);vec3 wc=mix(mix(vec3(.6,.93,.88),vec3(.1,.66,.68),smoothstep(0.,.55,sh)),vec3(.015,.27,.36),smoothstep(.5,1.,sh));"
     +"wc=mix(wc,vec3(.88,.8,.62)*.7,(1.-smoothstep(0.,.36,sh))*.42);wc=mix(wc,vec3(.74,.91,.93),(1.-orb.y)*.22);"
@@ -74599,7 +74602,7 @@ function hzSkyBoot(){
   // motion's amplitude (Full 1, Balanced .6, Calm and reduced motion 0). NO DENT: the crest cap and the soft knee behind
   // the greeting are gone; the whole curtain dims by up to 30 % in a soft full-width band at the greeting's height
   // (feathered over 22 % of the height), where Ultra's 20 % lift is withheld.
-  const AUR="precision highp float;varying vec2 uv;uniform float time,asp,neon,c2,rich,cool,acx,awd,tph,tam,spl,lt,hb,rch,flo,wam,ft,fa,tws,sgx,sga;uniform vec4 grt;"
+  const AUR="precision highp float;varying vec2 uv;uniform float time,asp,neon,c2,c3,c4,rich,cool,acx,awd,tph,tam,spl,lt,hb,rch,flo,wam,ft,fa,tws,sgx,sga;uniform vec4 grt;"
     +"float h1(float n){return fract(sin(n)*43758.5453123);}float sq(float v){return v*v;}"
     +"float nz(vec2 x){vec2 p=floor(x),f=fract(x);f=f*f*(3.-2.*f);float n=p.x+p.y*57.;return mix(mix(h1(n),h1(n+1.),f.x),mix(h1(n+57.),h1(n+58.),f.x),f.y);}"
     +"float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*nz(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}"
@@ -74608,25 +74611,25 @@ function hzSkyBoot(){
     +"void main(){vec2 p=vec2(uv.x*asp,uv.y);float t=time;vec3 col=vec3(0.);"
     // the rays' life (6b621): rp the ripples' depth (richer at Ultra), sgv the passing surge here (a Gaussian section)
     +"float rp=fa*(1.+.4*min(cool,1.)),sgv=sga*exp(-sq((uv.x-sgx)/.12));"
-    +"for(int k=0;k<2;k++){if(k==1&&c2<.005)break;float fk=float(k);"
+    +"for(int k=0;k<4;k++){float cwk=k==0?1.:k==1?c2:k==2?c3:c4;if(cwk<.005)continue;float fk=float(k);float shk=fk<1.5?0.:(fk<2.5?-.16:.18)*asp;"
     // the folded ribbon, and the fold wave travelling sideways on the continuous clock
-    +"float x=p.x+tam*(.12*sin(p.x*2.2-tph)+.05*sin(p.x*5.1+tph*1.7+fk))+fa*.06*sin(p.x*4.-ft*.13+fk*1.3);"
+    +"float x=p.x+shk+tam*(.12*sin(p.x*2.2-tph)+.05*sin(p.x*5.1+tph*1.7+fk))+fa*.06*sin(p.x*4.-ft*.13+fk*1.3);"
     // the rays' pattern slides sideways and back (at most about 15 px/s)
     +"x+=tws*(p.y-.62)*sin(p.x*2.6-tph*.7+fk*1.9);"   // the ribbon twist (6b621): rays lean with height, left here and right there
     +"float xn=x+fa*(.35*sin(ft*.045)+.2*sin(ft*.071+1.3+fk));"
     +"float wave=fbm(vec2(xn*.9+t*.6+fk*3.7,t*.2+fk))*2.-1.;"
     +"float wav=wam*(.07*sin(x*4.2+lt*1.2+fk*1.7)+.03*sin(x*7.3-lt*.35+fk));"
     +"float reach=rch*.08*smoothstep(.45,.95,nz(vec2(x*1.6+fk*3.,lt*.18)));"
-    +"float b0=.6+.1*fk+.035*wave+.012*sin(x*3.1+t*2.+fk)+.03*(nz(vec2(x*.8+fk*4.,lt*.7))-.5)+wav-reach,fl=flo+.1;"
+    +"float b0=.6+(fk<1.5?.1*fk:fk<2.5?-.07:.045)+.035*wave+.012*sin(x*3.1+t*2.+fk)+.03*(nz(vec2(x*.8+fk*4.,lt*.7))-.5)+wav-reach,fl=flo+.1;"
     // a smooth floor one ray-tail above the composer's band: the edge rounds off, never a ruler
     +"float hs=clamp(.5+.5*(b0-fl)/.08,0.,1.),base=mix(fl,b0,hs)+.08*hs*(1.-hs);"
     +"float d=p.y-base;"
     +"float rays=smoothstep(.25,.95,fbm(vec2(xn*(18.+fk*7.)+wave*2.+t*(1.2+fk*.5),d*.9+t*.2)));"
     +"float body=smoothstep(-(.014+.085*rays),0.,d)*smoothstep(flo-.01,flo+.03,p.y)*exp(-max(d,0.)*(4.+fk*2.)*(1.35-.35*min(cool,1.))/(hb*mix(1.,.7+.6*nz(vec2(xn*(9.+fk*3.5),ft*.07+fk*7.)),fa)*(1.+.3*sgv))),fringe=exp(-abs(d)*55.);"   // each ray's height breathes on its own (about 14 s), a surge lifts its section
     // the travelling pulse of brightness across the rays (about 50 px/s)
-    +"float a=(body*(.25+rays*1.4)+fringe*rays*.6)*(.55-.15*fk)*(.7+.3*nz(vec2(xn*1.3+fk*5.,lt)))*(.72+.28*nz(vec2(xn*16.+fk*9.,d*5.-lt*1.4)))*(1.-.4*fa+.4*fa*(.5+.5*sin(x*3.5-ft*.2+fk*2.)))*(1.+.35*rp*(2.67*pow(.5+.5*sin(xn*9.-ft*.35+fk*1.7),2.)-1.))*(1.+.6*sgv);"   // ripples running through the rays (about 35 px/s, the mean kept) and the surge's light
+    +"float a=(body*(.25+rays*1.4)+fringe*rays*.6)*(fk<1.5?.55-.15*fk:fk<2.5?.3:.24)*(.7+.3*nz(vec2(xn*1.3+fk*5.,lt)))*(.72+.28*nz(vec2(xn*16.+fk*9.,d*5.-lt*1.4)))*(1.-.4*fa+.4*fa*(.5+.5*sin(x*3.5-ft*.2+fk*2.)))*(1.+.35*rp*(2.67*pow(.5+.5*sin(xn*9.-ft*.35+fk*1.7),2.)-1.))*(1.+.6*sgv);"   // ripples running through the rays (about 35 px/s, the mean kept) and the surge's light
     +"vec3 c=mix(vec3(.62,.78,1.),mix(vec3(.7,.6,1.),vec3(.6,.46,1.),.6*min(cool,1.)),smoothstep(0.,.3,d));c=mix(c,pal(x*.35+t*.15+fk*.3),.18);"
-    +"col+=c*a*(k==1?c2:1.);}"
+    +"col+=c*a*cwk;}"
     +"float o=spl*.1,env=max(smoothstep(awd,awd*.3,abs(uv.x-acx+o)),smoothstep(awd,awd*.3,abs(uv.x-acx-o)));"
     +"col*=env*smoothstep(0.,.05,uv.x)*smoothstep(1.,.95,uv.x)*smoothstep(.99,.8,uv.y);"
     +"float lu=dot(col,vec3(.299,.587,.114));col=max(mix(vec3(lu),col,(1.+.45*rich)*mix(.55,1.,min(cool,1.))),0.);"   // silver at rest, the pair at Ultra (6b621)
@@ -74697,7 +74700,7 @@ function hzSkyBoot(){
   const gp=hzMoodAt(hzHourNow()).map(x=>x.slice());let GP=hzMoodAt(hzHourNow());
   const lift=()=>ultraWant&&!hzS.reduced&&skyMode!=="calm";
   const eff=()=>lift()?"full":skyMode;
-  S.setNeon=function(){const m=eff();neonTo=m==="full"?S.lvl+(busyOn?.28:0):m==="bal"?.1:0;};   // Balanced: one soft curtain at about a third of Full; Calm none
+  S.setNeon=function(){const m=eff();neonTo=m==="full"?(S.lvl+(busyOn?.28:0))*(skyMode==="full"?1.08:1):m==="bal"?.1:0;};   // Balanced: one soft curtain at about a third of Full; Calm none
   function apply(){const m=eff();if(m==="full"&&calm>.999)S.reset();calmTo=m==="full"?0:1;fwTo=m==="full"?1:m==="bal"?.85:.6;twTo=m==="bal"||lift()?1:0;spdTo=m==="bal"?.012:.035;c2To=m==="full"?1:0;S.setNeon();}
   function mode(m){skyMode=m;apply();}
   const lvKey=()=>{const v=hzFxLevel();return v==="full"?"full":v==="calm"?"calm":"bal";};
@@ -75043,7 +75046,7 @@ function hzSkyBoot(){
     if(nowT-aurFloAt>1000){aurFloAt=nowT;const cb=R(cbox()),g=R(greetEl()),box=r=>r?[r.left/innerWidth,1-r.bottom/innerHeight,r.right/innerWidth,1-r.top/innerHeight]:[0,0,0,0];
       aurFlo=cb?Math.min(.9,1-(cb.top-36)/innerHeight):.2;aurGr=box(home()?g:null);}   // the edge never comes within 36 px of the composer, never crosses the greeting
     if(neon>.002||lastAur>.002){gl.useProgram(pA);quad(pA);gl.bindFramebuffer(gl.FRAMEBUFFER,S.au.f);gl.viewport(0,0,S.au.w,S.au.h);
-      gl.uniform1f(pA.U.time,auT);gl.uniform1f(pA.U.asp,S.W/S.H);gl.uniform1f(pA.U.neon,neon);gl.uniform1f(pA.U.c2,Math.max(c2E,skyMode==="bal"?rich:0));gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));
+      gl.uniform1f(pA.U.time,auT);gl.uniform1f(pA.U.asp,S.W/S.H);gl.uniform1f(pA.U.neon,neon);gl.uniform1f(pA.U.c2,Math.max(c2E,skyMode==="bal"?rich:0));gl.uniform1f(pA.U.c3,skyMode==="full"?.5*c2E:0);gl.uniform1f(pA.U.c4,skyMode==="full"?.38*c2E:0);   // the extra folds: Full only (6b731)gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));
       gl.uniform1f(pA.U.acx,AW.cx);gl.uniform1f(pA.U.awd,AW.w);gl.uniform1f(pA.U.tph,AW.tph+aTw[1]);gl.uniform1f(pA.U.tam,AW.tam*aTw[0]);gl.uniform1f(pA.U.tws,aTw[2]);gl.uniform1f(pA.U.sgx,AW.sgX);gl.uniform1f(pA.U.sga,AW.sga);gl.uniform1f(pA.U.spl,AW.spl);gl.uniform1f(pA.U.lt,AW.lt);
       gl.uniform1f(pA.U.hb,AW.hb*(1+.22*surgeNow)*(1+.3*(lift()?ultraE:0)));gl.uniform1f(pA.U.rch,AW.rch);gl.uniform1f(pA.U.ft,AW.ft);gl.uniform1f(pA.U.fa,AW.fa);gl.uniform1f(pA.U.wam,skyMode==="full"&&!hzS.reduced?1:.5);gl.uniform1f(pA.U.flo,aurFlo);
       gl.uniform4f(pA.U.grt,aurGr[0],aurGr[1],aurGr[2],aurGr[3]);
@@ -75062,7 +75065,7 @@ function hzSkyBoot(){
     const lit=hzS.moon?hzS.moon.lit:.5,wax=!hzS.moon||hzS.moon.waxing,mR=Math.max(innerWidth,innerHeight)*.9;   // the moonlight: off the corner on the Moon's real side, no disc, no edge
     gl.uniform2f(pS.U.mpos,wax?innerWidth*1.08:-innerWidth*.08,-innerHeight*.12);gl.uniform1f(pS.U.mrad,mR);gl.uniform1f(pS.U.moon,.08+.62*lit);gl.uniform1f(pS.U.dscale,S.W/innerWidth);
     S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)*(1-Math.exp(-dn/.36));   // the footage eases by time, not by frame: the 60 Hz pace at 120 too (6b553); 12 % in a working view (6b621)
-    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul:0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);
+    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+3.2*FS.dm*(still?0:ultraE)):0);   // by day at Ultra the aerial comes up (x4.2: it is the hero)gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);
     gl.uniform1f(pS.U.starsOn,hzS.starCv?1:0);gl.uniform1f(pS.U.hmix,hmix);gl.uniform1f(pS.U.lim,feedOn&&!warm?1:0);
     matrixUniforms(nowT,dt);
     const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr));
@@ -75076,7 +75079,7 @@ function hzSkyBoot(){
     {const e=still?1:1-Math.exp(-dt/2);for(let i=0;i<4;i++)for(let j=0;j<3;j++)gp[i][j]+=(GP[i][j]-gp[i][j])*e;}   // the grade eases toward the hour's palette, never a step
     const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=(.86-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
     gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
-    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);gl.uniform4f(pS.U.orb2,1,-.6,fm.dm,0);   // the film moment (6b730)
+    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)
     skyFx(nowT,t,dt);PC.on=false;
     if(warm&&pfx){pfx.clear();pfx.star(-60,-60,1,[0,0,0],.01,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);pfx.draw(innerWidth,innerHeight,true);}   // the stars' program draws once on the first frame, so the first Ultra never stalls

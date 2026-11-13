@@ -40210,7 +40210,7 @@ check("horizon: the night is one GPU canvas over the app's own aerial (same-orig
       '<video id="hz-vid" muted playsinline preload="auto" crossorigin="anonymous"></video>' in page   # no native loop: the seam fades through (6b553)
       and 'v.src="/static/sky/"+c.i+".mov";' in _hz_js and "v.playbackRate=c.rate;" in _hz_js
       and "float hi=smoothstep(hiT,hiT+.54,l);" in _hz_js and "smoothstep(0.,rise,uv.y)" in _hz_js
-      and "gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul:0);" in _hz_js
+      and "gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+3.2*FS.dm*(still?0:ultraE)):0);" in _hz_js
       and 'powerPreference:"high-performance"' in _hz_js and "gap=hzS.gen&&hzS.genLocal?1000/15:0;" in _hz_js   # (6b542 on beta-1) no gap below Full any more
       and 'document.documentElement.classList.add("hz-novfx")' in _hz_js and ".hz.hz-novfx #hz-vid{opacity:1;" in _hz_css
       and "S.level=function(m,e){e=Math.max(0,Math.min(4,e));S.lvl=[.2,.28,.45,.58,.66][Math.max(0,Math.min(4,m))]+Math.min(e,3)*.035+Math.max(0,e-3)*.14;S.setNeon();};" in _hz_js   # (6b621) Ultra lifts the curtain .14 more   # the preview's level (6b555): Ultra lifts by its own light
@@ -49003,7 +49003,7 @@ def _u621_aur(js):
         aur = sky[sky.index("  const AUR=\"precision highp float;"):sky.index("  let pF,pS,pA,pB;")]
     except ValueError:
         return False
-    return ('uniform float time,asp,neon,c2,rich,cool,acx,awd,tph,tam,spl,lt,hb,rch,flo,wam,ft,fa,tws,sgx,sga;' in aur
+    return ('uniform float time,asp,neon,c2,c3,c4,rich,cool,acx,awd,tph,tam,spl,lt,hb,rch,flo,wam,ft,fa,tws,sgx,sga;' in aur
             and '+fa*.06*sin(p.x*4.-ft*.13+fk*1.3);"' in aur                                       # the fold wave, about 30 px/s
             and '"float xn=x+fa*(.35*sin(ft*.045)+.2*sin(ft*.071+1.3+fk));"' in aur                 # the rays' pattern slides and back
             and "*(1.-.4*fa+.4*fa*(.5+.5*sin(x*3.5-ft*.2+fk*2.)))" in aur                           # the travelling pulse, about 50 px/s
@@ -53945,10 +53945,10 @@ def _u731_earth(js, msl, host, lic):
             and "float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));" in msl                                 # the sun behind the limb, then cresting it
             and "tDay.sample(SKE, tuv, level(lodD))" in msl and "tNight.sample(SKE, tuv, level(lod))" in msl and "float lod = max(0., lraw);" in msl   # the maps, mip chosen by geometry (no seam)
             and "spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);" in msl and "float streak = exp(-abs(ds.y) / 4.5)" in msl and "float c = smth(0., 1., crest);" in msl   # the starburst and the level streak, ramped
-            and "if (u.orb.x > .001 && u.orb2.z < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);" in msl
+            and "if (u.orb.x > .001 && u.orb2.w < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);" in msl
             and "texture2d<float> tDay [[texture(8)]], texture2d<float> tNight [[texture(9)]]" in msl
             and 'bluemarble_2004_08.jpg' in host and 'blackmarble_2016.jpg' in host and "getenv(\"SKY_EARTH_DIR\")" in host and "[en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];" in host
-            and "float oK=orb.x*(1.-orb2.z);if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
+            and "float oK=orb.x*(1.-orb2.w);if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
             and "vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));" in sky and "texture2D(day" not in sky
             and "FS.oa=ae;FS.oe=p;FS.ocr=pbAt?ss5(cu):1;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
             and "cu=Math.max(0,Math.min(1,(msA-(FILM.IN+FILM.HOLD+FILM.OUT*.5))/(FILM.OUT*.5+500)))" in sky                    # the crest over the pull's second half and half a second more
@@ -53973,10 +53973,10 @@ def _u732_day(js, css, msl, host):
     return ("static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
             and "float2 cell = floor(pc / 2.2);" in msl and "float tw = pow(.5 + .5 * sin(t * (7. + 11. * h3) + h1 * 50.), 5.);" in msl      # a sparkle per cell, twinkling on the clock
             and "float sc = mix(15., 2.4, e);" in msl and "if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);" in msl
-            and "float k = u.orb.x * (1. - u.orb2.z);" in msl                                                                               # the water takes the Earth's place by day
+            and "float k = u.orb.x * (1. - u.orb2.w);" in msl                                                                               # the water takes the Earth's place by day
             and "return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);" in msl                                           # everything but the peaks clamped at 1
             and "pk += float3(1., .97, .90) * gl * 6.;" in msl and "pk += float3(1., .93, .80) * core * c * k * .9;" in msl
-            and "if(orb.x*orb2.z>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm,0);" in sky   # the fallback: a sparse glitter
+            and "if(orb.x*orb2.z>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky   # the fallback: a sparse glitter
             and "FS.dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))));" in sky
             and "_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;" in host and "_layer.wantsExtendedDynamicRangeContent = YES;" in host        # EDR behind a flag
             and "MTLPixelFormatRGBA16Float" in host and "kCGColorSpaceExtendedSRGB" in host and "_edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f));" in host   # ramped over ~.25 s
@@ -53989,6 +53989,41 @@ check("6b731 the day variant (procedural turquoise shallows with sun glitter, na
       and not _u732_day(_hz_js, _hz_css, _u696_m, _u696_h.replace("_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;", "_edr = YES;"))        # EDR on for everyone
       and not _u732_day(_hz_js.replace("(hr-6.5)/1.5", "(hr-2.5)/1.5"), _hz_css, _u696_m, _u696_h)                                                              # the shallows at night
       and not _u732_day(_hz_js, _hz_css.replace(".hz.hz-film #hero .greet{filter:", ".hz #hero .greet{filter:"), _u696_m, _u696_h), "")                       # a shadow below Ultra
+def _u733_footage(js, msl):
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    return ("FS.dm*(still?0:ultraE)" in sky and "(1+3.2*FS.dm*(still?0:ultraE))" in sky                                                         # the aerial comes up by day at Ultra
+            and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky                                                      # the procedural water only when no clip is on disk
+            and "if (u.nx > 0. && u.orb2.w > .001 && (int(u.nxm) & 32)) {" in msl                                                                # native glitter on the footage
+            and "float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.04, .22, el);" in msl                                  # the sea only: blue-green over red, bright enough
+            and "float2 cg = pc / 2.4, cl = floor(cg);" in msl and "float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);" in msl
+            and "if(orb.x*orb2.w>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.04,.22,L(earth));" in sky   # the fallback's sparse glitter
+            and "step(.993,gh)" in sky)
+def _u733_folds(js, msl, host):
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    return ("for(int k=0;k<4;k++){float cwk=k==0?1.:k==1?c2:k==2?c3:c4;if(cwk<.005)continue;" in sky and "float shk=fk<1.5?0.:(fk<2.5?-.16:.18)*asp;" in sky
+            and "col+=c*a*cwk;}" in sky
+            and "gl.uniform1f(pA.U.c3,skyMode===\"full\"?.5*c2E:0);gl.uniform1f(pA.U.c4,skyMode===\"full\"?.38*c2E:0);" in sky                    # the extra folds: Full only, Balanced stays calm
+            and "neonTo=m===\"full\"?(S.lvl+(busyOn?.28:0))*(skyMode===\"full\"?1.08:1):" in sky                                                  # Full's resting lift, 8 %
+            and "for (int k = 0; k < 4; k++) {" in msl and "float cwk = k == 0 ? 1. : k == 1 ? u.c2 : k == 2 ? u.c3 : u.c4;" in msl and "col += c * a * cwk;" in msl
+            and "float shk = fk < 1.5 ? 0. : (fk < 2.5 ? -.16 : .18) * u.asp;" in msl
+            and "sgx, sga, c3, c4, pad2;" in host and "SF(AurU, c3, 1), SF(AurU, c4, 1)" in host)
+check("6b731 the day Ultra's real aerial footage (it comes up x4.2, the procedural water only when no clip is on disk) with the native sun glitter masked to the sea by the footage's colour, the fallback's sparse glitter; the mutants are caught",
+      _u733_footage(_hz_js, _u696_m)
+      and not _u733_footage(_hz_js.replace("(1+3.2*FS.dm*(still?0:ultraE))", "1"), _u696_m)                                                         # the footage left dim
+      and not _u733_footage(_hz_js.replace("fm.dm*(hasVid&&hzS.clip?0:1)", "fm.dm"), _u696_m)                                                      # the water over a clip
+      and not _u733_footage(_hz_js, _u696_m.replace("max(earth.b, earth.g) - earth.r * 1.12", "1."))                                              # glitter on land too
+      and not _u733_footage(_hz_js, _u696_m.replace("sin(u.time * (8. + 13. * h3) + h1 * 70.)", "1.")), "")                                       # a glitter that does not twinkle
+check("6b731 the northern lights' extra folds (two more independent curtains standing left and right at other depths, Full only, 8 % more resting light; the shared shader's Metal mirror matches at max 1/255: scene folds); the mutants are caught",
+      _u733_folds(_hz_js, _u696_m, _u696_h)
+      and not _u733_folds(_hz_js.replace('gl.uniform1f(pA.U.c3,skyMode==="full"?.5*c2E:0);', 'gl.uniform1f(pA.U.c3,.5*c2E);'), _u696_m, _u696_h)                  # folds in Balanced
+      and not _u733_folds(_hz_js, _u696_m.replace("float shk = fk < 1.5 ? 0. : (fk < 2.5 ? -.16 : .18) * u.asp;", "float shk = 0.;"), _u696_h)               # folds stacked on one another
+      and not _u733_folds(_hz_js.replace('*(skyMode==="full"?1.08:1):', '*(skyMode==="full"?1.4:1):'), _u696_m, _u696_h), "")                               # a loud lift
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

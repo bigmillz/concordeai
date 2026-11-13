@@ -53,7 +53,7 @@ struct ShowU {
 
 struct AurU {
   float4 grt;
-  float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, pad0, pad1, pad2;
+  float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, c3, c4, pad2;   // c3, c4: the third and fourth folds (6b731): independent curtains at other depths, Full at rest and Ultra
 };
 
 // GLSL's smoothstep, the page's way round (edge0 may exceed edge1: it runs backwards)
@@ -100,17 +100,19 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
   float t = u.time;
   float3 col = float3(0.0);
   float rp = u.fa * (1.0 + .4 * min(u.cool, 1.0)), sgv = u.sga * exp(-sq((uv.x - u.sgx) / .12));
-  for (int k = 0; k < 2; k++) {
-    if (k == 1 && u.c2 < .005) break;
+  for (int k = 0; k < 4; k++) {
+    float cwk = k == 0 ? 1. : k == 1 ? u.c2 : k == 2 ? u.c3 : u.c4;
+    if (cwk < .005) continue;
     float fk = float(k);
-    float x = p.x + u.tam * (.12 * sin(p.x * 2.2 - u.tph) + .05 * sin(p.x * 5.1 + u.tph * 1.7 + fk)) +
+    float shk = fk < 1.5 ? 0. : (fk < 2.5 ? -.16 : .18) * u.asp;   // the extra folds stand left and right of the first, each on its own phases
+    float x = p.x + shk + u.tam * (.12 * sin(p.x * 2.2 - u.tph) + .05 * sin(p.x * 5.1 + u.tph * 1.7 + fk)) +
               u.fa * .06 * sin(p.x * 4. - u.ft * .13 + fk * 1.3);
     x += u.tws * (p.y - .62) * sin(p.x * 2.6 - u.tph * .7 + fk * 1.9);
     float xn = x + u.fa * (.35 * sin(u.ft * .045) + .2 * sin(u.ft * .071 + 1.3 + fk));
     float wave = fbm(float2(xn * .9 + t * .6 + fk * 3.7, t * .2 + fk)) * 2. - 1.;
     float wav = u.wam * (.07 * sin(x * 4.2 + u.lt * 1.2 + fk * 1.7) + .03 * sin(x * 7.3 - u.lt * .35 + fk));
     float reach = u.rch * .08 * smth(.45, .95, nz(float2(x * 1.6 + fk * 3., u.lt * .18)));
-    float b0 = .6 + .1 * fk + .035 * wave + .012 * sin(x * 3.1 + t * 2. + fk) + .03 * (nz(float2(x * .8 + fk * 4., u.lt * .7)) - .5) + wav - reach;
+    float b0 = .6 + (fk < 1.5 ? .1 * fk : fk < 2.5 ? -.07 : .045) + .035 * wave + .012 * sin(x * 3.1 + t * 2. + fk) + .03 * (nz(float2(x * .8 + fk * 4., u.lt * .7)) - .5) + wav - reach;
     float fl = u.flo + .1;
     float hs = clamp(.5 + .5 * (b0 - fl) / .08, 0., 1.), base = mix(fl, b0, hs) + .08 * hs * (1. - hs);
     float d = p.y - base;
@@ -119,13 +121,13 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
                  exp(-max(d, 0.) * (4. + fk * 2.) * (1.35 - .35 * min(u.cool, 1.)) /
                      (u.hb * mix(1., .7 + .6 * nz(float2(xn * (9. + fk * 3.5), u.ft * .07 + fk * 7.)), u.fa) * (1. + .3 * sgv)));
     float fringe = exp(-abs(d) * 55.);
-    float a = (body * (.25 + rays * 1.4) + fringe * rays * .6) * (.55 - .15 * fk) *
+    float a = (body * (.25 + rays * 1.4) + fringe * rays * .6) * (fk < 1.5 ? .55 - .15 * fk : fk < 2.5 ? .3 : .24) *
               (.7 + .3 * nz(float2(xn * 1.3 + fk * 5., u.lt))) * (.72 + .28 * nz(float2(xn * 16. + fk * 9., d * 5. - u.lt * 1.4))) *
               (1. - .4 * u.fa + .4 * u.fa * (.5 + .5 * sin(x * 3.5 - u.ft * .2 + fk * 2.))) *
               (1. + .35 * rp * (2.67 * pow(.5 + .5 * sin(xn * 9. - u.ft * .35 + fk * 1.7), 2.) - 1.)) * (1. + .6 * sgv);
     float3 c = mix(float3(.62, .78, 1.), mix(float3(.7, .6, 1.), float3(.6, .46, 1.), .6 * min(u.cool, 1.)), smth(0., .3, d));
     c = mix(c, pal(x * .35 + t * .15 + fk * .3), .18);
-    col += c * a * (k == 1 ? u.c2 : 1.0);
+    col += c * a * cwk;
   }
   float o = u.spl * .1, env = max(smth(u.awd, u.awd * .3, abs(uv.x - u.acx + o)), smth(u.awd, u.awd * .3, abs(uv.x - u.acx - o)));
   col *= env * smth(0., .05, uv.x) * smth(1., .95, uv.x) * smth(.99, .8, uv.y);
@@ -215,7 +217,7 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   float rr = length(d) / R;
   float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));   // the sun: behind the limb at the start, cresting it
   float3 add = float3(0.);
-  float k = u.orb.x * (1. - u.orb2.z);                          // by day the water takes the Earth's place
+  float k = u.orb.x * (1. - u.orb2.w);                          // by day the footage (or, with no clip on disk, the water) takes the Earth's place
   float tpx = (rr - 1.) * R;                                  // px beyond the limb
   if (rr < 1.) {
     float3 n = float3(d.x / R, d.y / R, sqrt(max(0., 1. - rr * rr)));
@@ -307,7 +309,7 @@ static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread
   float sc = mix(15., 2.4, e);                                   // features per width: many from altitude, few up close
   float2 w = (pc - CS * .5) / CS.x * sc + float2(t * .006, t * .0035);
   float dep = vnoise(w * .55 + 3.1) * .62 + vnoise(w * 1.3 + 9.7) * .28 + vnoise(w * 3.1) * .1;
-  float sh = smth(.28, .78, dep);                                // 0 sand and pale shallows, 1 deep
+  float sh = smth(.36, .64, dep);                                // 0 sand and pale shallows, 1 deep (a steeper edge: the shallows read against the deep)
   // waves: the gradient of a few travelling sines
   float2 g = float2(0.);
   for (int i = 0; i < 4; i++) {
@@ -320,7 +322,7 @@ static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread
   // caustics: the classic iterated-warp light net (four turns), bright threads on the sand, fading with depth
   float cs;
   {
-    float2 p = fmod(w * 6.2831853 * 1.4, 6.2831853) - 250.;
+    float2 p = fmod(w * 6.2831853 * 1.4 + float2(vnoise(w * 2.3) , vnoise(w * 2.3 + 5.)) * 5., 6.2831853) - 250.;   // warped, so the net does not tile
     float2 ii = p;
     float cc = 1., inten = .005, tt0 = t * .5 + 23.;
     for (int q = 0; q < 4; q++) {
@@ -329,7 +331,7 @@ static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread
       cc += 1. / length(float2(p.x / (sin(ii.x + tt) / inten), p.y / (cos(ii.y + tt) / inten)));
     }
     cc /= 4.;
-    cs = pow(abs(1.17 - pow(cc, 1.4)), 8.) * (1. - sh);
+    cs = pow(abs(1.17 - pow(cc, 1.4)), 11.) * (1. - sh);
   }
   float3 pale = float3(.60, .93, .88), mid = float3(.10, .66, .68), deep = float3(.015, .27, .36), sand = float3(.88, .80, .62);
   float3 c = mix(mix(pale, mid, smth(.0, .55, sh)), deep, smth(.5, 1., sh));
@@ -406,12 +408,12 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // NATIVE ONLY: a fourth, deepest layer, dense and tiny, on the far camera's own slower turn (true depth: it moves least)
   if (u.nx > 0. && (int(u.nxm) & 16)) st += starLayer(u, rot(af * .6, q0f) + 83., 7., .965, .34, cq + 83.) * .2 * u.nx;
   float warmStar = step(.985, hash(floor(q / 46.) + 9.));
-  float3 flareC = u.nx > 0. ? float3(.55, .72, 1.) * flareLayer(u, q, 46., cq) * smth(.98, .4, s) * u.starB * (1. - .6 * u.pcm2.z) : float3(0.);
-  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z);
+  float3 flareC = u.nx > 0. ? float3(.55, .72, 1.) * flareLayer(u, q, 46., cq) * smth(.98, .4, s) * u.starB * (1. - .6 * u.pcm2.z) * (1. - .9 * u.orb.x * u.orb2.w) : float3(0.);
+  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z) * (1. - .9 * u.orb.x * u.orb2.w);
   // the real stars (the catalogue's brightest, placed for this place and hour) over the field
   float2 uM = (pM - u.cam) / (u.res / u.dscale);
   float4 rs = tStars.sample(SK, float2(uM.x, 1. - uM.y));
-  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.))) * (1. - .6 * u.pcm2.z);
+  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.))) * (1. - .6 * u.pcm2.z) * (1. - .9 * u.orb.x * u.orb2.w);
   float r = length(pF - u.mpos) / u.mrad;
   float4 mg = moonRamp(r);
   float an = atan2(pF.y - u.mpos.y, pF.x - u.mpos.x);
@@ -441,7 +443,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b730)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
-  float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y));   // the sky's own curtain gives way to the Earth's real aurora (6b731)
+  float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.orb.x * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
   float3 col = screenB(screenB(screenB(sky * (1. - u.gx.z * wf * u.fw * ef), earth), moonL), aur);
   if (wr > .001) {
     float3 wc = mix(float3(.98, .99, 1.), mix(float3(.56, .72, 1.), float3(.65, .55, 1.), uv.x), smth(.2 * u.ww, 1.4 * u.ww, abs(dw)));
@@ -468,8 +470,28 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     col = screenB(col, float3(1., .86, .66) * sh);
   }
   float3 pk = float3(0.);   // light beyond SDR white (the sun's core, the glints, the city peaks): added only on an EDR layer
-  if (u.orb.x > .001 && u.orb2.z < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);   // the orbital sunrise: over the sky, under the haze and the matrix
-  if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day, the shallows
+  if (u.orb.x > .001 && u.orb2.w < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);   // the orbital sunrise: over the sky, under the haze and the matrix
+  if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
+  // NATIVE ONLY: THE SUN'S GLITTER ON REAL WATER (the day Ultra's hero): over the aerial footage, a sparkle per ~1.6 px cell with its own tilt and twinkle (a new
+  // pattern every display frame), masked to the sea by the footage's own colour (blue-green over red, and bright enough), strongest on the right where the sun's
+  // path runs; the glints' extra light goes to pk for the EDR screens. Land, sand and buildings (red-brown, grey) get none.
+  if (u.nx > 0. && u.orb2.w > .001 && (int(u.nxm) & 32)) {
+    float el = lum(earth);
+    float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.04, .22, el);
+    if (wm > .001) {
+      float2 cg = pc / 2.4, cl = floor(cg);
+      float rnd = exp(-dot(fract(cg) - .5, fract(cg) - .5) * 14.);   // a soft round sparkle, not a square pixel
+      float h1 = hash(cl + 3.7), h2 = hash(cl + 11.3), h3 = hash(cl + 19.9);
+      float3 nsr = normalize(float3((float2(h1, h2) - .5) * 1.1, 1.));
+      float3 Hs = normalize(float3(.62, -.22, 1.72));
+      float spec = pow(max(dot(nsr, Hs), 0.), 700.);
+      float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);
+      float path = smth(.25, .95, pc.x / (u.res.x / u.dscale)) * (.5 + .5 * smth(.05, .8, 1. - pc.y / (u.res.y / u.dscale)));
+      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.orb.x * smth(0., .6, 1. - u.orb.y + .25);
+      col += float3(1., .97, .90) * gl * 14.;
+      pk += float3(1., .97, .90) * gl * 8.;
+    }
+  }
   // THE HAZE (6b730): the drone climbing out of mist (see the page's SHOW)
   if (u.pcm2.z > .001) {
     float hz = u.pcm2.z;

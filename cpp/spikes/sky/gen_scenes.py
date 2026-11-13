@@ -9,7 +9,7 @@ def base():
       starB=1,glint=0,wa=0,ww=7,vg=0,hiT=.36,hmix=1,lim=0,starsOn=0,dbl=.65,blim=.9,
       pcam=[1,1,1,1],pcm2=[0,0,0,1],film=[0,0,0,0],pan=[0,0,0,0])
     aur=dict(grt=[.3,.62,.7,.78],time=31.7,asp=W/H,neon=.1,c2=0,rich=0,cool=0,acx=.5,awd=.3,tph=2.1,tam=.225,spl=0,lt=3.4,hb=1,rch=.3,flo=.2,
-      wam=.5,ft=211,fa=.6,tws=0,sgx=.5,sga=0)
+      wam=.5,ft=211,fa=.6,tws=0,sgx=.5,sga=0,c3=0,c4=0)
     return show,aur
 def bal():
     s,a=base();return dict(scene="sky",show=s,aur=a)
@@ -27,5 +27,7 @@ def rest():
     sc=ultra()["show"];a=ultra()["aur"]
     sc.update(pcam=[1,1,1,1.012],pcm2=[0,0,0,1.006],film=[.045,.2,.0,0],pan=[6,-3,0,0])
     return dict(scene="sky",show=sc,aur=a)
-for n,f in (("bal",bal),("ultra",ultra),("film",film),("rest",rest)):
+def folds():
+    d=ultra();d["aur"].update(c3=.5,c4=.38,awd=.5);return d
+for n,f in (("bal",bal),("ultra",ultra),("film",film),("rest",rest),("folds",folds)):
     json.dump(f(),open(f"scenes/{n}.json","w"))

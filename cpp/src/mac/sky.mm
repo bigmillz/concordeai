@@ -97,7 +97,7 @@ struct ShowU {
 };
 struct AurU {
   simd_float4 grt;
-  float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, pad0, pad1, pad2;
+  float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, c3, c4, pad2;
 };
 struct FeedU {
   simd_float4 vmap;
@@ -132,7 +132,7 @@ static const Fld AUR_F[] = {
     SF(AurU, grt, 4), SF(AurU, time, 1), SF(AurU, asp, 1), SF(AurU, neon, 1), SF(AurU, c2, 1), SF(AurU, rich, 1),
     SF(AurU, cool, 1), SF(AurU, acx, 1), SF(AurU, awd, 1), SF(AurU, tph, 1), SF(AurU, tam, 1), SF(AurU, spl, 1),
     SF(AurU, lt, 1), SF(AurU, hb, 1), SF(AurU, rch, 1), SF(AurU, flo, 1), SF(AurU, wam, 1), SF(AurU, ft, 1),
-    SF(AurU, fa, 1), SF(AurU, tws, 1), SF(AurU, sgx, 1), SF(AurU, sga, 1)};
+    SF(AurU, fa, 1), SF(AurU, tws, 1), SF(AurU, sgx, 1), SF(AurU, sga, 1), SF(AurU, c3, 1), SF(AurU, c4, 1)};
 
 // {name: number | [numbers]} onto a struct; unknown names are ignored (a newer
 // page may send more), and only finite numbers are taken
@@ -811,7 +811,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
-    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 31.f; su.nxm = msk;
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 63.f; su.nxm = msk;
       // the EDR headroom, ramped in over ~.25 s (never a flash): only on a float16 layer, only at Ultra
       if (_edr && su.nx > .5f) { double nw = now_s(); float dtp = (float)std::min(.1, std::max(0., nw - _edrAt)); _edrAt = nw; _edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f)); }
       else if (_edr) { _edrK *= .9f; }
