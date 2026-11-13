@@ -45782,7 +45782,7 @@ def _ch554_round(block):
     return ("50%" not in re.sub(r"(left|top):50%|translate[XY]?\([^)]*\)", "", nc) and "radial-gradient" not in nc and "circle" not in nc
             and "999px" not in nc and not re.search(r"@keyframes \w*[Rr]ing", nc))
 def _ch554_height(css):
-    """the composer at rest, from its css: border + padding + one 24 px line (26 until 6b694) + the gap + the row's keys = 97 on the home,
+    """the composer at rest, from its css: border + padding + one 24 px line (26 until 6b760) + the gap + the row's keys = 97 on the home,
     93 on a phone"""
     g_ = lambda rx: re.search(rx, css)
     home = g_(r"\.hz #composer\{border-radius:var\(--hz-r-panel\);padding:(\d+)px (\d+)px (\d+)px (\d+)px;gap:(\d+)px;background:var\(--hz-glass-grad\);border:1px solid")
@@ -45853,7 +45853,7 @@ def _ch554_tokens(css):
         "--hz-shadow:0 1px 2px rgba(0,0,0,.18),0 12px 32px -8px rgba(0,0,0,.34),0 40px 96px -32px rgba(0,0,0,.55);",
         "--hz-ease-spring:cubic-bezier(.16,1,.3,1);", "--hz-t-fast:120ms; --hz-t-mid:200ms; --hz-t-slow:320ms;", "--hz-r-panel:14px; --hz-r-ctl:8px; --hz-r-chip:6px; --hz-r-tag:4px;"))
 _ch554_h = _ch554_height(_hz_css)
-check("6b555 the composer, flat and low: 97 px at rest on the home and 93 on a phone (99 / 95 until 6b694; its css: 13 / 14 / 12 / 16, one 24 px line, a 10 px gap, the 36 px row; 13 / 12 / 12 / 14 and a 32 px row on a phone), typed text growing it to 156 px, the glass the one material (blur 30, saturate 108, the top highlight, the inner shadow at the foot), its focus a silver line; the mutants are caught",
+check("6b555 the composer, flat and low: 97 px at rest on the home and 93 on a phone (99 / 95 until 6b760; its css: 13 / 14 / 12 / 16, one 24 px line, a 10 px gap, the 36 px row; 13 / 12 / 12 / 14 and a 32 px row on a phone), typed text growing it to 156 px, the glass the one material (blur 30, saturate 108, the top highlight, the inner shadow at the foot), its focus a silver line; the mutants are caught",
       _ch554_h is not None and _ch554_h["home"] == 97 and _ch554_h["phone"] == 93 and _ch554_h["pad"] == (13, 14, 12, 16) and _ch554_h["ppad"] == (13, 12, 12, 14)
       and _ch554_h["line"] == 24 and _ch554_h["max"] == 156
       and "box-shadow:inset 0 1px 0 var(--hz-spec),var(--hz-glass-inner),var(--hz-shadow);" in _hz_css
@@ -53814,7 +53814,7 @@ _T690 = [
 def _t690_ok(p_):
     return all(x_ in p_ for x_ in _T690) and p_.rindex("TIGHT-1 (6b690, per Patrick") > p_.rindex("THE DECLUTTER (6b665): end")
 _t690_mut = [(x_, page.replace(x_, "", 1)) for x_ in _T690]
-check("6b690 the served page carries the answer's serif (16/1.6 since 6b694, Inter kept around it), Settings' chunkier sizes (800 x 620, nav 40 at 15, "
+check("6b690 the served page carries the answer's serif (16/1.6 since 6b760, Inter kept around it), Settings' chunkier sizes (800 x 620, nav 40 at 15, "
       "title 22/650, tabs 32 at 14, list rows 64, keys 36, inputs 42, switches 40 x 24) and the small fixes, after the declutter's block",
       _t690_ok(page), "")
 check("6b690 each of those rules, removed in turn, is caught", all(not _t690_ok(m_) for _, m_ in _t690_mut),
@@ -53854,7 +53854,7 @@ _T691 = [
     ".hz #wiz-card{display:flex;flex-direction:column;min-height:min(572px,calc(100vh - 48px))}",
     ".hz #wiz-foot{margin-top:auto}",
     ".hz #wiz-skip{top:8px;right:8px;padding:8px 10px;line-height:16px}",
-    ".hz .msg.ai .body ol>li::before{top:0;font-size:12px;line-height:25.6px}",   # the answer's own line, 16 x 1.6 (6b694; was 28 at 17 x 1.62)
+    ".hz .msg.ai .body ol>li::before{top:0;font-size:12px;line-height:25.6px}",   # the answer's own line, 16 x 1.6 (6b760; was 28 at 17 x 1.62)
     ".hz #about-veil #us-plot{max-width:100%;overflow:hidden}",
     ".hz #about-veil #us-svg{display:block;width:100%;max-width:100%;height:auto}",
     'id="bmc-title">Run in the cloud?</div>',
@@ -53892,7 +53892,7 @@ _T692 = [
     ".hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility;letter-spacing:-.07px}",
     ".hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}",
     ".hz #input,.hz #main:not(:where(.home)):not(#_) #input{font-size:16px;line-height:24px}",
-    # TYPE-2 (6b694): serif and mono keep their own tracking, tabular figures where numbers line up, the greeting a notch down, the list numbers on the answer's line
+    # TYPE-2 (6b760): serif and mono keep their own tracking, tabular figures where numbers line up, the greeting a notch down, the list numbers on the answer's line
     ".hz :is(code,pre,kbd,samp){letter-spacing:0}",
     ".hz :is(#about-veil,#telemetry,.chat-item,.cfoot,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}",
     "{.hz #hero .greet{font-size:clamp(36px,10.4vw,50px);",
@@ -53912,7 +53912,7 @@ def _t692_ok(p_):
             and "googleapis" not in p_ and "gstatic" not in p_ and "Georgia,serif;" in p_ and "ui-serif" not in p_)
 _t692_mut = [(x_, page.replace(x_, "", 1)) for x_ in _T692]
 check("6b692 the served page names three faces and the system's mono: Inter for the interface, the serif for the greeting and the answer, "
-      "Michroma for the wordmark; the legacy variables fold onto them; the sizes are one scale (11 12 14 16 20 since 6b694, then the big numerals); "
+      "Michroma for the wordmark; the legacy variables fold onto them; the sizes are one scale (11 12 14 16 20 since 6b760, then the big numerals); "
       "no Space Grotesk, no Plex, no font host, WebKit's own smoothing", _t692_ok(page), str(sorted({float(m_.group(1) or m_.group(2)) for m_ in _RX692.finditer(page)} - _ALLOWED692)))
 check("6b692 each of those lines, removed in turn, is caught", all(not _t692_ok(m_) for _, m_ in _t692_mut),
       str([x_[:50] for x_, m_ in _t692_mut if _t692_ok(m_)]))
@@ -53922,7 +53922,7 @@ check("6b692 a stray size, an old face or the Google sheet put back are each cau
       and not _t692_ok(page.replace("--hz-font-display:var(--hz-font-read);", "--hz-font-display:'Space Grotesk',system-ui,sans-serif;", 1))
       and not _t692_ok(page.replace("<style>", '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><style>', 1))
       and not _t692_ok(page.replace("-webkit-font-smoothing:auto;text-rendering", "-webkit-font-smoothing:antialiased;text-rendering", 1))
-      and not _t692_ok(page.replace("</style>", ".x{font-size:13px}</style>", 1))      # 13 is gone from the scale (6b694)
+      and not _t692_ok(page.replace("</style>", ".x{font-size:13px}</style>", 1))      # 13 is gone from the scale (6b760)
       and not _t692_ok(page.replace("</style>", ".x{font:500 17px/24px var(--hz-font-ui)}</style>", 1)), "")
 check("6b692 the greeting is the answer's serif at 450 (500 in Full) with optical size on, -0.02em; the trace and the glow rules are untouched",
       ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(40px,5.6vw,86px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
@@ -53935,9 +53935,9 @@ check("6b692 the CSP names no font host and the head carries no font link",
       and 'rel="preconnect"' not in page, "")
 # ==== 6b692 type-1: end ====
 
-# ==== 6b695 no nightly on a Developer-ID-signed Mac: begin ====
-print("== no nightly channel on a Developer-ID-signed Mac (6b695) ==")
-def _n695(src, mac=True, default_app=True, devid=True, stored="nightly"):
+# ==== 6b761 no nightly on a Developer-ID-signed Mac: begin ====
+print("== no nightly channel on a Developer-ID-signed Mac (6b761) ==")
+def _n761(src, mac=True, default_app=True, devid=True, stored="nightly"):
     """update_channel() and the Settings offer, from the source, with the machine's facts stubbed"""
     a_ = src.index("_DEVID_SIGNED = [None]")
     b_ = src.index("def _channel_release():")
@@ -53950,24 +53950,24 @@ def _n695(src, mac=True, default_app=True, devid=True, stored="nightly"):
            "machine_prefs": lambda: {"update_channel": stored} if stored else {}}
     exec(src[a_:b_], ns_)
     return ns_["update_channel"](), ns_["nightly_offered"](), len(calls_)
-def _n695_ok(src):
+def _n761_ok(src):
     try:
-        signed = _n695(src)
+        signed = _n761(src)
         return (signed[:2] == ("beta", False)                                       # a signed Mac: nightly reads as beta, not offered
-                and _n695(src, stored="stable")[0] == "stable" and _n695(src, stored="beta")[0] == "beta"
-                and _n695(src, devid=False)[:2] == ("nightly", True)                 # a Mac build that is itself ad hoc: as before
-                and _n695(src, mac=False)[:2] == ("nightly", True)                   # Windows: as before
-                and _n695(src, default_app=False)[:2] == ("nightly", True)           # a dev copy: as before
-                and _n695(src, mac=False)[2] == 0 and _n695(src, default_app=False)[2] == 0   # no codesign call there
+                and _n761(src, stored="stable")[0] == "stable" and _n761(src, stored="beta")[0] == "beta"
+                and _n761(src, devid=False)[:2] == ("nightly", True)                 # a Mac build that is itself ad hoc: as before
+                and _n761(src, mac=False)[:2] == ("nightly", True)                   # Windows: as before
+                and _n761(src, default_app=False)[:2] == ("nightly", True)           # a dev copy: as before
+                and _n761(src, mac=False)[2] == 0 and _n761(src, default_app=False)[2] == 0   # no codesign call there
                 and '.replace("__NIGHTLY_OPT__", \'<option value="nightly">Nightly</option>\' if nightly_offered() else "")' in src
                 and "          __NIGHTLY_OPT__</select></label>" in src
                 and 'if(!$("#upchan").value)$("#upchan").value="beta";' in src
                 and "def update_trust(" in src and "It isn\\u2019t signed by ConcordeAI\\u2019s developer" in src)   # the updater's check stays
     except Exception:
         return False
-check("6b695 on a Developer-ID-signed Mac a stored nightly is read as beta and Nightly is not offered; Windows, a dev copy and an ad hoc Mac behave as before; the updater's signature check stays",
-      _n695_ok(_MILLENAI_SRC) and "__NIGHTLY_OPT__" not in page and '<option value="nightly">Nightly</option>' in page, "")
-_n695_mut = [
+check("6b761 on a Developer-ID-signed Mac a stored nightly is read as beta and Nightly is not offered; Windows, a dev copy and an ad hoc Mac behave as before; the updater's signature check stays",
+      _n761_ok(_MILLENAI_SRC) and "__NIGHTLY_OPT__" not in page and '<option value="nightly">Nightly</option>' in page, "")
+_n761_mut = [
     _MILLENAI_SRC.replace('if ch == "nightly" and not nightly_offered():', 'if False:', 1),
     _MILLENAI_SRC.replace("app = _app_bundle_path() if (IS_MAC and DEFAULT_APP) else None", "app = _app_bundle_path() if IS_MAC else None", 1),
     _MILLENAI_SRC.replace("app = _app_bundle_path() if (IS_MAC and DEFAULT_APP) else None", "app = _app_bundle_path() if DEFAULT_APP else None", 1),
@@ -53975,9 +53975,9 @@ _n695_mut = [
     _MILLENAI_SRC.replace('if nightly_offered() else "")', 'if True else "")', 1),
     _MILLENAI_SRC.replace('"Authority=Developer ID Application:" in ((d.stderr', '"Authority=" in ((d.stderr', 1),
 ]
-check("6b695 each of those, undone in turn, is caught", all(m_ != _MILLENAI_SRC and not _n695_ok(m_) for m_ in _n695_mut),
-      str([i_ for i_, m_ in enumerate(_n695_mut) if m_ == _MILLENAI_SRC or _n695_ok(m_)]))
-# ==== 6b695 no nightly on a Developer-ID-signed Mac: end ====
+check("6b761 each of those, undone in turn, is caught", all(m_ != _MILLENAI_SRC and not _n761_ok(m_) for m_ in _n761_mut),
+      str([i_ for i_, m_ in enumerate(_n761_mut) if m_ == _MILLENAI_SRC or _n761_ok(m_)]))
+# ==== 6b761 no nightly on a Developer-ID-signed Mac: end ====
 # ---- 6b710 the wake, felt: phases, never backwards, a typical time that is marked, a failure that says so, the words only
 # for Calm and reduced motion, and no packet ever leaving a dev copy's stand-in. The page's wake-js in node on stand-in
 # probes (a clock we move ourselves); the app's phase rule exec'd from the source; the CSS and the hooks as text.

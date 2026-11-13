@@ -118,7 +118,7 @@ MACHINE_STATE = frozenset((
     # (6b543) live dictation: the sessions (one microphone, one at a time,
     # dropped at the end) and whether whisper's weights were warmed; the
     # helper process is machine state too, held by _dict_helper
-    "_dict_sessions", "_whisper_warmed", "_DEVID_SIGNED",   # (6b695) the running bundle's Developer ID answer, read once
+    "_dict_sessions", "_whisper_warmed", "_DEVID_SIGNED",   # (6b761) the running bundle's Developer ID answer, read once
     # (6b693) the dictation refiner's weights: loaded or not, loading, when last used (a flag and a clock, nothing personal)
     "_refine",
     # (6b528) the page's usage tap and the role of the call on this thread:
@@ -11613,7 +11613,7 @@ def _build_from_tag(tag):
     return int(nums[-1]) if nums else 0
 
 
-# NO NIGHTLY ON A DEVELOPER-ID-SIGNED MAC (6b695, per Patrick: he hit "It isn't signed by ConcordeAI's developer"). The CI
+# NO NIGHTLY ON A DEVELOPER-ID-SIGNED MAC (6b761, per Patrick: he hit "It isn't signed by ConcordeAI's developer"). The CI
 # nightlies are ad hoc signed, and update_trust refuses an ad hoc update for an app that carries a Developer ID, so a
 # signed install on the Nightly channel could only fail at the last step. There the Nightly choice is not offered and a
 # stored "nightly" is read as "beta". Windows, a dev copy, and a Mac build that is itself ad hoc behave as before; the
@@ -11623,7 +11623,7 @@ _DEVID_SIGNED = [None]       # the running bundle's Developer ID answer, read on
 
 def running_devid_signed() -> bool:
     """True when this is the app a person opened (not a dev copy), on a Mac, run from a bundle with a Developer ID
-    signature (6b695)."""
+    signature (6b761)."""
     if _DEVID_SIGNED[0] is None:
         ok = False
         app = _app_bundle_path() if (IS_MAC and DEFAULT_APP) else None
@@ -11643,7 +11643,7 @@ def nightly_offered() -> bool:
 
 def update_channel() -> str:
     """stable | beta | nightly. A stored choice always wins (a stored nightly reads as beta on a Developer-ID-signed
-    Mac, 6b695); the old
+    Mac, 6b761); the old
     beta_updates checkbox migrates to beta once. With nothing chosen the
     build decides (7.0 beta, per Patrick): a nightly build stays on the
     nightly channel, a beta or release-candidate build (APP_BETA or APP_RC
@@ -59858,7 +59858,7 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 @media (prefers-reduced-motion:reduce){.hz .cgroup .rbtn,.hz .fl-stog,.hz .fl-stog::after,.hz .msg.ai>aside.behind .fl-shownum{transition:none}}
 /* ==== THE DECLUTTER (6b665): end ==== */
 /* ==== TIGHT-1 (6b690, per Patrick: "the little parts of it that need to be perfect"): the answer in a text serif, Settings chunkier but tight ==== */
-/* the answer: Source Serif 4 (Charter, Iowan Old Style, Georgia until the file is bundled), 16 on 1.6 (6b694); the interface around it stays Inter */
+/* the answer: Source Serif 4 (Charter, Iowan Old Style, Georgia until the file is bundled), 16 on 1.6 (6b760); the interface around it stays Inter */
 .hz .msg.ai .body{font-size:16px;line-height:1.6;letter-spacing:0;font-weight:400;font-optical-sizing:auto;color:#ebe8e3}
 .hz .msg.ai .body strong,.hz .msg.ai .body b{font-weight:600;color:#f6f4f0}
 .hz .msg.ai .body h1,.hz .msg.ai .body h2,.hz .msg.ai .body h3{font-size:16px;letter-spacing:-.006em}
@@ -59961,18 +59961,18 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 /* ==== TIGHT-2 (6b691): end ==== */
 /* ==== TYPE-1 (6b692, per Patrick: "it's fonts, the responsiveness of voice, everything"; he has asked for Claude's fonts): ONE type system ====
    Source Serif 4 for the home greeting and the answer, Inter for every other word, the system's mono for code and numbers,
-   Michroma for the wordmark alone; no font host. Sizes on one scale (since 6b694: 11 / 12 / 14 / 16 / 20), then the greeting
+   Michroma for the wordmark alone; no font host. Sizes on one scale (since 6b760: 11 / 12 / 14 / 16 / 20), then the greeting
    and the big numerals. The legacy names (--sans --helv --disp --fr-ui --sl-ui) are folded onto the --hz-font-* ones at the top. */
 .hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}
 .hz #input,.hz #main:not(:where(.home)):not(#_) #input{font-size:16px;line-height:24px}   /* one composer size, home and chat (the home's was 15, the chat's 17) */
 /* ==== TYPE-1 (6b692): end ==== */
-/* ==== TYPE-2 (6b694, per Patrick: "tighten up the font too, maybe smaller font again"): the scale one notch down ====
+/* ==== TYPE-2 (6b760, per Patrick: "tighten up the font too, maybe smaller font again"): the scale one notch down ====
    11 labels / 12 small text / 14 rows and Settings / 16 the answer, the composer and headings / 20 pane titles, then the greeting at .9 of 6b692's and
    the big numerals. Inter at 14 and below carries -.07 px of tracking (the body's, inherited as a length: about -.005em at 14) and its tabular
    figures where numbers line up (Settings, the sidebar's times and meters, tables); serif and mono keep their own. */
 .hz :is(code,pre,kbd,samp){letter-spacing:0}
 .hz :is(#about-veil,#telemetry,.chat-item,.cfoot,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}
-/* ==== TYPE-2 (6b694): end ==== */
+/* ==== TYPE-2 (6b760): end ==== */
 /* ==== wake (6b710): begin ====
    THE WAKE, FELT (per Patrick: "more perfect and more VFX too when it launches the server"). A server asked to wake gets a
    soft dawn rising behind the card's top edge (a warm radial that grows from the edge, transform and opacity only), its
@@ -73164,7 +73164,7 @@ async function openAbout(){
       const pr2=await(await api("/api/prefs")).json();
       $("#turbo").checked=!!pr2.turbo;
       // nothing chosen: the build's own channel (a beta build is on beta), filled in by the server
-      if($("#upchan")){$("#upchan").value=pr2.update_channel||(pr2.beta_updates?"beta":"__CHANNEL_DEFAULT__");if(!$("#upchan").value)$("#upchan").value="beta";}   // no Nightly option on a Developer-ID-signed Mac (6b695): a stored nightly shows as Beta
+      if($("#upchan")){$("#upchan").value=pr2.update_channel||(pr2.beta_updates?"beta":"__CHANNEL_DEFAULT__");if(!$("#upchan").value)$("#upchan").value="beta";}   // no Nightly option on a Developer-ID-signed Mac (6b761): a stored nightly shows as Beta
       $("#autochk-toggle").classList.toggle("on",pr2.auto_update_check!==false);
       $("#autoclean-toggle").classList.toggle("on",pr2.auto_cleanup!==false);   // on by default (6b306)
       try{

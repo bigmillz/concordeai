@@ -23595,7 +23595,7 @@ What the numbers say:
 - The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
 - Copy: nothing new on screen. "Ask anything" is the only text touched, as before.
 
-## 6b694 — type-2: the scale one notch down, tighter (7.0 beta 6, per Patrick: "tighten up the font too, maybe smaller font again")
+## 6b760 — type-2: the scale one notch down, tighter (7.0 beta 6, per Patrick: "tighten up the font too, maybe smaller font again")
 
 On beta-6 (type-1 + voice-2). One pass over every px font size, the same snap as 6b692's: 11 labels / 12 small text / 14 rows and Settings (were 15) / 16 the answer,
 the composer and headings (were 17) / 20 pane titles (were 22); 12.5 / 13 -> 12, the wordmark lockups (12.5, 11.5, 10.25) left alone. Px line-heights follow the size when they were under
@@ -23608,7 +23608,7 @@ over home, a chat, every Settings pane and the Advanced dialog, against the type
 Pins: the 6b692 block moved to the new scale (allowed sizes 11 12 14 16 20 + the big numerals + the wordmark's three; 13 and 15 / 17 are mutants), TYPE-2's four lines, the composer's 97 / 93 and 24 px line, the answer's 1.6.
 (No dev port is private: helpers' dev.sh kill whatever holds the port they pick, so a copy on 9971 / 9972 was replaced twice under this run; ports 9976 and 9979 held.)
 
-## 6b695 — no Nightly on a Developer-ID-signed Mac (7.0 beta 6, per Patrick, who hit "It isn't signed by ConcordeAI's developer")
+## 6b761 — no Nightly on a Developer-ID-signed Mac (7.0 beta 6, per Patrick, who hit "It isn't signed by ConcordeAI's developer")
 
 The CI nightlies are ad hoc signed; update_trust refuses an ad hoc update when the running app carries a Developer ID, so a signed install on the Nightly channel could only fail at the last step.
 `running_devid_signed()` (codesign -dvv of the running bundle, read once into `_DEVID_SIGNED`, a MACHINE_STATE entry; only on a Mac, only the app a person opened, never a dev copy) and `nightly_offered()`.
