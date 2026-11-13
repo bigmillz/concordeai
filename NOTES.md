@@ -23594,3 +23594,42 @@ What the numbers say:
   released after 10 idle minutes.
 - The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
 - Copy: nothing new on screen. "Ask anything" is the only text touched, as before.
+
+## 6b710 - waking a server, felt (branch wake-1, from beta-6)
+
+Patrick (2026-11-13), on Settings > Models > Servers showing "Waking..." in plain grey: "I want more perfect and more VFX too
+when it launches the server. I want everything perfect."
+
+**The phases, and how each is known** (no faked progress; the page asks `POST /api/servers/wake-probe {id, up}` the moment the
+last answer is back, a short check: 1.2 s while nothing answers, 4 s once something does; a phase never goes backwards):
+1. Sending wake signal: from the click until `wake-test` returns (the packets and the relay are out).
+2. Starting up: signal out, the address does not answer (`_srv_wake_phase` = "off").
+3. Connecting: something answers but is not signed in yet (reachable, not auth, not offline).
+4. Loading models: signed in, no models listed. Signed in and still listing none after 8 s counts as up (a server with no chat models).
+5. Awake: signed in with its models. The line reads "Ready in N s".
+No answer in 2 min (clamp 90 s to 4 min at 2.5x the typical time) is "Didn't wake" with the reason and Try again.
+The elapsed time runs; "usually about N s*" shows only from this machine's own last five wakes (localStorage
+`millen.wake.<id>`, a wake that was already up at the first look is not kept), with the footnote "* Average of your last N wakes."
+
+**Where it shows:** the Servers card (Horizon), the machines' status dot and its card (it warms and breathes while waking),
+the legacy server chips (class and title), the mode menu's server note (the phase instead of "asleep"). The header dot and
+chips are hidden in Horizon today (`#hz-machines`, `#srv-chips`), so there the card and the mode menu carry it. A chat that
+wakes a server still says "Waking <name>... N s" from the server (its own, real clock); not changed.
+
+**The look:** a warm dawn glow rising behind the card's top edge, the card's hairline warming from the top, a 1 px progress
+hairline that moves with the phases (a slow highlight travels it while it waits), at Awake one bloom that settles in 1.5 s with a
+dot mark that ripples once and becomes the card's Awake. Balanced is the base; Full widens the glow. Calm and reduced motion: the
+words only. Transforms and opacity only in keyframes. The page sets `--wk-d`/`--wk-b` as negative delays, so a repaint of the card
+continues where the animation was. The card's height changes when the line appears and when it goes (one layout step each).
+
+**Copy, old to new:** "Waking..." -> "Sending wake signal", "Starting up", "Connecting", "Loading models", then "Awake";
+"Couldn't wake it. Try again." (a line) -> "Didn't wake" + "No answer after 2 min." + a "Try again" button, and "Couldn't send
+the wake signal." when the packets failed; the Local Network refusal line is unchanged; "Wake" unchanged; dot card "Asleep" ->
+the phase while waking; mode menu "asleep - wakes when you ask" -> the phase while waking.
+
+**Test stand-in:** `MILLENAI_TEST_HOOKS=wake-standin` (dev copy only): `_srv_check` reads `run/wake-standin.json`
+({"phase": "off|connecting|models|ready"}) and touches no network; `wake-test` answers ok before any packet or relay; no gen
+refresh. A servers.json row at http://127.0.0.1:9 with a fake MAC and sleep on gives a card that is asleep. Pins: two checks at the end of
+the gauntlet (the page's wake-js in node on stand-in probes and a clock; the phase rule, the hooks and the CSS as text), six
+mutants each; the 6b625 card pin's two mutant anchors follow the new lines. Frames: an offscreen WKWebView at 1440 (night),
+Balanced, Full and Calm.

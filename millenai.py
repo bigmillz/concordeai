@@ -30700,6 +30700,8 @@ def server_check(e, limit=None) -> dict:
 
 
 def _srv_check(e, limit=None) -> dict:
+    if "wake-standin" in TEST_HOOKS:                    # a dev copy's stand-in server (6b710): no network at all
+        return _srv_standin_check(e)
     limit = SRV_CHECK_S if limit is None else limit     # the deadline is read now
     end = time.monotonic() + limit
 
@@ -30881,6 +30883,8 @@ def server_gen_refresh(e):
     and remember it with the server's row: {image, video}. A kit from before
     this answers 404 (neither). A server that doesn't answer keeps what it
     last said. Nothing is loaded or started by the question."""
+    if "wake-standin" in TEST_HOOKS:
+        return e.get("gen")
     if not _srv_paired(e) or not cai_crypto.available():
         return e.get("gen")
     try:
@@ -31893,6 +31897,8 @@ def server_wake_test(ctx, sid: str, relay_only: bool = False) -> dict:
         return {"ok": False, "kind": "gone", "err": SRV_GONE}
     if not e.get("wake"):
         return {"ok": False, "kind": "nowake", "err": "%s has no wake-up address." % _srv_plain(e["name"])}
+    if "wake-standin" in TEST_HOOKS:        # a dev copy's stand-in (6b710): the signal is "sent", no packet leaves
+        return {"ok": True, "tried": 1, "failed": 0, "blocked": False, "err": ""}
     if relay_only:
         r = _srv_relay_post(e)
         if r["kind"] == "none":
@@ -31908,6 +31914,71 @@ def server_wake_test(ctx, sid: str, relay_only: bool = False) -> dict:
     if rl["kind"] != "none":
         out["relay"] = {"ok": rl["ok"], "err": rl["err"]}
     return out
+
+
+# ---- the wake, as the page watches it (6b710)
+# Patrick (2026-11-13): "I want more perfect and more VFX too when it launches the server." The page shows one short
+# line that follows what the app can actually know of a server that was asked to wake: no answer yet (starting up), an
+# answer that is not the whole gateway yet (connecting), the gateway signed in but no models listed (loading models),
+# then its models (ready). The page asks this often and cheaply, so the probe is short and cannot hold a pool.
+SRV_PROBE_OFF_S = 1.2           # while nothing answers: a refused or silent address is known within this
+SRV_PROBE_ON_S = 4.0            # once something answers: room for whoami, the models and the version
+
+
+def _srv_wake_phase(seen) -> str:
+    """"off" (nothing answers), "connecting" (something answers but not signed in), "models" (signed in, no models
+    listed yet) or "ready" (signed in with models), from a check's result."""
+    s = seen or {}
+    if not s.get("at"):
+        return "off"
+    if s.get("auth") and not s.get("err"):
+        return "ready" if s.get("models") else "models"
+    if s.get("reachable") and s.get("kind") != "offline":
+        return "connecting"
+    return "off"
+
+
+def _srv_standin_check(e) -> dict:
+    """A dev copy's `wake-standin` hook: the check of a server that is only a file, run/wake-standin.json
+    ({"phase": "off|connecting|models|ready"}), so the wake's states can be driven and looked at with no server."""
+    ph = "off"
+    try:
+        with open(os.path.join(DEV_HOME, "run", "wake-standin.json"), encoding="utf-8") as f:
+            ph = str((json.load(f) or {}).get("phase") or "off")
+    except (OSError, ValueError, AttributeError):
+        pass
+    seen = {"at": time.time(), "reachable": ph != "off", "auth": ph in ("models", "ready"), "latency_ms": 4,
+            "models": [{"name": "gemma-4-26b", "size": 1}] if ph == "ready" else [], "version": "", "err": "",
+            "kind": ""}
+    if ph == "off":
+        seen["err"], seen["kind"] = "%s didn\u2019t answer." % e["name"], "offline"
+    elif ph == "connecting":
+        seen["err"], seen["kind"] = "%s is starting." % e["name"], "busy"
+    _srv_seen[e["id"]] = seen
+    return seen
+
+
+def server_wake_probe(ctx, sid: str, up: bool = False) -> dict:
+    """POST /api/servers/wake-probe {id, up}: one short look at one server for the page's wake line. {ok, phase,
+    server}; the server's public view comes with it once it is ready so the card can fill in at that moment."""
+    try:
+        e = _srv_find(_srv_read(ctx), sid)
+    except (StoreReadError, NoProfile):
+        return {"ok": False, "kind": "gone", "err": "Couldn\u2019t read your servers."}
+    if e is None:
+        return {"ok": False, "kind": "gone", "err": SRV_GONE}
+    lim = SRV_PROBE_ON_S if up else SRV_PROBE_OFF_S
+    with _srv_lock:
+        busy = _srv_busy.get(e["id"])
+    if busy is not None:            # a longer check is already out (the pane's): look at it for a moment, not for its whole wait
+        busy.wait(lim + 0.5)
+        seen = _srv_seen.get(e["id"]) or {}
+    else:
+        seen = server_check(e, lim)
+    ph = _srv_wake_phase(seen)
+    if ph == "ready":
+        server_gen_refresh(e)
+    return {"ok": True, "phase": ph, "server": _srv_public(e)}
 
 
 def server_wake(e, progress=None, alive=None, wait_s=None, skip=None, rewait=False, only=False) -> str:
@@ -47191,6 +47262,10 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 # Wake up server (6b430): the packets, none waited for
                 out = (server_wake_test(self.ctx, sid, d.get("relay_only") is True)
                        if _SRV_ID_RX.fullmatch(sid) else {"ok": False, "kind": "gone", "err": SRV_GONE})
+            elif op == "wake-probe":
+                # the page's wake line (6b710): one short look, phase and all
+                out = (server_wake_probe(self.ctx, sid, d.get("up") is True)
+                       if _SRV_ID_RX.fullmatch(sid) else {"ok": False, "kind": "gone", "err": SRV_GONE})
             elif op == "autoclean":
                 # auto-clean on your servers (6b445): the page asks once a
                 # launch and every six hours; only what this app brought there
@@ -59825,6 +59900,79 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
 .hz #updated-card h2,.hz #clean-card h2,.hz #up-version,.hz .rbtitle{font-family:var(--hz-font-ui)}
 .hz #main:not(:has(#hero)) #input{font-size:17px}   /* one composer size, home and chat */
 /* ==== TYPE-1 (6b692): end ==== */
+/* ==== wake (6b710): begin ====
+   THE WAKE, FELT (per Patrick: "more perfect and more VFX too when it launches the server"). A server asked to wake gets a
+   soft dawn rising behind the card's top edge (a warm radial that grows from the edge, transform and opacity only), its
+   hairline warming from the top, a thin progress hairline that travels with the phases, and at Awake one bloom that
+   settles in 1.5 s with a small dot mark that ripples once and becomes the card's ordinary Awake. Balanced is the
+   base; Full is a little more glow (--wk-k, a wider second glow). Calm and reduced motion: the words only. The
+   page sets --wk-d (ms since the wake began) and --wk-b (ms since Awake) as negative delays, so a repaint of the card
+   carries on where the animation was. Horizon only (the cleaner card). */
+.hz #about-veil .sx-srv.wkc{position:relative;overflow:hidden;--wk-k:.62}
+.hz.hz-full #about-veil .sx-srv.wkc{--wk-k:1}
+.hz #about-veil .sx-srv.wkc>.sx-srv-top,.hz #about-veil .sx-srv.wkc>.wk>.wk-body,.hz #about-veil .sx-srv.wkc>.srv-msg{position:relative;z-index:1}
+.hz #about-veil .sx-srv.wkc>.wk{display:block}
+.hz #about-veil .wk-glow,.hz #about-veil .wk-edge{position:absolute;pointer-events:none;z-index:0;opacity:0}
+.hz #about-veil .wk-glow{left:-8%;right:-8%;top:0;height:140px;transform-origin:50% 0;will-change:transform,opacity;
+  background:radial-gradient(62% 100% at 50% 0,rgba(255,226,186,.30) 0,rgba(255,214,168,.12) 46%,rgba(255,214,168,0) 76%)}
+.hz.hz-full #about-veil .wk-glow{height:190px;
+  background:radial-gradient(62% 100% at 50% 0,rgba(255,228,190,.34) 0,rgba(255,214,168,.14) 44%,rgba(255,214,168,0) 78%),
+             radial-gradient(90% 100% at 50% 0,rgba(176,200,255,.10) 0,rgba(176,200,255,0) 72%)}
+.hz #about-veil .wk-edge{inset:0;border-radius:inherit;border:1px solid rgba(255,216,170,.55);
+  -webkit-mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,0) 64%);mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,0) 64%)}
+.hz #about-veil .wk-run .wk-glow{animation:wkRise 1.9s var(--hz-ease-out) var(--wk-d,0ms) both}
+.hz #about-veil .wk-run .wk-edge{animation:wkEdgeIn 1.6s var(--hz-ease-out) var(--wk-d,0ms) both}
+.hz #about-veil .wk-ready .wk-glow{animation:wkBloom 1.5s var(--hz-ease-out) var(--wk-b,0ms) both}
+.hz #about-veil .wk-ready .wk-edge{animation:wkEdgeOut 1.6s var(--hz-ease-out) var(--wk-b,0ms) both}
+@keyframes wkRise{from{opacity:0;transform:translateY(-10px) scaleY(.35)}to{opacity:var(--wk-k);transform:none}}
+@keyframes wkEdgeIn{from{opacity:0}to{opacity:calc(var(--wk-k) * .9)}}
+@keyframes wkBloom{0%{opacity:var(--wk-k);transform:none}30%{opacity:calc(var(--wk-k) * 1.5);transform:scale(1.06,1.14)}100%{opacity:0;transform:scale(1.14,1.3)}}
+@keyframes wkEdgeOut{from{opacity:calc(var(--wk-k) * .9)}to{opacity:0}}
+.hz #about-veil .wk-body{padding:0 14px 12px}
+.hz #about-veil .wk-line{font:450 12px/16px var(--hz-font-ui);color:var(--sx-meta);font-variant-numeric:tabular-nums}
+.hz #about-veil .wk-t{color:var(--sx-ink2)}
+.hz #about-veil .wk-fail .wk-t{color:#f0566c}
+.hz #about-veil .wk-foot{margin-top:2px;font:450 11px/14px var(--hz-font-ui);color:rgba(255,255,255,.42)}
+.hz #about-veil .wk-bar{position:relative;height:var(--sx-hl,1px);margin-top:8px;overflow:hidden;background:rgba(255,255,255,.10)}
+.hz #about-veil .wk-fill{position:absolute;inset:0;transform-origin:0 50%;transition:transform .8s var(--hz-ease-out);
+  background:linear-gradient(90deg,rgba(255,226,186,.25),rgba(255,232,200,.95))}
+.hz #about-veil .wk-sweep{position:absolute;top:0;bottom:0;left:0;width:30%;transform:translateX(-100%);animation:wkSweep 2.4s linear infinite;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.7),rgba(255,255,255,0))}
+@keyframes wkSweep{to{transform:translateX(430%)}}
+.hz #about-veil .wk-ready .wk-bar{animation:wkBarOut .8s var(--hz-ease-out) .6s both}
+@keyframes wkBarOut{to{opacity:0}}
+/* the mark: a rising warm light in place of the moon, a dot with one ripple at Awake */
+.hz #about-veil .sx-srv.wkc .sx-srv-st{position:relative}
+.hz #about-veil .sx-srv.wkc.wk-run .sx-srv-st{color:rgba(255,255,255,.9)}
+.hz #about-veil .sx-srv.wkc.wk-fail .sx-srv-st{color:#f0566c}
+.hz #about-veil .sx-srv.wkc.wk-run .sx-srv-st::before{-webkit-mask:none;mask:none;width:8px;height:8px;border-radius:50%;
+  background:radial-gradient(circle,#fff3dc 0 36%,rgba(255,214,160,.6) 62%,rgba(255,214,160,0) 100%);transform:scale(.6);
+  animation:wkSun 2.2s var(--hz-ease-out) var(--wk-d,0ms) both}
+@keyframes wkSun{to{transform:scale(1.5)}}
+.hz #about-veil .sx-srv.wkc.wk-fail .sx-srv-st::before{-webkit-mask:none;mask:none;width:7px;height:7px;border-radius:2px;background:#f0566c}
+.hz #about-veil .sx-srv.wkc.wk-ready .sx-srv-st{color:#b9d1ff}
+.hz #about-veil .sx-srv.wkc.wk-ready .sx-srv-st::before{-webkit-mask:none;mask:none;width:7px;height:7px;animation:wkDot 1.1s var(--hz-ease-out) var(--wk-b,0ms) both}
+.hz #about-veil .sx-srv.wkc.wk-ready .sx-srv-st::after{content:"";position:absolute;left:0;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;
+  border:1px solid rgba(255,230,196,.75);opacity:0;pointer-events:none;animation:wkRing 1.1s var(--hz-ease-out) var(--wk-b,0ms) both}
+@keyframes wkDot{0%{transform:scale(.5);background:#fff3dc;border-radius:50%}35%{transform:scale(1.35);background:#fff3dc;border-radius:50%}100%{transform:scale(1);background:#b9d1ff;border-radius:2px}}
+@keyframes wkRing{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
+/* Calm and reduced motion: the words only */
+.hz.hz-calm #about-veil .wk-glow,.hz.hz-calm #about-veil .wk-edge,.hz.hz-calm #about-veil .wk-bar{display:none}
+.hz.hz-calm #about-veil .sx-srv.wkc .sx-srv-st::before,.hz.hz-calm #about-veil .sx-srv.wkc .sx-srv-st::after{animation:none!important}
+.hz.hz-calm #about-veil .sx-srv.wkc.wk-run .sx-srv-st::before{transform:none;background:rgba(255,226,186,.9)}
+.hz.hz-calm #about-veil .sx-srv.wkc.wk-ready .sx-srv-st::after{display:none}
+@media (prefers-reduced-motion:reduce){
+  .hz #about-veil .wk-glow,.hz #about-veil .wk-edge,.hz #about-veil .wk-bar{display:none}
+  .hz #about-veil .sx-srv.wkc .sx-srv-st::before,.hz #about-veil .sx-srv.wkc .sx-srv-st::after{animation:none!important}
+  .hz #about-veil .sx-srv.wkc.wk-run .sx-srv-st::before{transform:none;background:rgba(255,226,186,.9)}
+  .hz #about-veil .sx-srv.wkc.wk-ready .sx-srv-st::after{display:none}}
+/* the status dot while a server wakes: the dot warms and its ring breathes slowly (Balanced and Full) */
+.hz .hz-mdot.waking .dot{background:#ffe6c2;box-shadow:0 0 0 0 rgba(255,226,186,.45)}
+.hz:not(.hz-calm) .hz-mdot.waking .dot{animation:wkBreath 2.4s var(--hz-ease-out) infinite}
+@keyframes wkBreath{0%{box-shadow:0 0 0 0 rgba(255,226,186,.45)}100%{box-shadow:0 0 0 7px rgba(255,226,186,0)}}
+@media (prefers-reduced-motion:reduce){.hz .hz-mdot.waking .dot{animation:none!important}}
+.srv-chip.waking i{background:#ffe6c2}
+/* ==== wake (6b710): end ==== */
 </style>
 </head>
 <body>
@@ -71014,7 +71162,8 @@ const SRV_MODE_DESC={max:"all models"};
 function srvSubRows(s){
   const t="srv:"+s.id,ok=srvPickable(s),ms=s.models||[];
   const why=(s.status||{}).err||!(s.only||{}).ok&&ms.length?"not answering":ms.length?"":"no models listed";
-  return (srvAsleep(s)?'<div class="engnote">asleep · wakes when you ask</div>':"")
+  const wk=typeof wkOf==="function"?wkOf(s.id):null;
+  return (wk&&wk.state==="run"?'<div class="engnote">'+esc(wk.word.toLowerCase())+'</div>':srvAsleep(s)?'<div class="engnote">asleep · wakes when you ask</div>':"")
     +srvSubModes().map(([k,n,ic])=>modeRow(t+":"+k,ic,n,ok?(SRV_MODE_DESC[k]||""):(why||"not answering"),
       !ok,"srvmode","",tier===t+":"+k)).join("");
 }
@@ -71025,9 +71174,11 @@ const SRV_GPU={amd:"AMD",nvidia:"NVIDIA",intel:"INTEL"};
 function srvChipsHtml(list){
   return (list||[]).filter(s=>s.paired&&s.gpu&&SRV_GPU[s.gpu.vendor]).map(s=>{
     const g=s.gpu,st=s.status||{};
-    const t=[s.name,g.name||"",g.vram_bytes?Math.round(g.vram_bytes/1073741824)+" GB":""]
+    let t=[s.name,g.name||"",g.vram_bytes?Math.round(g.vram_bytes/1073741824)+" GB":""]
       .filter(Boolean).join(" \u00b7 ");
-    return '<div class="srv-chip '+g.vendor+(st.reachable===false||st.err?" off":"")
+    const wk=typeof wkOf==="function"?wkOf(s.id):null,wkr=!!wk&&wk.state==="run";   // waking (6b710)
+    if(wkr)t+=" \u00b7 "+wk.word;
+    return '<div class="srv-chip '+g.vendor+(wkr?" waking":st.reachable===false||st.err?" off":"")
       +'" title="'+esc(t)+'"><i></i><b>'+SRV_GPU[g.vendor]+'</b></div>';
   }).join("");
 }
@@ -75417,8 +75568,9 @@ function hzMachines(){
   out.push({id:"local",v:hzLocalV(),name:hzLocalName(),hw:chip?chip.textContent.trim():"",st:hzS.gen&&hzS.genLocal?"Thinking":"Ready",working:!!(hzS.gen&&hzS.genLocal),asleep:false});
   const srvs=typeof srvList!=="undefined"?srvList.filter(s=>s.paired):[];
   srvs.forEach(s=>{const g=s.gpu||{},ok=!!(s.only&&s.only.ok),asleep=typeof srvAsleep==="function"&&srvAsleep(s);
+    const wk=typeof wkOf==="function"?wkOf(s.id):null,wkr=!!wk&&wk.state==="run"&&!ok;   // waking (6b710): the wake line's own word
     out.push({id:s.id,v:hzVendor(g.vendor)||"srv",name:s.name,hw:[g.name||"",g.vram_bytes?Math.round(g.vram_bytes/1073741824)+" GB":""].filter(Boolean).join(", "),
-      st:hzS.gen&&hzS.srvWorking===s.name?"Thinking":ok?"Ready":asleep?"Asleep":"Offline",working:!!(hzS.gen&&hzS.srvWorking===s.name),asleep:!ok});});
+      st:hzS.gen&&hzS.srvWorking===s.name?"Thinking":wkr?wk.word:ok?"Ready":asleep?"Asleep":"Offline",working:!!(hzS.gen&&hzS.srvWorking===s.name),asleep:!ok,waking:wkr});});
   return out.map(m=>({...m,label:{mlx:"MLX",nvidia:"NVIDIA",amd:"AMD",intel:"Intel"}[m.v]||m.name,esc:esc_}));
 }
 function hzMachinesPaint(){
@@ -75426,8 +75578,8 @@ function hzMachinesPaint(){
   const ms=hzMachines();
   // CALM (6b542): one small status dot for all the machines; its tooltip names each one and
   // its state. Full shows the dies. Both are drawn; the Effects level picks one in CSS.
-  const esc_=ms.length?ms[0].esc:(s=>String(s)),working=ms.some(m=>m.working),awake=ms.some(m=>!m.asleep);
-  const dot='<div class="hz-mdot'+(working?" working":"")+(awake?"":" asleep")+'" role="listitem" tabindex="0" aria-label="'+esc_(ms.map(m=>m.name+", "+m.st.toLowerCase()).join("; "))+'">'
+  const esc_=ms.length?ms[0].esc:(s=>String(s)),working=ms.some(m=>m.working),awake=ms.some(m=>!m.asleep),waking=ms.some(m=>m.waking);
+  const dot='<div class="hz-mdot'+(working?" working":"")+(waking?" waking":"")+(awake?"":" asleep")+'" role="listitem" tabindex="0" aria-label="'+esc_(ms.map(m=>m.name+", "+m.st.toLowerCase()).join("; "))+'">'
     +'<i class="dot"></i><span class="tip">'+ms.map(m=>'<span class="mr"><strong>'+esc_(m.name)+'</strong><span class="st'+(m.asleep?" off":"")+'">'+esc_(m.st)+'</span></span>'
       +hzMachineHw(m,esc_)).join("")+'</span></div>';   // the chip's word and the hardware under each name (6b580: the chips folded in)
   el.innerHTML=dot+ms.map(m=>'<div class="hz-rig rig '+m.v+(m.asleep?" asleep":"")+(m.working?" working":"")+(hzS.inUse&&hzS.inUse.has(m.id)?" in-use":"")+'" role="listitem" tabindex="0" data-id="'+m.esc(m.id)+'" data-machine="'+m.esc(m.name)+'">'
@@ -77822,7 +77974,7 @@ function sxSetFirst(){return sxSimple&&$("#sx-p-general")?"sx-p-general":"p-abou
 // Test, Pair again, Change token, the wake relay, the model sets, the guide, Remove) under one Advanced at the card's
 // foot. The same data-a and data-k as srvCard, so every handler is the one that was there; the server's own error
 // sentence is never printed (it was said three times). Horizon only.
-var sxSrvAdv={},sxSrvWaking={};
+var sxSrvAdv={};
 function sxSrvState(s){
   const st=(s&&s.status)||{};if(!s||!s.paired)return "unpaired";
   if(st.at&&!st.err)return "awake";
@@ -77835,11 +77987,14 @@ function sxSrvCard(s){
   const z=typeof srvSleepView==="function"?srvSleepView(srvSleep[s.id]):{unknown:true};
   const chips=(s.models||[]).map(m=>'<span class="sx-chip">'+esc(m.name)+'</span>').join("")
     +((s.gen&&s.gen.image)?'<span class="sx-chip">Images</span>':"")+((s.gen&&s.gen.video)?'<span class="sx-chip">Video</span>':"");
-  const waking=sxSrvWaking[s.id]&&Date.now()-sxSrvWaking[s.id]<90000;
-  let h='<div class="srv sx-srv '+st+'" data-id="'+esc(s.id)+'">'
+  // the wake (6b710): the page's own wake line (wkOf, below) says Sending wake signal, Starting up, Connecting, Loading
+  // models, then Awake; a failure says so and offers Try again. No wake in flight: the one word as before.
+  const wk=typeof wkOf==="function"?wkOf(s.id):null,waking=!!wk&&(wk.state==="ready"||st!=="awake");
+  let h='<div class="srv sx-srv '+st+(waking?' wkc wk-'+wk.state:'')+'" data-id="'+esc(s.id)+'">'
     +'<div class="sx-srv-top"><div class="sx-srv-id"><b>'+esc(s.name)+'</b><span class="sx-srv-host">'+esc(s.host||"")+'</span></div>'
-    +'<span class="sx-srv-st">'+esc(waking&&st!=="awake"?"Waking…":SX_SRV_WORD[st])+'</span>'
-    +(st==="asleep"&&!waking?'<button type="button" class="about-btn slim sx-pri" data-a="sxwake">Wake</button>':"")+'</div>'
+    +'<span class="sx-srv-st">'+esc(waking?wk.word:SX_SRV_WORD[st])+'</span>'
+    +((st==="asleep"&&!waking)||(waking&&wk.state==="fail")?'<button type="button" class="about-btn slim sx-pri" data-a="sxwake">'+(waking?"Try again":"Wake")+'</button>':"")+'</div>'
+    +(waking&&typeof wkHtml==="function"?wkHtml(wk):"")
     +(typeof srvWakeNote==="function"?srvWakeNote(s):"");
   if(s.paired){
     h+='<label class="sx-srow"><span>Use for answers</span><input type="checkbox" class="sx-sw" data-a="prefer"'+(s.prefer!==false?" checked":"")+'></label>';
@@ -77875,19 +78030,14 @@ function sxSrvCard(s){
   }
   return h+'</div>';
 }
-// the two the card owns: its Advanced, and Wake (said once: "Waking…" on the card, then the status itself)
+// the two the card owns: its Advanced, and Wake (6b710: the wake line says each step on the card)
 function sxSrvWire(){
   const box=$("#srv-list");if(!box||box._sx)return;box._sx=true;
   box.addEventListener("click",async ev=>{
     if(!sxHz())return;const b=ev.target.closest&&ev.target.closest('button[data-a="sxadv"],button[data-a="sxwake"]');if(!b)return;
     ev.stopImmediatePropagation();const id=b.closest(".srv").dataset.id;
     if(b.dataset.a==="sxadv"){sxSrvAdv[id]=!sxSrvAdv[id];paintServers();const nb=box.querySelector('.srv[data-id="'+id+'"] [data-a="sxadv"]');if(nb)nb.focus();return;}
-    sxSrvWaking[id]=Date.now();srvMsg(id,"");paintServers();let d=null;
-    try{d=await srvPost("wake-test",{id:id});}catch(e){d={ok:false};}
-    const s=srvList.find(x=>x.id===id);if(s)s.lan_blocked=!!(d&&d.blocked);
-    if(!(d&&d.ok)){delete sxSrvWaking[id];paintServers();srvMsg(id,d&&d.blocked?SRV_LAN_BLOCKED:"Couldn’t wake it. Try again.","bad");return;}
-    paintServers();
-    [20000,45000,80000].forEach(t=>setTimeout(()=>{if(srvSetsShown())loadServers(true).then(()=>{const x=srvList.find(y=>y.id===id);if(x&&sxSrvState(x)==="awake"){delete sxSrvWaking[id];paintServers();srvSleepLoadAll();srvSetsLoadAll();}});},t));
+    wkStart(id);   // the wake line (6b710): send, then watch it come up
   },true);
   // "Pair a server": the add form only when asked
   const add=$("#srv-add");if(add&&!$("#sx-srv-pair")){const b=document.createElement("button");b.type="button";b.id="sx-srv-pair";b.className="about-btn slim";b.textContent="Pair a server";
@@ -77915,6 +78065,107 @@ function sxBoot(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sxBoot);else setTimeout(sxBoot,0);
 // ==== polish-js (6b625): end ====
+// ==== wake-js (6b710): begin ====
+// THE WAKE, FELT (6b710, per Patrick: "I want more perfect and more VFX too when it launches the server. I want
+// everything perfect."). One short line that follows what the app can know: Sending wake signal (until the packets and
+// the relay are out), Starting up (nothing answers yet), Connecting (something answers, not signed in), Loading models
+// (signed in, no models listed), then Awake. The page asks the app for a short look (/api/servers/wake-probe) the moment
+// the last look is back, so "Awake" lands about a second after the server answers; a phase never goes backwards. The
+// elapsed time runs; a typical time shows only from this machine's own past wakes (the last five, in localStorage) and is
+// marked *. No answer in two minutes (longer for a slow starter) is a clear "Didn't wake" with Try again. Calm and reduced
+// motion get the words only. Every name is var or a function declaration (no temporal dead zone).
+var srvWake={},wkSeq=0,wkTickT=0;
+var WK_NAMES=["Sending wake signal","Starting up","Connecting","Loading models","Awake"];
+var WK_FRAC=[.08,.3,.6,.86,1];
+var WK_PHASE={off:1,connecting:2,models:3,ready:4};
+function wkDur(sec){sec=Math.max(0,Math.round(sec));return sec<60?sec+" s":Math.floor(sec/60)+" min"+(sec%60?" "+(sec%60)+" s":"");}
+function wkHist(id){try{const a=JSON.parse(localStorage.getItem("millen.wake."+id)||"[]");return Array.isArray(a)?a.filter(x=>typeof x==="number"&&x>=5&&x<=900).slice(-5):[];}catch(e){return [];}}
+function wkKeep(id,sec){try{const a=wkHist(id);a.push(Math.round(sec));localStorage.setItem("millen.wake."+id,JSON.stringify(a.slice(-5)));}catch(e){}}
+function wkTypical(id){const a=wkHist(id);if(!a.length)return null;return {sec:Math.max(5,Math.round(a.reduce((x,y)=>x+y,0)/a.length/5)*5),n:a.length};}
+function wkLimit(id){const t=wkTypical(id);return t?Math.max(90000,Math.min(240000,t.sec*2500)):120000;}
+function wkWord(w){return w.state==="fail"?"Didn’t wake":w.state==="ready"?"Awake":WK_NAMES[w.ph];}
+function wkOf(id){const w=srvWake[id];return w?{state:w.state,word:wkWord(w),w:w,id:id}:null;}
+function wkLine(w){
+  if(w.state==="fail")return w.why||"";
+  if(w.state==="ready")return "Ready in "+wkDur((w.tEnd-w.t0)/1000);
+  return wkDur((Date.now()-w.t0)/1000);}
+function wkHtml(wk){
+  const w=wk.w,now=Date.now(),t=wkTypical(wk.id),run=w.state==="run";
+  const d="--wk-d:"+(w.t0-now)+"ms;--wk-b:"+((w.tEnd||now)-now)+"ms";
+  return '<div class="wk" style="'+d+'"><i class="wk-glow"></i><i class="wk-edge"></i><div class="wk-body">'
+    +'<div class="wk-line"><span class="wk-t">'+esc(wkLine(w))+'</span>'
+    +(run&&t?'<span class="wk-typ"> · usually about '+esc(wkDur(t.sec))+'*</span>':"")+'</div>'
+    +(w.state==="fail"?"":'<div class="wk-bar"><i class="wk-fill" style="transform:scaleX('+WK_FRAC[w.ph]+')"></i>'+(run?'<i class="wk-sweep"></i>':"")+'</div>')
+    +(run&&t?'<div class="wk-foot">* Average of your last '+(t.n>1?t.n+" wakes":"wake")+'.</div>':"")
+    +'</div></div>';}
+function wkSay(id,t){
+  let l=document.getElementById("wk-live");
+  if(!l){l=document.createElement("div");l.id="wk-live";l.setAttribute("aria-live","polite");
+    l.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap";document.body.appendChild(l);}
+  const s=typeof srvList!=="undefined"?srvList.find(x=>x.id===id):null;
+  l.textContent=(s?s.name+": ":"")+t;}
+// everything that shows a server follows the wake: the cards (a full repaint only when the card's kind changes; a phase
+// change patches the words and the hairline in place so the hairline travels), the status dot, the chips, the menus
+function wkChanged(full){
+  if(full&&typeof paintServers==="function")paintServers();
+  if(typeof hzReady!=="undefined"&&hzReady&&typeof hzMachinesPaint==="function")hzMachinesPaint();
+  if(typeof paintSrvChips==="function")paintSrvChips();
+  if(typeof paintEngMenuServers==="function")paintEngMenuServers();
+  wkTickSet();}
+function wkPatch(id){
+  const w=srvWake[id],c=document.querySelector('#srv-list .srv[data-id="'+id+'"]');
+  if(!w||!c||!c.classList.contains("wkc")||!c.classList.contains("wk-"+w.state))return false;
+  const st=c.querySelector(".sx-srv-st"),f=c.querySelector(".wk-fill");
+  if(st&&st.textContent!==wkWord(w))st.textContent=wkWord(w);
+  if(f)f.style.transform="scaleX("+WK_FRAC[w.ph]+")";
+  return true;}
+function wkSet(id,n){
+  const w=srvWake[id];if(!w||n<=w.ph)return;
+  w.ph=n;wkSay(id,wkWord(w));
+  if(!wkPatch(id))wkChanged(true);else wkChanged(false);}
+function wkTickSet(){
+  const any=Object.keys(srvWake).some(k=>srvWake[k].state==="run");
+  if(any&&!wkTickT)wkTickT=setInterval(wkTick,1000);
+  else if(!any&&wkTickT){clearInterval(wkTickT);wkTickT=0;}}
+function wkTick(){
+  Object.keys(srvWake).forEach(id=>{const w=srvWake[id];if(w.state!=="run")return;
+    const t=document.querySelector('#srv-list .srv[data-id="'+id+'"] .wk-t');if(t)t.textContent=wkLine(w);});}
+function wkFail(id,why){
+  const w=srvWake[id];if(!w)return;
+  w.state="fail";w.why=why;wkSay(id,"Didn’t wake. "+why);wkChanged(true);}
+function wkReady(id,w){
+  w.state="ready";w.tEnd=Date.now();w.ph=4;
+  const sec=(w.tEnd-w.t0)/1000;if(w.sawOff&&sec>=5&&sec<=900)wkKeep(id,sec);
+  wkSay(id,"Awake");wkChanged(true);
+  if(typeof loadServers==="function")loadServers(true).then(()=>{if(typeof srvSleepLoadAll==="function")srvSleepLoadAll();if(typeof srvSetsLoadAll==="function")srvSetsLoadAll();});
+  setTimeout(()=>{if(srvWake[id]===w){delete srvWake[id];wkChanged(true);}},2600);}
+async function wkStart(id){
+  const cur=srvWake[id];if(cur&&cur.state==="run")return;
+  const w=srvWake[id]={t0:Date.now(),ph:0,state:"run",why:"",sawOff:false,mAt:0,seq:++wkSeq};
+  if(typeof srvMsg==="function")srvMsg(id,"");
+  wkSay(id,WK_NAMES[0]);wkChanged(true);
+  let d=null;
+  try{d=await srvPost("wake-test",{id:id});}catch(e){d={ok:false};}
+  if(srvWake[id]!==w)return;
+  const s=srvList.find(x=>x.id===id);if(s)s.lan_blocked=!!(d&&d.blocked);
+  if(!(d&&d.ok)){wkFail(id,d&&d.blocked?SRV_LAN_BLOCKED:"Couldn’t send the wake signal.");return;}
+  wkSet(id,1);wkLoop(id,w);}
+async function wkLoop(id,w){
+  const lim=wkLimit(id);
+  while(srvWake[id]===w&&w.state==="run"){
+    if(Date.now()-w.t0>lim){wkFail(id,"No answer after "+wkDur(Math.round(lim/1000))+".");return;}
+    let r=null;try{r=await srvPost("wake-probe",{id:id,up:w.ph>=2});}catch(e){r=null;}
+    if(srvWake[id]!==w)return;
+    if(r&&r.ok){
+      if(r.server)srvPut(r.server);
+      let n=WK_PHASE[r.phase]||1;
+      if(n===1)w.sawOff=true;
+      if(n===3){w.mAt=w.mAt||Date.now();if(Date.now()-w.mAt>8000)n=4;}   // signed in and listing nothing after 8 s: it is up
+      wkSet(id,n);
+      if(w.ph>=4){wkReady(id,w);return;}
+    }else if(r&&r.kind==="gone"){delete srvWake[id];wkChanged(true);return;}
+    await new Promise(z=>setTimeout(z,r&&r.ok?120:900));}}
+// ==== wake-js (6b710): end ====
 </script>
 </body>
 </html>

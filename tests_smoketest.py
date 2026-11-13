@@ -48854,9 +48854,9 @@ def _px_srv_ok(o):
             and w_[1:] == [False, True, True, False]
             and o.get("open") == [True, True, True, True, True, True, True, True, True, 0])
 _px_s6 = _px_srv(page)
-_px_s6m = [("an error shown as the status", 'esc(waking&&st!=="awake"?"Waking…":SX_SRV_WORD[st])', 'esc((s.status||{}).err||SX_SRV_WORD[st])'),
+_px_s6m = [("an error shown as the status", 'esc(waking?wk.word:SX_SRV_WORD[st])', 'esc((s.status||{}).err||SX_SRV_WORD[st])'),
            ("a relay-wakeable server called unreachable", '||s.wakeable||(s.relay&&s.relay.url))return "asleep";', ')return "asleep";'),
-           ("Wake offered when awake", '(st==="asleep"&&!waking?', '(!waking?'),
+           ("Wake offered when awake", '((st==="asleep"&&!waking)||', '((!waking)||'),
            ("Test on the card's face", "h+='<div class=\"srv-msg'+(srvMsgKind[s.id]", "h+='<button data-a=\"test\">Test</button><div class=\"srv-msg'+(srvMsgKind[s.id]")]
 _px_s6r = [(d_, _px_srv_ok(_px_srv(page.replace(a_, b_, 1))) if a_ in page else "anchor missing") for d_, a_, b_ in _px_s6m]
 check("6b625 Servers, much cleaner (the page's sxSrvState and sxSrvCard, in node): one status word (Awake, Asleep, Can't reach), a server the relay or Wake-on-LAN can wake Asleep never an error, the server's error sentence never printed, Wake only when asleep, Use for answers, chips when awake and one grey line when not, Sleeps after N min idle, and Test, Pair again, Change token, the wake relay, the guide and Remove server only under Advanced; four mutants caught",
@@ -53926,6 +53926,133 @@ check("6b692 the CSP names no font host and the head carries no font link",
       and "style-src 'self' 'unsafe-inline' https://unpkg.com; " in _MILLENAI_SRC and "__FONT_LINKS__" not in _MILLENAI_SRC
       and 'rel="preconnect"' not in page, "")
 # ==== 6b692 type-1: end ====
+
+# ---- 6b710 the wake, felt: phases, never backwards, a typical time that is marked, a failure that says so, the words only
+# for Calm and reduced motion, and no packet ever leaving a dev copy's stand-in. The page's wake-js in node on stand-in
+# probes (a clock we move ourselves); the app's phase rule exec'd from the source; the CSS and the hooks as text.
+def _wk_js(pg):
+    return pg[pg.index("// ==== wake-js (6b710): begin ===="):pg.index("// ==== wake-js (6b710): end ====")]
+_WK_NODE = r"""
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let NOW=1000000,store={};
+Date.now=()=>NOW;
+global.setTimeout=(f,ms)=>{if(ms===2600)return 1;NOW+=ms;Promise.resolve().then(f);return 1;};global.setInterval=()=>1;global.clearInterval=()=>{};
+global.localStorage={getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=String(v);}};
+var seq=[];global.document={getElementById:()=>({set textContent(v){seq.push(v);}}),querySelector:()=>null,createElement:()=>({setAttribute(){},style:{}}),body:{appendChild(){}}};
+var srvList=[{id:"a",name:"Ollama1"}],SRV_LAN_BLOCKED="blocked",srvMsgs={};
+function srvPut(s){} function srvMsg(){} function paintServers(){}
+var script=[],posts=[];
+async function srvPost(op,b){posts.push(op+(op==="wake-probe"?":"+b.up:""));NOW+=1200;
+  if(op==="wake-test")return {ok:true};
+  const x=script.length?script.shift():"off";if(x==="throw")throw new Error("x");return {ok:true,phase:x,server:{id:"a"}};}
+"""
+_WK_RUN = r"""
+const out={};
+out.names=WK_NAMES.slice();out.dur=[wkDur(8),wkDur(60),wkDur(65),wkDur(125)];
+store["millen.wake.a"]="[40,44,36]";out.typ=wkTypical("a");out.lim=wkLimit("a");
+store["millen.wake.b"]="[300,400]";out.limMax=wkLimit("b");store["millen.wake.c"]="[3,1000,\"x\"]";out.junk=wkTypical("c");
+out.limDef=wkLimit("none");out.typNone=wkTypical("none");
+const html=wkHtml({id:"a",state:"run",w:{t0:NOW-2000,ph:1,state:"run"}});
+out.html=[/wk-glow/.test(html),/wk-edge/.test(html),/wk-sweep/.test(html),/usually about 40 s\*/.test(html),/\* Average of your last 3 wakes\./.test(html),/--wk-d:-2000ms/.test(html),/scaleX\(0\.3\)/.test(html)];
+const nt=wkHtml({id:"none",state:"run",w:{t0:NOW,ph:1,state:"run"}});out.noTyp=[/usually/.test(nt),/\*/.test(nt)];
+const fh=wkHtml({id:"a",state:"fail",w:{t0:NOW-9000,ph:1,state:"fail",why:"No answer after 2 min."}});out.fail=[/No answer after 2 min\./.test(fh),/wk-bar/.test(fh)];
+const seen=[];
+(async()=>{
+  script=["off","off","connecting","off","models","ready"];
+  const t=NOW;await wkStart("a");
+  while(srvWake.a&&srvWake.a.state==="run")await new Promise(r=>Promise.resolve().then(r));
+  await new Promise(r=>Promise.resolve().then(r));
+  out.state=srvWake.a&&srvWake.a.state;out.ph=srvWake.a&&srvWake.a.ph;out.posts=posts.slice(0,8);
+  out.seq=seq.slice(0,7);out.kept=JSON.parse(store["millen.wake.a"]);out.sawOff=srvWake.a&&srvWake.a.sawOff;
+  // never backwards: the 4th reading said "off" after "connecting"
+  // a wake that never answers ends in a failure that says so, not an endless Waking
+  delete srvWake.a;script=[];posts=[];await wkStart("c");
+  for(let i=0;i<20000&&srvWake.c&&srvWake.c.state==="run";i++)await new Promise(r=>Promise.resolve().then(r));
+  out.fail2=[srvWake.c&&srvWake.c.state,srvWake.c&&srvWake.c.why,wkWord(srvWake.c),wkOf("c").word];
+  // already awake at the first look: Ready at once, and not kept as a wake time
+  delete srvWake.d;store["millen.wake.d"]="[]";script=["ready"];await wkStart("d");
+  for(let i=0;i<20000&&srvWake.d&&srvWake.d.state==="run";i++)await new Promise(r=>Promise.resolve().then(r));
+  out.instant=[srvWake.d.state,store["millen.wake.d"]];
+  // signed in, listing nothing: ready after 8 s
+  delete srvWake.e;script=[];for(let i=0;i<40;i++)script.push("models");await wkStart("e");
+  for(let i=0;i<20000&&srvWake.e&&srvWake.e.state==="run";i++)await new Promise(r=>Promise.resolve().then(r));
+  out.nomodels=srvWake.e.state;
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+def _wk_node(pg):
+    try:
+        return _node_json(_WK_NODE + _wk_js(pg) + _WK_RUN, "wake697.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+def _wk_ok(o):
+    k_ = o.get("kept") or []
+    f2 = o.get("fail2") or []
+    return bool(o.get("names") == ["Sending wake signal", "Starting up", "Connecting", "Loading models", "Awake"]
+                and o.get("dur") == ["8 s", "1 min", "1 min 5 s", "2 min 5 s"]
+                and (o.get("typ") or {}).get("sec") == 40 and (o.get("typ") or {}).get("n") == 3
+                and o.get("lim") == 100000 and o.get("limMax") == 240000 and o.get("limDef") == 120000
+                and o.get("typNone") is None and o.get("junk") is None
+                and o.get("html") == [True] * 7 and o.get("noTyp") == [False, False] and o.get("fail") == [True, False]
+                and o.get("state") == "ready" and o.get("ph") == 4 and o.get("sawOff") is True
+                and k_[:3] == [40, 44, 36] and len(k_) == 4
+                and (o.get("posts") or [""])[:3] == ["wake-test", "wake-probe:false", "wake-probe:false"]
+                and f2 == ["fail", "No answer after 2 min.", "Didn\u2019t wake", "Didn\u2019t wake"]
+                and o.get("seq") == ["Ollama1: Sending wake signal", "Ollama1: Starting up", "Ollama1: Connecting", "Ollama1: Loading models", "Ollama1: Awake", "Ollama1: Awake"]
+                and o.get("instant") == ["ready", "[]"] and o.get("nomodels") == "ready")
+_wk_page = page
+_wk_o = _wk_node(_wk_page)
+_wk_mut = [("a phase can go backwards", "function wkSet(id,n){\n  const w=srvWake[id];if(!w||n<=w.ph)return;", "function wkSet(id,n){\n  const w=srvWake[id];if(!w)return;"),
+           ("no failure after the limit", 'if(Date.now()-w.t0>lim){wkFail(id,', 'if(false){wkFail(id,'),
+           ("the typical time unmarked", "usually about '+esc(wkDur(t.sec))+'*", "usually about '+esc(wkDur(t.sec))+'"),
+           ("a signed-in server with no models never ready", "if(Date.now()-w.mAt>8000)n=4;", ""),
+           ("a wake already awake kept as a wake time", "if(w.sawOff&&sec>=5&&sec<=900)", "if(sec>=0)"),
+           ("the phase words changed", '"Starting up","Connecting","Loading models","Awake"]', '"Waking","Connecting","Loading models","Awake"]')]
+_wk_mr = [(d_, _wk_ok(_wk_node(_wk_page.replace(a_, b_, 1))) if a_ in _wk_page else "anchor missing") for d_, a_, b_ in _wk_mut]
+check("6b710 the wake line (the page's wake-js, in node, on stand-in probes and a clock of its own): Sending wake signal, Starting up, Connecting, Loading models, Awake in that order and never backwards, the elapsed time, a typical time only from this machine's own last wakes and marked *, 2 min to a failure that says so (longer for a slow starter), an already-awake server ready at once and not kept as a wake time, a signed-in server listing no models ready after 8 s; six mutants caught",
+      _wk_ok(_wk_o) and all(r_ is False for _, r_ in _wk_mr), "%r %r" % (_wk_o, _wk_mr))
+def _wk_src_ok(src, pg):
+    try:
+        a_ = src.index("def _srv_wake_phase(seen) -> str:")
+        e_ = src.index("\n\n\ndef _srv_standin_check", a_)
+        ns_ = {}
+        exec(src[a_:e_], ns_)
+        f_ = ns_["_srv_wake_phase"]
+        ph_ok = (f_(None) == "off" and f_({}) == "off" and f_({"at": 1, "reachable": False, "kind": "offline", "err": "x"}) == "off"
+                 and f_({"at": 1, "reachable": True, "auth": False, "kind": "busy", "err": "x"}) == "connecting"
+                 and f_({"at": 1, "reachable": True, "auth": True, "models": []}) == "models"
+                 and f_({"at": 1, "reachable": True, "auth": True, "models": [{"name": "m"}]}) == "ready"
+                 and f_({"at": 1, "reachable": True, "auth": True, "err": "x", "models": [1]}) != "ready")
+    except Exception as ex_:
+        return "phase: %r" % ex_
+    w_ = src[src.index("def server_wake_test("):src.index("def _srv_wake_phase")] if "def _srv_wake_phase" in src else ""
+    hook_first = (w_.find('"wake-standin" in TEST_HOOKS') > 0 and w_.find('"wake-standin" in TEST_HOOKS') < w_.find("_srv_wake_send(e)")
+                  and w_.find('"wake-standin" in TEST_HOOKS') < w_.find("_srv_relay_post(e)"))
+    chk_ = src[src.index("def _srv_check("):src.index("def _srv_check(") + 600]
+    css_ = pg[pg.index("/* ==== wake (6b710): begin"):pg.index("/* ==== wake (6b710): end ==== */")]
+    kf_ = re.findall(r"@keyframes (wk\w+)\{(.*?)\}\s*(?=[.@/]|$)", css_, re.S)
+    layout_ = re.search(r"(?<![-\w])(width|height|top|left|right|bottom|margin|padding)\s*:", " ".join(b_ for n_, b_ in kf_ if n_ in ("wkRise", "wkBloom", "wkSweep", "wkRing", "wkEdgeIn", "wkEdgeOut", "wkSun")))
+    return (ph_ok and hook_first
+            and 'if "wake-standin" in TEST_HOOKS:' in chk_
+            and 'elif op == "wake-probe":' in src and "SRV_PROBE_OFF_S = 1.2" in src
+            and "if x.strip()) if DEV_HOME else frozenset()" in src
+            and ".hz.hz-calm #about-veil .wk-glow,.hz.hz-calm #about-veil .wk-edge,.hz.hz-calm #about-veil .wk-bar{display:none}" in css_
+            and "@media (prefers-reduced-motion:reduce){\n  .hz #about-veil .wk-glow,.hz #about-veil .wk-edge,.hz #about-veil .wk-bar{display:none}" in css_
+            and "animation:wkBloom 1.5s" in css_ and "hz-full #about-veil .wk-glow{height:190px" in css_ and not layout_ and len(kf_) >= 7
+            and 'esc(waking?wk.word:SX_SRV_WORD[st])' in pg and "wkStart(id);" in pg and 'srvPost("wake-probe"' in pg) or "ph %r hook %r layout %r kf %d" % (ph_ok, hook_first, layout_, len(kf_))
+_wk_s = _wk_src_ok(_MILLENAI_SRC, _wk_page)
+_wk_sm = [("the stand-in's hook after the packets", '    if "wake-standin" in TEST_HOOKS:        # a dev copy\'s stand-in (6b710): the signal is "sent", no packet leaves', '    if False:        # x'),
+          ("a connecting server read as ready", 'return "ready" if s.get("models") else "models"', 'return "ready"'),
+          ("Calm still glowing", ".hz.hz-calm #about-veil .wk-glow,.hz.hz-calm #about-veil .wk-edge,.hz.hz-calm #about-veil .wk-bar{display:none}", ".hz.hz-calm #about-veil .wk-x{display:none}"),
+          ("reduced motion still glowing", "@media (prefers-reduced-motion:reduce){\n  .hz #about-veil .wk-glow,.hz #about-veil .wk-edge,.hz #about-veil .wk-bar{display:none}", "@media (prefers-reduced-motion:reduce){\n  .hz #about-veil .wk-x{display:none}"),
+          ("the bloom animating layout", "@keyframes wkBloom{0%{opacity:var(--wk-k);transform:none}", "@keyframes wkBloom{0%{opacity:var(--wk-k);height:10px;transform:none}"),
+          ("test hooks outside a dev copy", "if x.strip()) if DEV_HOME else frozenset()", "if x.strip())")]
+_wk_sr = []
+for d_, a_, b_ in _wk_sm:
+    if a_ in _MILLENAI_SRC: _wk_sr.append((d_, _wk_src_ok(_MILLENAI_SRC.replace(a_, b_, 1), _wk_page.replace(a_, b_, 1) if a_ in _wk_page else _wk_page)))
+    else: _wk_sr.append((d_, "anchor missing"))
+check("6b710 the wake's app side and look: the phase rule (off, connecting, models, ready) exec'd from the source, the dev stand-in's hook ahead of every packet and the relay, the hooks a dev copy's only, the wake-probe route, Calm and reduced motion the words only, the motion on transforms and opacity (no layout in a keyframe), Full's wider glow; six mutants caught",
+      _wk_s is True and all(r_ is not True for _, r_ in _wk_sr), "%r %r" % (_wk_s, _wk_sr))
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
