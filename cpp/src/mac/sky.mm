@@ -322,7 +322,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.expo = .83f;
   _show.blim = .9f;
   _show.orb = {0, 0, 0, 0};   // no Earth until the page asks
-  _show.orb2 = {1, .35f, 0, 0};
+  _show.orb2 = {0, 0, 0, 0};
   _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b730)
   _show.pcm2 = {0, 0, 0, 1};
   _aur.asp = 1.6f;

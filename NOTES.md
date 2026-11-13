@@ -23795,3 +23795,14 @@ Unverified: the Metal parity run (SKY_PARITY=1) after the MSL edit, waiting on g
 ### 6b731 follow-up 11 (ultra-film): the 145 px layout shift, and the watched window
 
 The shift was not clip-dependent. On the first run against a fresh data folder the home's bottom padding was set (`hzBalance`) without the recent-chats card (267 px, composer at y 386); every later run of the same copy had it (122 px, composer at y 531). Shallows was always the first run, surf the second. Fix: a ResizeObserver on the card re-runs `hzBalance` when it gets its size (the composer now stands at 531-535 on a first start). The watched window is `watch.sh` (Ctrl+Opt+1/2/3 day shallows/surf/night, Ctrl+Opt+R replay), a dev copy on 9895 with its own folder.
+
+### 6b731 follow-up 12 (ultra-film): Ultra toned down about a quarter, the window's two bugs
+
+Per Patrick, watching the window: "cranked a little too much". Luxurious, not loud, every scene kept.
+- **Glow:** the greeting's bloom 22 % to 14 % wider each side and 72 % to 50 % taller, its rest strength .78 to .5; the composer's lit edge and glow at .7 and the ice halo .22/.12 to .15/.08; the slam's burst x.7; the aurora's Ultra boost .56 to .42.
+- **Sparkle:** the sun's starburst spikes .9 to .62 and its streak .36 to .26 (both shaders); the day glitter one cell in 200 (was 140) in the fallback and a tighter highlight (900, was 700) at .7 of the light in Metal.
+- **Colour:** saturation 1 + .28 (was .4) and exposure lift .24 (was .35), both shaders.
+- **Motion:** the day arrival 65 % as long (the dive 1.82 s, the push .2 s, the pull-back 2.1 s; the night pull-back 200 / 160 / 3000 ms), the bars due out at 3.8 s. **The arrival plays once per launch** (`hzS.arrived`; a reload or Ctrl+Alt+R replays it); a later move to Ultra is quiet.
+- **Bug: bars at rest in the window.** `hz-film-open` was only evaluated when `hzFilm` happened to run; the harness ran it again, the native window did not. `hzFilm` now schedules itself for the moment the bars are due out.
+- **Bug: the sea pale grey-white at the end of the dive.** Parity (SKY_PARITY=1, 1600x1000): film, ultra_foot and the full-bleed day scene match to 1/255 (the day scene's 100 pixels are the fallback's glitter, off under parity), so Metal and WebGL grade the same. The cause is timing: the shell's clip comes up a beat after the page asks for it, and until its first frame is up the day journey showed the Earth's procedural water (pale) at the dive's end. The Earth's hand-off to the footage now waits for the footage (`footHold`: first frame up, 450 ms ease, at most 5.2 s). The host's default orb2 is now (0,0,0,0): the old (1,.35,..) turned the full-bleed grade and the clouds on for any frame the page had not sent.
+- Not verified in the native window itself (the sky_spike frames were of fixed uniforms); verified in the WKWebView harness.

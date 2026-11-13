@@ -286,8 +286,8 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
     spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);
   }
   spike *= exp(-dist / (24. + 70. * c));
-  float streak = exp(-abs(ds.y) / 4.5) * exp(-abs(ds.x) / (50. + 170. * c)) * .36;
-  add += (float3(1., .93, .80) * (core + spike * .9) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z)) * (1. - smth(.3, .75, e));   // the sun leaves the frame as the camera dives
+  float streak = exp(-abs(ds.y) / 4.5) * exp(-abs(ds.x) / (50. + 170. * c)) * .26;
+  add += (float3(1., .93, .80) * (core + spike * .62) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z)) * (1. - smth(.3, .75, e));   // the sun leaves the frame as the camera dives
   pk += float3(1., .93, .80) * core * c * k * .9;   // the sun's core, for the EDR screens
   return col + add * k;
 }
@@ -510,7 +510,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float le = dot(earth, float3(.2126, .7152, .0722)), cw = clamp((max(earth.g, earth.b) - earth.r) / (le + .01), 0., 1.);
   earth = mix(earth, float3(le), u.blim * cw);
   earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);
-  earth = mix(float3(dot(earth, float3(.2126, .7152, .0722))), earth, 1. + .4 * u.orb2.x);   // and clear, saturated water (6b731)   // by day the footage leans warm (6b730)
+  earth = mix(float3(dot(earth, float3(.2126, .7152, .0722))), earth, 1. + .28 * u.orb2.x);   // and clear, saturated water (6b731)   // by day the footage leans warm (6b730)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
   float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.pan.w * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
@@ -555,12 +555,12 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
       float h1 = hash(cl + 3.7), h2 = hash(cl + 11.3), h3 = hash(cl + 19.9);
       float3 nsr = normalize(float3((float2(h1, h2) - .5) * 1.1, 1.));
       float3 Hs = normalize(float3(.62, -.22, 1.72));
-      float spec = pow(max(dot(nsr, Hs), 0.), 700.);
+      float spec = pow(max(dot(nsr, Hs), 0.), 900.);
       float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);
       float path = smth(.25, .95, pc.x / (u.res.x / u.dscale)) * (.5 + .5 * smth(.05, .8, 1. - pc.y / (u.res.y / u.dscale)));
       float gl = spec * rnd * tw * path * wm * u.orb2.w * u.pan.w * (1. - u.orb.x) * u.pan.z;   // pan.z: the clip's share of glitter (the calm shallows 1, the foam .2)
-      col += float3(1., .97, .90) * gl * 14.;
-      pk += float3(1., .97, .90) * gl * 8.;
+      col += float3(1., .97, .90) * gl * 9.8;
+      pk += float3(1., .97, .90) * gl * 5.6;
     }
   }
   // THE HAZE (6b730): the drone climbing out of mist (see the page's SHOW)
