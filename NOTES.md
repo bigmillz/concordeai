@@ -10228,7 +10228,7 @@ set). Four real inefficiencies found, all fixed:
   and will RECEIVE user prompts — and the job payload carries the
   system prompt with the user's MEMORY and persona in it. "Friends
   only" is the documented model; auto-approve is the one-toggle UX
-  choice (6bXXX "AUTOMATED, per Patrick").
+  choice (6b767 "AUTOMATED, per Patrick").
 - 7 real workers sit approved on the hub today.
 - Gauntlet 62/62. Test residue cleaned: e2e worker entry removed from
   fleet_workers.json, turbo restored both times.
@@ -24333,3 +24333,75 @@ Python compiles; the gauntlet's own code, exec'd against that copy: page integri
 beta-7 itself in the same harness (a beta-7 copy on 9964): 6b580 live and its mutants, 6b623 live. The C++ window builds (cpp/,
 Release, Ninja, no warnings), ctest 2/2, and `sky_spike --still` draws the ultra, day_full, day_sky, film and bal scenes (the MSL
 compiles at run time); not signed or notarized. No globe, no Earth slots, no NASA maps anywhere.
+
+## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
+
+**What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,
+`status.at` 09:21:08, one second after the app started (pid start 09:21:07), "didn't answer, may be off or asleep", 5.3 h
+old. Cloudflare answered each check in ~0.3 to 0.7 s with a tunnel error (no connector): the server was asleep. The installed
+app is 7.0 beta 5 (build 282, without wake-1). The server last answered at 00:47 Florida (usage.jsonl), after a relay wake
+at 00:33 that worked (the Pi's log); auto sleep (on, 30 min, per the app's last read) put it down around 01:20.
+
+**The real wake (one, through his app's own Wake path, `/api/servers/wake-test`, 12:43 Florida).** Packets out (12 tried,
+none refused) and the relay said ok (the Pi's journal shows the three cards). No answer in 144 s of checks every 2.4 s,
+none 20 min later; the Pi has no neighbour entry for any of the server's cards and 10.0.0.11 doesn't answer ping. The
+server is Wi-Fi only (abroad, 2026-10-24): it wakes by WoWLAN on the AX200. Short sleeps woke (22:37, 00:33); this one,
+after ~11 h asleep, did not. Likely, not proven: the access point dropped the sleeping card, and since 6b457 the card no
+longer wakes on a disconnect, so it stays asleep off the network until someone presses power. The server's journal
+(`CTRL-EVENT-DISCONNECTED` while asleep) will say, once it is back. Nothing was changed on the server or the Pi.
+
+**Root causes in the app, and the fixes.**
+1. **Stale list.** The page checked the servers at launch, and then only when the mode menu opened (after a minute),
+   Settings › Servers opened, a server answered, or the Settings Wake button ran. No focus or visibility trigger, no
+   schedule. The sidebar's usage poll could have noticed, but it reads only servers whose card is known (from a check that
+   succeeded: a server asleep at launch never has one) and only while the sidebar card shows. **Now** (`srvFreshen`): the
+   list is checked when the window comes back (shown or focused) and the last check is over a minute old, and every five
+   minutes while it shows; never while hidden or while a wake is being followed. Cost: one check (one request to Cloudflare
+   while the server is off, four or five while it is up) per five minutes of a visible window. A check never wakes the
+   server or keeps it awake: the kit counts only chat, generate and embeddings as activity (gateway, `activity.begin`).
+2. **A wake a question sent was never followed.** A mode waits 10 s (6b461/6b465, Patrick's number); a real resume plus
+   Wi-Fi plus tunnel takes longer, so the question went on without it and the server was marked down, and nothing looked
+   again until the next question or a menu. wake-1's phases ran only for the Settings button. **Now** the list carries
+   `status.waking` (whole seconds since the call, for `SRV_WAKE_FOLLOW_S` 240 s, none once a check finds it signed in), and
+   the page follows any such wake with wake-1's own line on the card, the dot and the mode menu (`wkAdopt`: from the call's
+   start, phase Starting up, the probe only, no packet from the page), to Awake and a fresh list. The chat's wake step
+   reads the list (local) 1.5 s after it begins, so the follow starts during the question.
+3. **The "Woke" step checked the server at every chunk.** The stream re-reads every frame on every chunk, and the STEP
+   handler's `srvUseKick()` (6b461) ran each time after "Woke <name>": a full `?refresh=1` check of the server (four or five
+   requests through the tunnel) and a usage read, per streamed chunk, for the whole answer. **Now** once an answer
+   (`srvWakeSeen`), like RUN's `srvBoost` guard.
+4. **"Asleep, wakes when you ask" after a wake that got no answer.** **Now** a call whose wait ends with no answer counts
+   (`wake_miss`, kept through checks that still find it off, cleared by one that finds it up). The mode menu says "didn't
+   wake · may be off", its row "Didn't wake. It may be off.", the bubbles "<name> didn't wake when it was last asked, so it
+   may be off. ...", the Settings card keeps Asleep with the line "It didn't answer the last wake-up call, so it may be off.
+   Wake tries again." Still pickable. And the modes back off: the gap after a call with no answer doubles, 5, 10, 20, then
+   every 30 min (`SRV_WAKE_GAP_MAX_S`), so a question doesn't wait 10 s every five minutes for a server that won't come;
+   "<name> Only" and the Wake button keep the five minutes.
+5. **A slow line called an awake server asleep.** A mode's check has 5 s for whoami, tags, ps and version in a row (four
+   TLS round trips, ~0.6 s each from Uruguay); running out after a signed whoami marked it offline, so the question sent a
+   wake and waited 10 s for a server that was up. **Now** an "offline" failure after a signed whoami keeps it reachable and
+   signed in, with the last check's models and card; a whoami that doesn't answer is off as before.
+
+Looked at and fine: the User-Agent is `ConcordeAI/<version>` (not Python-urllib), the Access headers and the signing
+(skew re-sign once), the relay (token accepted, 4 s timeouts, reached over the VPN), the tunnel's errors classified as
+offline.
+
+**Copy, old to new (for Patrick's approval):** mode menu note "asleep · wakes when you ask" -> "didn't wake · may be off"
+(after a call with no answer only); row "Asleep. Wakes when you ask." -> "Didn't wake. It may be off."; bubble "<name> is
+asleep. Picking this wakes it when you ask, ..." -> "<name> didn't wake when it was last asked, so it may be off. Picking
+this tries again when you ask, ..."; mode bubble "... is asleep. It wakes when you ask; ..." -> "... didn't wake when it was
+last asked, so it may be off. It tries again when you ask; ..."; new card line "It didn't answer the last wake-up call, so it
+may be off. Wake tries again."
+
+**Verified.** A dev copy on 9968 (temporary home, windowless, `server-http-loopback`, the test copy's UDP send replaced by
+a log line so no packet left) against a stand-in gateway on 9971 that answers 530 asleep and wakes N s after its relay
+route is called: "<name> Only" with a 20 s wake shows `waking` 4, 8, ... 20 in the list, "Woke", then the stand-in's
+answer; with no wake, "didn't wake in 60 seconds", `wake_miss` 1, the bubbles and all five server rows say so, `waking`
+still set; then the stand-in up and one wake-probe (what the page's follow sends): ready, `wake_miss` 0, `waking` none;
+`/api/tags` held 16 s against the 15 s check: up, signed in, its model kept. Every served script parses (node --check).
+Gauntlet: `== server-1 (6b767) ==`, two checks: the app side in process on the stand-in transport and a clock (7 mutants),
+the page's STEP hooks, `wkAdopt`, `srvFreshen` and the words in node (8 mutants). One older pin moved: 6b334's "a check has a deadline" now expects the deadline to end the check and, past a signed whoami, the server kept up (it expected "off"); its "no check deadline" mutant is still caught. The freshen block sits after `loadServers(false).then(...)`, outside the meters' node region (which has no `addEventListener` or timers). The 6b334-6b482, 6b625 and 6b710
+in-process sections were re-run (exec'd statement by statement, no copies); the full gauntlet was not run.
+
+**Left.** A Mac without internet still reads as "asleep" (a DNS or connect failure and a tunnel with no connector are the
+same "offline"); a wake from the Mac's own Settings button isn't in `status.waking` (the page follows that one itself).
