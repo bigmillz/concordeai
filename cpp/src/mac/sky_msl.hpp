@@ -217,11 +217,11 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   float rr = length(d) / R;
   float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));   // the sun: behind the limb at the start, cresting it
   float3 add = float3(0.);
-  float k = u.orb.x * (1. - u.orb2.w);                          // by day the footage (or, with no clip on disk, the water) takes the Earth's place
+  float k = u.orb.x;                                            // the page sets the Earth's amount itself: by night Ultra's own ease, by day the dive's: in at the start, gone under the last cloud
   float tpx = (rr - 1.) * R;                                  // px beyond the limb
   if (rr < 1.) {
     float3 n = float3(d.x / R, d.y / R, sqrt(max(0., 1. - rr * rr)));
-    float ct = cos(u.orb2.y), st = sin(u.orb2.y), cp = cos(u.orb.w), sp = sin(u.orb.w);
+    float ct = cos(-.6), st = sin(-.6), cp = cos(u.orb.w), sp = sin(u.orb.w);
     float3 p = float3(n.x, ct * n.y - st * n.z, st * n.y + ct * n.z);   // tilt about x
     p = float3(cp * p.x + sp * p.z, p.y, -sp * p.x + cp * p.z);           // the turn about y
     float2 tuv = float2(atan2(p.x, p.z) / 6.2831853 + .5, .5 + asin(clamp(p.y, -1., 1.)) / 3.1415927);
@@ -287,7 +287,7 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   }
   spike *= exp(-dist / (24. + 70. * c));
   float streak = exp(-abs(ds.y) / 4.5) * exp(-abs(ds.x) / (50. + 170. * c)) * .36;
-  add += (float3(1., .93, .80) * (core + spike * .9) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z));
+  add += (float3(1., .93, .80) * (core + spike * .9) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z)) * (1. - smth(.3, .75, e));   // the sun leaves the frame as the camera dives
   pk += float3(1., .93, .80) * core * c * k * .9;   // the sun's core, for the EDR screens
   return col + add * k;
 }
@@ -304,7 +304,7 @@ static inline float vnoise(float2 p) {
 }
 static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
   float2 CS = u.res / u.dscale;
-  float e = u.orb.y, k = u.orb.x * u.orb2.z;
+  float e = u.orb.y, k = u.pan.w * u.orb2.z * (1. - u.orb.x);
   float t = u.time;
   float sc = mix(15., 2.4, e);                                   // features per width: many from altitude, few up close
   float2 w = (pc - CS * .5) / CS.x * sc + float2(t * .006, t * .0035);
@@ -358,6 +358,39 @@ static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread
   return mix(col, c, k);
 }
 
+
+// ------------------------------------------------------- THE DIVE'S CLOUDS (the day journey, native)
+// Three procedural cloud sheets between the camera and the planet while it dives from orbit to the water: each its own depth (the nearer, the faster it rushes
+// toward the camera and the larger its features), thin where the noise is low and bright and soft-edged where it is high, lit warm from the sun's side, with a few
+// soft light shafts from the sun through the haze. u.orb2.y is the amount (the page ramps it in and out; never a flash); the sheets' highlights go to pk for EDR.
+static inline float fbm3(float2 p) {
+  return vnoise(p) * .55 + vnoise(p * 2.07 + 3.1) * .3 + vnoise(p * 4.3 + 7.7) * .15;
+}
+static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
+  float2 CS = u.res / u.dscale;
+  float e = u.orb.y, amt = u.orb2.y, t = u.time;
+  float2 sun = float2(.16 * CS.x, .10 * CS.y);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float s = 1. + e * (1.6 + fi * 1.9);                                   // the sheet's approach: nearer ones grow faster
+    float2 q = (pc - CS * .5) / CS.x / s * (2.6 + fi * 1.4) + float2(t * (.012 + fi * .006), t * .004) + fi * 9.1;
+    float dn = fbm3(q);
+    float cov = smth(.44 - .02 * fi, .56, dn);   // soft-edged billows, clear sky between
+    float win = exp(-sq((e - (.45 + fi * .2)) / .24));                       // each sheet passes the camera at its own moment
+    float a = cov * win * amt;
+    float lit = .55 + .45 * smth(.35, .85, fbm3(q * 1.7 + float2(1.3, 4.1)));
+    float sd = clamp(dot(normalize(pc - CS * .5 + float2(1e-3)), normalize(sun - CS * .5)) * .5 + .5, 0., 1.);
+    float3 cc = mix(float3(.80, .86, .94), float3(1.05, 1.02, .97), lit * (.5 + .5 * sd));
+    col = mix(col, cc, a * 1.);
+    pk += float3(1., .97, .92) * a * smth(.72, 1., dn) * sd * .8;       // the sun on the cloud tops
+  }
+  float2 dsun = pc - sun;
+  float ang = atan2(dsun.y, dsun.x);
+  float shafts = pow(max(0., 1. - length(dsun) / (CS.x * 1.2)), 2.) * (.6 + .4 * sin(ang * 8. + t * .15)) * (.7 + .3 * sin(ang * 4. - t * .1 + 1.)) * smth(CS.x * .12, CS.x * .55, length(dsun));   // soft, with no pinch at the sun
+  col += float3(1., .90, .72) * shafts * amt * .09;
+  return col;
+}
+
 static inline float4 moonRamp(float r) {
   return float4(mix(float3(.965, .95, .92), float3(.84, .85, .87), smth(0., .9, r)), .22 * exp(-r * r * 5.5));
 }
@@ -408,12 +441,12 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // NATIVE ONLY: a fourth, deepest layer, dense and tiny, on the far camera's own slower turn (true depth: it moves least)
   if (u.nx > 0. && (int(u.nxm) & 16)) st += starLayer(u, rot(af * .6, q0f) + 83., 7., .965, .34, cq + 83.) * .2 * u.nx;
   float warmStar = step(.985, hash(floor(q / 46.) + 9.));
-  float3 flareC = u.nx > 0. ? float3(.55, .72, 1.) * flareLayer(u, q, 46., cq) * smth(.98, .4, s) * u.starB * (1. - .6 * u.pcm2.z) * (1. - .9 * u.orb.x * u.orb2.w) : float3(0.);
-  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z) * (1. - .9 * u.orb.x * u.orb2.w);
+  float3 flareC = u.nx > 0. ? float3(.55, .72, 1.) * flareLayer(u, q, 46., cq) * smth(.98, .4, s) * u.starB * (1. - .6 * u.pcm2.z) * (1. - .9 * u.pan.w * u.orb2.w) : float3(0.);
+  sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z) * (1. - .9 * u.pan.w * u.orb2.w);
   // the real stars (the catalogue's brightest, placed for this place and hour) over the field
   float2 uM = (pM - u.cam) / (u.res / u.dscale);
   float4 rs = tStars.sample(SK, float2(uM.x, 1. - uM.y));
-  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.))) * (1. - .6 * u.pcm2.z) * (1. - .9 * u.orb.x * u.orb2.w);
+  sky += rs.rgb * rs.a * u.starsOn * smth(1., .5, s) * u.starB * (1. - u.tw * .3 * (.5 + .5 * sin(u.time * 2.3 + hash(floor(pc / 3.)) * 50.))) * (1. - .6 * u.pcm2.z) * (1. - .9 * u.pan.w * u.orb2.w);
   float r = length(pF - u.mpos) / u.mrad;
   float4 mg = moonRamp(r);
   float an = atan2(pF.y - u.mpos.y, pF.x - u.mpos.x);
@@ -443,7 +476,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b730)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
-  float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.orb.x * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
+  float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.pan.w * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
   float3 col = screenB(screenB(screenB(sky * (1. - u.gx.z * wf * u.fw * ef), earth), moonL), aur);
   if (wr > .001) {
     float3 wc = mix(float3(.98, .99, 1.), mix(float3(.56, .72, 1.), float3(.65, .55, 1.), uv.x), smth(.2 * u.ww, 1.4 * u.ww, abs(dw)));
@@ -470,8 +503,9 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     col = screenB(col, float3(1., .86, .66) * sh);
   }
   float3 pk = float3(0.);   // light beyond SDR white (the sun's core, the glints, the city peaks): added only on an EDR layer
-  if (u.orb.x > .001 && u.orb2.w < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);   // the orbital sunrise: over the sky, under the haze and the matrix
-  if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
+  if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight, pk);
+  if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);   // by day, the dive's cloud sheets   // the orbital sunrise: over the sky, under the haze and the matrix
+  if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
   // NATIVE ONLY: THE SUN'S GLITTER ON REAL WATER (the day Ultra's hero): over the aerial footage, a sparkle per ~1.6 px cell with its own tilt and twinkle (a new
   // pattern every display frame), masked to the sea by the footage's own colour (blue-green over red, and bright enough), strongest on the right where the sun's
   // path runs; the glints' extra light goes to pk for the EDR screens. Land, sand and buildings (red-brown, grey) get none.
@@ -487,7 +521,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
       float spec = pow(max(dot(nsr, Hs), 0.), 700.);
       float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);
       float path = smth(.25, .95, pc.x / (u.res.x / u.dscale)) * (.5 + .5 * smth(.05, .8, 1. - pc.y / (u.res.y / u.dscale)));
-      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.orb.x * u.pan.z * smth(0., .6, 1. - u.orb.y + .25);   // pan.z: the clip's share of glitter (the calm shallows 1, the foam .2)
+      float gl = spec * rnd * tw * path * wm * u.orb2.w * u.pan.w * (1. - u.orb.x) * u.pan.z;   // pan.z: the clip's share of glitter (the calm shallows 1, the foam .2)
       col += float3(1., .97, .90) * gl * 14.;
       pk += float3(1., .97, .90) * gl * 8.;
     }

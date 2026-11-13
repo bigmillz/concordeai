@@ -53945,12 +53945,12 @@ def _u731_earth(js, msl, host, lic):
             and "float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));" in msl                                 # the sun behind the limb, then cresting it
             and "tDay.sample(SKE, tuv, level(lodD))" in msl and "tNight.sample(SKE, tuv, level(lod))" in msl and "float lod = max(0., lraw);" in msl   # the maps, mip chosen by geometry (no seam)
             and "spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);" in msl and "float streak = exp(-abs(ds.y) / 4.5)" in msl and "float c = smth(0., 1., crest);" in msl   # the starburst and the level streak, ramped
-            and "if (u.orb.x > .001 && u.orb2.w < .999) col = earthLayer(u, pc, col, tDay, tNight, pk);" in msl
+            and "if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight, pk);" in msl
             and "texture2d<float> tDay [[texture(8)]], texture2d<float> tNight [[texture(9)]]" in msl
             and 'bluemarble_2004_08.jpg' in host and 'blackmarble_2016.jpg' in host and "getenv(\"SKY_EARTH_DIR\")" in host and "[en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];" in host
-            and "float oK=orb.x*(1.-orb2.w);if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
+            and "float oK=orb.x;if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
             and "vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));" in sky and "texture2D(day" not in sky
-            and "FS.oa=ae;FS.oe=p;FS.ocr=pbAt?ss5(cu):1;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
+            and "FS.dm=dm;FS.oa=ae*(1-dm);FS.oe=p;FS.ocr=pbAt?ss5(cu):1;FS.cld=0;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
             and "cu=Math.max(0,Math.min(1,(msA-(FILM.IN+FILM.HOLD+FILM.OUT*.5))/(FILM.OUT*.5+500)))" in sky                    # the crest over the pull's second half and half a second more
             and "NASA Earth Observatory" in lic and "public domain" in lic and "bluemarble_2004_08.jpg" in lic and "blackmarble_2016.jpg" in lic
             and lic.count("https://assets.science.nasa.gov") >= 2)
@@ -53962,7 +53962,7 @@ check("6b731 the orbital sunrise: a lit sphere (NASA Blue Marble day side, Black
       and not _u731_earth(_hz_js, _u696_m.replace("level(lod)", "level(0.)", 1), _u696_h, _u731_lic)                                  # an unmipped map
       and not _u731_earth(_hz_js, _u696_m, _u696_h.replace('blackmarble_2016.jpg', 'blackmarble_x.jpg'), _u731_lic)                    # a map that is not shipped
       and not _u731_earth(_hz_js, _u696_m, _u696_h, _u731_lic.replace("public domain", "licensed"))                                   # no licence note
-      and not _u731_earth(_hz_js.replace("FS.oa=ae;", "FS.oa=1;"), _u696_m, _u696_h, _u731_lic)                                      # an Earth in Calm
+      and not _u731_earth(_hz_js.replace("FS.oa=ae*(1-dm);", "FS.oa=1;"), _u696_m, _u696_h, _u731_lic)                                      # an Earth in Calm
       and not _u731_earth(_hz_js.replace("(FILM.IN+FILM.HOLD+FILM.OUT*.5)", "(FILM.IN)"), _u696_m, _u696_h, _u731_lic), "")            # the sun up at once
 def _u732_day(js, css, msl, host):
     # THE DAY VARIANT, EDR AND THE GREETING'S SHADOW (6b731 follow-up)
@@ -53972,12 +53972,12 @@ def _u732_day(js, css, msl, host):
         return False
     return ("static inline float3 waterLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
             and "float2 cell = floor(pc / 2.2);" in msl and "float tw = pow(.5 + .5 * sin(t * (7. + 11. * h3) + h1 * 50.), 5.);" in msl      # a sparkle per cell, twinkling on the clock
-            and "float sc = mix(15., 2.4, e);" in msl and "if (u.orb.x > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);" in msl
-            and "float k = u.orb.x * (1. - u.orb2.w);" in msl                                                                               # the water takes the Earth's place by day
+            and "float sc = mix(15., 2.4, e);" in msl and "if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);" in msl
+            and "float k = u.orb.x;" in msl                                                                               # the water takes the Earth's place by day
             and "return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);" in msl                                           # everything but the peaks clamped at 1
             and "pk += float3(1., .97, .90) * gl * 6.;" in msl and "pk += float3(1., .93, .80) * core * c * k * .9;" in msl
-            and "if(orb.x*orb2.z>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky   # the fallback: a sparse glitter
-            and "FS.dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))));" in sky
+            and "if(pan.w*orb2.z*(1.-orb.x)>.001){vec2 CS=res/dscale;" in sky and "step(.992,gh)" in sky and "gl.uniform4f(pS.U.orb2,1,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky   # the fallback: a sparse glitter
+            and "const dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))))" in sky
             and "_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;" in host and "_layer.wantsExtendedDynamicRangeContent = YES;" in host        # EDR behind a flag
             and "MTLPixelFormatRGBA16Float" in host and "kCGColorSpaceExtendedSRGB" in host and "_edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f));" in host   # ramped over ~.25 s
             and "static_assert(sizeof(ShowU) == 480," in host
@@ -53995,11 +53995,11 @@ def _u733_footage(js, msl):
     except ValueError:
         return False
     return ("FS.dm*(still?0:ultraE)" in sky and "(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))" in sky                                                         # the aerial comes up by day at Ultra
-            and "gl.uniform4f(pS.U.orb2,1,-.6,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky                                                      # the procedural water only when no clip is on disk
+            and "gl.uniform4f(pS.U.orb2,1,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky                                                      # the procedural water only when no clip is on disk
             and "if (u.nx > 0. && u.orb2.w > .001 && (int(u.nxm) & 32)) {" in msl                                                                # native glitter on the footage
             and "float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.04, .22, el);" in msl                                  # the sea only: blue-green over red, bright enough
             and "float2 cg = pc / 2.4, cl = floor(cg);" in msl and "float tw = pow(.5 + .5 * sin(u.time * (8. + 13. * h3) + h1 * 70.), 6.);" in msl
-            and "if(orb.x*orb2.w>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.04,.22,L(earth));" in sky   # the fallback's sparse glitter
+            and "if(pan.w*orb2.w*(1.-orb.x)>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.04,.22,L(earth));" in sky   # the fallback's sparse glitter
             and "step(.993,gh)" in sky)
 def _u733_folds(js, msl, host):
     try:
@@ -54038,7 +54038,7 @@ def _u734_clips(js, src, lic):
             and 'return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vfx", SKY_SOURCES[i][8:] + ".mp4")' in src and 'os.environ.get("CONCORDE_APPSTORE") == "1"' in src
             and 'x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above"' in hero and 'hzBucket(hzHourNow())!=="day"' in hero and 'hzFxLevel()==="calm"||hzS.reduced' in hero
             and "others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]" in hero                                                    # the two alternate
-            and "hzHeroClip();}" in js and 'Breaking surf from above"?.2:1,0);' in sky
+            and "hzHeroClip();}" in js and 'Breaking surf from above"?.2:1,still?0:ultraE);' in sky
             and "Nino Souza" in lic and "Mikhail Nilov" in lic and "Pexels License" in lic and "10727189" in lic and "8336059" in lic
             and "tiny and unidentifiable" in lic and "CONCORDE_APPSTORE=1" in lic)
 _u734_src = _MILLENAI_SRC; _u734_lic = open("LICENSES/PEXELS.txt").read()
@@ -54049,6 +54049,28 @@ check("6b731 the shipped day clips (Pexels, Nino Souza's shallows and Mikhail Ni
       and not _u734_clips(_hz_js.replace("others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]", "heroes[0]"), _u734_src, _u734_lic)                 # always the same clip
       and not _u734_clips(_hz_js, _u734_src.replace('os.environ.get("CONCORDE_APPSTORE") == "1"', 'False'), _u734_lic)                                                        # in the store build
       and not _u734_clips(_hz_js, _u734_src, _u734_lic.replace("tiny and unidentifiable", "")), "")                                                                         # no record of the surfer
+def _u735_journey(js, msl):
+    # THE DAY JOURNEY (6b731): orbit, the dive through cloud sheets, the water, the pull-back hang: one camera, behind the UI
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    return ("DJ={DIVE:2800,FADE0:2300,FADE:1200,CAM0:2000,PUSH:300,OUT:3200}" in sky and "jd=pbDay&&!!pbAt&&dm>.5" in sky
+            and "pbDay=FS.dm>.5&&hzS.heroCached===true;" in sky and "async function hzHeroProbe(){" in js and "hzHeroProbe();" in js           # chosen at the click, only with a shipped clip
+            and "e=ss5(Math.max(0,Math.min(1,mj/DJ.DIVE)))" in sky and "FS.oa=ae*((1-dm)+dm*(1-fade));" in sky                                # the Earth in with Ultra's own ease, gone under the last cloud
+            and "FS.cld=ss5(Math.max(0,Math.min(1,(e-.3)/.3)))*(1-ss5(Math.max(0,Math.min(1,(mj-2500)/900))));" in sky                        # the clouds in over the middle, out by 3.4 s: never a flash
+            and "gl.uniform4f(pS.U.orb2,1,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and ",still?0:ultraE);" in sky                  # still (Calm, reduced motion): no journey
+            and "static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
+            and "if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);" in msl and "for (int i = 0; i < 3; i++) {" in msl                      # three sheets
+            and "float cov = smth(.44 - .02 * fi, .56, dn);" in msl and "pk += float3(1., .97, .92) * a * smth(.72, 1., dn) * sd * .8;" in msl   # the sun on the cloud tops, for EDR
+            and "float k = u.orb.x;" in msl and "* (1. - smth(.3, .75, e));" in msl)                                                            # the sun leaves the frame as the camera dives
+check("6b731 the day journey: one camera from orbit through three cloud sheets to the drone shot over the shipped clip (about 5.5 s, the Earth in with Ultra's ease and gone under the last cloud, the clouds in and out, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
+      _u735_journey(_hz_js, _u696_m)
+      and not _u735_journey(_hz_js.replace("pbDay=FS.dm>.5&&hzS.heroCached===true;", "pbDay=true;"), _u696_m)                                       # a journey with no clip to land in
+      and not _u735_journey(_hz_js.replace("(1-ss5(Math.max(0,Math.min(1,(mj-2500)/900))))", "1"), _u696_m)                                        # clouds that never leave
+      and not _u735_journey(_hz_js.replace("FS.oa=ae*((1-dm)+dm*(1-fade));", "FS.oa=ae;"), _u696_m)                                              # the Earth over the water for good
+      and not _u735_journey(_hz_js, _u696_m.replace("for (int i = 0; i < 3; i++) {\n    float fi", "for (int i = 0; i < 1; i++) {\n    float fi"))      # one sheet, no parallax
+      and not _u735_journey(_hz_js.replace(",still?0:ultraE);", ",ultraE);"), _u696_m), "")                                                        # a journey in Calm
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
