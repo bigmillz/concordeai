@@ -47393,7 +47393,8 @@ def _c590_ok(r):
     if mo:
         ok["flat surfaces, one edge, a turn rises in 200 ms, the box's height eases"] = (
             mo.get("compBg") == "rgb(21, 21, 23)" and mo.get("compR") == "14px" and mo.get("compBlur") == "none"
-            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "14px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "15px"
+            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "14px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before)
+            
             and abs(mo.get("right", 9)) <= 1 and abs(mo.get("left", 9)) <= 1 and str(mo.get("h", "")).endswith("px")
             and "height 0.15s" in mo.get("trans", "") and (mo.get("turn") or {}).get("name") == "chatTurnIn" and (mo.get("turn") or {}).get("dur") == "0.2s")
     ok["no page errors"] = not r.get("err") and not r.get("errs")
@@ -54598,6 +54599,40 @@ else:
     finally:
         _I740.stop()
 # ==== 6b740 stream-1: end ====
+
+# ==== 6b762 perfect-1: begin ====
+print("== Settings on one height family and one edge (6b762) ==")
+_P762_RULES = [
+    ".hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet,.hz #about-veil .ctlrow>.about-btn.slim{height:40px;border-radius:20px}",
+    ".hz #about-veil input[type=text],.hz #about-veil input[type=password],.hz #about-veil input[type=search],.hz #about-veil input:not([type]),.hz #about-veil .ctlrow>input{height:40px;min-height:40px}",
+    ".hz #about-veil .sl-menu{height:40px}",
+    ".hz #about-veil .sl-seg{height:40px;padding:4px;border-radius:12px}",
+    ".hz #about-veil .sx-advb{height:40px}",
+    ".hz #about-veil #sx-x{top:10px;right:10px;width:32px;height:32px;border-radius:8px;padding:7px}",
+    ".hz #about-veil #cloudkey-box{margin:8px 0 2px}",
+    ".hz #about-veil #roster{padding-right:0}",
+    ".hz #about-veil #p-usage>.us-head:first-child{height:40px;margin-top:-6px;margin-bottom:14px}",
+    ".hz #about-veil .sx-group>.sx-line,.hz #about-veil .sx-group>label.sx-line{padding-left:14px;padding-right:14px;border-top:0}",
+    ".hz.hz-kb #about-veil :is(button,a[href],select,.snav,.sx-sw):focus-visible{outline:1px solid rgba(159,192,255,.8);outline-offset:2px;box-shadow:none}",
+]
+def _p762_ok(pg):
+    try:
+        a_ = pg.index("/* ==== PERFECT-1 (6b762")
+        b_ = pg.index("/* ==== PERFECT-1 (6b762): end ==== */")
+    except ValueError:
+        return False
+    blk_ = pg[a_:b_]
+    # the block comes after every older Settings rule, so it wins the cascade at equal specificity
+    return all(r_ in blk_ for r_ in _P762_RULES) and a_ > pg.index(".hz #about-veil .sl-seg{height:38px;padding:3px;border-radius:11px}")
+check("6b762 Settings: one 40 px height for pills, menus, fields, the segmented track and the Advanced row; the cloud box, the roster and the Usage title on the pane's edges; a bare label row padded as the group's; one ice focus ring",
+      _p762_ok(page), "")
+def _p762_chg(r_):
+    i_ = page.rindex(r_)      # the rule in the block, not an older twin of it
+    return page[:i_] + r_.replace("40px", "42px").replace("width:32px;height:32px", "width:28px;height:28px").replace("margin:8px 0 2px", "margin:8px 2px 2px").replace("padding-right:0", "padding-right:4px").replace("padding-left:14px;padding-right:14px", "padding-left:0").replace("159,192,255", "232,65,90") + page[i_ + len(r_):]
+_p762_mut = [_p762_chg(r_) for r_ in _P762_RULES]
+check("6b762 each of those rules, changed in turn, is caught", all(m_ != page and not _p762_ok(m_) for m_ in _p762_mut),
+      str([i_ for i_, m_ in enumerate(_p762_mut) if m_ == page or _p762_ok(m_)]))
+# ==== 6b762 perfect-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

@@ -60046,6 +60046,25 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 @media (prefers-reduced-motion:reduce){.hz .hz-mdot.waking .dot{animation:none!important}}
 .srv-chip.waking i{background:#ffe6c2}
 /* ==== wake (6b710): end ==== */
+/* ==== PERFECT-1 (6b762, per Patrick: "please make the settings and everything absolutely perfect"): Settings on one height family and one edge ====
+   Every single-line control in a Settings pane is 40 px (a pill, a menu, a field, a segmented track; the track's keys 32), which is the row's 56 less its 8 + 8,
+   so a control never changes a row's height. A field and its button share a row and a height. Every card and group meets the pane's two edges (the cloud
+   key box and the roster sat 2 and 4 px in); the Usage title sits where every other pane's does; a row that is a bare label in a group (Use my chats) gets
+   the group's 14 px side padding; a keyboard focus ring is the same ice in every control, never ember. */
+.hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet,.hz #about-veil .ctlrow>.about-btn.slim{height:40px;border-radius:20px}
+.hz #about-veil input[type=text],.hz #about-veil input[type=password],.hz #about-veil input[type=search],.hz #about-veil input:not([type]),.hz #about-veil .ctlrow>input{height:40px;min-height:40px}
+.hz #about-veil .sl-menu{height:40px}
+.hz #about-veil .sl-seg{height:40px;padding:4px;border-radius:12px}
+.hz #about-veil .sx-advb{height:40px}
+.hz #about-veil #sx-x{top:10px;right:10px;width:32px;height:32px;border-radius:8px;padding:7px}
+.hz #about-veil #cloudkey-box{margin:8px 0 2px}
+.hz #about-veil #roster{padding-right:0}
+.hz #about-veil #p-usage>.us-head:first-child{height:40px;margin-top:-6px;margin-bottom:14px}
+.hz #about-veil .sx-group>.sx-line,.hz #about-veil .sx-group>label.sx-line{padding-left:14px;padding-right:14px;border-top:0}
+.hz.hz-kb #about-veil :is(button,a[href],select,.snav,.sx-sw):focus-visible{outline:1px solid rgba(159,192,255,.8);outline-offset:2px;box-shadow:none}
+.hz.hz-kb #about-veil .snav:focus-visible{outline-offset:-1px}
+.hz.hz-kb #about-veil .toggle-row:focus-visible .switch{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
+/* ==== PERFECT-1 (6b762): end ==== */
 </style>
 </head>
 <body>

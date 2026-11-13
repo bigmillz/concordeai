@@ -23794,3 +23794,23 @@ runs no frames). The node harness of 6b425's follow test got a stand-in `request
 greeting is drawn; a mutant for it. 6b425's follow test: the stand-in frame. The mdPatch/home/Send changes are not run through the full gauntlet.
 
 **Not verified.** WKWebView for the Send frame (no CPU throttle); the Send's long task is load-sensitive at 6x (0 in most runs, 57-69 ms in one).
+
+## 6b762 — perfect-1: Settings on one height family and one edge (7.0 beta 7, per Patrick: "please make the settings and everything absolutely perfect")
+
+On beta-7 (beta-6 + wake-1 + stream-1). Every Settings pane (General, Appearance, Models > Local / Cloud / Servers / Usage, You, About) was
+measured in an offscreen WKWebView at 1440, 1100 and 760 in Balanced, Calm and Full: geometry of every card edge, the height of every control,
+`elementFromPoint` on every control, horizontally clipped text, nested scrollers, page errors. 72 pane frames, no clipped text, no unhittable control,
+no error. What was off, and the fix (one block, PERFECT-1, at the end of the page's CSS):
+- Control heights were five: pills 36, menus 36, fields 42, the segmented track 38, the Advanced row 44. All are 40 now (the segmented keys 32 in a 4 px
+  track), which is the 56 px row less 8 and 8, so no control changes a row's height; a field and its button share a row and a height (Cloud key + Save,
+  Folder + Add folder were 42 beside 36).
+- Edges: the cloud key box sat 2 px in, the Models roster 4 px in (a scrollbar's compensation that nothing needs); both meet the pane's edges now.
+- "Use my chats" (You) had no side padding, its text and switch flush to the card's edges: a bare label row in a group gets the group's 14 px
+  (`.sx-line` outranked `.sx-group>*` by order).
+- The Usage title sat 4 px lower than every other pane's (its row is a 40 px filter row); it is on the same line, and its first card on the same top.
+- Keyboard focus: ember (rose-red) on the rail and buttons, ice on fields; one ice ring everywhere (Patrick: no rose).
+- The close key is 32 px (28 before), same centre.
+Not changed, on purpose: copy (nothing reworded), the 800 x 620 sheet, the 11/12/14/16/20 scale, row heights (56), the rail.
+Pins: the 6b762 pair (the eleven rules in the block, each changed in turn, caught) at the end of the gauntlet; the 6b590 motion clause's composer size
+moves from 15 to 16 px (6b692 made it one size; the clause had been red since), 6b690's pin on the 42 px field is a statement about the older rule
+and still holds as text.
