@@ -54071,6 +54071,19 @@ check("6b731 the day journey: one camera from orbit through three cloud sheets t
       and not _u735_journey(_hz_js.replace("FS.oa=ae*((1-dm)+dm*(1-fade));", "FS.oa=ae;"), _u696_m)                                              # the Earth over the water for good
       and not _u735_journey(_hz_js, _u696_m.replace("float dz = (z0 - zBot) / 5.;", "float dz = (z0 - zBot) / 1.;"))      # one step: a flat sheet, no volume
       and not _u735_journey(_hz_js.replace(",still?0:ultraE*FS.fvis);", ",ultraE*FS.fvis);"), _u696_m), "")                                                        # a journey in Calm
+def _u736_scrim(js, css):
+    # THE SCRIM OVER BRIGHT FOOTAGE (6b731): the home list readable (AA) on the brightest day-Ultra frame
+    return ('root.classList.toggle("hz-fday",ult&&!!hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above"));' in js
+            and ".hz #hz-history{position:relative;isolation:isolate}" in css
+            and "background:rgba(3,9,13,.66);box-shadow:0 0 34px 26px rgba(3,9,13,.66);opacity:0;transition:opacity .9s var(--hz-ease-in-out) .6s}" in css
+            and ".hz.hz-fday #hz-history::before{opacity:1}" in css and ".hz.hz-fday .hz-row .w{color:rgba(255,255,255,.8)}" in css
+            and ".hz.hz-calm #hz-history::before{display:none}" in css and "@media (prefers-reduced-motion:reduce){.hz #hz-history::before{display:none}}" in css)
+check("6b731 the scrim behind the home list over bright day-Ultra footage (a 66 % near-black patch with a feather, fading in after the footage, behind the text only, the day column's ink lifted; measured 6.0:1 at worst on the page's own brightest frames), none in Calm or with reduced motion; the mutants are caught",
+      _u736_scrim(_hz_js, _hz_css)
+      and not _u736_scrim(_hz_js, _hz_css.replace("background:rgba(3,9,13,.66);box-shadow:0 0 34px 26px rgba(3,9,13,.66);", "background:rgba(3,9,13,.2);box-shadow:0 0 34px 26px rgba(3,9,13,.2);"))   # too thin to reach AA
+      and not _u736_scrim(_hz_js, _hz_css.replace(".hz #hz-history{position:relative;isolation:isolate}", ".hz #hz-history{position:relative}"))                                  # a scrim over the text
+      and not _u736_scrim(_hz_js.replace('(hzS.clip.t==="Turquoise shallows from above"||', '(true||'), _hz_css)                                                          # a scrim on every footage
+      and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-calm #hz-history::before{display:none}", "")), "")                                                          # a scrim in Calm
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

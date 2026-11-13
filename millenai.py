@@ -57477,6 +57477,16 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz.hz-calm .hz-lb,.hz .novideo .hz-lb{display:none!important}
 @media (prefers-reduced-motion:reduce){.hz .hz-lb{display:none!important}}
 /* ---- the film bars (6b730): end */
+/* THE SCRIM OVER BRIGHT FOOTAGE (6b731, per Patrick: the chat list washed out over the shallows and the surf): at day Ultra over a shipped clip (html.hz-fday) a soft dark
+   patch sits behind the home chat list (a 66 % near-black fill with a 26 px feather, fading in over .9 s after the footage arrives) and the greeting's shadow deepens, so
+   every word reaches AA contrast on the brightest frame (NOTES 6b731 has the numbers: 6.0:1 at worst). Behind the text only: the rows are above it (isolation). */
+.hz #hz-history{position:relative;isolation:isolate}
+.hz #hz-history::before{content:"";position:absolute;inset:-14px -36px -16px;z-index:-1;pointer-events:none;border-radius:20px;background:rgba(3,9,13,.66);box-shadow:0 0 34px 26px rgba(3,9,13,.66);opacity:0;transition:opacity .9s var(--hz-ease-in-out) .6s}
+.hz.hz-fday #hz-history::before{opacity:1}
+.hz.hz-fday .hz-row .w{color:rgba(255,255,255,.8)}
+.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 4px 30px rgba(0,0,6,.85)) drop-shadow(0 0 3px rgba(0,0,6,.6))}
+@media (prefers-reduced-motion:reduce){.hz #hz-history::before{display:none}}
+.hz.hz-calm #hz-history::before{display:none}
 /* THE GREETING OVER THE PLANET AND THE WATER (6b731, per Patrick: the bold headline over a bright Earth, as in his still): at Ultra with the film on, a soft dark shadow
    behind the letters (a wide 28 px falloff and a tight 2 px one) so they read over the sun and the shallows; the glow system is left alone, the shadow is the element's own
    filter. Calm, reduced motion and below Ultra: none (hz-film is absent). */
@@ -76016,6 +76026,8 @@ function hzFilm(){
   if(ult)hzFilmEls();
   const slim=ult&&!$("#hero")&&performance.now()-(hzS.ultraAt||0)>5400;
   root.classList.toggle("hz-film",ult);root.classList.toggle("hz-film-slim",slim);
+  // the day Ultra over a shipped (bright) clip: the home list gets a soft dark scrim and the greeting a deeper shadow (hz-fday)
+  root.classList.toggle("hz-fday",ult&&!!hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above"));
 }
 function hzUltraOut(){
   const root=document.documentElement;clearTimeout(hzS.igniteT);clearTimeout(hzS.fireT);clearTimeout(hzS.rimT);root.classList.remove("hz-ignite","hz-ant");
