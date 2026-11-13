@@ -255,14 +255,14 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
     surf = surf * (1. - cl * .18 * lit) + float3(.9, .93, 1.) * lit * lit * cl * .2;
     // the limb: Fresnel, bluest where the sun lights it
     float fr = pow(1. - n.z, 3.2);
-    surf += float3(.30, .55, 1.) * fr * (.18 + 1.1 * smth(-.4, .5, dl)) * u.orb2.x;
+    surf += float3(.30, .55, 1.) * fr * (.18 + 1.1 * smth(-.4, .5, dl));
     float edge = smth(0., 1.6 / R, 1. - rr);                    // a soft edge, about a pixel and a half
     col = mix(col, surf, edge * k);
   }
   // the atmosphere above the limb: a thin blue glow (about 14 px at orbit), brightest on the sunward side
   float sun = smth(-.5, .6, dot(normalize(d + float2(1e-4)), normalize(S.xy)) + .3 * S.z);
   float gl = exp(-max(tpx, 0.) / (10. + .012 * R)) * smth(-3., 0., tpx);
-  add += float3(.28, .52, 1.) * gl * (.10 + .9 * sun) * u.orb2.x * .75;
+  add += float3(.28, .52, 1.) * gl * (.10 + .9 * sun) * .75;
   // THE REAL AURORA: a thin band hugging the polar limb on the night side, green at the foot to violet higher, rays that drift (a slow
   // sway); it lives only while the Earth is up and the camera is at orbit (the sky's own curtain fades out as the planet comes up)
   {
@@ -502,14 +502,15 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float3 g2 = GLT(tBl2, uV).rgb;
   float sk = lum(GLT(tStk, uV).rgb);
   float wf = u.foot * (1. - smth(0., u.rise, uv.y)), wl = min(1., u.foot * 2.4) * (1. - smth(0., u.rise * 1.07, uv.y));
-  float ef = smth(0., .08, uv.x) * smth(1., .92, uv.x) * smth(0., .12, uv.y);
+  float ef = mix(smth(0., .08, uv.x) * smth(1., .92, uv.x) * smth(0., .12, uv.y), 1., u.orb2.x);   // orb2.x: full bleed (the shipped day clips at Ultra: no dark frame round the footage)
   float3 earth = (base * wf * u.fw + (gradeL(u, tc.rgb * .42 + g1 * .9 + g2 * 1.1 + float3(.55, .7, 1.) * sk * .45) * u.boost * wl + u.gH.xyz * tc.a * .1 * wl) * (1. - u.calm)) * ef;
   earth = mix(earth, .45 + (earth - .45) / (1. + (earth - .45) * 2.5), step(float3(.45), earth));
   earth.b -= max(earth.b - .5 * (earth.r + earth.g), 0.) * u.dbl;
   // NEVER NAVY: the footage's cool cast folds toward its own grey by blim
   float le = dot(earth, float3(.2126, .7152, .0722)), cw = clamp((max(earth.g, earth.b) - earth.r) / (le + .01), 0., 1.);
   earth = mix(earth, float3(le), u.blim * cw);
-  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b730)
+  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);
+  earth = mix(float3(dot(earth, float3(.2126, .7152, .0722))), earth, 1. + .4 * u.orb2.x);   // and clear, saturated water (6b731)   // by day the footage leans warm (6b730)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
   float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.pan.w * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
@@ -547,7 +548,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // path runs; the glints' extra light goes to pk for the EDR screens. Land, sand and buildings (red-brown, grey) get none.
   if (u.nx > 0. && u.orb2.w > .001 && (int(u.nxm) & 32)) {
     float el = lum(earth);
-    float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.04, .22, el);
+    float wm = smth(.015, .10, max(earth.b, earth.g) - earth.r * 1.12) * smth(.2, .45, el);   // the water's highlights only
     if (wm > .001) {
       float2 cg = pc / 2.4, cl = floor(cg);
       float rnd = exp(-dot(fract(cg) - .5, fract(cg) - .5) * 14.);   // a soft round sparkle, not a square pixel
@@ -586,7 +587,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   }
   // darker and richer: a soft vignette, a gentle toe for the blacks, a fine dither (no banding)
   float2 d = (uv - float2(.5, .48)) * float2(.9, 1.15);
-  col *= clamp(1. - dot(d, d) * 1.25, .16, 1.);
+  col *= mix(clamp(1. - dot(d, d) * 1.25, .16, 1.), 1., u.orb2.x * .85);
   col *= 1. - u.film.y * smth(.28, .95, length(d));
   col *= 1. - .3 * exp(-dot(col, float3(.3, .59, .11)) * 28.);
   float g = fract(52.9829189 * fract(dot(floor(uv * u.res) + floor(fract(u.time * 7.) * 64.) * float2(5.588238, 5.588238), float2(.06711056, .00583715)))) - .5;

@@ -23773,3 +23773,14 @@ drop-shadow on the same frames only by the shadow's darkening, unmeasured). GAUN
 **6b731 follow-up 8: the scrim, re-captured and tuned.** The first scrim (66 % fill, box-shadow feather) was MEASURED on a rendered frame (cpp/spikes/sky/measure_list_contrast.py: the row's ink against the brighter 10 % of the pixels behind it, WKWebView, shallows clip at day Ultra) and
 fell short: the rows' ink was only luminance .63, so the title read 4.0-4.2:1, and it looked like a dark card with a hard edge. Tuned: the patch is a 70 % near-black fill whose edges dissolve by two linear mask gradients (no card edge), 62/66 px taller than the rows and 92 px wider, plus the rows' ink lifted to white .94 (day label .86) at hz-fday.
 Measured on the rendered frame: list titles 5.0-5.2:1, day labels 8.0:1, the greeting 4.0:1 (large text: AA needs 3:1; its drop-shadow was deepened); judged by eye the patch is soft and moderate, a little heavy over the brightest water but with no visible edge. Frames: scratchpad/uf/proof-scrim/. GAUNTLET_TODO
+
+### 6b731 follow-up 9 (ultra-film): Pat's four objections to the day rest frame
+
+Per Patrick: the scrim picture was not at his bar. Code and CSS, rendered once on port 9971 before the gauntlet started.
+1. **Letterbox at rest.** `hz-film-open` (set in `hzFilm` 5.8 s after the arrival, day footage only) glides the bars fully out, so the settled frame is full-bleed. The bar feather (`::after`) rules are gone: during the pull-back the edge is a hard, crisp one.
+2. **Scrim replaced.** The dark patch with mask-feathered edges is gone. At `hz-fday` the home list is a frosted-glass card in the composer's material (rgba(21,21,23,.74), blur 24 px, saturate 1.15, hairline). Picked over a grade-darkening because the card reads as designed and holds the ink at AA on the foam frame.
+3. **Grade.** The Earth-sized haze/vignette/saturation were applied to day footage; `orb2.x` is now the full-bleed amount (`FS.hero*dm*ultraE*fvis`) and lifts the vignette out (x .85), saturation +40 %, exposure +35 %. Mirrored in `sky_msl.hpp`. No whole-frame haze layer exists at rest.
+4. **Daytime specks.** Particles, matrix, bursts and motes are suppressed by day over a hero clip (`hzS.dayHero`). The GLSL fallback glitter is round (`rd`), warm and sparse, on highlights only (`smoothstep(.2,.45,L)`); the native one uses the same mask.
+
+Measured (WKWebView, 1440x900, ink vs brighter 10 % of the background): shallows list 5.2 / 7.1 / 4.8:1, greeting 2.5:1 by that metric (its tight shadow is not counted); surf list 7.1 / 7.8 / 12.5:1, greeting 1.9:1 by that metric. Frames: scratchpad/uf/proof-scrim/rest-*-glass.jpg.
+Unverified: the Metal parity run (SKY_PARITY=1) after the MSL edit, waiting on gauntlet Z.
