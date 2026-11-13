@@ -47003,7 +47003,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             _hz_spec = _hz_spec or _hook_arg("hz") or None
             html = (HTML_CONTENT
                     .replace("__HZ_DEBUG__", json.dumps(_hz_spec))
-                    .replace("__HZ_DEV__", json.dumps(str(os.getpid()) if DEV_HOME else ""))
+                    .replace("__HZ_DEV__", json.dumps(str(os.getpid()) if DEV_HOME and not NOWINDOW else ""))
                     .replace("__HZ_PLACE__", json.dumps(hz_place()))
                     .replace("__HZ_FONTS__", hz_font_css())
                     .replace("__MAP_LIBS__", json.dumps(map_libs()))
@@ -75540,7 +75540,8 @@ var hzS=null;
 const HZ_PLACE=__HZ_PLACE__,HZ_DEBUG=__HZ_DEBUG__,HZ_SEEN=__HZ_SEEN__;
 // A DEV COPY'S WATCHED WINDOW (6b731 follow-up 11): Ctrl+Alt+1 day on the shallows, +2 day on the surf, +3 the night's orbital sunrise,
 // +R replays the arrival (the pull-back); each re-opens the page as "/?hz=time=<today>T<hh:mm:ss>[,clip=<i>]". A dev copy that has never been
-// run also starts at Full effects and Ultra, and the scene keys keep it. Only a dev copy has any of it (HZ_DEV is false everywhere else).
+// run also starts at Full effects and Ultra, and the scene keys keep it. Only a dev copy with a window has any of it (HZ_DEV is false everywhere
+// else; beta-8: not in a windowless copy, so the gauntlet's copies open at the level their checks set, as the app does).
 const HZ_DEV=__HZ_DEV__;
 if(HZ_DEV){try{
   const p2=n=>String(n).padStart(2,"0"),d0=new Date(),today=d0.getFullYear()+"-"+p2(d0.getMonth()+1)+"-"+p2(d0.getDate());

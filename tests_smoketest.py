@@ -48950,8 +48950,9 @@ def _b624_ok(r):
     c_ = S_.get("card") or {}
     k_["card"] = c_.get("line") is True and c_.get("open") is True and c_.get("clear", -99) >= 8 and c_.get("top", 0) >= 64
     s_ = S_.get("side") or {}
+    # (beta-8) the sidebar's rows are 12 px since 6b760's scale (11/12/14/16/20: no 13)
     k_["side"] = (s_.get("rows", 0) >= 2 and s_.get("key") is True and s_.get("hit") is True and s_.get("label", "").startswith("More for ")
-                  and s_.get("rowH") == 30 and s_.get("font") == "13px" and s_.get("radius") == "8px" and s_.get("menu") is True
+                  and s_.get("rowH") == 30 and s_.get("font") == "12px" and s_.get("radius") == "8px" and s_.get("menu") is True
                   and [x.split(":")[1] for x in s_.get("items", [])][1:] == ["Rename", "Delete"] and all(x.startswith("BUTTON:") for x in s_.get("items", [])) and len(s_.get("items", [])) == 3
                   and s_.get("esc") is True and s_.get("ctx") is True and s_.get("ctxClosed") is True and s_.get("f2") is True
                   and s_.get("fieldW", 0) >= s_.get("rowW", 999) - 24 and s_.get("down") is True and s_.get("end") is True and s_.get("home") is True)
@@ -54778,8 +54779,9 @@ check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glas
       and not _u736_scrim(_hz_js.replace("fopen&&due<=0", "fopen"), _hz_css)
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-uday #hz-top::before{content", ".hz #hz-top::before{content"))                                 # a top gradient on every sky
       and not _u736_scrim(_hz_js, _hz_css.replace("drop-shadow(0 1px 1px rgba(46,28,14,.55)) ", "")), "")                                           # bars gone before the journey lands
-check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shallows, surf, night) and Ctrl+Alt+R (replay) and starts at Full and Ultra when never set; HZ_DEV is only true in a dev copy",
-      "const HZ_DEV=__HZ_DEV__;" in _MILLENAI_SRC and ".replace(\"__HZ_DEV__\", json.dumps(str(os.getpid()) if DEV_HOME else \"\"))" in _MILLENAI_SRC
+check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shallows, surf, night) and Ctrl+Alt+R (replay) and starts at Full and Ultra when never set; HZ_DEV is only true in a dev copy with a window (beta-8: a windowless copy, the gauntlet's, opens at the level its checks set)",
+      "const HZ_DEV=__HZ_DEV__;" in _MILLENAI_SRC and ".replace(\"__HZ_DEV__\", json.dumps(str(os.getpid()) if DEV_HOME and not NOWINDOW else \"\"))" in _MILLENAI_SRC
+      and 'const HZ_DEV="";' in page   # this copy is windowless
       and "Digit1:\"11:30:00,clip=89\",Digit2:\"11:30:00,clip=90\",Digit3:\"23:30:00,clip=17\"" in _MILLENAI_SRC and "e.code===\"KeyR\"" in _MILLENAI_SRC
       and "__HZ_DEV__" not in page and "const HZ_DEV=" in page, "")
 check("6b731 follow-up 11: the home's balance is re-run by a ResizeObserver on the recent-chats card, so a first start does not stand the composer 145 px low",
