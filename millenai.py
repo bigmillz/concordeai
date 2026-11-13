@@ -59663,7 +59663,8 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner,html.tl:not(.tl-fs).hz
 .hz.hz-kb #hz-top button:focus-visible,.hz.hz-kb #sidebar button:focus-visible,.hz.hz-kb #sidebar .chat-item:focus-visible,.hz.hz-kb #sb-menu button:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--hz-ember)}
 /* "Stopped" where the answer stopped: under the words it kept, not between the byline and them */
 .hz .msg.ai>.liveline.done.stopped{order:1;margin:8px 0 0}
-.hz .msg.ai:has(>.liveline.done.stopped)>:not(.who):not(.body):not(.liveline):not(aside){order:2}
+/* (6b740) a class on the message, not :has(): a :has() on every answer made each streamed frame restyle the whole page (about 300 elements) */
+.hz .msg.ai.lstopped>:not(.who):not(.body):not(.liveline):not(aside){order:2}
 /* the question's flight to its row (Full): no glow, the row's own ink; the title takes over as it lands */
 .hz-ghost{text-shadow:none;color:#e6e7eb}
 .hz #chat-list .chat-item .ct{transition:opacity .12s cubic-bezier(.2,.7,.2,1)}
@@ -62882,6 +62883,9 @@ new MutationObserver(ms=>{
 }).observe(document.documentElement,{childList:true,subtree:true});
 
 function renderMD(raw){
+  // renderMD(raw, true) returns the answer's top-level blocks as an array of HTML strings, whose join is renderMD(raw) exactly:
+  // the stream's incremental paint (mdPatch, 6b740) keeps the blocks that did not change
+  const asParts=arguments[1]===true;
   // pull out think blocks first (DeepSeek R1); each stands on its own lines (6b623), so it is a block and never
   // a paragraph's first words
   let thinks=[];
@@ -63173,17 +63177,20 @@ function renderMD(raw){
         push("<h"+k+">"+inl(hd)+"</h"+k+">");i++;continue;}
       push(para(p));
     }
-    return {h:out.join(""),gap:gap};
+    return {h:out.join(""),gap:gap,parts:out};
   };
-  s=blocks(s,false).h;
+  const top=blocks(s,false),parts=top.parts.slice();
+  s=top.h;
   // the notes, under everything, in the order their refs appeared
   if(fnDefs.size){
     for(const k of fnDefs.keys())fnNum(k);
     const notes=[...fnDefs].map(([k,v])=>[fnNum(k),v]).sort((a,b)=>a[0]-b[0]);
-    s+='<section class="fnotes" aria-label="Notes"><ol>'+notes.map(([n,v])=>'<li data-fn="'+n+'" data-n="'+n+'" value="'+n+'">'
+    const fnh='<section class="fnotes" aria-label="Notes"><ol>'+notes.map(([n,v])=>'<li data-fn="'+n+'" data-n="'+n+'" value="'+n+'">'
       +blocks(v,true).h.split(P0).join("").split(P1).join("")+"</li>").join("")+"</ol></section>";
+    s+=fnh;parts.push(fnh);
   }
-  // the code cards come back whole (6b528), then the think blocks
+  // the code cards come back whole (6b528), then the think blocks (per block, so the blocks can be kept apart)
+  const fin=s=>{
   s=s.replace(/\u0000CC(\d+)\u0000/g,(_,i)=>ccs[+i]||"");
   s=s.replace(/\u0000DL(\d+)\u0000/g,(_,i)=>dlBox(dls[+i]));
   s=s.replace(/\u0000AN(\d+)\u0000/g,(_,i)=>ans[+i]||"");
@@ -63202,6 +63209,8 @@ function renderMD(raw){
   s=s.replace(/\u0000THINK(\d+)\u0000/g,(_,i)=>
     '<details><summary>Reasoning</summary><div class="think-body">'+esc(thinks[+i]).replace(/\n/g,"<br>")+"</div></details>");
   return s;
+  };
+  return asParts?parts.map(fin):fin(s);
 }
 
 /* ----------------------------------------------------------- chat ui */
@@ -64655,7 +64664,7 @@ function liveLineDone(div,info){
   else if(info.rate&&info.rate.tps>0)st.push("~"+(info.rate.tps>=100?Math.round(info.rate.tps):info.rate.tps.toFixed(1))+" tok/s");
   const who=[...new Set((info.usage||[]).filter(Boolean).map(c=>c.m))];
   let html=liveLineHTML({text:info.stopped?"Stopped":(t>0?"Done in "+fmtSecs(t):"Done"),who:who},st,true);
-  if(info.stopped)html=html.replace('class="liveline done"','class="liveline done stopped"');   // 6b570: a Stop says so
+  if(info.stopped){html=html.replace('class="liveline done"','class="liveline done stopped"');div.classList.add("lstopped");}   // 6b570: a Stop says so
   if(el)el.outerHTML=html;else{const w=div.querySelector(":scope>.who");(w||div).insertAdjacentHTML("afterend",html);}
 }
 // THE WRITING STAR (6b544, per Patrick; the css block of the same name says what it looks like).
@@ -64669,7 +64678,7 @@ const hzStar={el:null,div:null,x:NaN,y:NaN,tx:NaN,ty:NaN,raf:0,on:false,marks:[]
 function hzStarOK(){return isHz()&&typeof hzMotionOK==="function"&&hzMotionOK()&&typeof hzFxLevel==="function"&&hzFxLevel()!=="calm";}
 function hzStarStart(div){
   hzStarLand(null);                                    // one star at a time
-  hzStar.marks=[];hzStar.div=div;
+  hzStar.marks=[];hzStar.div=div;hzStar.pend=null;hzStar.pendT=null;if(hzStar.tm){clearTimeout(hzStar.tm);hzStar.tm=0;}
   if(!div||!hzStarOK())return;
   let el=div.querySelector(":scope>.hz-star");
   if(!el){el=document.createElement("i");el.className="hz-star";el.setAttribute("aria-hidden","true");div.appendChild(el);}
@@ -64677,10 +64686,100 @@ function hzStarStart(div){
   if(!hzStar.raf)hzStar.raf=requestAnimationFrame(hzStarFrame);
 }
 // the prose's text nodes in order (never the sources row or a code card), each with its start offset
+const HZ_TEXT={acceptNode:n=>n.parentElement&&n.parentElement.closest(".srcrow,.codecard,pre,.apcard")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT};
 function hzStarNodes(body){
-  const out=[];const w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest(".srcrow,.codecard,pre,.apcard")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const out=[];const w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,HZ_TEXT);
   let n,len=0;while((n=w.nextNode())){out.push({n:n,a:len});len+=n.data.length;}
   return {nodes:out,len:len};
+}
+// THE INCREMENTAL PAINT (6b740, per Patrick: "very fluid, very clean... it's still clunky"). Every drip frame used to set
+// body.innerHTML to the whole answer: every block rebuilt, restyled and laid out again for one new word (at 6x CPU about
+// 5 s of layout in a 6.5 s stream, 100-130 ms tasks). renderMD(text, true) still renders the whole text each frame (so a
+// construct that changes earlier output, a list that turns out a table, a fence closing, a footnote, shows up in its
+// block's HTML), but mdPatch keeps the blocks whose HTML did not change as the very same nodes and replaces only the
+// ones that did: in a stream that is the last, still-growing block. A record per block holds its html, its nodes and the
+// length of its text (the offsets of hzStarTail), so the reveal and the star walk the changed blocks alone.
+const MD_TPL=document.createElement("template");
+function mdLen(ns){
+  let len=0;
+  for(const x of ns){
+    if(x.nodeType===3){len+=x.data.length;continue;}
+    if(x.nodeType!==1||x.matches(".srcrow,.codecard,pre,.apcard"))continue;
+    const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT,HZ_TEXT);let n;while((n=w.nextNode()))len+=n.data.length;
+  }
+  return len;
+}
+// the records still own, in order, every child of the body (a foreign node or a cleared body means a full build)
+function mdIntact(body,st){
+  let n=body.firstChild;
+  for(const r of st.p)for(const x of r.ns){if(x!==n)return false;n=n.nextSibling;}
+  return n===null;
+}
+function mdPatch(body,parts){
+  let st=body._mdp;
+  if(st&&!mdIntact(body,st))st=null;
+  if(!st){body.textContent="";st=body._mdp={p:[]};}
+  const old=st.p,n=parts.length;
+  let a=0;const m=Math.min(old.length,n);
+  while(a<m&&old[a].h===parts[a])a++;
+  let b=0;while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;
+  let ref=null;
+  for(let i=old.length-b;i<old.length&&!ref;i++)ref=old[i].ns[0]||null;
+  let gone=0;
+  for(let i=a;i<old.length-b;i++)for(const x of old[i].ns){x.remove();gone++;}
+  const mid=[],frag=document.createDocumentFragment();let flow=false;
+  for(let i=a;i<n-b;i++){
+    MD_TPL.innerHTML=parts[i];
+    const ns=Array.from(MD_TPL.content.childNodes),r={h:parts[i],ns:ns,len:mdLen(ns),ink:0};
+    if(parts[i].indexOf("flowchart")>=0)flow=true;
+    for(const x of ns)frag.appendChild(x);
+    mid.push(r);
+  }
+  if(mid.length)body.insertBefore(frag,ref);
+  st.p=old.slice(0,a).concat(mid,old.slice(old.length-b));
+  return {from:a,changed:!!(mid.length||gone),flow:flow};
+}
+// the changed blocks' text nodes with their offsets into the whole answer's text (what hzStarNodes gives, for a tail);
+// the blocks before `from` are not walked, their lengths were counted when they were made
+function hzStarTail(body,from){
+  const st=body._mdp;let off=0;
+  for(let i=0;i<from&&i<st.p.length;i++)off+=st.p[i].len;
+  const base=off,out=[];
+  for(let i=from;i<st.p.length;i++){
+    for(const x of st.p[i].ns){
+      if(x.nodeType===3){out.push({n:x,a:off});off+=x.data.length;continue;}
+      if(x.nodeType!==1||x.matches(".srcrow,.codecard,pre,.apcard"))continue;
+      const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT,HZ_TEXT);let n;
+      while((n=w.nextNode())){out.push({n:n,a:off});off+=n.data.length;}
+    }
+  }
+  return {nodes:out,len:off,base:base};
+}
+// the last text node with a word in it (the star's aim), from the last block back
+function hzStarLast(body){
+  const st=body._mdp;
+  if(!st)return null;
+  for(let i=st.p.length-1;i>=0;i--){
+    if(!st.p[i].len)continue;
+    const ns=[];
+    for(const x of st.p[i].ns){
+      if(x.nodeType===3){ns.push(x);continue;}
+      if(x.nodeType!==1||x.matches(".srcrow,.codecard,pre,.apcard"))continue;
+      const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT,HZ_TEXT);let n;while((n=w.nextNode()))ns.push(n);
+    }
+    for(let k=ns.length-1;k>=0;k--)if(/\S/.test(ns[k].data))return ns[k];
+  }
+  return null;
+}
+// a block that stopped changing keeps the words that faded in as plain text again (a finished .hz-ink box is a
+// word in a box; the stream used to rebuild it as text on the next paint)
+function hzInkUnwrap(rec){
+  for(const x of rec.ns){
+    if(x.nodeType!==1)continue;
+    const ss=x.querySelectorAll(".hz-ink,.hz-chg");if(!ss.length)continue;
+    ss.forEach(sp=>sp.replaceWith(...sp.childNodes));x.normalize();
+  }
+  rec.ink=0;
 }
 // THE INK (6b555, per Patrick: the preview's look in the app; beta/DESIGN.md "The ink: how an answer streams"):
 // the words painted in the last 320 ms (segs, newest first: [a,b) with the age of their paint) are wrapped one
@@ -64744,6 +64843,7 @@ function hzSwapMark(body,oldWords){
   if(ch==null){body.classList.add("hz-chgall");setTimeout(()=>body.classList.remove("hz-chgall"),300);return;}
   for(let k=ch.length-1;k>=0;k--){const x=words[ch[k]],n=x.n;if(x.b<n.data.length)n.splitText(x.b);const mid=x.a>0?n.splitText(x.a):n;
     const sp=document.createElement("span");sp.className="hz-chg";mid.parentNode.insertBefore(sp,mid);sp.appendChild(mid);}
+  if(ch.length&&body._mdp){const now=performance.now();for(const r of body._mdp.p)r.ink=now;hzStarQueue(body,null,0);}   // the boxes go once they have faded (6b740)
 }
 function hzStarWrap(nodes,segs){
   const ink=[],calm=hzFxLevel()==="calm",A=segs[segs.length-1].a,B=segs[0].b,now=performance.now(),rz=hzStar.rise;
@@ -64763,32 +64863,52 @@ function hzStarWrap(nodes,segs){
   }
   return ink;
 }
-// after a paint of the stream: the reveal, then the aim (one layout read, here and nowhere else)
-function hzStarPaint(body){
+// after a paint of the stream: the reveal (writes only), then the reads in the NEXT frame's callback, before that
+// frame paints anything (hzStarQueue): the frame's own layout is already clean by then, so the paint forces none (6b740)
+function hzStarPaint(body,info){
   if(!isHz()||!hzMotionOK()||!body)return;
-  const now=performance.now(),m=hzStar.marks,t=hzStarNodes(body);
+  const now=performance.now(),m=hzStar.marks,t=info&&body._mdp?hzStarTail(body,info.from):hzStarNodes(body);
   if(m.length&&m[m.length-1].len>t.len)m.length=0;          // a RESET: the text started over
   m.push({len:t.len,t:now});while(m.length>2&&now-m[1].t>200)m.shift();   // 6b580: the fade is 180 ms, so a word is plain text again within 200 ms
   const segs=[];for(let k=m.length-1;k>0;k--){const a=m[k-1].len,b=m[k].len;if(b>a)segs.push({a:a,b:b,age:now-m[k].t});}
-  if(hzStar.noInk){hzStar.noInk=false;m.length=0;m.push({len:t.len,t:now});hzStar.lineTop=null;hzStarAim(body);return;}   // the swap's paint: nothing fades but the changed words (6b580)
+  if(hzStar.noInk){hzStar.noInk=false;m.length=0;m.push({len:t.len,t:now});hzStar.lineTop=null;hzStar.pend=null;hzStarQueue(body,null,now);return;}   // the swap's paint: nothing fades but the changed words (6b580)
   const ink=segs.length?hzStarWrap(t.nodes,segs):null;
-  // A NEW LINE RISES (6b580): when the newest word sits lower than the last paint's, the words on that new line rise
-  // 4 px into place (one read: the newest words' tops, here, with the aim's)
-  if(ink&&ink.length&&hzFxLevel()!=="calm"){const bt=body.getBoundingClientRect().top,top0=ink[0].getBoundingClientRect().top-bt;
-    if(hzStar.lineTop!=null&&top0>hzStar.lineTop+2){let a=+ink[0].dataset.a;
-      // (6b698) every read first, then every write: a read after a class change laid the whole answer out again for each word
-      // (a few hundred layouts a frame on a long answer: the stream's worst stall)
-      const tops=ink.map(x=>x.getBoundingClientRect().top-bt),upd=[];
+  const st=body._mdp;if(st&&ink&&ink.length)for(let i=info?info.from:0;i<st.p.length;i++)st.p[i].ink=now;   // these blocks hold word boxes until they settle
+  hzStarQueue(body,ink,now);
+}
+// the reads, once per frame, batched: the newest words' tops (a new line rises 4 px into place, 6b580) and the aim, every
+// read before any write (6b698); then the settled blocks give their word boxes back
+function hzStarQueue(body,ink,now){
+  const s=hzStar;
+  if(ink&&ink.length){s.pend=ink.concat(s.pend||[]);if(s.pend.length>600)s.pend.length=600;if(s.pendT==null)s.pendT=now;}   // newest first
+  s.body=body;
+  if(s.rq)return;
+  s.rq=requestAnimationFrame(hzStarRead);
+}
+function hzStarRead(){
+  const s=hzStar;s.rq=0;
+  const body=s.body;if(!body||!body.isConnected)return;
+  const now=performance.now(),ink=(s.pend||[]).filter(x=>x.isConnected),t0=s.pendT!=null?s.pendT:now;s.pend=null;s.pendT=null;
+  const calm=hzFxLevel()==="calm";
+  let bt=0,tops=null;
+  if(ink.length&&!calm){bt=body.getBoundingClientRect().top;tops=ink.map(x=>x.getBoundingClientRect().top-bt);}
+  hzStarAim(body);
+  if(tops){
+    const top0=tops[0];
+    if(s.lineTop!=null&&top0>s.lineTop+2){let a=+ink[0].dataset.a;const upd=[];
       for(let k=0;k<ink.length;k++){if(Math.abs(tops[k]-top0)>2)break;a=+ink[k].dataset.a;upd.push(ink[k]);}
       for(const x of upd)if(!x.classList.contains("rise")){x.classList.add("rise");x.style.animationDelay=x.style.animationDelay+", 0ms";}
-      hzStar.rise={a:a,t:now};}
-    hzStar.lineTop=top0;}
-  hzStarAim(body);          // a fresh walk: the wrap split the tail node, so the list above is stale
+      s.rise={a:a,t:t0};}
+    s.lineTop=top0;}
+  const st=body._mdp;
+  if(st){let wait=false;
+    for(const r of st.p)if(r.ink){if(now-r.ink>450)hzInkUnwrap(r);else wait=true;}
+    if(wait&&!s.tm)s.tm=setTimeout(()=>{s.tm=0;hzStarQueue(s.body,null,0);},480);}
 }
 function hzStarAim(body){
   const s=hzStar;if(!s.on||!s.el||s.div!==body.parentElement)return;
-  const ns=hzStarNodes(body).nodes;let last=null;
-  for(let k=ns.length-1;k>=0;k--){if(/\S/.test(ns[k].n.data)){last=ns[k].n;break;}}
+  let last=hzStarLast(body);
+  if(!last){const ns=hzStarNodes(body).nodes;for(let k=ns.length-1;k>=0;k--){if(/\S/.test(ns[k].n.data)){last=ns[k].n;break;}}}
   if(!last)return;
   const e=last.data.replace(/\s+$/,"").length,r=document.createRange();r.setStart(last,Math.max(0,e-1));r.setEnd(last,e);
   const rr=r.getBoundingClientRect(),mr=s.div.getBoundingClientRect();s.reads++;
@@ -64996,7 +65116,7 @@ function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
           return st;})(),true));
   if(role!=="user"&&m.role&&m.stopped&&!m.run&&!(m.usage&&m.usage.length))
     div.querySelector(":scope>.who").insertAdjacentHTML("afterend",liveLineHTML({text:"Stopped",who:[]},[],true));
-  {const ll=div.querySelector(":scope>.liveline.done");if(ll&&m.stopped)ll.classList.add("stopped");}   // 6b570
+  {const ll=div.querySelector(":scope>.liveline.done");if(ll&&m.stopped){ll.classList.add("stopped");div.classList.add("lstopped");}}   // 6b570
   if(form)body.appendChild(formCard(form));
   if(role!=="user"&&m.role&&m.offer)offerRow(div,m.offer);   // a reopened chat keeps the way on (6b570)
   if(role!=="user"&&m.role&&m.cut&&!m.stopped)trustLine(div,"cut");   // and says a cut answer was cut (6b620; one line, 6b627's server marks it too)
@@ -65523,7 +65643,8 @@ function chatToBottom(smooth){
 }
 function chatJumpPaint(){
   const b=$("#jumpdown");
-  if(b)b.hidden=!(((generating||chatUnseen)&&!chatPinned&&chatGap()>CHAT_SLACK)||chatFar());
+  if(b){const hide=!(((generating||chatUnseen)&&!chatPinned&&chatGap()>CHAT_SLACK)||chatFar());
+    if(b.hidden!==hide)b.hidden=hide;}   // (6b740) only when it changes: an attribute written every streamed frame restyled the key each time
 }
 // THE JUMP KEY, FAR UP THE PAGE (6b624, per Patrick: "I want this UI to be perfect"): the key also shows whenever the
 // reader is about a screen or more above the end of a conversation, answer or no answer (6b590's fade and place)
@@ -65902,11 +66023,13 @@ async function send(){
       // byline's word carries the status until the first text lands
       if(txt&&!aiDiv.classList.contains("writing"))aiDiv.classList.add("writing");   // the working line steps aside as the words arrive (6b580): nothing moves at the landing
       const part=txt.length<full.length||!streamEnded;   // a part-written answer is closed for the renderer (6b580)
-      body.innerHTML=annIn(myChat,()=>renderMD((part&&isHz()?hzMdClose(txt):txt).replace(/\n?\[\[PLACES\]\][\s\S]*$/,"")))
-        // the sources sit under the words they back, from the first line on (6b528)
-        +(searched&&sources&&sources.length?srcRow(sources):"");
-      if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body);   // the reveal and the star's aim (6b544)
-      requestAnimationFrame(()=>wireFlow(body));
+      // INCREMENTAL (6b740): the answer's blocks, and only the ones whose html changed are replaced (mdPatch)
+      const parts=annIn(myChat,()=>renderMD((part&&isHz()?hzMdClose(txt):txt).replace(/\n?\[\[PLACES\]\][\s\S]*$/,""),true));
+      // the sources sit under the words they back, from the first line on (6b528)
+      if(searched&&sources&&sources.length)parts.push(srcRow(sources));
+      const pt=mdPatch(body,parts);
+      if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body,pt);   // the reveal and the star's aim (6b544)
+      if(pt.flow)requestAnimationFrame(()=>wireFlow(body));
       if(curChat===myChat)autoScroll("ease");   // an eased follow of the reading edge (6b580)
     };
     // THE CADENCE (6b580, per Patrick: "a prettier streaming or query delivery effect. Keep it super clean, super

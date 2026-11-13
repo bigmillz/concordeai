@@ -23629,3 +23629,69 @@ and it says so); left alone (wake-1 owns that card).
 "Stop it and send"; new "Nothing new for 10 minutes, so it was stopped."; new "Dictation didn’t start. Try again.", "Stopped listening
 after 5 minutes.", "That took too long. Try again." (funnel), "This update can’t be installed from here.", "The update didn’t start. Try
 again.", "The download stopped. Check the connection and try again.", "No progress. It carries on when the connection is back. You can close this."
+
+## 6b740 — stream-1: the answer streams by patching its last block, not by rebuilding all of it (per Patrick: "very fluid, very clean… it's still clunky")
+
+**The cause (found in 6b720, fixed here).** Every drip frame set `body.innerHTML` to the markdown of the WHOLE answer so far, so one new
+word rebuilt, restyled and laid out every block above it, and `hzStarPaint` then forced a layout read on the fresh tree. On a fast Mac it
+hid; at 6x CPU slowdown it was 100-130 ms tasks and ~5 s of layout in a 6.5 s stream, and a long answer got worse with every word.
+
+**What it does now.**
+- `renderMD(raw, true)` returns the answer's top-level blocks as an array of HTML strings (`renderMD(raw)` is still their join, exactly;
+  the notes section is a block of its own). The WHOLE text is still rendered each frame, so a construct that changes earlier output (a
+  list that turns out a table, a fence closing, a footnote number) simply shows up as a changed block's HTML.
+- `mdPatch(body, parts)` keeps a record per block (`{h, ns, len, ink}`). The head and the tail whose html is unchanged stay as the same
+  nodes; only the middle is removed and re-made (one `<template>` per changed block). A body whose children the records no longer own (a
+  cleared body, a foreign node) is rebuilt whole. The sources row is one more block.
+- `hzStarPaint(body, info)` walks only the changed blocks (`hzStarTail`: offsets are the kept blocks' cached text lengths plus the walk),
+  wraps the new words in `.hz-ink` as before (still only words in the last 200 ms; kept blocks already carry theirs), and queues the
+  reads. `hzStarAim` finds its last text node from the last block back (`hzStarLast`). A block that stops changing gives its word boxes
+  back as plain text 450 ms later (`hzInkUnwrap`), so the DOM matches what a one-shot render gives.
+- **The layout reads moved out of the paint.** The rise detection (the newest words' tops) and the star's aim run once per frame in
+  `hzStarRead`, a rAF callback queued by the paint, so it runs at the start of the NEXT frame, before that frame's own work, with the
+  layout already clean: the paint forces none. All reads, then all writes (the rise classes), as in 6b698. The star trails its target by
+  one frame (it is eased over 55 ms anyway). `wireFlow` runs only when a flow block was made.
+- The draft-to-final swap is unchanged in look: the paint with `noInk`, then `hzSwapMark` marks the changed words (`.hz-chg`), now also
+  handing them back after 450 ms; blocks the polish left alone are not touched at all (they used to be rebuilt).
+
+**The other half of the cost: a `:has()` on every answer.** Once the DOM work was small, a trace showed ONE style recalculation of
+~320 elements (the whole page) per frame, 1-2 ms at 1x and 10+ ms at 6x, from the style invalidation of `:has()` subjects (body, #main,
+.msg.ai) on every node insertion. The culprit in combination with the rest was
+`.hz .msg.ai:has(>.liveline.done.stopped)>:not(...){order:2}` (a stopped answer's lines after "Stopped"): it is a class now,
+`.msg.ai.lstopped`, set where the stopped line is made (live and a reopened chat). Dropping it alone took the per-frame page restyle
+from 320 elements to ~70. What remains is the `:has(#hero)` family on `#main` and `body` (about 100 selectors); a class on `#main` for
+"the home screen" would end it. Not done here (it touches ~100 selectors and 24 pins). Also `chatJumpPaint` writes the jump key's
+`hidden` only when it changes (an attribute written every frame restyled it).
+
+**Numbers** (Chromium headless, 1320x860, the stream fed by a `fetch` stand-in: a rich answer with headings, nested lists, a table,
+code, links and notes; 6.5 s = 526 words, 30 s = ~1,900 words; CPU 1x and 6x; main-thread seconds from CDP Performance metrics; base
+and this build run alternately on the same machine, so the load is shared; "long" = a task over 50 ms, counted after Send):
+- 6.5 s at 6x (two runs each): task time 10.2 / 10.4 s before, 6.5 / 6.3 s after; layout 1.09 to 0.55-0.60 s; style recalc 5.0 to 2.3 s;
+  rAF gap p95 33.4 ms to 16.8 ms. One long task each, 83-84 ms before and 64-67 ms after, ~100 ms after Send: the first frame (the
+  home screen becomes the chat), not the stream.
+- 30 s at 6x: wall 51.8 s to 32.6 s; task time 49.6 s to 24.9 s; layout 7.0 s to 2.0 s; style 22.2 s to 8.2 s; script 8.7 s to 6.1 s;
+  long tasks in the stream **30 (51-78 ms) to 0** (the 104 of the first run was the same build under more load); gap p95 50 ms to 16.7 ms.
+- 1x, 30 s: layout 1.63 s to 0.67 s, style 5.06 s to 3.23 s, task time 11.5 s to 8.6 s; no long task, p95 16.7 ms, before or after.
+- The stream's own max rAF gap after the change is 83-100 ms at 6x, all on the first frame.
+- WKWebView (an offscreen window; 1x only, no CPU throttle exists there): p95 19 / 18 ms (6.5 s) and 21 / 22 ms (30 s), before / after;
+  the base's 6.5 s run had one 117 ms frame, this build's none (max 19). A fast Mac hides it in either engine.
+- What is left per frame at 6x is the style recalculation (~35%) from the `:has(#hero)` family and the new nodes themselves, and the
+  one layout per frame the follow-the-end scroll needs.
+
+**Proof the look is unchanged.** (1) In the page, every word-stop prefix of nine answers (nested lists, tables, fences, footnotes, setext,
+quotes, think, flow, plus every character of the small ones; ~2,000 prefixes, with RESET-like jumps back) patched onto one element
+gives exactly the one-shot render's `innerHTML`; the blocks join to the one-shot string; the tail walk's offsets equal the full walk's;
+90% of nodes survive a paint. (2) Built from the same stream, the base (fluid-1) and this build give identical body HTML (ink boxes
+stripped), identical text and identical landed HTML at 25, 90, 170 and 230 of 247 chunks; mid-stream and end screenshots differ by
+~0.04% of pixels (the sky's stars) at three of the four points; at the fourth the two builds differ by ~6%, but so do two runs of the
+same build (a scrollbar or sidebar settling), so it is not this change.
+
+**Tests (6b740 block).** Source pins for the patch, the parts, the callback's order (every read before any write), the class; each
+pinned line removed in turn is caught. Live through the page on a stand-in stream held twice and reset once: the DOM is always the
+one-shot render, the first blocks are the same node objects at the second hold, no `.hz-ink` left in a settled block, zero layout reads
+under `hzStarPaint` (a stack check on `getBoundingClientRect`) and some under `hzStarRead`, the landed answer is the one-shot render, a
+RESET fades the changed words (`.hz-chg` seen) and ends on the new text. Eight mutants served to the page (blocks all rebuilt, reads back in the paint, notes dropped, boxes never returned, tail offsets lost, a changed middle block kept, the swap's marks lost or never returned), each caught. renderMD itself: the base page's and this page's output is identical for 266 inputs (the 53 gold cases of 6b623 and prefixes of a long answer), and the parts join to it. 6b544's star pin
+changed to the new call `hzStarPaint(body,pt)`.
+
+**Not verified.** A hidden (backgrounded) page: rAF stops, the queued reads wait (the list is capped at 600 words) and run on return.
+Classic (non-Horizon) mode streams through the same patch but never ran the reveal. The WKWebView numbers are 1x only.

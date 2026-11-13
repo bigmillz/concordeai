@@ -45534,7 +45534,7 @@ def _star544(pg):
     fr = _jsfn(pg, "function hzStarFrame(t){"); land = _jsfn(pg, "function hzStarLand(div){"); aim = _jsfn(pg, "function hzStarAim(body){")
     return ("const hzStar={el:null,div:null,x:NaN,y:NaN,tx:NaN,ty:NaN,raf:0,on:false,marks:[],reads:0,at:0};" in pg
             and 'if(globalThis.hzReady&&typeof hzStarStart==="function")hzStarStart(aiDiv);' in pg
-            and 'if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body);' in pg
+            and 'if(globalThis.hzReady&&typeof hzStarPaint==="function")hzStarPaint(body,pt);' in pg
             and 'if(globalThis.hzReady&&typeof hzStarSweep==="function")hzStarSweep(body);' in pg
             and 'if(full&&!wasAborted)answerLanded();\n  if(globalThis.hzReady&&typeof hzStarLand==="function")hzStarLand(aiDiv);' in pg
             and "getBoundingClientRect" not in fr and "getComputedStyle" not in fr and "offset" not in fr       # the frame reads no layout
@@ -54118,6 +54118,288 @@ else:
     finally:
         _I720.stop()
 # ==== 6b720 fluid-1: end ====
+
+# ==== 6b740 stream-1: begin ====
+print("== stream-1 (6b740): the answer streams by patching its last block, not by rebuilding all of it ==")
+# 6b740, per Patrick: "very fluid, very clean... it's still clunky". Every drip frame set body.innerHTML to the whole answer's markdown
+# (all blocks rebuilt, restyled and laid out for one new word; about 5 s of layout in a 6.5 s stream at 6x CPU). Now renderMD(text, true)
+# gives the answer's blocks, mdPatch keeps every block whose html did not change as the same nodes and replaces the ones that did, the
+# reveal and the star walk only the changed blocks, and the layout reads of the star run once, in the next frame's callback (hzStarRead),
+# never in the paint. Also: a :has() on every answer made every streamed frame restyle the page (the stopped line's order is a class now).
+_S740_PINS = [
+    ("function mdPatch(body,parts){", "the patch"), ("while(a<m&&old[a].h===parts[a])a++;", "the kept head"),
+    ("while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;", "the kept tail"),
+    ("if(st&&!mdIntact(body,st))st=null;", "a foreign child means a full build"),
+    ("const asParts=arguments[1]===true;", "renderMD gives its blocks"), ("return asParts?parts.map(fin):fin(s);", "the blocks, finished one by one"),
+    ("const fnh='<section class=\"fnotes\" aria-label=\"Notes\"><ol>'", "the notes are a block"), ("s+=fnh;parts.push(fnh);", "and are kept apart"),
+    ("const pt=mdPatch(body,parts);", "the stream paints by patch"), ("hzStarPaint(body,pt);", "the reveal is told what changed"),
+    ("if(pt.flow)requestAnimationFrame(()=>wireFlow(body));", "the flow wires only when a flow block was made"),
+    ("s.rq=requestAnimationFrame(hzStarRead);", "the reads wait for the next frame"),
+    ("function hzStarTail(body,from){", "the reveal walks the changed blocks"), ("function hzStarLast(body){", "the aim walks the last block"),
+    ("function hzInkUnwrap(rec){", "a settled block gives its word boxes back"), ("if(now-r.ink>450)hzInkUnwrap(r);else wait=true;", "after 450 ms"),
+    ("if(b.hidden!==hide)b.hidden=hide;", "the jump key is written only when it changes"),
+    (".hz .msg.ai.lstopped>:not(.who):not(.body):not(.liveline):not(aside){order:2}", "a class, not :has(), for the stopped line"),
+    ("div.classList.add(\"lstopped\");}   // 6b570: a Stop says so", "the live path sets it"), ("div.classList.add(\"lstopped\");}}   // 6b570", "the reopened path sets it"),
+]
+def _s740_src_ok(pg):
+    try:
+        paint = _jsfn(pg, "function hzStarPaint(body,info){")
+        read = _jsfn(pg, "function hzStarRead(){")
+        stream = pg[pg.index("const paintStream=txt=>{"):pg.index("const cad={rate:30")]
+    except ValueError:
+        return {"the functions are there": False}
+    return {
+        "every pinned line": all(a_ in pg for a_, _ in _S740_PINS),
+        "the paint reads no layout and calls no aim": "getBoundingClientRect" not in paint and "hzStarAim(" not in paint and "hzStarRead(" not in paint,
+        "the callback holds every read before any write": "getBoundingClientRect" in read and read.index("hzStarAim(body);") < read.index("classList.add(\"rise\")"),
+        "paintStream no longer sets innerHTML": "body.innerHTML=" not in stream,
+        "no :has() on the stopped line": ":has(>.liveline.done.stopped)" not in pg,
+    }
+_k740s = _s740_src_ok(page)
+check("6b740 the page: the stream patches its blocks (mdPatch, renderMD's parts), the star's reads run once in the next frame's callback and never in the paint, "
+      "the stopped line is a class, the jump key is written when it changes", all(_k740s.values()), "%r" % [k_ for k_, v_ in _k740s.items() if not v_])
+check("6b740 each pinned line, removed in turn, is caught", all(not all(_s740_src_ok(page.replace(a_, "", 1)).values()) for a_, _ in _S740_PINS),
+      str([a_[:40] for a_, _ in _S740_PINS if all(_s740_src_ok(page.replace(a_, "", 1)).values())]))
+
+_S740_BUILD = r'''(function build(n){
+  const sec=[];
+  const w=(k)=>"alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu".split(" ")[k%26];
+  const sent=(k,len)=>{let a=[];for(let i=0;i<len;i++)a.push(w(k*7+i*3));return a.join(" ");};
+  sec.push("# The long answer\n\nHere is how I would think about it, in plain steps, with **bold claims**, *emphasis*, `inline code` and a [link to the docs](https://example.com/docs?a=1&b=2).[^1]\n");
+  for(let s=0;s<n;s++){
+    sec.push("## Part "+(s+1)+": "+sent(s,3)+"\n");
+    sec.push("A paragraph with **bold "+sent(s+1,2)+"**, some *italic "+sent(s+2,2)+"* and `code_"+s+"`. "+sent(s+3,22)+". See [source "+(s+1)+"](https://example.org/p/"+s+") for more.[^"+(s+2)+"] "+sent(s+4,25)+".\n");
+    sec.push("- First point: "+sent(s+5,9)+"\n  - nested one: "+sent(s+6,7)+"\n    - nested two: "+sent(s+7,6)+"\n  - nested again: "+sent(s+8,6)+"\n- Second point with **bold**: "+sent(s+9,10)+"\n- Third: "+sent(s+10,8)+"\n");
+    sec.push("1. Step one: "+sent(s+11,8)+"\n2. Step two: "+sent(s+12,9)+"\n3. Step three: "+sent(s+13,7)+"\n   - sub-bullet: "+sent(s+14,5)+"\n");
+    if(s%2===0)sec.push("| Name | Value | Notes |\n| --- | :---: | ---: |\n| "+w(s)+" | "+(s*3+1)+" | "+sent(s,3)+" |\n| "+w(s+1)+" | "+(s*3+2)+" | "+sent(s+1,4)+" |\n| "+w(s+2)+" | "+(s*3+3)+" | "+sent(s+2,2)+" |\n");
+    if(s%2===1)sec.push("```js\nfunction part"+s+"(x){\n  const y = x * "+(s+2)+";\n\n  return y + 1; // "+sent(s,4)+"\n}\n```\n");
+    if(s%3===0)sec.push("> A quoted remark: "+sent(s+15,12)+".\n");
+    if(s%3===1)sec.push("- [x] done item "+sent(s+16,4)+"\n- [ ] open item "+sent(s+17,5)+"\n");
+  }
+  sec.push("And that is the whole answer. "+sent(99,14)+".\n");
+  sec.push("[^1]: First note: "+sent(1,8)+".\n[^2]: Second note: "+sent(2,9)+".\n[^3]: Third note: "+sent(3,7)+".\n");
+  return sec.join("\n");
+})'''
+
+_F740_JS = r'''
+const cfg = JSON.parse(process.env.F740);
+const { chromium } = require(cfg.pw);
+const BUILD = __BUILD__;
+const TRICKY = [
+ "- a\n- b\n\n1. x\n2. y\n\n| h1 | h2 |\n| --- | --- |\n| c | d |\n\nafter",
+ "- one\n- two\n| a | b |\n| - | - |\n| 1 | 2 |\n\ntext **bold",
+ "intro\n\n```py\nx = 1\n\ny = 2\n```\nafter the fence\n\n```\nunclosed code\nmore",
+ "Para with a note[^a] and another[^b].\n\n[^b]: second\n[^a]: first note\n  continues here\n\nEnd.",
+ "Title\n=====\n\nSub\n---\n\n> quote line\n> second\n\n> * in quote\n>   * nested\n\n---\n\ntail",
+ "1. a\n\n2. b\n\n   para in b\n\n3. c\n   - sub\n     - subsub\n\ntext\n\n- [x] done\n- [ ] open\n\n$$x^2$$\n\nend $5 and $10",
+ "<think>reasoning here</think>\n\nAnswer **now** [1][2] and `code` ~~strike~~ https://example.com/a?b=1&c=2.\n\n| a |\n| - |\n\n```flow\nA -> B\n```\n\nlast",
+];
+const groupsOf = (doc, per) => { const toks = doc.match(/\S+\s*|\s+/g) || []; const g = []; for (let i = 0; i < toks.length; i += per) g.push(toks.slice(i, i + per).join("")); return g; };
+(async () => {
+  const browser = await chromium.launch({ executablePath: cfg.chromium, headless: true, args: ["--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] });
+  const res = {};
+  try {
+    const docA = BUILD(3), docB = docA.replace(/hotel/g, "HOTELX").replace(/zulu/g, "ZULUX");
+    const gA = groupsOf(docA, 3), gR = gA.slice(0, 60).concat(["\u0000RESET\u0000"], groupsOf(docB, 3));
+    const ctx = await browser.newContext({ viewport: { width: 1320, height: 860 } });
+    await ctx.addCookies([{ name: "millen_key_" + cfg.port, value: cfg.key, domain: "127.0.0.1", path: "/" }]);
+    await ctx.addInitScript(a => {
+      window.pywebview = { platform: "cocoa", api: { api_token: () => Promise.resolve(a.t) } };
+      try { localStorage.setItem("millen.fxlevel", "balanced"); localStorage.setItem("millen.seen_opening", "1"); } catch (e) {}
+      window.__g = a.g; window.__hold = a.hold;
+      const f = window.fetch.bind(window);
+      window.fetch = function (u, o) {
+        const url = String(u && u.url || u);
+        if (url.indexOf("/api/chat") >= 0 && o && o.method === "POST") {
+          const g = window.__g; let k = 0, ctl; window.__held = false;
+          const rs = new ReadableStream({ start(c) { ctl = c;
+            const tick = () => { if (window.__hold != null && k >= window.__hold) { window.__held = true; setTimeout(tick, 50); return; }
+              if (k >= g.length) { ctl.close(); return; } ctl.enqueue(new TextEncoder().encode(g[k++])); setTimeout(tick, 30); };
+            tick(); } });
+          return Promise.resolve(new Response(rs, { status: 200, headers: { "X-Models": "gemma3:12b", "X-Web-Search": "0" } }));
+        }
+        return f(u, o);
+      };
+    }, { t: cfg.token, g: gA, hold: 70 });
+    const page = await ctx.newPage();
+    const errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 200)));
+    if (cfg.mut) await page.route(cfg.base + "/", async route => {
+      const r = await route.fetch(); let b = await r.text();
+      if (b.indexOf(cfg.mut[0]) < 0) res.anchor = false;
+      await route.fulfill({ response: r, body: b.split(cfg.mut[0]).join(cfg.mut[1]) });
+    });
+    await page.goto(cfg.base + "/", { waitUntil: "load" });
+    await page.waitForFunction(() => typeof send === "function" && document.querySelector("#input") && typeof mdPatch === "function", null, { timeout: 30000 });
+    await page.waitForTimeout(1200);
+    // A: every word-stop prefix of the answers, patched onto one element, against the one-shot render
+    res.fuzz = await page.evaluate(([docs]) => {
+      const out = { prefixes: 0, bad: [], kept: 0, keptTotal: 0, joinBad: 0, tailBad: 0 };
+      const host = document.createElement("div"); host.style.cssText = "position:absolute;left:-9999px;width:600px"; document.body.appendChild(host);
+      const mk = () => { const d = document.createElement("div"); host.appendChild(d); return d; };
+      const ref = mk();
+      docs.forEach((doc, di) => {
+        const el = mk(), stops = [], rx = /\S+/g; let m; while ((m = rx.exec(doc))) stops.push(m.index + m[0].length); stops.push(doc.length);
+        let seq = []; for (let i = 0; i < stops.length; i++) { seq.push(stops[i]); if (i % 41 === 40) seq.push(stops[Math.max(0, i - 15)]); }
+        if (doc.length < 400) { seq = []; for (let i = 0; i <= doc.length; i++) seq.push(i); }
+        for (const L of seq) {
+          const txt = hzMdClose(doc.slice(0, L)), one = renderMD(txt), parts = renderMD(txt, true);
+          out.prefixes++;
+          if (parts.join("") !== one) out.joinBad++;
+          const all = di % 2 ? parts.concat(['<div class="srcrow"><a class="srcchip" href="https://e.x">x</a></div>']) : parts;
+          const was = new Set((el._mdp ? el._mdp.p : []).flatMap(r => r.ns));
+          const pt = mdPatch(el, all); ref.innerHTML = all.join("");
+          if (el.innerHTML !== ref.innerHTML && out.bad.length < 4) out.bad.push({ di, L });
+          const now = new Set(el._mdp.p.flatMap(r => r.ns)); let k = 0; for (const n of was) if (now.has(n)) k++; out.kept += k; out.keptTotal += was.size;
+          const full = hzStarNodes(el), tail = hzStarTail(el, pt.from), fa = new Map(full.nodes.map(o => [o.n, o.a]));
+          let ok = tail.len === full.len; for (const o of tail.nodes) if (fa.get(o.n) !== o.a) ok = false;
+          let last = null; for (let k2 = full.nodes.length - 1; k2 >= 0; k2--) if (/\S/.test(full.nodes[k2].n.data)) { last = full.nodes[k2].n; break; }
+          if (!ok || hzStarLast(el) !== last) out.tailBad++;
+        }
+      });
+      return out;
+    }, [[BUILD(2), BUILD(3)].concat(TRICKY)]);
+    // A2: the swap's marks (hz-chg) on blocks the polish changed: made, then handed back as plain text, the DOM the one-shot render
+    res.swap = await page.evaluate(async ([a, b]) => {
+      const host = document.createElement("div"); host.style.cssText = "position:absolute;left:-9999px;width:600px"; document.body.appendChild(host);
+      const el = document.createElement("div"); host.appendChild(el);
+      mdPatch(el, renderMD(hzMdClose(a), true));
+      const old = hzWords(hzStarNodes(el).nodes.map(o => o.n.data).join(" "));
+      mdPatch(el, renderMD(hzMdClose(b), true)); hzSwapMark(el, old);
+      const n1 = el.querySelectorAll(".hz-chg").length;
+      await new Promise(r => setTimeout(r, 1400));
+      return { n1, n2: el.querySelectorAll(".hz-chg").length, eq: el.innerHTML === renderMD(hzMdClose(b)) };
+    }, [BUILD(2), BUILD(2).replace(/hotel/g, "HOTELX")]);
+    // B: a live stream held twice: the first blocks are the same nodes, the DOM is the one-shot render of what was shown, no word boxes left
+    await page.evaluate(() => {
+      window.__rp = 0; window.__rr = 0;
+      for (const P of [Element.prototype, Range.prototype]) { const o = P.getBoundingClientRect;
+        P.getBoundingClientRect = function () { const s = new Error().stack || ""; if (/hzStarPaint/.test(s)) window.__rp++; if (/hzStarRead/.test(s)) window.__rr++; return o.apply(this, arguments); }; }
+    });
+    await page.fill("#input", "tell me"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__held, null, { timeout: 60000 });
+    // the drip has caught up and every word box has had its 450 ms: the text has not changed for 1.5 s
+    const settle = async () => { let last = -1, same = 0; for (let i = 0; i < 100 && same < 5; i++) { await page.waitForTimeout(300);
+      const n = await page.evaluate(() => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body"); return b.textContent.length + ":" + b.querySelectorAll(".hz-ink,.hz-chg").length; });
+      same = n === last ? same + 1 : 0; last = n; } };
+    await settle();
+    const snap = (k, docs) => page.evaluate(([k, docs]) => {
+      const a = [...document.querySelectorAll("#chat-inner .msg.ai")].pop(), b = a.querySelector(".body"), c = b.cloneNode(true);
+      c.querySelectorAll(".hz-ink,.hz-chg").forEach(s => s.replaceWith(...s.childNodes)); c.normalize();
+      // what the drip may show of the text so far: it stops at the end of a whole word, never inside a table or a half-sent row (hzNextStop)
+      const all = (docs || window.__g).slice(0, k).join(""); let p = 0, e; while ((e = hzNextStop(all, p, false)) != null) p = e;
+      const exp = renderMD(hzMdClose(all.slice(0, p)));
+      return { eq: c.innerHTML === exp, n: b.children.length, ink: b.querySelectorAll(".hz-ink,.hz-chg").length, first: [...b.children].slice(0, 3).map(x => x.tagName) };
+    }, [k, docs || null]);
+    res.s1 = await snap(70);
+    await page.evaluate(() => { window.__ids = [...[...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body").children].slice(0, 3); window.__hold = 150; });
+    await page.waitForFunction(() => window.__held && window.__hold === 150, null, { timeout: 60000 }).catch(() => {});
+    await settle();
+    res.s2 = await snap(150);
+    res.ids = await page.evaluate(() => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body"); return window.__ids.every((x, i) => b.children[i] === x); });
+    res.reads = await page.evaluate(() => [window.__rp, window.__rr]);
+    await page.evaluate(() => { window.__hold = null; });
+    await page.waitForFunction(() => !generating, null, { timeout: 60000 });
+    await page.waitForTimeout(600);
+    res.fin = await page.evaluate(docA => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body"); return b.innerHTML === renderMD(docA.trim()); }, docA);
+    // C: a RESET (the draft to the final): the draft stays, only the changed words fade, the end is the new text
+    await page.click("#newchat"); await page.waitForTimeout(400);
+    await page.evaluate(g => { window.__g = g; window.__hold = 60 + 1 + 80; window.__chg = 0;
+      new MutationObserver(() => { if (document.querySelector(".hz-chg")) window.__chg++; }).observe(document.body, { subtree: true, childList: true }); }, gR);
+    await page.fill("#input", "again"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__held, null, { timeout: 60000 });
+    await settle();
+    const held = await snap(80, groupsOf(docB, 3));
+    await page.evaluate(() => { window.__hold = null; });
+    await page.waitForFunction(() => !generating, null, { timeout: 90000 });
+    await page.waitForTimeout(600);
+    res.reset = await page.evaluate(docB => { const b = [...document.querySelectorAll("#chat-inner .msg.ai")].pop().querySelector(".body");
+      return { eq: b.innerHTML === renderMD(docB.trim()), chg: window.__chg }; }, docB);
+    res.reset.held = held;
+    res.errs = errs;
+  } catch (e) { res.err = String(e).slice(0, 300); }
+  finally { await browser.close(); }
+  process.stdout.write(JSON.stringify(res));
+})();
+'''.replace("__BUILD__", _S740_BUILD)
+
+
+def _f740_run(inst, mut=None):
+    pw_, cr_ = _f570_pw()
+    env_ = dict(os.environ, F740=json.dumps({"pw": pw_, "chromium": cr_, "base": inst.base, "port": str(inst.port), "key": inst.key,
+                                              "token": inst.token, "mut": list(mut[:2]) if mut else None}))
+    p_ = os.path.join(_SMOKE_TMP, "f740.js")
+    open(p_, "w").write(_F740_JS)
+    r_ = subprocess.run(["node", p_], env=env_, capture_output=True, text=True, timeout=300)
+    try:
+        return json.loads(r_.stdout)
+    except ValueError:
+        return {"err": (r_.stdout + r_.stderr)[-400:]}
+
+
+def _f740_ok(o):
+    fz, s1, s2 = o.get("fuzz") or {}, o.get("s1") or {}, o.get("s2") or {}
+    return {
+        "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+        "its blocks join to it, and the tail walk and the last node match the full walk":
+            fz.get("prefixes", 0) > 1500 and not fz.get("bad") and fz.get("joinBad") == 0 and fz.get("tailBad") == 0,
+        "most blocks survive a paint as the same nodes (a block is replaced only when its html changed)": fz.get("keptTotal", 0) > 0 and fz.get("kept", 0) / max(1, fz["keptTotal"]) > .8,
+        "mid-stream, twice held: the page shows exactly the one-shot render of the text so far": s1.get("eq") is True and s2.get("eq") is True and s2.get("n", 0) > s1.get("n", 0) > 3,
+        "the first blocks are the very same nodes at the second hold": o.get("ids") is True,
+        "no word boxes are left in a block that has stopped changing": s1.get("ink") == 0 and s2.get("ink") == 0,
+        "the paint reads no layout, the next frame's callback does": (o.get("reads") or [1, 0])[0] == 0 and (o.get("reads") or [1, 0])[1] > 0,
+        "the landed answer is the one-shot render of the whole text": o.get("fin") is True,
+        "a RESET swaps the draft for the new text, the changed words fade, the end is the new text's render":
+            (o.get("reset") or {}).get("eq") is True and (o.get("reset") or {}).get("chg", 0) > 0
+            and ((o.get("reset") or {}).get("held") or {}).get("eq") is True and ((o.get("reset") or {}).get("held") or {}).get("ink") == 0,
+        "the swap's changed words are marked in blocks that stay, then handed back as plain text, the DOM the one-shot render":
+            (o.get("swap") or {}).get("n1", 0) > 0 and (o.get("swap") or {}).get("n2") == 0 and (o.get("swap") or {}).get("eq") is True,
+        "no page errors": not o.get("err") and not o.get("errs") and o.get("anchor") is not False,
+    }
+
+
+_pw740, _cr740 = _f570_pw()
+if not (_pw740 and _cr740 and shutil.which("node")):
+    print("  SKIP  stream-1 (page, live): no Playwright and Chromium on this machine")
+else:
+    _I740 = Instance(9967, "STREAM1", env={"MILLENAI_TEST_HOOKS": "local-record"}).start()
+    try:
+        urllib.request.urlopen(urllib.request.Request(_I740.base + "/api/prefs", data=json.dumps({"wizard_done": True, "seen_opening": True}).encode(),
+                                                       headers=dict(_I740.headers, **{"Content-Type": "application/json"}), method="POST"), timeout=10).read()
+        _o740 = _f740_run(_I740)
+        _k740 = _f740_ok(_o740)
+        check("6b740 live, through the page: a stream stand-in held twice and reset once; the DOM is always the one-shot render, earlier blocks are the same "
+              "nodes, the star's reads wait for the next frame, the draft-to-final swap still fades only the changed words",
+              all(_k740.values()), "%r" % [{k_: v_ for k_, v_ in _k740.items() if not v_}, {k_: v_ for k_, v_ in _o740.items() if k_ not in ("fuzz",)}])
+        _M740 = [
+            ("every block rebuilt, as before", ("while(a<m&&old[a].h===parts[a])a++;", "while(0)a++;", ""), "the first blocks are the very same nodes at the second hold"),
+            ("the reads back in the paint", ("  hzStarQueue(body,ink,now);\n}\n// the reads, once per frame", "  hzStarQueue(body,ink,now);hzStarRead();\n}\n// the reads, once per frame", ""),
+             "the paint reads no layout, the next frame's callback does"),
+            ("the notes dropped from the blocks", ("s+=fnh;parts.push(fnh);", "s+=fnh;", ""), "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+             "its blocks join to it, and the tail walk and the last node match the full walk"),
+            ("word boxes never given back", ("if(now-r.ink>450)hzInkUnwrap(r);else wait=true;", "if(0)hzInkUnwrap(r);else wait=true;", ""),
+             "no word boxes are left in a block that has stopped changing"),
+            ("the tail offsets lost", ("for(let i=0;i<from&&i<st.p.length;i++)off+=st.p[i].len;", "for(let i=0;i<from&&i<st.p.length;i++)off+=0;", ""),
+             "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+             "its blocks join to it, and the tail walk and the last node match the full walk"),
+            ("a changed middle block not replaced", ("while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;", "while(b<m-a&&old.length-1-b>=0)b++;", ""),
+             "every word-stop prefix of nine answers (nested lists, tables, fences, notes, setext, quotes, think, flow) patches to exactly the one-shot render, "
+             "its blocks join to it, and the tail walk and the last node match the full walk"),
+            ("the swap's changed words never marked", ("sp.className=\"hz-chg\";", "sp.className=\"zz\";", ""),
+             "a RESET swaps the draft for the new text, the changed words fade, the end is the new text's render"),
+            ("the swap's word boxes never given back", ("if(ch.length&&body._mdp){const now=performance.now();", "if(0&&body._mdp){const now=performance.now();", ""),
+             "the swap's changed words are marked in blocks that stay, then handed back as plain text, the DOM the one-shot render"),
+        ]
+        _m740 = []
+        for _d7, _mu7, _w7 in _M740:
+            _om7 = _f740_run(_I740, _mu7)
+            if _om7.get("anchor") is False:
+                _m740.append((_d7, "anchor missing"))
+                continue
+            _m740.append((_d7, _f740_ok(_om7).get(_w7) is False))
+        check("6b740 live: %d mutations served to the page, each caught" % len(_M740), all(v_ is True for _, v_ in _m740), "%r" % _m740)
+    finally:
+        _I740.stop()
+# ==== 6b740 stream-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
