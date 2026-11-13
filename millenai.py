@@ -46088,6 +46088,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             _hz_spec = _hz_spec or _hook_arg("hz") or None
             html = (HTML_CONTENT
                     .replace("__HZ_DEBUG__", json.dumps(_hz_spec))
+                    .replace("__HZ_DEV__", "true" if DEV_HOME else "false")
                     .replace("__HZ_PLACE__", json.dumps(hz_place()))
                     .replace("__HZ_FONTS__", hz_font_css())
                     .replace("__MAP_LIBS__", json.dumps(map_libs()))
@@ -74136,6 +74137,18 @@ input.focus();
 var hzReady=false;
 var hzS=null;
 const HZ_PLACE=__HZ_PLACE__,HZ_DEBUG=__HZ_DEBUG__,HZ_SEEN=__HZ_SEEN__;
+// A DEV COPY'S WATCHED WINDOW (6b731 follow-up 11): Ctrl+Alt+1 day on the shallows, +2 day on the surf, +3 the night's orbital sunrise,
+// +R replays the arrival (the pull-back); each re-opens the page as "/?hz=time=<today>T<hh:mm:ss>[,clip=<i>]". A dev copy that has never been
+// set also starts at Full effects and Ultra. Only a dev copy has any of it (HZ_DEV is false everywhere else).
+const HZ_DEV=__HZ_DEV__;
+if(HZ_DEV){try{
+  const p2=n=>String(n).padStart(2,"0"),d0=new Date(),today=d0.getFullYear()+"-"+p2(d0.getMonth()+1)+"-"+p2(d0.getDate());
+  if(localStorage.getItem("millen.fxlevel")===null){localStorage.setItem("millen.fxlevel","full");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","2");}
+  const HZ_DEVKEYS={Digit1:"11:30:00,clip=89",Digit2:"11:30:00,clip=90",Digit3:"23:30:00,clip=17"};
+  addEventListener("keydown",e=>{if(!(e.ctrlKey&&e.altKey))return;
+    if(HZ_DEVKEYS[e.code]){e.preventDefault();location.href="/?hz=time="+today+"T"+HZ_DEVKEYS[e.code];}
+    else if(e.code==="KeyR"){e.preventDefault();location.reload();}});
+}catch(e){}}
 // every Apple aerial the app knows, with the hours it suits and its blend (sky_hz_clips, 6b534)
 const HZ_CLIPS=__SKY_HZ__;
 // ---- the sky's arithmetic (standard low-precision formulas, J2000)

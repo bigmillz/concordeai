@@ -54093,6 +54093,10 @@ check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glas
       and not _u736_scrim(_hz_js.replace("&&performance.now()-(hzS.ultraAt||0)>5800", ""), _hz_css)
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday #hz-top::before{content", ".hz #hz-top::before{content"))                                 # a top gradient on every sky
       and not _u736_scrim(_hz_js, _hz_css.replace("drop-shadow(0 1px 1px rgba(46,28,14,.55)) ", "")), "")                                           # bars gone before the journey lands
+check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shallows, surf, night) and Ctrl+Alt+R (replay) and starts at Full and Ultra when never set; HZ_DEV is only true in a dev copy",
+      "const HZ_DEV=__HZ_DEV__;" in _MILLENAI_SRC and ".replace(\"__HZ_DEV__\", \"true\" if DEV_HOME else \"false\")" in _MILLENAI_SRC
+      and "Digit1:\"11:30:00,clip=89\",Digit2:\"11:30:00,clip=90\",Digit3:\"23:30:00,clip=17\"" in _MILLENAI_SRC and "e.code===\"KeyR\"" in _MILLENAI_SRC
+      and "__HZ_DEV__" not in page and "const HZ_DEV=" in page, "")
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
