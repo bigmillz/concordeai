@@ -211,7 +211,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   bool _readyFired;
   double _dtOverride, _lastTs;
   int _stillFrames;
-  id<MTLTexture> _tBlack, _tClear, _tAur, _tStars, _tDay, _tNight;   // the Earth's two maps (NASA, public domain)
+  id<MTLTexture> _tBlack, _tClear, _tAur, _tStars;
   ShowU _show;
   AurU _aur;
   NSDictionary* _rates;        // per second, added past the packet to the clock fields ("show.time", "aur.ft", ...)
@@ -283,7 +283,6 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _tBlack = solid(_dev, 0, 0, 0, 255);   // the footage, the trails, the held frame: none yet (phase 5)
     _tClear = solid(_dev, 0, 0, 0, 0);
     _tStars = _tClear;                     // the real stars: sent by the page (phase 3)
-    [self loadEarth];
     _scene = @"sky";
     _renderScale = 1.0f;
     memset(&_show, 0, sizeof _show);
@@ -604,40 +603,6 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   _scene = @"sky";
 }
 
-// THE EARTH'S MAPS (NASA, public domain; LICENSES/NASA.txt): from SKY_EARTH_DIR, else the app's Resources/earth. Each is decoded once
-// at start into RGBA8 with its mip chain (made by the GPU) so the planet does not shimmer when it shrinks to orbit. Nothing is fetched.
-- (id<MTLTexture>)mipTextureFromFile:(NSString*)path {
-  NSData* d = [NSData dataWithContentsOfFile:path];
-  if (!d) return nil;
-  CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)d, nullptr);
-  if (!src) return nil;
-  CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, nullptr);
-  CFRelease(src);
-  if (!img) return nil;
-  size_t w = CGImageGetWidth(img), h = CGImageGetHeight(img);
-  std::vector<uint8_t> px(w * h * 4);
-  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CGContextRef cx = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast);
-  CGContextDrawImage(cx, CGRectMake(0, 0, w, h), img);
-  CGContextRelease(cx); CGColorSpaceRelease(cs); CGImageRelease(img);
-  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
-  id<MTLTexture> t = [_dev newTextureWithDescriptor:td];
-  [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:px.data() bytesPerRow:w * 4];
-  id<MTLCommandBuffer> cb = [_q commandBuffer];   // the mip chain on the GPU (a box filter): 8K maps start in well under a second
-  id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
-  [be generateMipmapsForTexture:t];
-  [be endEncoding];
-  [cb commit];
-  [cb waitUntilCompleted];
-  return t;
-}
-- (void)loadEarth {
-  const char* e = getenv("SKY_EARTH_DIR");
-  NSString* dir = e ? [NSString stringWithUTF8String:e] : [[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"earth"];
-  _tDay = [self mipTextureFromFile:[dir stringByAppendingPathComponent:@"bluemarble_2004_08.jpg"]];
-  _tNight = [self mipTextureFromFile:[dir stringByAppendingPathComponent:@"blackmarble_2016.jpg"]];
-}
-
 - (id<MTLTexture>)textureFromData:(NSData*)d {
   CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)d, nullptr);
   if (!src) return nil;
@@ -928,8 +893,6 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   [en setFragmentBytes:&su length:sizeof su atIndex:0];
   id<MTLTexture> texs[8] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars};
   for (int i = 0; i < 8; i++) [en setFragmentTexture:texs[i] atIndex:i];
-  [en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];
-  [en setFragmentTexture:_tNight ? _tNight : _tClear atIndex:9];
   [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
   if (!pvLocal.empty() && _css.x > 0) {   // the particles, additive, over the sky
     [en setRenderPipelineState:half ? _pPfxE : _pPfx];

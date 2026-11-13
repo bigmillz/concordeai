@@ -166,7 +166,6 @@ if(APPLE)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CONCORDE_SERVER_ROOT}/millenai.py" "${RES}/millenai.py"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CONCORDE_SERVER_ROOT}/fonts" "${RES}/fonts"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CONCORDE_SERVER_ROOT}/vfx" "${RES}/vfx"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources/earth" "${RES}/earth"   # the orbital sunrise's NASA maps (LICENSES/NASA.txt)
     COMMAND /bin/sh -c "for f in launch.sh crypto-requirements.txt engine-requirements.txt; do \
       [ -f '${SIDECAR}/'$f ] && cp -f '${SIDECAR}/'$f '${RES}/' || true; done"
     COMMAND /bin/sh -c "if [ -n '${CONCORDE_ENGINE_BIN}' ] && [ -x '${CONCORDE_ENGINE_BIN}' ]; then \

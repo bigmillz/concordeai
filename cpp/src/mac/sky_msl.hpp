@@ -200,97 +200,7 @@ static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
   d = float2(cr * d.x + sr * d.y, -sr * d.x + cr * d.y);
   return C + d / z;
 }
-// ------------------------------------------------ THE ORBITAL SUNRISE (Earth, native)
-// A lit sphere from NASA's public-domain Blue Marble (the day side) and Black Marble (the city lights), a terminator
-// between them, a thin Rayleigh-ish limb, an ocean glint and the sun cresting the limb with a starburst and a soft
-// anamorphic streak. orb = (amount, closeness 1 > 0, the sun's crest 0 > 1, the planet's turn), orb2 = (limb gain, tilt).
-constexpr sampler SKE(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
-static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight, thread float3& pk) {
-  float2 CS = u.res / u.dscale;
-  float e = u.orb.y, crest = u.orb.z;
-  float Rf = .75 * CS.x;
-  float R = Rf * exp(1.3 * e);                               // close: 3.7 times the orbit's radius (the maps are 8K: past that they would be squares)
-  // the centre: at orbit down and right of the frame (the planet fills the lower right, its limb arcing across); up close the frame is
-  // well inside the disc, a little above the surface
-  float2 C = float2(mix(1.05 * CS.x, .60 * CS.x, e), mix(1.30 * CS.y, .5 * CS.y + R * .6, e));
-  float2 d = pc - C;
-  float rr = length(d) / R;
-  float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));   // the sun: behind the limb at the start, cresting it
-  float3 add = float3(0.);
-  float k = u.orb.x;                                            // the page sets the Earth's amount itself: by night Ultra's own ease, by day the dive's: in at the start, gone under the last cloud
-  float tpx = (rr - 1.) * R;                                  // px beyond the limb
-  if (rr < 1.) {
-    float3 n = float3(d.x / R, d.y / R, sqrt(max(0., 1. - rr * rr)));
-    float ct = cos(-.6), st = sin(-.6), cp = cos(u.orb.w), sp = sin(u.orb.w);
-    float3 p = float3(n.x, ct * n.y - st * n.z, st * n.y + ct * n.z);   // tilt about x
-    p = float3(cp * p.x + sp * p.z, p.y, -sp * p.x + cp * p.z);           // the turn about y
-    float2 tuv = float2(atan2(p.x, p.z) / 6.2831853 + .5, .5 + asin(clamp(p.y, -1., 1.)) / 3.1415927);
-    // the mip level from the geometry, not from derivatives (a derivative jumps across the map's wrap and drew a seam): one pixel is
-    // 1/(R n.z) radians of the sphere, the map is 4096 texels round
-    float lraw = log2(float(tNight.get_width()) / (6.2831853 * R * max(n.z, .3)));   // negative: a texel covers more than a pixel (magnified)
-    float lod = max(0., lraw);
-    float lodD = max(0., lod + log2(float(tDay.get_width()) / float(tNight.get_width())));
-    float dl = dot(n, S);
-    float3 dayc = pow(tDay.sample(SKE, tuv, level(lodD)).rgb, float3(1.1)) * 1.15;
-    float3 nc = tNight.sample(SKE, tuv, level(lod)).rgb;
-    // up close the lights are magnified past their texels: break the squares with sub-texel grain (the streets' own scatter) and let them
-    // bloom like a lens (a wide mip added back, strongest at the closest zoom)
-    float mag = clamp(-lraw, 0., 3.) / 3.;
-    float2 tg = tuv * float2(tNight.get_width(), tNight.get_height()) * 3.;
-    float2 tf = fract(tg), ti = floor(tg);
-    float gn = mix(mix(hash(ti), hash(ti + float2(1., 0.)), smth(0., 1., tf.x)), mix(hash(ti + float2(0., 1.)), hash(ti + float2(1., 1.)), smth(0., 1., tf.x)), smth(0., 1., tf.y));
-    nc *= mix(1., .45 + 1.1 * gn, mag);
-    float3 nbloom = pow(tNight.sample(SKE, tuv, level(lod + 3.)).rgb, float3(.9)) * smth(.25, 1., e);
-    float lit = smth(-.04, .30, dl);
-    float3 night = (pow(nc, float3(.8)) * 1. + nbloom * .6) * float3(1.45, 1.05, .62) * (1. - smth(-.02, .22, dl));
-    pk += float3(1.45, 1.05, .62) * smth(.55, 1., dot(nc, float3(.3333))) * .5 * (1. - smth(-.02, .22, dl)) * k;   // the city-light peaks, for the EDR screens   // the cities: warm, only in the dark
-    float3 dark = float3(.004, .006, .012) + float3(.01, .016, .03) * (1. - lit);                  // the unlit sea and land, faintly blue
-    float3 surf = dayc * lit * (1. + .5 * smth(0., .14, dl) * (1. - smth(.14, .4, dl)) * float3(.5, .2, -.1)) + night + dark;
-    // the ocean's glint near the sun: only where the day map is blue
-    float ocean = clamp((dayc.b - dayc.r * 1.3) * 4., 0., 1.);
-    float3 hv = normalize(S + float3(0., 0., 1.));
-    surf += float3(1., .9, .75) * pow(max(dot(n, hv), 0.), 420.) * lit * ocean * 1.1 * smth(-.2, .4, crest * 2. - .6 + S.z);
-    // a thin cloud haze: soft low-frequency drift in the day light (the files carry no cloud layer)
-    float cl = smth(.52, .8, .5 + .5 * sin(tuv.x * 38. + 2. * sin(tuv.y * 21.)) * sin(tuv.y * 29. + tuv.x * 7.));
-    surf = surf * (1. - cl * .18 * lit) + float3(.9, .93, 1.) * lit * lit * cl * .2;
-    // the limb: Fresnel, bluest where the sun lights it
-    float fr = pow(1. - n.z, 3.2);
-    surf += float3(.30, .55, 1.) * fr * (.18 + 1.1 * smth(-.4, .5, dl));
-    float edge = smth(0., 1.6 / R, 1. - rr);                    // a soft edge, about a pixel and a half
-    col = mix(col, surf, edge * k);
-  }
-  // the atmosphere above the limb: a thin blue glow (about 14 px at orbit), brightest on the sunward side
-  float sun = smth(-.5, .6, dot(normalize(d + float2(1e-4)), normalize(S.xy)) + .3 * S.z);
-  float gl = exp(-max(tpx, 0.) / (10. + .012 * R)) * smth(-3., 0., tpx);
-  add += float3(.28, .52, 1.) * gl * (.10 + .9 * sun) * .75;
-  // THE REAL AURORA: a thin band hugging the polar limb on the night side, green at the foot to violet higher, rays that drift (a slow
-  // sway); it lives only while the Earth is up and the camera is at orbit (the sky's own curtain fades out as the planet comes up)
-  {
-    float2 dn = normalize(d + float2(1e-4));
-    float ang = atan2(dn.y, dn.x);
-    float nside = smth(.99, .5, dot(dn, normalize(S.xy))) * smth(-.1, -.45, dn.y);
-    float ry = (.35 + .65 * pow(.5 + .5 * sin(ang * 170. + u.time * .30 + 4. * sin(ang * 23. - u.time * .17)), 2.)) * (.55 + .45 * sin(ang * 41. - u.time * .21 + 1.7)) * (.8 + .2 * sin(ang * 260. - u.time * 1.9));   // upright rays tens of pixels apart, a slow sway and a fine shimmer (120 Hz: u.time is the host's own clock)
-    float bandp = exp(-sq((tpx - 26.) / 18.)) * smth(-2., 4., tpx) + .45 * exp(-sq((tpx - 56.) / 26.)) * smth(12., 30., tpx);   // rays stand on the limb and thin as they climb
-    float3 ac = mix(float3(.22, 1., .55), float3(.62, .42, 1.), smth(8., 52., tpx));
-    add += ac * bandp * nside * ry * 3.2 * (1. - u.orb.y);
-  }
-  // the sun on the limb: a core, a glow, a thin two-spike lens flare and a soft level streak; it rises over 1 s, never a flash
-  float2 Sp = C + normalize(S.xy) * R;
-  float2 ds = pc - Sp;
-  float dist = length(ds), a = atan2(ds.y, ds.x);
-  float c = smth(0., 1., crest);
-  float core = exp(-dist * dist / (2. * 3.2 * 3.2)) * 1.3 + .35 / (1. + (dist / 16.) * (dist / 16.));
-  float spike = 0.;   // six spikes, thin, three lines of unequal weight (one pair dominant) and slightly lopsided, as a real lens draws them
-  for (int k = 0; k < 3; k++) {
-    float cs = cos(a - (.35 + float(k) * 1.0471976));
-    spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);
-  }
-  spike *= exp(-dist / (24. + 70. * c));
-  float streak = exp(-abs(ds.y) / 4.5) * exp(-abs(ds.x) / (50. + 170. * c)) * .26;
-  add += (float3(1., .93, .80) * (core + spike * .62) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z)) * (1. - smth(.3, .75, e));   // the sun leaves the frame as the camera dives
-  pk += float3(1., .93, .80) * core * c * k * .9;   // the sun's core, for the EDR screens
-  return col + add * k;
-}
+// (The orbital Earth and its sun were here: Pat rejected the globe on 2026-11-13, 6b731 follow-up 13. orb = (0, the dive's closeness, 0, the high sky's share by day).)
 
 // ------------------------------------------- THE DAY VARIANT: turquoise shallows from a drone (procedural, native)
 // By day (orb2.z = the day's share) Ultra opens on a top-down view of shallow tropical water instead of the Earth: depth from pale aqua over a sandy
@@ -383,7 +293,7 @@ static inline float cloudDensity(float3 p, float t) {
   float n = vnoise3(q * 1.15) * .6 + vnoise3(q * 2.3 + 5.1) * .28 + vnoise3(q * 4.7 + 9.3) * .12;   // 3 octaves: billows, then their edges
   float prof = smth(-.05, .25, p.z) * (1. - smth(.8, 1.15, p.z));                                      // the deck thins at its base and its top
   n = clamp((n - .5) * 2.4 + .5, 0., 1.);                                                               // the noise sums to a narrow band: stretch it so there are billows and clear gaps
-  return smth(.50, .82, n) * prof;
+  return smth(.36, .92, n) * prof;
 }
 static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {
   float2 CS = u.res / u.dscale;
@@ -406,9 +316,9 @@ static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread
       if (d > .01) {
         float tl = exp(-cloudDensity(p + Ls * .38, t) * 3.6);   // the sun's light through the cloud above this sample (one tap)
         float powder = 1. - exp(-d * 3.2);
-        float3 shade = mix(float3(.42, .52, .68), float3(1.08, .99, .82), tl);
+        float3 shade = mix(float3(.42, .52, .68), float3(1.02, 1., .95), tl);
         float fwd = pow(max(dot(normalize(float3(r.xy, 1.)), Ls), 0.), 5.) * .35;                     // the glow gathering toward the sun's side
-        float3 cc = shade * (.55 + .45 * powder) + float3(1., .92, .76) * fwd * tl;
+        float3 cc = shade * (.55 + .45 * powder) + float3(1., .96, .88) * fwd * tl;
         float a = 1. - exp(-d * dz * 11.);
         L += cc * a * T;
         pk += float3(1., .96, .86) * a * T * tl * smth(.55, 1., d) * .9;
@@ -453,8 +363,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
                         texture2d<float> tVid [[texture(0)]], texture2d<float> tTrail [[texture(1)]],
                         texture2d<float> tBl1 [[texture(2)]], texture2d<float> tBl2 [[texture(3)]],
                         texture2d<float> tStk [[texture(4)]], texture2d<float> tAur [[texture(5)]],
-                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]],
-                        texture2d<float> tDay [[texture(8)]], texture2d<float> tNight [[texture(9)]]) {
+                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]]) {
   float2 uv = in.uv;
   float2 pc = float2(uv.x, 1. - uv.y) * u.res / u.dscale + u.cam;
   float s = 1. - uv.y;
@@ -540,8 +449,11 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     col = screenB(col, float3(1., .86, .66) * sh);
   }
   float3 pk = float3(0.);   // light beyond SDR white (the sun's core, the glints, the city peaks): added only on an EDR layer
-  if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight, pk);
-  if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);   // by day, the dive's cloud sheets   // the orbital sunrise: over the sky, under the haze and the matrix
+  if (u.orb.w > .001) {   // the day arrival opens in a bright high sky (the page's share, orb.w); the clouds sink through it
+    float sv = clamp(pc.y / (u.res.y / u.dscale), 0., 1.);
+    col = mix(col, mix(float3(.30, .52, .88), float3(.72, .84, .97), sv * sv), u.orb.w);
+  }
+  if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);   // by day, the dive's cloud sheets: over the sky, under the haze and the matrix
   if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
   // NATIVE ONLY: THE SUN'S GLITTER ON REAL WATER (the day Ultra's hero): over the aerial footage, a sparkle per ~1.6 px cell with its own tilt and twinkle (a new
   // pattern every display frame), masked to the sea by the footage's own colour (blue-green over red, and bright enough), strongest on the right where the sun's
