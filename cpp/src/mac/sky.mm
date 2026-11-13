@@ -4,6 +4,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #import <CoreVideo/CoreVideo.h>
+#import <ImageIO/ImageIO.h>
 #include <mach/mach_time.h>
 #include <algorithm>
 #include <atomic>
@@ -95,6 +96,15 @@ struct AurU {
   simd_float4 grt;
   float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, pad0, pad1, pad2;
 };
+struct FeedU {
+  simd_float4 vmap;
+  simd_float2 vpx, tpx;
+  float decay, edecay, hiT, atk;
+};
+struct BlurU {
+  simd_float2 stp, pad;
+};
+static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
 static_assert(sizeof(ShowU) == 368, "ShowU must match sky_msl.hpp");
 static_assert(sizeof(AurU) == 112, "AurU must match sky_msl.hpp");
 
@@ -155,7 +165,11 @@ static void fill(void* base, const Fld (&tab)[N], NSDictionary* d) {
   double _period;       // the display link's own frame period, s
   uint64_t _frames, _presentCalls, _presentZero;
   float _renderScale;
-  id<MTLRenderPipelineState> _pAur, _pShow;
+  id<MTLRenderPipelineState> _pAur, _pShow, _pFeed, _pBlur;
+  id<MTLTexture> _tA, _tB, _tH1, _tV1, _tH2, _tV2, _tSk, _tVid, _tHold;   // the trails (ping-pong A/B), the bloom's chain, the footage
+  bool _feedOn, _blurOn;
+  double _dtOverride, _lastTs;
+  int _stillFrames;
   id<MTLTexture> _tBlack, _tClear, _tAur, _tStars;
   ShowU _show;
   AurU _aur;
@@ -205,7 +219,9 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _pPattern = pipe(@"pattern_fs", MTLPixelFormatBGRA8Unorm);
     _pShow = pipe(@"show_fs", MTLPixelFormatBGRA8Unorm);
     _pAur = pipe(@"aur_fs", MTLPixelFormatRGBA8Unorm);
-    if (!_pPattern || !_pShow || !_pAur) return nil;
+    _pFeed = pipe(@"feed_fs", MTLPixelFormatRGBA8Unorm);
+    _pBlur = pipe(@"blur_fs", MTLPixelFormatRGBA8Unorm);
+    if (!_pPattern || !_pShow || !_pAur || !_pFeed || !_pBlur) return nil;
     _tBlack = solid(_dev, 0, 0, 0, 255);   // the footage, the trails, the held frame: none yet (phase 5)
     _tClear = solid(_dev, 0, 0, 0, 0);
     _tStars = _tClear;                     // the real stars: sent by the page (phase 3)
@@ -303,6 +319,29 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   if (_view) [self sizeDrawable];
 }
 
+// a still image as the footage (the harness's stand-in for a decoded frame): RGBA8, row 0 on top
+- (id<MTLTexture>)textureFromImage:(NSString*)path {
+  NSURL* u = [NSURL fileURLWithPath:path];
+  CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)u, nullptr);
+  if (!src) return nil;
+  CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, nullptr);
+  CFRelease(src);
+  if (!img) return nil;
+  size_t w = CGImageGetWidth(img), h = CGImageGetHeight(img);
+  std::vector<uint8_t> px(w * h * 4);
+  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef cx = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(cx, CGRectMake(0, 0, w, h), img);
+  CGContextRelease(cx);
+  CGColorSpaceRelease(cs);
+  CGImageRelease(img);
+  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                                                 width:w height:h mipmapped:NO];
+  id<MTLTexture> t = [_dev newTextureWithDescriptor:td];
+  [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:px.data() bytesPerRow:w * 4];
+  return t;
+}
+
 // {"scene": "sky"|"pattern", "show": {...}, "aur": {...}, "rates": {"show.time": 1, ...}, "scale": 1}
 - (void)applyState:(NSDictionary*)st {
   if (![st isKindOfClass:NSDictionary.class]) return;
@@ -314,6 +353,11 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _packetAt = -1;   // taken at the next frame's clock
   }
   if ([st[@"scene"] isKindOfClass:NSString.class]) _scene = st[@"scene"];
+  if ([st[@"feed"] isKindOfClass:NSNumber.class]) _feedOn = [st[@"feed"] boolValue];
+  if ([st[@"blur"] isKindOfClass:NSNumber.class]) _blurOn = [st[@"blur"] boolValue];
+  if ([st[@"dt"] isKindOfClass:NSNumber.class]) _dtOverride = [st[@"dt"] doubleValue];
+  if ([st[@"frames"] isKindOfClass:NSNumber.class]) _stillFrames = [st[@"frames"] intValue];
+  if ([st[@"vidImage"] isKindOfClass:NSString.class]) _tVid = [self textureFromImage:st[@"vidImage"]];
   if ([st[@"scale"] isKindOfClass:NSNumber.class]) [self setRenderScale:[st[@"scale"] floatValue]];
 }
 
@@ -482,6 +526,62 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _tAur = [_dev newTextureWithDescriptor:td];
     _lastNeon = 1;   // clear it once
   }
+  // the trails: the footage's lights build a long exposure in A/B (ping-pong), then the bloom's chain at a half
+  // and a quarter; the page runs the feed in Balanced (unseen) and the bloom in Full and Ultra only
+  double dt = _dtOverride > 0 ? _dtOverride : (_lastTs > 0 ? std::min(.1, std::max(.002, ts - _lastTs)) : 1.0 / 60);
+  _lastTs = ts;
+  auto mk = [&](int w_, int h_) {
+    MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                                                   width:std::max(2, w_) height:std::max(2, h_) mipmapped:NO];
+    td.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    td.storageMode = MTLStorageModePrivate;
+    return [_dev newTextureWithDescriptor:td];
+  };
+  if (!_tA || (int)_tA.width != W || (int)_tA.height != H) {
+    _tA = mk(W, H); _tB = mk(W, H);
+    _tH1 = mk(W >> 1, H >> 1); _tV1 = mk(W >> 1, H >> 1);
+    _tH2 = mk(W >> 2, H >> 2); _tV2 = mk(W >> 2, H >> 2); _tSk = mk(W >> 2, H >> 2);
+    for (id<MTLTexture> t0 : {_tA, _tB, _tH1, _tV1, _tH2, _tV2, _tSk}) {   // new targets start at 0, as the page's do
+      MTLRenderPassDescriptor* cr = [MTLRenderPassDescriptor renderPassDescriptor];
+      cr.colorAttachments[0].texture = t0;
+      cr.colorAttachments[0].loadAction = MTLLoadActionClear;
+      cr.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0);
+      cr.colorAttachments[0].storeAction = MTLStoreActionStore;
+      [[cb renderCommandEncoderWithDescriptor:cr] endEncoding];
+    }
+  }
+  auto pass = [&](id<MTLTexture> dst, id<MTLRenderPipelineState> pso, const void* bytes, size_t len, id<MTLTexture> t0, id<MTLTexture> t1) {
+    MTLRenderPassDescriptor* r = [MTLRenderPassDescriptor renderPassDescriptor];
+    r.colorAttachments[0].texture = dst;
+    r.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+    r.colorAttachments[0].storeAction = MTLStoreActionStore;
+    id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:r];
+    [e setRenderPipelineState:pso];
+    [e setFragmentBytes:bytes length:len atIndex:0];
+    [e setFragmentTexture:t0 atIndex:0];
+    if (t1) [e setFragmentTexture:t1 atIndex:1];
+    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [e endEncoding];
+  };
+  id<MTLTexture> vid = _tVid ? _tVid : _tBlack;
+  if (_feedOn) {
+    FeedU fu;
+    fu.vmap = su.vmap;
+    fu.vpx = {1.2f / (float)vid.width, 1.2f / (float)vid.height};
+    fu.tpx = {1.f / W, 1.f / H};
+    fu.decay = (float)pow(.955, dt * 60);
+    fu.edecay = (float)pow(.86, dt * 60);
+    fu.hiT = su.hiT;
+    fu.atk = (float)std::min(.1, dt * .8);
+    pass(_tB, _pFeed, &fu, sizeof fu, vid, _tA);
+    if (_blurOn) {
+      auto blur = [&](id<MTLTexture> src, id<MTLTexture> dst, float dx, float dy) {
+        BlurU bu = {{dx / (float)src.width, dy / (float)src.height}, {0, 0}};
+        pass(dst, _pBlur, &bu, sizeof bu, src, nil);
+      };
+      blur(_tB, _tH1, 2.4f, 0); blur(_tH1, _tV1, 0, 1.2f); blur(_tV1, _tH2, 2.4f, 0); blur(_tH2, _tV2, 0, 1.6f); blur(_tV2, _tSk, 7, 0);
+    }
+  }
   bool aurOn = au.neon > .002f || _lastNeon > .002f;   // as the page: the pass runs while the curtain is lit or fading
   _lastNeon = au.neon;
   MTLRenderPassDescriptor* rp = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -502,10 +602,11 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   id<MTLRenderCommandEncoder> en = [cb renderCommandEncoderWithDescriptor:rp];
   [en setRenderPipelineState:_pShow];
   [en setFragmentBytes:&su length:sizeof su atIndex:0];
-  id<MTLTexture> texs[8] = {_tBlack, _tClear, _tClear, _tClear, _tClear, aurOn ? _tAur : _tClear, _tBlack, _tStars};
+  id<MTLTexture> texs[8] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars};
   for (int i = 0; i < 8; i++) [en setFragmentTexture:texs[i] atIndex:i];
   [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
   [en endEncoding];
+  if (_feedOn) std::swap(_tA, _tB);   // the newest trail becomes the next frame's prev
 }
 
 - (NSData*)stillWithState:(NSDictionary*)st width:(int)w height:(int)h {
@@ -515,11 +616,14 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   td.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
   td.storageMode = MTLStorageModeShared;
   id<MTLTexture> tex = [_dev newTextureWithDescriptor:td];
-  id<MTLCommandBuffer> cb = [_q commandBuffer];
   _packetAt = -1;
-  [self encodeFrame:cb target:tex t:0 at:0];
-  [cb commit];
-  [cb waitUntilCompleted];
+  _lastTs = 0;
+  for (int i = 0, n = std::max(1, _stillFrames); i < n; i++) {   // the trails need their frames to build
+    id<MTLCommandBuffer> cb = [_q commandBuffer];
+    [self encodeFrame:cb target:tex t:0 at:i / 60.0];
+    [cb commit];
+    [cb waitUntilCompleted];
+  }
   NSMutableData* out = [NSMutableData dataWithLength:(size_t)w * h * 4];
   [tex getBytes:out.mutableBytes bytesPerRow:(size_t)w * 4 fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
   return out;

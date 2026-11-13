@@ -281,6 +281,41 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   col += g * .012;
   return float4(clamp(col, 0., 1.), 1.0);
 }
+
+// ----------------------------------------------------- the trails (FEED, BLUR)
+
+struct FeedU { float4 vmap; float2 vpx, tpx; float decay, edecay, hiT, atk; };
+struct BlurU { float2 stp; float2 pad; };
+
+// the trails' feed: a light entering the footage ramps in over about 600 ms (the attack limiter), so the long
+// exposure still builds and a flash never lands (DESIGN "No flashes")
+fragment float4 feed_fs(VOut in [[stage_in]], constant FeedU& u [[buffer(0)]],
+                        texture2d<float> tVid [[texture(0)]], texture2d<float> tPrev [[texture(1)]]) {
+  float2 uv = in.uv;
+  float2 q = uv * u.vmap.xy + u.vmap.zw;
+  float3 c = GLT(tVid, q).rgb;
+  float l = lum(c);
+  float hi = smth(u.hiT, u.hiT + .54, l);
+  float tl = lum(GLT(tVid, (q + u.vpx * float2(-1., 1.))).rgb), tc = lum(GLT(tVid, (q + u.vpx * float2(0., 1.))).rgb),
+        tr = lum(GLT(tVid, (q + u.vpx * float2(1., 1.))).rgb), ml = lum(GLT(tVid, (q + u.vpx * float2(-1., 0.))).rgb),
+        mr = lum(GLT(tVid, (q + u.vpx * float2(1., 0.))).rgb), bl = lum(GLT(tVid, (q + u.vpx * float2(-1., -1.))).rgb),
+        bc = lum(GLT(tVid, (q + u.vpx * float2(0., -1.))).rgb), br = lum(GLT(tVid, (q + u.vpx * float2(1., -1.))).rgb);
+  float e = smth(.12, .42, length(float2(-tl - 2. * ml - bl + tr + 2. * mr + br, -tl - 2. * tc - tr + bl + 2. * bc + br)));
+  float4 p = GLT(tPrev, uv) * .52 + (GLT(tPrev, (uv + float2(u.tpx.x, 0.))) + GLT(tPrev, (uv - float2(u.tpx.x, 0.))) +
+                                     GLT(tPrev, (uv + float2(0., u.tpx.y))) + GLT(tPrev, (uv - float2(0., u.tpx.y)))) * .12;
+  float3 lit = min(c * hi, p.rgb * u.decay + float3(u.atk));
+  return float4(max(lit, p.rgb * u.decay - 1.5 / 255.), max(e, p.a * u.edecay - 2. / 255.));
+}
+
+fragment float4 blur_fs(VOut in [[stage_in]], constant BlurU& u [[buffer(0)]], texture2d<float> tSrc [[texture(0)]]) {
+  float2 uv = in.uv;
+  float4 c = GLT(tSrc, uv);
+  c += (GLT(tSrc, (uv + u.stp)) + GLT(tSrc, (uv - u.stp))) * .8825;
+  c += (GLT(tSrc, (uv + u.stp * 2.)) + GLT(tSrc, (uv - u.stp * 2.))) * .6065;
+  c += (GLT(tSrc, (uv + u.stp * 3.)) + GLT(tSrc, (uv - u.stp * 3.))) * .3247;
+  c += (GLT(tSrc, (uv + u.stp * 4.)) + GLT(tSrc, (uv - u.stp * 4.))) * .1353;
+  return c / 4.898;
+}
 )MSL";
 
 }  // namespace concorde::mac
