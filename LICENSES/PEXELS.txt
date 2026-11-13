@@ -1,0 +1,31 @@
+Pexels footage used by ConcordeAI's day Ultra (the drone's turquoise shallows)
+===============================================================================
+
+vfx/turquoise-shallows.mp4
+
+  Source:   https://www.pexels.com/video/top-view-of-a-turquoise-sea-and-a-sandy-beach-10727189/
+  File:     https://videos.pexels.com/video-files/10727189/10727189-uhd_2560_1440_30fps.mp4  (2560x1440, 30 fps, 25.5 s, 42.6 MB), downloaded once on 2026-11-13
+  Title:    Top View of a Turquoise Sea and a Sandy Beach
+  Creator:  Nino Souza (Pexels)
+  Licence:  Pexels License, https://www.pexels.com/license/  (free to use, commercial use allowed, modification allowed, attribution not required)
+            Not allowed by it: selling unaltered copies, redistributing or selling the footage on its own, using it in a trademark, implying endorsement.
+            The licence is silent on bundling inside an app; Patrick accepted it for an edited in-app background (2026-11-13). Credit is given here anyway.
+  Edit:     trimmed to 1.0-10.0 s of the original (open water, no shore), slowed to 0.65x with motion-compensated frame interpolation (30 fps), graded (cyan-teal water, lifted blacks,
+            soft highlight roll-off, warm-neutral whites, fine grain), the first 1.5 s dissolved into the last 1.5 s for a seamless loop (12.3 s), 1920x1080, H.264 crf 28, no audio,
+            fast-start (17 MB). It plays as the background only (graded by the app's hour grade, with the sun's glitter drawn over the water in the native sky).
+  Checked:  watched in full (51 frames at 2 per second and three full-size frames): no people, no logos, no watermarks.
+  App Store: left out of that build (CONCORDE_APPSTORE=1) until the store's rules are checked.
+
+
+vfx/breaking-surf.mp4
+
+  Source:   https://www.pexels.com/video/drone-footage-of-a-beach-8336059/
+  File:     https://videos.pexels.com/video-files/8336059/8336059-uhd_2732_1440_25fps.mp4  (4096x2160 original, file 2732x1440, 25 fps, 11.7 s, 17.4 MB), downloaded once on 2026-11-13
+  Title:    Drone Footage of a Beach
+  Creator:  Mikhail Nilov (Pexels)
+  Licence:  Pexels License, https://www.pexels.com/license/  (as above; accepted by Patrick for an edited in-app background, 2026-11-13)
+  Edit:     trimmed to 0.3-8.0 s of the original, centre-cropped to 16:9, slowed to 0.65x with motion-compensated frame interpolation (30 fps), graded as the shallows, the first 1.5 s dissolved
+            into the last 1.5 s for a seamless loop (10.2 s), 1920x1080, H.264 crf 22, no audio, fast-start (6.6 MB).
+  Checked:  watched in full (47 frames at 4 per second and full-size frames): no logos, no watermarks, no faces. A surfer on a board enters, tiny and unidentifiable from above, at about 8.8 s;
+            the trim ends at 8.0 s, so no person is in the clip. A few dark specks of floating debris at the top edge remain.
+  App Store: left out of that build (CONCORDE_APPSTORE=1) until the store's rules are checked.

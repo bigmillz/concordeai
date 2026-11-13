@@ -41685,6 +41685,14 @@ SKY_SOURCES = [
     "https://sylvan.apple.com/Videos/comp_LW_L001_C006_PSNK_DENOISE_v02_SDR_PS_FINAL_20180709_SDR_2K_AVC.mov",
     "https://sylvan.apple.com/Videos/comp_GMT060_117NC_363D_1034_AUSTRALIA_v35_SDR_PS_FINAL_20180731_SDR_2K_AVC.mov",
     "https://sylvan.apple.com/Videos/comp_C004_C003_PS_v01_SDR_PS_20180925_SDR_2K_AVC.mov",
+    # THE TURQUOISE SHALLOWS (6b731, per Patrick: a drone's top-down view of clear shallows, "the glitter is the magic"): the one clip that ships
+    # INSIDE the app (vfx/turquoise-shallows.mp4: a 1920x1080 H.264 loop of 12 s, slowed, graded, trimmed and cross-faded from "Top View of a Turquoise Sea and a
+    # Sandy Beach" by Nino Souza, Pexels 10727189, Pexels License: LICENSES/PEXELS.txt). Nothing is downloaded for it, and the App Store build leaves it out
+    # until the store's rules are checked (CONCORDE_APPSTORE=1 hides it). It is the day Ultra's clip (hzHeroClip).
+    "bundled:turquoise-shallows",
+    # THE BREAKING SURF (6b731, per Patrick: "crashing surf"): the second shipped clip, day Ultra alternates with the shallows: "Drone Footage of a Beach" by Mikhail
+    # Nilov, Pexels 8336059, Pexels License (LICENSES/PEXELS.txt), trimmed to 0.3-8.0 s (a surfer enters at 8.8 s: left out), graded, slowed, looped; vfx/breaking-surf.mp4.
+    "bundled:breaking-surf",
 ]
 
 # Clips that read DARK (Apple's own labels: the Night city passes, the
@@ -41710,6 +41718,8 @@ SKY_DARK = [0, 3, 4, 6, 8, 11, 14, 16, 23, 25, 27, 31, 36, 42, 47, 52,
 # carry his own values (SKY_HZ_PICKED), which win.
 SKY_HZ_TAGS = {
     "SE_A016": ("sea", "day", "Seals"),
+    "bundled:turquoise-shallows": ("sea", "day", "Turquoise shallows from above"),
+    "bundled:breaking-surf": ("sea", "day", "Breaking surf from above"),
     "comp_A114_C001": ("space", "day", "Southern California to Baja"),
     "comp_GL_G002": ("land", "day", "The Greenland coast"),
     "comp_GMT026": ("space", "night", "Korea and Japan at night"),
@@ -41818,6 +41828,8 @@ SKY_HZ_PICKED = {
     "g201_CA_A016": ("day dusk", .2, 1.6, .97, .6, "A kelp forest"),
     "comp_A105_C003": ("dawn day dusk", .28, .66, .9, .7, "Sunrise from orbit"),
     "comp_GMT110": ("night", .3, .62, .42, .7, "Aurora over Antarctica"),
+    "bundled:turquoise-shallows": ("day", .2, 1.6, .97, 1., "Turquoise shallows from above"),
+    "bundled:breaking-surf": ("day", .2, 1.6, .97, 1., "Breaking surf from above"),
 }
 # (kind, timeOfDay) -> (when, foot, rise, hi, rate)
 SKY_HZ_BLEND = {
@@ -42201,6 +42213,10 @@ def _sky_dir() -> str:
 
 
 def _sky_path(i: int) -> str:
+    if SKY_SOURCES[i].startswith("bundled:"):   # a clip that ships in the app (6b731): beside this file's vfx folder; none in the App Store build
+        if os.environ.get("CONCORDE_APPSTORE") == "1":
+            return os.path.join(_sky_dir(), "absent-" + SKY_SOURCES[i][8:] + ".mov")
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vfx", SKY_SOURCES[i][8:] + ".mp4")
     # keyed by URL hash, not list index — editing SKY_SOURCES must never
     # make a cached file impersonate a different clip
     h = hashlib.sha1(SKY_SOURCES[i].encode()).hexdigest()[:10]
@@ -42412,6 +42428,8 @@ def sky_status(i: int, warm: bool = False) -> dict:
         return {"status": "error", "pct": 0, "note": "no such clip"}
     if os.path.exists(_sky_path(i)):
         return {"status": "ready", "pct": 100}
+    if SKY_SOURCES[i].startswith("bundled:"):   # never fetched: it is in the app or it is not in this build
+        return {"status": "error", "pct": 0, "note": "not in this build"}
     with _sky_lock:
         job = _sky_jobs.get(i)
         if job and job.get("status") != "error":
@@ -46173,6 +46191,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             _hz_spec = _hz_spec or _hook_arg("hz") or None
             html = (HTML_CONTENT
                     .replace("__HZ_DEBUG__", json.dumps(_hz_spec))
+                    .replace("__HZ_DEV__", json.dumps(str(os.getpid()) if DEV_HOME else ""))
                     .replace("__HZ_PLACE__", json.dumps(hz_place()))
                     .replace("__HZ_FONTS__", hz_font_css())
                     .replace("__MAP_LIBS__", json.dumps(map_libs()))
@@ -56892,6 +56911,9 @@ __HZ_FONTS__
 .hz #hz-gl.on{opacity:1}
 .hz.hz-novfx #hz-vid{opacity:1;filter:brightness(.7) saturate(.85) contrast(1.08);transition:opacity 2.8s var(--hz-ease-out)}
 .hz.hz-novfx #hz-gl{display:none}
+/* the shell draws the sky under a transparent page (6b695): nothing of the page's own may be opaque over it */
+html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!important}
+.hz.hz-nsky #hz-gl,.hz.hz-nsky #hz-vid{display:none!important}
 .hz #hz-moonglow{position:absolute;top:-6%;right:-4%;width:min(760px,70vw);height:min(760px,70vw);border-radius:50%;
   background:radial-gradient(circle,rgba(246,241,228,.5) 0%,rgba(228,230,236,.2) 16%,rgba(196,200,212,.07) 42%,rgba(196,200,212,0) 68%);   /* neutral moonlight (6b621: was ice) */
   mix-blend-mode:screen;opacity:.3;transition:opacity 2s var(--hz-ease-in-out)}
@@ -56923,7 +56945,8 @@ __HZ_FONTS__
 /* Calm holds the curtains still (6b620, from an under-the-hood audit: Calm drew at 33 % CPU with only the two sways
    running, each frame re-blurring the glass above them: the composer, the header, the panels) */
 .hz.hz-calm #hz-aur1,.hz.hz-calm #hz-aur2,.hz.hz-calm #hz-aur2.hz-pulse{animation:none}
-.hz.hz-full.hz-ultra:not(.hz-busy) #hz-aurw{opacity:.59;transition:opacity 1s var(--hz-ease-out)}   /* Ultra: +40 %, eased (6b555) */
+.hz.hz-full.hz-ultra:not(.hz-busy) #hz-aurw{opacity:.59;transition:opacity 1s var(--hz-ease-out)}
+.hz.hz-full.hz-ultra:not(.hz-calm):not(.hz-novfx) #hz-aurw{opacity:0}   /* at Ultra the GPU aurora alone (6b731 follow-up 14): the real northern light, green and violet; the page's grey-blue wash under it is off */   /* Ultra: +40 %, eased (6b555) */
 @keyframes hzPulse{0%{opacity:1}30%{opacity:1.35}100%{opacity:1}}
 .hz #hz-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,4,10,.1),rgba(3,4,10,.34) 55%,rgba(3,4,10,.5));opacity:0;transition:opacity 1s ease}
 .hz #main:not(:where(.home)):not(#_) #hz-scrim{opacity:1}
@@ -57022,7 +57045,7 @@ __HZ_FONTS__
 .hz #composer{position:relative;max-width:none;margin:0}   /* the glass, its size and its states: BETA 3 CHROME (6b555) */
 .hz #hz-cglow{position:fixed;left:0;top:0;z-index:0;pointer-events:none;border-radius:28px;
   box-shadow:0 24px 70px rgba(150,154,166,.14),0 2px 30px rgba(200,204,214,.08);animation:hzBreathe var(--hz-t-breathe) ease-in-out infinite;transition:box-shadow 1s var(--hz-ease-in-out)}   /* silver at rest (6b621, per Patrick: "awfully blue"; was 80,130,255), its ice at Ultra */
-.hz.hz-ultra:not(.hz-calm) #hz-cglow{box-shadow:0 24px 70px rgba(80,130,255,.22),0 2px 30px rgba(159,192,255,.12)}
+.hz.hz-ultra:not(.hz-calm) #hz-cglow{box-shadow:0 24px 70px rgba(80,130,255,.15),0 2px 30px rgba(159,192,255,.08)}
 .hz #hz-cglow[hidden]{display:none}
 .hz #input{font:16px/24px var(--hz-font-ui);color:var(--hz-ink);padding:0 2px;min-height:24px;max-height:156px;overflow-y:auto}   /* one line at rest; typed text grows it to 156 px, then it scrolls (6b555) */
 .hz #input::placeholder{color:var(--hz-ink-2);opacity:1}
@@ -57552,9 +57575,9 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
    place), each on its own ease-out (380-600 ms), and settle into their twinkle; two or three (one in Balanced) go a
    little further and fade. 0-220 ms THE KICK: the composer presses out and back, 1 > 1.012 > 1 (Full 1.018), no wobble.
    THE SLAM (6b677, per Patrick: "make ultra slam super hard"): Balanced plays all of it at full strength (the edge, the
-   kick, every star); Full a little more. THE DEPTH: the sky's GPU canvas (#hz-gl, already its own layer: animating
-   #hz-sky instead re-layered the footage and cost the click a 40 ms frame in WKWebView) draws back a hair in the held
-   breath and swells past the window at the release (1 > .996 > 1.02 > 1 over 2.8 s; Balanced 1.016), never a flash.
+   kick, every star); Full a little more. THE DEPTH (6b677's swell of the canvas, 1 > .996 > 1.02 > 1) is the PULL-BACK
+   now (6b730): the sky's own shader (camP) backs the camera off, with depth and haze, instead of a CSS scale of the canvas
+   (which the native sky, a Metal layer under the page, never showed). One arrival, not two.
    Calm, reduced motion, effects off: none of it. */
 .hz #composer>.hz-uedge{position:absolute;top:-1.5px;left:var(--hz-r-composer);right:var(--hz-r-composer);height:2px;pointer-events:none;z-index:2;opacity:0;
   background:linear-gradient(90deg,rgba(220,232,255,0),#fff 10%,#eef4ff 50%,#fff 90%,rgba(220,232,255,0));
@@ -57566,15 +57589,50 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz.hz-full.hz-ignite #composer{animation-name:hzUKickFull}
 @keyframes hzUKick{0%{scale:1}35%{scale:1.012}100%{scale:1}}
 @keyframes hzUKickFull{0%{scale:1}35%{scale:1.018}100%{scale:1}}
-.hz.hz-slam:not(.hz-calm) #hz-gl{animation:hzSlamDepth 2.8s both}
-.hz.hz-full.hz-slam #hz-gl{animation-name:hzSlamDepthFull}
-@keyframes hzSlamDepth{0%{scale:1;animation-timing-function:cubic-bezier(.3,0,.2,1)}7%{scale:.996;animation-timing-function:cubic-bezier(.16,1,.3,1)}28%{scale:1.016;animation-timing-function:cubic-bezier(.45,0,.2,1)}100%{scale:1}}
-@keyframes hzSlamDepthFull{0%{scale:1;animation-timing-function:cubic-bezier(.3,0,.2,1)}7%{scale:.996;animation-timing-function:cubic-bezier(.16,1,.3,1)}28%{scale:1.02;animation-timing-function:cubic-bezier(.45,0,.2,1)}100%{scale:1}}
-.hz .novideo #hz-gl{animation:none!important}
 .hz .novideo #composer>.hz-uedge{display:none}
 @media (prefers-reduced-motion:reduce){.hz #composer>.hz-uedge{display:none!important}.hz #composer{animation:none!important}}
-@media (prefers-reduced-motion:reduce){.hz #hz-gl{animation:none!important}}
 /* ---- the arrival (6b553): end */
+/* ---- THE FILM BARS (6b730, per Patrick, two letterboxed stills: 2.39:1). At Ultra two soft black bars glide in from the top
+   and the bottom to a 2.39:1 frame (1.1 s, a long ease-out, no bounce) and stay on the home; in a conversation they slim to
+   a 1.5 px hairline once the arrival has settled (5.4 s), so no reading space is lost; leaving Ultra they glide out (.9 s).
+   They sit over the sky and its motes and under every piece of the page (the header, the greeting, the composer, the
+   sidebar), so text and controls are never touched; transform only (the compositor). A frame wider than 2.39:1 has none;
+   the bars never take more than 22 % of the height. Calm, reduced motion, effects off: none. */
+.hz .hz-lb{position:fixed;left:0;right:0;z-index:0;pointer-events:none;background:#000;will-change:transform;
+  height:min(22vh,max(0px,calc((100vh - 100vw / 2.39) / 2)));transition:transform .9s var(--hz-ease-in-out)}
+.hz .hz-lb.t{top:0;transform:translateY(-100%)}
+.hz .hz-lb.b{bottom:0;transform:translateY(100%)}
+.hz.hz-film .hz-lb{transform:none;transition:transform 1.1s cubic-bezier(.16,1,.3,1)}
+.hz.hz-film.hz-film-slim .hz-lb.t{transform:translateY(calc(-100% + 1.5px))}
+.hz.hz-film.hz-film-slim .hz-lb.b{transform:translateY(calc(100% - 1.5px))}
+.hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}
+.hz.hz-film.hz-film-open .hz-lb.b{transform:translateY(100%)}   /* the day journey settled: the footage is full-bleed (6b731); during the move the bars' edges are razor-crisp: no feather */
+.hz.hz-calm .hz-lb,.hz .novideo .hz-lb{display:none!important}
+@media (prefers-reduced-motion:reduce){.hz .hz-lb{display:none!important}}
+/* ---- the film bars (6b730): end */
+/* THE LIST IN THE COMPOSER'S MATERIAL OVER BRIGHT FOOTAGE (6b731, per Patrick: the scrim read as a dirty smudge): at day Ultra over a shipped clip (html.hz-fday) the home chat list sits in a card
+   of the composer's own family (its near-black surface, a blur of what is behind it, the hairline, the 14 px corners, its soft drop shadow), so the two read as one design; the rows' ink is white .94
+   (the day column .86). It comes in with the footage (.9 s after .6 s). Calm and reduced motion: none (no hz-fday). */
+.hz #hz-history{border:var(--chat-hw,1px) solid transparent;border-radius:14px;box-sizing:border-box;transition:background-color .9s var(--hz-ease-in-out) .6s,border-color .9s var(--hz-ease-in-out) .6s,box-shadow .9s var(--hz-ease-in-out) .6s}
+.hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
+/* the same card at night, subtler (6b731 follow-up 13): Ultra with no footage under it, the list on the sky in the composer's material at less tint and blur */
+.hz.hz-film:not(.hz-fday) #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 58%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.1);backdrop-filter:blur(16px) saturate(1.1);border-color:var(--chat-line);padding:2px 14px}
+.hz.hz-fday .hz-row:first-child{border-top-color:transparent}.hz.hz-fday .hz-row:last-child{border-bottom-color:transparent}
+.hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}
+.hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}
+.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5)) drop-shadow(0 0 1.5px rgba(30,18,8,.6))}
+/* THE TOP BAR OVER BRIGHT FOOTAGE (6b731 follow-up 10, per Patrick: the gear all but vanished on surf): at day Ultra a very soft gradient only behind the bar, and a tight shadow on the glyphs */
+.hz.hz-uday #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}
+.hz.hz-uday #hz-top .hz-ib,.hz.hz-uday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7)) drop-shadow(0 0 5px rgba(2,10,16,.4))}
+.hz.hz-uday #hz-top .hz-ib{color:rgba(255,255,255,.94)}
+/* ULTRA, TONED DOWN ABOUT A QUARTER (6b731 follow-up 12, per Patrick: "cranked a little too much"; luxurious, not loud): the greeting's bloom smaller and fainter, the composer's lit edge and glow softer */
+.hz.hz-ultra:not(.hz-calm) #hero .greet::before{left:-14%;right:-14%;top:-50%;bottom:-50%}
+.hz.hz-ultra.hz-full:not(.hz-calm) #hero .greet{--hz-ag-rest:.5;--hz-ag-close:.27}
+.hz.hz-ultra:not(.hz-calm) #composer>.hz-uedge,.hz.hz-ultra:not(.hz-calm) #composer>.hz-uglow{filter:opacity(.7)}
+/* THE GREETING OVER THE PLANET AND THE WATER (6b731, per Patrick: the bold headline over a bright Earth, as in his still): at Ultra with the film on, a soft dark shadow
+   behind the letters (a wide 28 px falloff and a tight 2 px one) so they read over the sun and the shallows; the glow system is left alone, the shadow is the element's own
+   filter. Calm, reduced motion and below Ultra: none (hz-film is absent). */
+.hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}
 /* ---- THE LIVING ULTRA (6b553, per Patrick: "Give Ultra a little more effect"): the steady state after the arrival,
    Balanced and Full, tasteful; ice, violet and white; no circles or ovals; nothing new loops on text; transform and
    opacity only; everything pauses with the page (hz-pause: hidden, or a minute unfocused).
@@ -74598,6 +74656,19 @@ input.focus();
 var hzReady=false;
 var hzS=null;
 const HZ_PLACE=__HZ_PLACE__,HZ_DEBUG=__HZ_DEBUG__,HZ_SEEN=__HZ_SEEN__;
+// A DEV COPY'S WATCHED WINDOW (6b731 follow-up 11): Ctrl+Alt+1 day on the shallows, +2 day on the surf, +3 the night's orbital sunrise,
+// +R replays the arrival (the pull-back); each re-opens the page as "/?hz=time=<today>T<hh:mm:ss>[,clip=<i>]". A dev copy that has never been
+// run also starts at Full effects and Ultra, and the scene keys keep it. Only a dev copy has any of it (HZ_DEV is false everywhere else).
+const HZ_DEV=__HZ_DEV__;
+if(HZ_DEV){try{
+  const p2=n=>String(n).padStart(2,"0"),d0=new Date(),today=d0.getFullYear()+"-"+p2(d0.getMonth()+1)+"-"+p2(d0.getDate());
+  const devUltra=()=>{localStorage.setItem("millen.fxlevel","full");localStorage.setItem("millen.seen_opening","1");};
+  if(localStorage.getItem("millen.devboot")!==HZ_DEV){devUltra();localStorage.setItem("millen.devboot",HZ_DEV);}   // each new dev copy starts at Full and Ultra, whatever an older run left in this origin
+  const HZ_DEVKEYS={Digit1:"11:30:00,clip=89",Digit2:"11:30:00,clip=90",Digit3:"23:30:00,clip=17"};
+  addEventListener("keydown",e=>{if(!(e.ctrlKey&&e.altKey))return;
+    if(HZ_DEVKEYS[e.code]){e.preventDefault();try{sessionStorage.setItem("millen.devlevel",String(hzEffort()));}catch(x){}location.href="/?hz=time="+today+"T"+HZ_DEVKEYS[e.code];}
+    else if(e.code==="KeyR"){e.preventDefault();try{sessionStorage.setItem("millen.devlevel",String(hzEffort()));}catch(x){}location.reload();}});
+}catch(e){}}
 // every Apple aerial the app knows, with the hours it suits and its blend (sky_hz_clips, 6b534)
 const HZ_CLIPS=__SKY_HZ__;
 // ---- the sky's arithmetic (standard low-precision formulas, J2000)
@@ -74848,6 +74919,19 @@ const HZ_PFX_FS="precision mediump float;varying vec4 vc;varying vec3 vl;void ma
   +"if(vl.z<.5){a=smoothstep(1.,.15,abs(vl.y));}"
   +"else{vec2 q=vl.xy;a=exp(-dot(q,q)*90.)*1.3+exp(-dot(q,q)*9.)*.16+(exp(-abs(q.x)*26.)*exp(-abs(q.y)*3.)+exp(-abs(q.y)*26.)*exp(-abs(q.x)*3.))*.7;a*=smoothstep(1.,.8,max(abs(q.x),abs(q.y)));}"
   +"a*=vc.a;gl_FragColor=vec4(vc.rgb*a,a);}";
+// THE PARTICLES RIDE THE CAMERA (6b730): while the arrival's pull-back runs, the sky's particles (the landing's stars, the
+// star signs, the constellation, the shooting stars, the chandelier) are placed as the near stars are (the shader's camP
+// run forward: scaled about the window's centre, rolled, raised) and drawn that much larger, so they move with the near
+// layer and more than the footage. PC.on is false for the field above the box, which belongs to the box.
+function hzPfxCam(p,PC){
+  if(!p)return p;
+  const T=(x,y)=>{if(!PC.on||(PC.z===1&&!PC.roll&&!PC.rise))return [x,y];const cx=innerWidth/2,cy=innerHeight/2,vx=(x-cx)*PC.z,vy=(y-cy)*PC.z,c=Math.cos(PC.roll),s=Math.sin(PC.roll);return [cx+c*vx-s*vy,cy+s*vx+c*vy+PC.rise];};
+  const o={clear(){p.clear();},count(){return p.count();},draw(a,b,c){p.draw(a,b,c);},
+    star(x,y,s,col,a,rot){const q=T(x,y);p.star(q[0],q[1],PC.on?s*PC.z:s,col,a,rot);},
+    line(x0,y0,x1,y1,wd,col,a0,a1){const A=T(x0,y0),B=T(x1,y1);p.line(A[0],A[1],B[0],B[1],wd,col,a0,a1);}};
+  if(p.take)o.take=()=>p.take();
+  return o;
+}
 function hzPfxProgram(gl){
   const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);return x;};
   const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,HZ_PFX_VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,HZ_PFX_FS));gl.linkProgram(p);
@@ -74897,10 +74981,51 @@ function hzUFieldPlan(home,g,c,vw,full,rnd){
   if(home)for(let i=0,m=full?40:20;i<m;i++){const p=hzUFieldStar({},b,false,home,rnd);p.s=.6+rnd()*.3;p.a=.25+rnd()*.2;p.sh=true;p.amp=.55;p.w=2*Math.PI/(1.6+rnd()*2.4);p.deep=1;P.push(p);}   // the deeper layer (6b621): tiny (.9-1.5 px), dim (.18-.35), drifting at half the pace
   return {box:b,P};
 }
+// THE NATIVE SKY (6b695, per Patrick: "120 Hz smoothness"). In the C++ Mac window WKWebView draws a page at 60 fps at
+// most, so the sky is drawn by the shell instead: a Metal layer under this transparent page, at the screen's own rate,
+// from the same shaders (cpp/src/mac/sky_msl.hpp is a port of the GLSL below, checked bit for bit). The page keeps
+// every piece of state and logic; only the GL calls change hands. hzNativeGL stands in for the WebGL context: it
+// compiles nothing, draws nothing, and records the uniforms the page sets by name; at the end of a frame they go to
+// the shell as one packet (with the particles as packed float32 and, when the catalogue's stars change, their PNG).
+// Only when the shell says so (window.__skyNative, set by the shell when it has a native sky); everywhere else (Tauri,
+// the browser demo, a native failure) the page draws its own WebGL as before.
+function hzNativeAvail(){try{return window.__skyNative===true&&!!(window.pywebview&&window.pywebview.api&&window.pywebview.api.sky);}catch(e){return false;}}
+function hzF32b64(a){if(!a.length)return "";const u=new Uint8Array(new Float32Array(a).buffer);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
+function hzNativePfx(){const st=[],ln=[];
+  return {clear(){st.length=0;ln.length=0;},count(){return st.length/8+ln.length/10;},
+    star(x,y,s,col,a,rot){if(a<.004||s<.3)return;st.push(x,y,s,col[0],col[1],col[2],a,rot||0);},
+    line(x0,y0,x1,y1,wd,col,a0,a1){if(a0<.004&&a1<.004)return;ln.push(x0,y0,x1,y1,wd,col[0],col[1],col[2],a0,a1);},
+    draw(){},take(){return {st:st.slice(),ln:ln.slice()};}};}
+function hzNativeGL(){
+  const K={};let kc=0,cur=null,act=0,pend={},drawn={show:0,aur:0,feed:0,blur:0};const rec={show:{},aur:{}};
+  const parseU=src=>{const n=[];src.replace(/uniform\s+(?:highp\s+|mediump\s+)?(?:float|int|vec[234]|sampler2D|mat[234])\s+([^;]+);/g,(m,l)=>{l.split(",").forEach(x=>n.push(x.trim().replace(/\[\d+\]$/,"")));return m;});return n;};
+  const kindOf=src=>src.indexOf("uniform sampler2D vid,trail,bl1")>=0?"show":src.indexOf("uniform float time,asp,neon")>=0?"aur":src.indexOf("uniform sampler2D vid,prev")>=0?"feed":src.indexOf("uniform vec2 stp")>=0?"blur":"other";
+  const setU=(l,v)=>{if(!l)return;const d=l.p.kind==="show"?rec.show:l.p.kind==="aur"?rec.aur:null;if(d)d[l.n]=v;};
+  const arr=v=>Array.prototype.slice.call(v);
+  const g={createShader(k){return {k:k,s:""};},shaderSource(sh,s){sh.s=s;},compileShader(){},getShaderParameter(){return true;},
+    createProgram(){return {sh:[],U:{},kind:"other",names:[]};},attachShader(p,sh){p.sh.push(sh);},
+    linkProgram(p){p.src=p.sh.map(x=>x.s).join("\n");p.kind=kindOf(p.src);p.names=parseU(p.src);},
+    getProgramParameter(p,k){return k===K.ACTIVE_UNIFORMS?p.names.length:true;},getActiveUniform(p,i){return {name:p.names[i]};},
+    getUniformLocation(p,n){return {p:p,n:n};},getAttribLocation(){return 0;},createBuffer(){return {};},createTexture(){return {};},createFramebuffer(){return {};},
+    getExtension(){return null;},getParameter(){return "native";},useProgram(p){cur=p;},activeTexture(u){act=u;},
+    uniform1f(l,v){setU(l,v);},uniform1i(){},uniform2f(l,a,b){setU(l,[a,b]);},uniform3f(l,a,b,c){setU(l,[a,b,c]);},uniform4f(l,a,b,c,d){setU(l,[a,b,c,d]);},
+    uniform4fv(l,v){setU(l,arr(v));},uniform3fv(l,v){setU(l,arr(v));},
+    texImage2D(){const a=arguments,x=a[a.length-1];if(a.length===6&&typeof HTMLCanvasElement!=="undefined"&&x instanceof HTMLCanvasElement&&act===K.TEXTURE7){try{pend.stars=x.toDataURL("image/png");}catch(e){}}},
+    drawArrays(){if(cur&&drawn[cur.kind]!==undefined)drawn[cur.kind]=1;}};
+  const gl=new Proxy(g,{get(t,k){if(k in t)return t[k];if(typeof k==="string"&&/^[A-Z][A-Z0-9_]*$/.test(k))return K[k]||(K[k]=++kc);return function(){};}});
+  gl.__nat={begin(){drawn={show:0,aur:0,feed:0,blur:0};},
+    end(S,pfx){if(!drawn.show)return;const aur=Object.assign({},rec.aur);if(!drawn.aur)aur.neon=0;
+      const pk={show:Object.assign({},rec.show),aur:aur,feed:drawn.feed,blur:drawn.blur,scale:S.W/innerWidth,css:[innerWidth,innerHeight]};
+      const t=pfx.take();pk.st=hzF32b64(t.st);pk.ln=hzF32b64(t.ln);if(pend.stars){pk.stars=pend.stars;pend={};}
+      try{const r=window.pywebview.api.sky(pk);if(r&&r.catch)r.catch(()=>{});}catch(e){}}};
+  return gl;
+}
 function hzSkyBoot(){
   const cv=$("#hz-gl"),vid=$("#hz-vid");if(!cv||!vid||hzS.sky!==undefined)return;
   hzS.sky=null;
-  let gl=null;try{gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});}catch(e){}
+  let gl=null;const NAT=hzNativeAvail();
+  if(NAT){gl=hzNativeGL();hzS.nat=gl.__nat;document.documentElement.classList.add("hz-nsky");window.__skyReady=()=>{window.__skyFoot=1;if(hzS.sky)hzS.sky.footTo=1;};}   // the shell draws the sky (6b695)
+  else try{gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});}catch(e){}
   if(!gl){hzS.gpuErr="no WebGL context";console.error("[sky] the GPU sky is off: no WebGL context");document.documentElement.classList.add("hz-novfx");return;}   // no WebGL: the plain footage shows (6b621: said, not silent)
   const HEAD="precision highp float;varying vec2 uv;uniform vec4 vmap;vec2 V(vec2 u){return u*vmap.xy+vmap.zw;}float L(vec3 c){return dot(c,vec3(.299,.587,.114));}";
   // the trails' feed: a light entering the footage ramps in over about 600 ms (the attack limiter, .8 of full scale a
@@ -74915,11 +75040,12 @@ function hzSkyBoot(){
     +"vec3 lit=min(c*hi,p.rgb*decay+vec3(atk));"
     +"gl_FragColor=vec4(max(lit,p.rgb*decay-1.5/255.),max(e,p.a*edecay-2./255.));}";
   const SHOW=HEAD+"uniform sampler2D vid,trail,bl1,bl2,stk,aur,hold,stars;uniform vec2 px,res,mpos,ctw,cam,mup;uniform vec4 mrect,mw0,mw1,marr;"
-    +"uniform float mon,time,boost,expo,moon,mrad,dscale,foot,rise,calm,fw,tw,twist,arc,starB,glint,wa,ww,vg,hiT,hmix,lim,starsOn,dbl,blim;uniform vec3 gS,gM,gH,gx,skyTop,skyMid,skyLow,wv;"
+    +"uniform float mon,time,boost,expo,moon,mrad,dscale,foot,rise,calm,fw,tw,twist,arc,starB,glint,wa,ww,vg,hiT,hmix,lim,starsOn,dbl,blim;uniform vec3 gS,gM,gH,gx,skyTop,skyMid,skyLow,wv;uniform vec4 pcam,pcm2,film,pan,orb,orb2;"
     // the edge tint at Ultra: ice to violet only
     +"vec3 spec(float t){t=fract(t)*4.;vec3 a=vec3(.86,.91,1.),b=vec3(.56,.72,1.),c=vec3(.65,.55,1.),d=vec3(.78,.8,1.);"
     +"if(t<1.)return mix(a,b,t);if(t<2.)return mix(b,c,t-1.);if(t<3.)return mix(c,d,t-2.);return mix(d,a,t-3.);}"
     +"float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}"
+    +"float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}"
     // a star: a tiny core and a soft halo; at the twist's fastest moment it lengthens a little along its arc; the
     // brightest wear faint diffraction spikes always (brighter at Ultra), never turning
     +"float starLayer(vec2 p,float cell,float keep,float sz,vec2 cq){vec2 c=floor(p/cell),f=p-c*cell;float h=hash(c);if(h<keep)return 0.;"
@@ -74935,42 +75061,66 @@ function hzSkyBoot(){
     +"vec3 gmap(float l){return l<.5?mix(gS,gM,smoothstep(0.,.5,l)):mix(gM,gH,smoothstep(.5,1.,l));}"
     +"vec3 gradeF(vec3 c){float l=L(c);return mix(gmap(l)*smoothstep(0.,.18,l),c,gx.x);}"
     +"vec3 gradeL(vec3 c){float l=L(c);vec3 m=gmap(min(1.,.35+l));return mix(m*(l/max(L(m),.02)),c,gx.x);}"
+    // THE CAMERA (6b730, per Patrick: "the pull effect where it just backs off is just magical"): where a screen point
+    // sits in the layer behind it. The camera is close (z > 1), a hair low (the rise, css px) and a touch rolled
+    // (pcm2.x rad) at the start of Ultra's arrival and backs off to z = 1; k is the layer's share of the rise, so the
+    // near stars move most and the footage least (depth, not a flat zoom). z = 1, no roll, no rise: the point itself.
+    +"vec2 camP(vec2 p,float z,float k){vec2 C=res/dscale*.5;vec2 d=p-C-vec2(0.,pcm2.y*k);float cr=cos(pcm2.x),sr=sin(pcm2.x);d=vec2(cr*d.x+sr*d.y,-sr*d.x+cr*d.y);return C+d/z;}"
     +"void main(){vec2 pc=vec2(uv.x,1.-uv.y)*res/dscale+cam;float s=1.-uv.y;"
     +"vec3 sky=s<.56?mix(skyTop,skyMid,smoothstep(0.,.56,s)):mix(skyMid,skyLow,smoothstep(.56,.72,s));"
     // the field turns about a centre above the column (the Ultra twist), handing over to the slow rest turn
-    +"vec2 pt=pc-ctw;float ct=cos(twist),stw=sin(twist);pt=mat2(ct,-stw,stw,ct)*pt;"
-    +"vec2 pole=vec2(res.x/dscale*.5,-res.y/dscale*.9);vec2 q=pt+ctw-pole;float ca=cos(time*.002618),sa=sin(time*.002618);mat2 R=mat2(ca,-sa,sa,ca);q=R*q;vec2 cq=R*(ctw-pole);"
+    +"vec2 pN=camP(pc,pcam.x,1.),pM=camP(pc,pcam.y,.7),pF=camP(pc,pcam.z,.45);float ct=cos(twist),stw=sin(twist);mat2 TW=mat2(ct,-stw,stw,ct);"
+    +"vec2 pole=vec2(res.x/dscale*.5,-res.y/dscale*.9);vec2 q=TW*(pN-ctw)+ctw-pole;float ca=cos(time*.002618),sa=sin(time*.002618);mat2 R=mat2(ca,-sa,sa,ca);q=R*q;vec2 cq=R*(ctw-pole);"
     // the Ultra sweep: one thin horizontal band of light rising from the composer, fading as it goes; lines, not circles
     +"float dw=pc.y-wv.y,wr=wa>0.?(exp(-dw*dw/(ww*ww))+.22*exp(-dw*dw/(16.*ww*ww)))*wa:0.;"
     // three depths: near (the star signs' layer), mid and far, turning at 1, .7 and .45 of the rest speed
-    +"float am=time*.002618*.7,af=time*.002618*.45;vec2 q0=pt+ctw-pole;"
-    +"vec2 qm=mat2(cos(am),-sin(am),sin(am),cos(am))*q0,qf=mat2(cos(af),-sin(af),sin(af),cos(af))*q0;"
+    +"float am=time*.002618*.7,af=time*.002618*.45;vec2 q0m=TW*(pM-ctw)+ctw-pole,q0f=TW*(pF-ctw)+ctw-pole;"
+    +"vec2 qm=mat2(cos(am),-sin(am),sin(am),cos(am))*q0m,qf=mat2(cos(af),-sin(af),sin(af),cos(af))*q0f;"
     +"float st=starLayer(q,46.,.84,.8,cq)+starLayer(qm+31.,19.,.93,.55,cq+31.)*.5+starLayer(qf+57.,12.,.955,.42,cq+57.)*.3;"
     +"float warmStar=step(.985,hash(floor(q/46.)+9.));"
-    +"sky+=mix(vec3(.92,.94,1.),vec3(1.,.98,.95),warmStar)*st*smoothstep(.98,.4,s)*starB*(1.+2.5*wr);"
+    +"sky+=mix(vec3(.92,.94,1.),vec3(1.,.98,.95),warmStar)*st*smoothstep(.98,.4,s)*starB*(1.+2.5*wr)*(1.-.6*pcm2.z)*(1.-.9*pan.w*orb2.w);"
     // the real stars (the catalogue's brightest, placed for this place and hour) over the field
-    +"vec4 rs=texture2D(stars,vec2(uv.x,1.-uv.y));sky+=rs.rgb*rs.a*starsOn*smoothstep(1.,.5,s)*starB*(1.-tw*.3*(.5+.5*sin(time*2.3+hash(floor(pc/3.))*50.)));"
-    +"float r=length(pc-mpos)/mrad;vec4 mg=moonRamp(r);float an=atan(pc.y-mpos.y,pc.x-mpos.x);"
+    +"vec2 uM=(pM-cam)/(res/dscale);vec4 rs=texture2D(stars,vec2(uM.x,1.-uM.y));sky+=rs.rgb*rs.a*starsOn*smoothstep(1.,.5,s)*starB*(1.-tw*.3*(.5+.5*sin(time*2.3+hash(floor(pc/3.))*50.)))*(1.-.6*pcm2.z)*(1.-.9*pan.w*orb2.w);"
+    +"float r=length(pF-mpos)/mrad;vec4 mg=moonRamp(r);float an=atan(pF.y-mpos.y,pF.x-mpos.x);"
     +"float shafts=(.55+.45*sin(an*17.+time*.013)*sin(an*29.-time*.009))*exp(-r*1.7)*.08;"
     +"vec3 moonL=(mg.rgb*mg.a+vec3(.86,.86,.88)*shafts*(1.-calm))*moon*mix(1.,.75,calm);"
-    +"vec4 tc=texture2D(trail,uv);"
+    +"vec2 pV=camP(pc,pcam.w,.3)+pan.xy,uV=vec2((pV.x-cam.x)/(res.x/dscale),1.-(pV.y-cam.y)/(res.y/dscale));vec4 tc=texture2D(trail,uV);"
     // NO FLASHES: the footage's lights may not rise faster than the trails' attack limiter; the loop seam dissolves
     // from the held last frame into the new start (hmix); the highlights roll off at a knee
-    +"vec3 raw=pow(mix(texture2D(hold,V(uv)).rgb,texture2D(vid,V(uv)).rgb,hmix),vec3(1.12))*expo;float rh=smoothstep(hiT,hiT+.54,L(raw));vec3 rawHi=raw*rh;"
+    +"vec3 raw=pow(mix(texture2D(hold,V(uV)).rgb,texture2D(vid,V(uV)).rgb,hmix),vec3(1.12))*expo;float rh=smoothstep(hiT,hiT+.54,L(raw));vec3 rawHi=raw*rh;"
     +"rawHi=mix(rawHi,min(rawHi,tc.rgb*1.15+.01),lim);"
-    +"vec3 base=gradeF(raw*(1.-rh)+rawHi)*gx.y;vec3 g1=vec3(texture2D(bl1,uv+vec2(px.x*5.,0.)).r,texture2D(bl1,uv).g,texture2D(bl1,uv-vec2(px.x*5.,0.)).b),g2=texture2D(bl2,uv).rgb;float sk=L(texture2D(stk,uv).rgb);"
+    +"vec3 base=gradeF(raw*(1.-rh)+rawHi)*gx.y;vec3 g1=vec3(texture2D(bl1,uV+vec2(px.x*5.,0.)).r,texture2D(bl1,uV).g,texture2D(bl1,uV-vec2(px.x*5.,0.)).b),g2=texture2D(bl2,uV).rgb;float sk=L(texture2D(stk,uV).rgb);"
     +"float wf=foot*(1.-smoothstep(0.,rise,uv.y)),wl=min(1.,foot*2.4)*(1.-smoothstep(0.,rise*1.07,uv.y));"
-    +"float ef=smoothstep(0.,.08,uv.x)*smoothstep(1.,.92,uv.x)*smoothstep(0.,.12,uv.y);"
+    +"float ef=mix(smoothstep(0.,.08,uv.x)*smoothstep(1.,.92,uv.x)*smoothstep(0.,.12,uv.y),1.,orb2.x);"
     +"vec3 earth=(base*wf*fw+(gradeL(tc.rgb*.42+g1*.9+g2*1.1+vec3(.55,.7,1.)*sk*.45)*boost*wl+gH*tc.a*.1*wl)*(1.-calm))*ef;"
     +"earth=mix(earth,.45+(earth-.45)/(1.+(earth-.45)*2.5),step(.45,earth));"
     +"earth.b-=max(earth.b-.5*(earth.r+earth.g),0.)*dbl;"   // less blue (6b621, per Patrick: "awfully blue"): the footage's blue excess cut, more at rest than at Ultra
     // NEVER NAVY (6b631, per Patrick: "less blue ... night leans neutral ink/silver"): the footage's cool cast (blue or
     // teal over red: the sea clips under a night sky read as a navy wash) folds toward its own grey by blim (hzBlueLim)
     +"float le=dot(earth,vec3(.2126,.7152,.0722)),cw=clamp((max(earth.g,earth.b)-earth.r)/(le+.01),0.,1.);earth=mix(earth,vec3(le),blim*cw);"
+    +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);earth=mix(vec3(dot(earth,vec3(.2126,.7152,.0722))),earth,1.+.28*orb2.x);"   // by day at Ultra the footage leans warm and comes up (6b730, film.w: up to +60 %): the reference's apricot light
 
-    +"vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uv).rgb);"
+    +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb*(1.-orb.x*(1.-orb.y))*(1.-.85*pan.w*orb2.w));"
     +"if(wr>.001){vec3 wc=mix(vec3(.98,.99,1.),mix(vec3(.56,.72,1.),vec3(.65,.55,1.),uv.x),smoothstep(.2*ww,1.4*ww,abs(dw)));col=screen(col,wc*wr*.6);}"
     +"if(vg>.001){vec2 e=(uv-.5)*2.;float ed=smoothstep(.78,1.,max(abs(e.x),abs(e.y)));col=screen(col,spec(atan(e.y,e.x)*.159+time*.03)*ed*vg);}"
+    // THE HIGH SKY of the day arrival (6b731 follow-up 13; the orbital Earth is gone, Pat rejected the globe on 2026-11-13): orb.w is its share; by day the arrival opens in a bright sky the clouds sink through
+    +"if(orb.w>.001){float sv=clamp(pc.y/(res.y/dscale),0.,1.);col=mix(col,mix(mix(vec3(.34,.56,.90),vec3(.80,.89,.98),sv*sv),vec3(.93,.96,1.),.65*orb.y),orb.w);}"
+    // THE DAY VARIANT, the WebGL fallback (6b731): the shallows without the native sky's caustics net or its per-pixel glitter: depth colour from
+    // pale aqua over sand to deep teal from two noise octaves, and a sparse glitter (about one cell in 130, a few hundred on screen). One pass, 60 fps.
+    // THE SUN'S GLITTER on the aerial footage, the fallback's: the sea only (blue-green over red in the graded footage, and bright enough), one cell in 140 (a few hundred on screen), strongest on the right
+    +"if(pan.w*orb2.w*(1.-orb.w)>.001&&orb2.z<.5){float wm=smoothstep(.015,.1,max(earth.b,earth.g)-earth.r*1.12)*smoothstep(.2,.45,L(earth));vec2 cl=floor(pc/6.),cf=fract(pc/6.)-.5;float gh=hash(cl+3.7),rd=exp(-dot(cf,cf)*30.);"
+    +"col+=vec3(1.,.93,.8)*rd*step(.995,gh)*pow(.5+.5*sin(time*(8.+13.*hash(cl+19.9))+gh*70.),6.)*wm*smoothstep(.25,.95,pc.x/(res.x/dscale))*pan.w*orb2.w*(1.-orb.w)*pan.z*2.1;}"
+    +"if(pan.w*orb2.z*(1.-orb.w)>.001){vec2 CS=res/dscale;vec2 w=(pc-CS*.5)/CS.x*mix(15.,2.4,orb.y)+vec2(time*.006,time*.0035);"
+    +"float dp=vn(w*.55+3.1)*.62+vn(w*1.3+9.7)*.38,sh=smoothstep(.28,.78,dp);vec3 wc=mix(mix(vec3(.6,.93,.88),vec3(.1,.66,.68),smoothstep(0.,.55,sh)),vec3(.015,.27,.36),smoothstep(.5,1.,sh));"
+    +"wc=mix(wc,vec3(.88,.8,.62)*.7,(1.-smoothstep(0.,.36,sh))*.42);wc=mix(wc,vec3(.74,.91,.93),(1.-orb.y)*.22);"
+    +"vec2 gc=floor(pc/5.);float gh=hash(gc);wc+=vec3(1.,.97,.9)*step(.992,gh)*pow(.5+.5*sin(time*(6.+9.*hash(gc+3.))+gh*90.),5.)*smoothstep(.3,.95,pc.x/CS.x)*2.4;"
+    +"col=mix(col,wc,pan.w*orb2.z*(1.-orb.w));}"
+    // THE HAZE (6b730): the drone climbing out of mist. At the start of the pull-back the picture is soft (contrast down
+    // about a fifth, a slow uneven veil lifting the blacks by at most 13/255, more at the foot, silver at night and
+    // apricot by day, a little bloom from the trails' blur) and it clears to crisp as the camera backs off. It rises over
+    // 520 ms and lifts over 3 s: never a flash.
+    +"if(pcm2.z>.001){float hz=pcm2.z;vec3 hc=mix(vec3(.50,.58,.76),vec3(1.,.80,.58),film.z);float ms=.55+.45*sin(pc.x*.0042+time*.045+1.7*sin(pc.y*.0065-time*.03));"
+    +"col=col*(1.-.2*hz)+hc*(.03+.022*ms)*hz*(.4+.6*s);col=screen(col,(g1*.5+g2*.8)*.5*hz*(1.-calm));}"
     // THE DOT MATRIX (Ultra): a fine LED grid (1.8 px square dots on an 11 px pitch, about 4 % white) in the band above
     // the composer; soft horizontal and diagonal sweeps pass through it (never radial); the arrival's sweep runs out
     // from the knob along the box's top edge, then up; the hang's wave rolls up to the greeting
@@ -74981,9 +75131,13 @@ function hzSkyBoot(){
     +"float af2=abs(cc.x-marr.x)+(marr.y-cc.y)*1.6;lw+=.45*marr.w*exp(-sq((af2-marr.z)/40.))+.42*mup.y*exp(-sq((cc.y-mup.x)/34.));"
     +"col=screen(col,vec3(.86,.92,1.)*led*lw*edg*mon);}}"
     // darker and richer: a soft vignette, a gentle toe for the blacks, a fine blue-noise dither (no banding)
-    +"vec2 d=(uv-vec2(.5,.48))*vec2(.9,1.15);col*=clamp(1.-dot(d,d)*1.25,.16,1.);"
+    +"vec2 d=(uv-vec2(.5,.48))*vec2(.9,1.15);col*=mix(clamp(1.-dot(d,d)*1.25,.16,1.),1.,orb2.x*.85);col*=1.-film.y*smoothstep(.28,.95,length(d));"
     +"col*=1.-.3*exp(-dot(col,vec3(.3,.59,.11))*28.);"
     +"float g=fract(52.9829189*fract(dot(floor(uv*res)+floor(fract(time*7.)*64.)*vec2(5.588238,5.588238),vec2(.06711056,.00583715))))-.5;col+=g*.012;"
+    // FILM GRAIN (6b730): at Ultra at rest, fine and soft (about 1.35 css px cells), a new pattern 24 times a second, heavier in
+    // the mids than in the blacks or the whites; it lives under the page, never on text
+    +"if(film.x>.0005){vec2 gp=floor(uv*res/(1.35*dscale)+.37);float fk=mod(floor(time*24.),64.);float gn=fract(52.9829189*fract(dot(mod(gp+fk*vec2(5.588238),256.),vec2(.06711056,.00583715))))-.5;"
+    +"float lc=L(col);col+=gn*film.x*(.35+.65*smoothstep(.02,.35,lc))*(1.-.5*smoothstep(.6,1.,lc));}"
     +"gl_FragColor=vec4(clamp(col,0.,1.),1.);}";
   // THE AURORA: level always (a horizontal band, vertical rays, no slant, no turn); its folds roll, the lower edge
   // undulates in long soft waves with each ray ending at its own depth, now and then it opens into two overlapping lobes
@@ -74995,7 +75149,7 @@ function hzSkyBoot(){
   // motion's amplitude (Full 1, Balanced .6, Calm and reduced motion 0). NO DENT: the crest cap and the soft knee behind
   // the greeting are gone; the whole curtain dims by up to 30 % in a soft full-width band at the greeting's height
   // (feathered over 22 % of the height), where Ultra's 20 % lift is withheld.
-  const AUR="precision highp float;varying vec2 uv;uniform float time,asp,neon,c2,rich,cool,acx,awd,tph,tam,spl,lt,hb,rch,flo,wam,ft,fa,tws,sgx,sga;uniform vec4 grt;"
+  const AUR="precision highp float;varying vec2 uv;uniform float time,asp,neon,c2,c3,c4,rich,cool,acx,awd,tph,tam,spl,lt,hb,rch,flo,wam,ft,fa,tws,sgx,sga;uniform vec4 grt;"
     +"float h1(float n){return fract(sin(n)*43758.5453123);}float sq(float v){return v*v;}"
     +"float nz(vec2 x){vec2 p=floor(x),f=fract(x);f=f*f*(3.-2.*f);float n=p.x+p.y*57.;return mix(mix(h1(n),h1(n+1.),f.x),mix(h1(n+57.),h1(n+58.),f.x),f.y);}"
     +"float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*nz(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}"
@@ -75004,32 +75158,32 @@ function hzSkyBoot(){
     +"void main(){vec2 p=vec2(uv.x*asp,uv.y);float t=time;vec3 col=vec3(0.);"
     // the rays' life (6b621): rp the ripples' depth (richer at Ultra), sgv the passing surge here (a Gaussian section)
     +"float rp=fa*(1.+.4*min(cool,1.)),sgv=sga*exp(-sq((uv.x-sgx)/.12));"
-    +"for(int k=0;k<2;k++){if(k==1&&c2<.005)break;float fk=float(k);"
+    +"for(int k=0;k<4;k++){float cwk=k==0?1.:k==1?c2:k==2?c3:c4;if(cwk<.005)continue;float fk=float(k);float shk=fk<1.5?0.:(fk<2.5?-.16:.18)*asp;"
     // the folded ribbon, and the fold wave travelling sideways on the continuous clock
-    +"float x=p.x+tam*(.12*sin(p.x*2.2-tph)+.05*sin(p.x*5.1+tph*1.7+fk))+fa*.06*sin(p.x*4.-ft*.13+fk*1.3);"
+    +"float x=p.x+shk+tam*(.12*sin(p.x*2.2-tph)+.05*sin(p.x*5.1+tph*1.7+fk))+fa*.06*sin(p.x*4.-ft*.13+fk*1.3);"
     // the rays' pattern slides sideways and back (at most about 15 px/s)
     +"x+=tws*(p.y-.62)*sin(p.x*2.6-tph*.7+fk*1.9);"   // the ribbon twist (6b621): rays lean with height, left here and right there
     +"float xn=x+fa*(.35*sin(ft*.045)+.2*sin(ft*.071+1.3+fk));"
     +"float wave=fbm(vec2(xn*.9+t*.6+fk*3.7,t*.2+fk))*2.-1.;"
     +"float wav=wam*(.07*sin(x*4.2+lt*1.2+fk*1.7)+.03*sin(x*7.3-lt*.35+fk));"
     +"float reach=rch*.08*smoothstep(.45,.95,nz(vec2(x*1.6+fk*3.,lt*.18)));"
-    +"float b0=.6+.1*fk+.035*wave+.012*sin(x*3.1+t*2.+fk)+.03*(nz(vec2(x*.8+fk*4.,lt*.7))-.5)+wav-reach,fl=flo+.1;"
+    +"float b0=.6+(fk<1.5?.1*fk:fk<2.5?-.07:.045)+.035*wave+.012*sin(x*3.1+t*2.+fk)+.03*(nz(vec2(x*.8+fk*4.,lt*.7))-.5)+wav-reach,fl=flo+.1;"
     // a smooth floor one ray-tail above the composer's band: the edge rounds off, never a ruler
     +"float hs=clamp(.5+.5*(b0-fl)/.08,0.,1.),base=mix(fl,b0,hs)+.08*hs*(1.-hs);"
     +"float d=p.y-base;"
     +"float rays=smoothstep(.25,.95,fbm(vec2(xn*(18.+fk*7.)+wave*2.+t*(1.2+fk*.5),d*.9+t*.2)));"
     +"float body=smoothstep(-(.014+.085*rays),0.,d)*smoothstep(flo-.01,flo+.03,p.y)*exp(-max(d,0.)*(4.+fk*2.)*(1.35-.35*min(cool,1.))/(hb*mix(1.,.7+.6*nz(vec2(xn*(9.+fk*3.5),ft*.07+fk*7.)),fa)*(1.+.3*sgv))),fringe=exp(-abs(d)*55.);"   // each ray's height breathes on its own (about 14 s), a surge lifts its section
     // the travelling pulse of brightness across the rays (about 50 px/s)
-    +"float a=(body*(.25+rays*1.4)+fringe*rays*.6)*(.55-.15*fk)*(.7+.3*nz(vec2(xn*1.3+fk*5.,lt)))*(.72+.28*nz(vec2(xn*16.+fk*9.,d*5.-lt*1.4)))*(1.-.4*fa+.4*fa*(.5+.5*sin(x*3.5-ft*.2+fk*2.)))*(1.+.35*rp*(2.67*pow(.5+.5*sin(xn*9.-ft*.35+fk*1.7),2.)-1.))*(1.+.6*sgv);"   // ripples running through the rays (about 35 px/s, the mean kept) and the surge's light
-    +"vec3 c=mix(vec3(.62,.78,1.),mix(vec3(.7,.6,1.),vec3(.6,.46,1.),.6*min(cool,1.)),smoothstep(0.,.3,d));c=mix(c,pal(x*.35+t*.15+fk*.3),.18);"
-    +"col+=c*a*(k==1?c2:1.);}"
+    +"float a=(body*(.25+rays*1.4)+fringe*rays*.6)*(fk<1.5?.55-.15*fk:fk<2.5?.3:.24)*(.7+.3*nz(vec2(xn*1.3+fk*5.,lt)))*(.72+.28*nz(vec2(xn*16.+fk*9.,d*5.-lt*1.4)))*(1.-.4*fa+.4*fa*(.5+.5*sin(x*3.5-ft*.2+fk*2.)))*(1.+.35*rp*(2.67*pow(.5+.5*sin(xn*9.-ft*.35+fk*1.7),2.)-1.))*(1.+.6*sgv);"   // ripples running through the rays (about 35 px/s, the mean kept) and the surge's light
+    +"vec3 c=mix(vec3(.62,.78,1.),mix(vec3(.7,.6,1.),vec3(.6,.46,1.),.6*min(cool,1.)),smoothstep(0.,.3,d));float cg=min(cool,1.);c=mix(c,mix(vec3(.52,.90,.70),mix(vec3(.44,.80,.82),vec3(.66,.56,.90),smoothstep(.12,.5,d)),smoothstep(0.,.2,d)),cg);c=mix(c,pal(x*.35+t*.15+fk*.3),.18);"   // at Ultra a real northern light: a soft green core, teal, a faint violet at the tops (6b731 follow-up 14)
+    +"col+=c*a*cwk;}"
     +"float o=spl*.1,env=max(smoothstep(awd,awd*.3,abs(uv.x-acx+o)),smoothstep(awd,awd*.3,abs(uv.x-acx-o)));"
     +"col*=env*smoothstep(0.,.05,uv.x)*smoothstep(1.,.95,uv.x)*smoothstep(.99,.8,uv.y);"
     +"float lu=dot(col,vec3(.299,.587,.114));col=max(mix(vec3(lu),col,(1.+.45*rich)*mix(.55,1.,min(cool,1.))),0.);"   // silver at rest, the pair at Ultra (6b621)
     +"vec3 bv=mix(vec3(.56,.72,1.),vec3(.65,.55,1.),clamp(smoothstep(.45,.85,uv.y)+.25*cool,0.,1.));"
     // at resting Ultra the light leans blue-violet and is exactly 20 % stronger (its measured luminance), never more,
     // except in the greeting's band, which dims the whole width by up to 30 % (AA, and never a local notch)
-    +"vec3 lw=vec3(.2126,.7152,.0722);float l0=dot(col,lw);vec3 lean=mix(col,bv*lu,cool*.7);"
+    +"vec3 lw=vec3(.2126,.7152,.0722);float l0=dot(col,lw);vec3 lean=mix(col,bv*lu,cool*.7*(1.-min(cool,1.)));"
     +"float gc=(grt.y+grt.w)*.5,gh=(grt.w-grt.y)*.5,gb=grt.z>grt.x?1.-smoothstep(gh,gh+.22,abs(uv.y-gc)):0.,cu=min(cool,1.);"
     +"col=lean*(l0*(1.+.2*cu*(1.-gb))/max(dot(lean,lw),1e-4));"
     +"col*=1.-.3*gb;"
@@ -75093,7 +75247,7 @@ function hzSkyBoot(){
   const gp=hzMoodAt(hzHourNow()).map(x=>x.slice());let GP=hzMoodAt(hzHourNow());
   const lift=()=>ultraWant&&!hzS.reduced&&skyMode!=="calm";
   const eff=()=>lift()?"full":skyMode;
-  S.setNeon=function(){const m=eff();neonTo=m==="full"?S.lvl+(busyOn?.28:0):m==="bal"?.1:0;};   // Balanced: one soft curtain at about a third of Full; Calm none
+  S.setNeon=function(){const m=eff();neonTo=m==="full"?(S.lvl+(busyOn?.28:0))*(skyMode==="full"?1.08:1):m==="bal"?.1:0;};   // Balanced: one soft curtain at about a third of Full; Calm none
   function apply(){const m=eff();if(m==="full"&&calm>.999)S.reset();calmTo=m==="full"?0:1;fwTo=m==="full"?1:m==="bal"?.85:.6;twTo=m==="bal"||lift()?1:0;spdTo=m==="bal"?.012:.035;c2To=m==="full"?1:0;S.setNeon();}
   function mode(m){skyMode=m;apply();}
   const lvKey=()=>{const v=hzFxLevel();return v==="full"?"full":v==="calm"?"calm":"bal";};
@@ -75110,6 +75264,50 @@ function hzSkyBoot(){
   // over 2000-3200 ms (never a step up); the sky's clock slows to a tenth for the beat and eases back by 560 ms
   const ss5=u=>u*u*u*(u*(u*6-15)+10),ease=(a,b,x)=>ss5(Math.max(0,Math.min(1,(x-a)/(b-a))));
   let antD=.16,slamAt=0;
+  // ---- THE FILM MOMENT (6b730, per Patrick, two stills from a drone film: "the prettiest thing on Earth"; "this pull
+  // effect where it just backs off is just magical"). THE PULL-BACK is Ultra's arrival: the camera is close at the
+  // click and backs off. 0-300 ms it pushes in on the smootherstep (the held beat: nothing jumps), holds a beat of stillness (250 ms, the stars' release lands in it), then 4.6 s back out on
+  // the smootherstep (so it leaves slowly, the hang at the end): the near stars scale 1.20 > 1, the middle ones 1.13, the
+  // far ones 1.07, the aurora 1.09, the footage 1.05 (depth, not a flat zoom), the whole sky rises 2.8 % of the height
+  // (the near layer most) and rolls at most 0.6 deg, both settling to 0, while a haze lifts (hazeAt: in over 520 ms,
+  // out over 3 s). The particles ride the near stars' camera (hzPfxCam). THE REST: the footage's slow drift (Ken Burns:
+  // 2.4 % over 75 s at most, about .5 % per 10 s at its fastest, a slow pan), fine film grain, a soft vignette, and by
+  // day a warm grade. Full everything; Balanced the whole arrival and half the rest; Calm and reduced motion none.
+  // Uniforms only (pcam, pcm2, film, pan): the page draws the same on the GPU canvas and in the native sky.
+  const FILM={IN:200,HOLD:160,OUT:3000,Z:[.20,.13,.07,.05,.09],ROLL:.0105,RISE:.028,KB:.024,KBT:150};
+  let pbAt=0,pbOff=0,pbSign=1,kbT=0,pbDay=false;const PC={on:false,z:1,roll:0,rise:0};
+  const dayK=h=>{const u=Math.max(0,Math.min(1,h<12.25?(h-6)/2.5:(19-h)/2.5));return u*u*(3-2*u);};
+  const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-ss5((ms-FILM.IN-FILM.HOLD)/FILM.OUT):0;
+  const hazeAt=ms=>ms<=0?0:Math.max(0,Math.min(ss5(Math.min(1,ms/520)),1-ss5(Math.min(1,(ms-520)/3000))));
+  const FS={fvis:1,cld:0,hero:0,dm:0,sk:0,oe:0,zN:1,zM:1,zF:1,zV:1,zA:1,roll:0,rise:0,haze:0,grain:0,vig:0,warm:0,gain:0,px:0,py:0,p:0};
+  // THE LANDING WAITS FOR THE FOOTAGE (6b731 follow-up 12, per Patrick: the sea at the end of the dive looked pale grey-white in the window): the shell's clip comes up a
+  // beat after the page asks for it, so the Earth's hand-off to the footage is held until the clip's first frame is up and eased in (450 ms), at most to 5.2 s
+  let rdAt=0;const footHold=nowT=>{const rd=(NAT?window.__skyFoot===1:vidReady&&vid.readyState>=2)&&!!vid.dataset.i&&S.footMul>.8;if(!rd)rdAt=0;else if(!rdAt)rdAt=nowT;return rdAt?ss5(Math.max(0,Math.min(1,(nowT-rdAt)/450))):0;};
+  function filmState(nowT,dt,still,hr){
+    let p=0,hz=0;const dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5)))),jd=pbDay&&!!pbAt&&dm>.5,DJ={DIVE:3000,FADE0:1900,FADE:900,CAM0:1900,PUSH:250,OUT:1800};
+    // THE DAY JOURNEY (6b731, per Patrick: one continuous camera journey): by day, with a shipped clip, the arrival starts in orbit, dives to the water through
+    // cloud sheets and lands in the drone shot; the pull-back is the footage's own and starts as the dive ends (a push in to 2.3 s, then 3.2 s back out, about 5.5 s in all)
+    if(pbAt){const ms=nowT-pbAt;let a=still?0:1;if(pbOff){const f=(nowT-pbOff)/400;a*=f>=1?0:1-ss5(f);}
+      if(jd){if(ms>DJ.FADE0+DJ.OUT+100||a===0){pbAt=0;pbOff=0;}else{const m2=ms-DJ.CAM0;p=(m2<=0?0:m2<DJ.PUSH?ss5(m2/DJ.PUSH):m2<DJ.PUSH+DJ.OUT?1-ss5((m2-DJ.PUSH)/DJ.OUT):0)*a;hz=hazeAt(m2)*a;}}
+      else if(ms>FILM.IN+FILM.HOLD+FILM.OUT+50||a===0){pbAt=0;pbOff=0;}else{p=pullAt(ms)*a;hz=hazeAt(ms)*a;}}
+    const ae=still?0:ultraE,K=skyMode==="full"?1:.5,hm=home()?1:.6;
+    if(ae>.002&&fxLive())kbT+=dt;
+    const kz=1+FILM.KB*(.5-.5*Math.cos(2*Math.PI*kbT/FILM.KBT))*K*ae,Z=FILM.Z;
+    FS.p=p;FS.zN=1+Z[0]*p;FS.zM=1+Z[1]*p;FS.zF=1+Z[2]*p;FS.zV=(1+Z[3]*p)*kz;FS.zA=(1+Z[4]*p)*(1+(kz-1)*.5);
+    FS.roll=pbSign*FILM.ROLL*p;FS.rise=FILM.RISE*innerHeight*p;FS.haze=hz;
+    FS.grain=(skyMode==="full"?.045:.027)*ae*hm;FS.vig=(skyMode==="full"?.2:.12)*ae;FS.warm=dayK(hr)*Math.max(ae,hz)*(FS.hero?.15:1);FS.gain=(FS.hero?.35:.6)*dayK(hr)*ae;
+    FS.px=9*Math.sin(2*Math.PI*kbT/200)*K*ae;FS.py=5*Math.sin(2*Math.PI*kbT/260+1)*K*ae;
+    // THE DAY ARRIVAL (6b731 follow-up 13; no orbit and no globe, Pat rejected it on 2026-11-13): it opens high in a bright sky (FS.sk, the sky's share), sinks through the
+    // volumetric cloud sheets (FS.cld) and breaks into the drone shot over the sea as the footage comes up (FS.fvis); about 4 s in all
+    FS.dm=dm;FS.oe=p;FS.sk=0;FS.cld=0;FS.fvis=1-ae*(1-dm);   // by night at Ultra the sky is clean: no footage under the list
+    if(jd){const mj=nowT-pbAt,e=ss5(Math.max(0,Math.min(1,mj/DJ.DIVE))),fade=Math.min(ss5(Math.max(0,Math.min(1,(mj-DJ.FADE0)/DJ.FADE))),mj>5200?1:footHold(nowT));
+      FS.sk=ae*dm*(1-fade);FS.fvis=1;FS.oe=e;   // the footage at full strength under the sky, which dissolves off it (no dim grey mid-dissolve)
+      }   // the sky haze from the first frame (no clouds: Pat rejected them, 2026-11-13), brightening as the camera sinks, dissolving into the footage (1.9-2.8 s)
+    PC.z=FS.zN;PC.roll=FS.roll;PC.rise=FS.rise;return FS;}
+  // the near camera on the CPU: camFwd puts a point of the unzoomed sky where the viewer sees it (the shader's camP,
+  // run the other way), camInv is camP itself
+  function camFwd(x,y){const cx=innerWidth/2,cy=innerHeight/2,vx=(x-cx)*PC.z,vy=(y-cy)*PC.z,c=Math.cos(PC.roll),s_=Math.sin(PC.roll);return [cx+c*vx-s_*vy,cy+s_*vx+c*vy+PC.rise];}
+  function camInv(x,y){const cx=innerWidth/2,cy=innerHeight/2,dx=x-cx,dy=y-cy-PC.rise,c=Math.cos(PC.roll),s_=Math.sin(PC.roll);return [cx+(c*dx+s_*dy)/PC.z,cy+(-s_*dx+c*dy)/PC.z];}
   function breath(nowT){if(!antAt)return [1,1];const ms=nowT-antAt;if(ms>3300){antAt=0;return [1,1];}   // (6b621) the hang held to 2 s, the settle to 3.2 s (was 1.6 and 2.6)
     return [ms<150?1-antD*(1-Math.pow(1-ms/150,3)):ms<2000?1-antD:1-antD+antD*ease(2000,3200,ms),ms<200?.1:ms<560?.1+.9*ease(200,560,ms):1];}
   // THE SLAM'S WINDOW (6b677): 1 from the release through the hang (2.6 s), easing to 0 by 3.6 s; while it is up the
@@ -75124,13 +75322,13 @@ function hzSkyBoot(){
     const vx=ca*qx-sa*qy,vy=sa*qx+ca*qy,ptx=vx-cx+px,pty=vy-cy+py,ct=Math.cos(twistNow),st=Math.sin(twistNow);return [ct*ptx-st*pty+cx-camX,st*ptx+ct*pty+cy-camY];}
   function toSky(x,y,t){const a=t*.002618,ca=Math.cos(a),sa=Math.sin(a),W2=innerWidth*.5,cx=W2,cy=innerHeight*.12,px=W2,py=-innerHeight*.9,ct=Math.cos(twistNow),st=Math.sin(twistNow);
     const dx=x+camX-cx,dy=y+camY-cy,ptx=ct*dx+st*dy,pty=-st*dx+ct*dy,qx=ptx+cx-px,qy=pty+cy-py;return [ca*qx+sa*qy,-sa*qx+ca*qy];}
-  function nearStars(x0,y0,x1,y1,t){const cs=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(([x,y])=>toSky(x,y,t));
+  function nearStars(x0,y0,x1,y1,t){const cs=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(([x,y])=>{const u=camInv(x,y);return toSky(u[0],u[1],t);});
     const qx0=Math.min(...cs.map(c=>c[0])),qx1=Math.max(...cs.map(c=>c[0])),qy0=Math.min(...cs.map(c=>c[1])),qy1=Math.max(...cs.map(c=>c[1])),pts=[];
     for(let gx=Math.floor(qx0/46);gx<=Math.floor(qx1/46);gx++)for(let gy=Math.floor(qy0/46);gy<=Math.floor(qy1/46);gy++){const h=hzSkyHash(gx,gy);if(h<.84)continue;
-      const ox=(hzSkyHash(hzF32(gx+hzF32(1.7)),hzF32(gy+hzF32(1.7)))*.8+.1)*46,oy=(hzSkyHash(hzF32(gx+hzF32(3.1)),hzF32(gy+hzF32(3.1)))*.8+.1)*46,qx=gx*46+ox,qy=gy*46+oy,[sx,sy]=toScreen(qx,qy,t);
+      const ox=(hzSkyHash(hzF32(gx+hzF32(1.7)),hzF32(gy+hzF32(1.7)))*.8+.1)*46,oy=(hzSkyHash(hzF32(gx+hzF32(3.1)),hzF32(gy+hzF32(3.1)))*.8+.1)*46,qx=gx*46+ox,qy=gy*46+oy,[sx,sy]=camFwd(...toScreen(qx,qy,t));
       if(sx<x0||sx>x1||sy<y0||sy>y1)continue;pts.push({qx,qy,b:(h-.84)/.16,sx,sy});}
     return pts;}
-  const pfx=hzPfxProgram(gl),ICE=hzHexRGB("#cfe0ff"),WHITE=[1,1,1],ptr={x:-999,y:-999};
+  const pfx=hzPfxCam(NAT?hzNativePfx():hzPfxProgram(gl),PC),ICE=hzHexRGB("#cfe0ff"),WHITE=[1,1,1],ptr={x:-999,y:-999};
   let landing=false,cons=null,shoot=null,nextShoot=0,rain=[],nextRain=0,chand=null,chandOff=0,field=null,fieldChk=0,sign=null,nextSign=0,signPlace=Math.floor(Math.random()*4),nextShower=0,workF=1;const shower=[];
   // THE CONSTELLATION on arrival: 7-12 of the sky's brightest stars near the composer, joined by their minimum spanning
   // tree in hairlines drawing in over 260 ms each; it holds to 1.1 s and fades over 1.2 s. Lines, no circles.
@@ -75209,7 +75407,7 @@ function hzSkyBoot(){
   const MX={w:[{a:0},{a:0}],next:0,arr:0,kx:0,top:0,up:0};
   function matrixUniforms(nowT,dt){const f=field,on=f&&!hzS.reduced&&skyMode!=="calm",lvm=skyMode==="full"?1:.5+.5*slamE(nowT);   // Balanced's matrix at full through the slam (6b677)
     if(!on){gl.uniform1f(pS.U.mon,0);return;}
-    gl.uniform4f(pS.U.mrect,f.x0,f.y0,f.x1,f.y1);gl.uniform1f(pS.U.mon,ultraE*lvm*Math.min(1,(nowT-f.t0)/600));
+    gl.uniform4f(pS.U.mrect,f.x0,f.y0,f.x1,f.y1);gl.uniform1f(pS.U.mon,ultraE*lvm*Math.min(1,(nowT-f.t0)/600)*0);   // the dot matrix is off at Ultra (6b731 follow-up 14, per Patrick: it read as a halftone patch)
     const live=fxLive(),W_=f.x1-f.x0,H_=f.y1-f.y0;
     if(live&&nowT>MX.next){const free=MX.w.find(w=>!w.a);if(free){const dirs=[[1,0],[-1,0],[.8,.6],[-.8,.6],[.8,-.6],[-.8,-.6]],dd=dirs[Math.floor(Math.random()*dirs.length)];
         const cs=[[f.x0,f.y0],[f.x1,f.y0],[f.x0,f.y1],[f.x1,f.y1]].map(c=>c[0]*dd[0]+c[1]*dd[1]);free.dx=dd[0];free.dy=dd[1];free.s=Math.min(...cs)-80;free.e=Math.max(...cs)+80;free.a=1;}
@@ -75233,7 +75431,7 @@ function hzSkyBoot(){
     while(inT.length<P.length){let best=null;for(const i of inT)for(let j=0;j<P.length;j++){if(inT.includes(j))continue;const dd=Math.hypot(P[i].sx-P[j].sx,P[i].sy-P[j].sy);if(!best||dd<best[2])best=[i,j,dd];}inT.push(best[1]);edges.push([best[0],best[1]]);}
     if(Math.random()<.35&&P.length>4){const b2=P.length-1;if(!edges.some(e=>(e[0]===0&&e[1]===b2)||(e[0]===b2&&e[1]===0)))edges.push([0,b2]);}
     return {P,edges,t0:performance.now(),drift:Math.random()<.35};}
-  function drawSign(nowT,t,on){if(on&&fxLive()&&!sign&&nowT>nextSign){sign=buildSign(t);nextSign=nowT+9000+Math.random()*5000;}
+  function drawSign(nowT,t,on){if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign){sign=buildSign(t);nextSign=nowT+9000+Math.random()*5000;}
     if(!sign)return;const age=(nowT-sign.t0)/1000,per=.42,draw=sign.edges.length*per,hold=2,fade=1.2;
     if(age>draw+hold+fade){sign=null;return;}
     const fa=(age<draw+hold?1:1-(age-draw-hold)/fade)*workF,dy=sign.drift&&age>draw+hold?-(age-draw-hold)*9:0,P=sign.P.map(p=>{const v=toScreen(p.qx,p.qy,t);return [v[0],v[1]+dy];}),lit=new Set([sign.edges[0][0]]);
@@ -75278,9 +75476,10 @@ function hzSkyBoot(){
   function column(){if(!home()){const ci=R($("#chat-inner"));if(ci)return ci;}const a=R(greetEl()),b=R(cbox());if(!b)return null;return {left:Math.min(a?a.left:b.left,b.left),right:Math.max(a?a.right:b.right,b.right)};}
   function streak(m,nowT,len,head,amp){const u=(nowT-m.t0)/m.d;if(u<0)return true;if(u>=1)return false;const e=1-Math.pow(1-u,2),a=Math.min(1,u/.15)*Math.min(1,(1-u)/.35)*ultraE*amp*(m.band?1:workF),hx=m.x0+m.dx*e,hy=m.y0+m.dy*e,tl=Math.min(e,len);
     pfx.line(m.x0+m.dx*(e-tl),m.y0+m.dy*(e-tl),hx,hy,1.1,[.86,.91,1],0,.9*a);pfx.star(hx,hy,head,WHITE,a,0);return true;}
-  function skyFx(nowT,t,dt){if(!pfx)return;pfx.clear();const on=lift(),hmOn=on&&home();   // the star signs, constellations and shooting stars are the home's (6b580)
+  function skyFx(nowT,t,dt){if(!pfx)return;pfx.clear();if(hzS.dayHero&&hzS.effI===4)return;const on=lift(),hmOn=on&&home();   // by day at Ultra over a shipped clip: no stars at all (6b731)
+       // the star signs, constellations and shooting stars are the home's (6b580)
     workF=home()?1:Math.max(0,workF-dt/.9);if(!workF){cons=null;shoot=null;shower.length=0;rain.length=0;sign=null;wave.length=0;}   // a conversation: what is showing fades over .9 s, never a cut (6b621)
-    drawChand(nowT,t);drawField(nowT,on,dt);drawSign(nowT,t,hmOn);
+    PC.on=true;drawChand(nowT,t);PC.on=false;drawField(nowT,on,dt);PC.on=true;drawSign(nowT,t,hmOn);   // the field is the box's own (6b730): the rest follow the camera
     drawWave(nowT,t);   // the stars' landing and the stars it leaves (6b621)
     if(ultraE<.002&&!ultraWant){cons=null;shoot=null;rain.length=0;shower.length=0;wave.length=0;}
     else{
@@ -75290,7 +75489,7 @@ function hzSkyBoot(){
         const [x0,y0]=P[i],[x1,y1]=P[j];pfx.line(x0,y0,x0+(x1-x0)*e,y0+(y1-y0)*e,.8,ICE,.3*fade*ultraE*workF,.42*fade*ultraE*workF);}
       lit.forEach(i=>pfx.star(P[i][0],P[i][1],5.5,WHITE,.5*fade*ultraE*workF,0));}}
     // SHOOTING STARS: one every 6-10 s in Full (10-16 s in Balanced), 500 ms, in the upper sky beside the column, never over it
-    if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot){nextShoot=nowT+(skyMode==="full"?6000+Math.random()*4000:10000+Math.random()*6000);
+    if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot){nextShoot=nowT+(skyMode==="full"?30000+Math.random()*20000:45000+Math.random()*20000);
       const ex=rects(),col=column(),s_=side(),sl=s_?s_.right+20:20;
       const regs=col?[[sl,col.left-24],[col.right+24,innerWidth-20]].filter(r=>r[1]-r[0]>=120):[];
       if(regs.length){const r=regs[Math.floor(Math.random()*regs.length)],L=Math.min(260,120+Math.random()*140,r[1]-r[0]-10),ang=(18+Math.random()*14)*Math.PI/180,dir=Math.random()<.5?1:-1;
@@ -75328,11 +75527,11 @@ function hzSkyBoot(){
   // pins the centre, aurlow=1 holds the reach low, aurspeed=N runs the aurora's clocks N times faster (S.aurProfile reads it back).
   const arnd=hzRng((Math.random()*4294967296)>>>0);
   const AURSPD=Math.max(1,+(hzS.debug&&hzS.debug.aurspeed)||1);
-  const AW={sgN:12+arnd()*14,sgU:-1,sgX:.5,sga:0,wt0:0,ft:0,fa:0,p1:arnd()*6.2832,p2:arnd()*6.2832,p3:arnd()*6.2832,rf:0,rt:0,rT:0,rD:20,rch:0,hb:1,hbT:0,cx:.5,w:.3,wf:.3,wt:.3,wT:0,wD:40,tph:0,tT:30,tam:0,lt:0,spl:0,splT:-1,nextSplit:120+arnd()*120};
+  const AW={sgN:12+arnd()*14,sgU:-1,sgX:.5,sga:0,wt0:0,ft:0,fa:0,p1:arnd()*6.2832,p2:arnd()*6.2832,p3:arnd()*6.2832,rf:0,rt:0,rT:0,rD:20,rch:0,hb:1,hbT:0,cx:.5,w:.46,wf:.46,wt:.46,wT:0,wD:40,tph:0,tT:30,tam:0,lt:0,spl:0,splT:-1,nextSplit:120+arnd()*120};
   let aurPx=null,aurFlo=.2,aurFloAt=0,aurGr=[0,0,0,0];
   function aurWander(dt){const still=hzS.reduced||skyMode==="calm",k=skyMode==="bal"?1/1.6:1,A=skyMode==="bal"?.5:1;
     if(!still&&fxLive()){const d=dt*k*AURSPD;AW.wt0+=d;AW.ft+=dt*AURSPD;
-      AW.wT+=d;if(AW.wT>=AW.wD){AW.wf=AW.wt;AW.wt=.22+arnd()*.16;AW.wD=30+arnd()*30;AW.wT=0;}
+      AW.wT+=d;if(AW.wT>=AW.wD){AW.wf=AW.wt;AW.wt=.38+arnd()*.2;AW.wD=30+arnd()*30;AW.wT=0;}
       AW.tph+=d*2*Math.PI/AW.tT;if(AW.tph>2*Math.PI){AW.tph-=2*Math.PI;AW.tT=20+arnd()*20;}
       AW.lt+=d*.05;AW.hbT+=d;AW.rT+=d;if(AW.rT>=AW.rD){AW.rf=AW.rt;AW.rt=arnd()<.45?.35+arnd()*.65:0;AW.rD=30+arnd()*30;AW.rT=0;}
       AW.nextSplit-=d;if(AW.nextSplit<=0&&AW.splT<0){AW.splT=0;AW.nextSplit=120+arnd()*120;}
@@ -75344,7 +75543,7 @@ function hzSkyBoot(){
     if(still)AW.sga=0;
     const wt=AW.wt0,raw=.5+.11*Math.sin(2*Math.PI*wt/140+AW.p1)+.07*Math.sin(2*Math.PI*wt/210+AW.p2)+.03*Math.sin(2*Math.PI*wt/85+AW.p3),pin=hzS.debug&&hzS.debug.aur!=null?+hzS.debug.aur:-1;
     AW.fa=still?0:skyMode==="bal"?.6:1;
-    AW.cx=pin>=0&&pin<=1?pin:still?.5:.5+(raw-.5)*A+AW.fa*.015*Math.sin(2*Math.PI*AW.ft/25);AW.w=still?.3:.3+((AW.wf+(AW.wt-AW.wf)*ss5(Math.min(1,AW.wT/AW.wD)))-.3)*A;AW.tam=still?0:.45*A;
+    AW.cx=pin>=0&&pin<=1?pin:still?.5:.5+(raw-.5)*A+AW.fa*.015*Math.sin(2*Math.PI*AW.ft/25);AW.w=still?.46:.46+((AW.wf+(AW.wt-AW.wf)*ss5(Math.min(1,AW.wT/AW.wD)))-.46)*A;AW.tam=still?0:.45*A;
     AW.rch=hzS.debug&&hzS.debug.aurlow==="1"?1:still?0:(AW.rf+(AW.rt-AW.rf)*ss5(Math.min(1,AW.rT/AW.rD)))*A;AW.hb=still?1:1+.12*A*Math.sin(AW.hbT*2*Math.PI/26);
     const aw=$("#hz-aurw");if(aw){const px=Math.round((AW.cx-.5)*innerWidth);if(px!==aurPx){aurPx=px;aw.style.transform="translateX("+px+"px)";}}}   // the canvas curtains follow, upright
   // the curtain read back (for checks: its centre of mass and a 32-bin profile across the width), the preview's aur()
@@ -75361,7 +75560,7 @@ function hzSkyBoot(){
     const dt=Math.min(.5,Math.max(.004,(nowT-(S.last||nowT-16))/1000)),dn=Math.min(.1,dt);S.last=nowT;
     const lk=lvKey();if(lk!==skyMode)mode(lk);
     const still=skyMode==="calm"||hzS.reduced;      // CALM (6b542): one still, drawn by S.once, never a loop; reduced motion the same
-    const hasVid=vidReady&&vid.readyState>=2&&!!vid.dataset.i;
+    const hasVid=NAT?window.__skyFoot===1&&!!vid.dataset.i:vidReady&&vid.readyState>=2&&!!vid.dataset.i;
     if(!S.ready){S.ready=true;cv.classList.add("on");}
     const ke=still?1:1-Math.exp(-dt/EASE_S);calm+=(calmTo-calm)*ke;if(Math.abs(calmTo-calm)<.002)calm=calmTo;fw+=(fwTo-fw)*ke;tw+=(twTo-tw)*ke;c2E+=(c2To-c2E)*ke;spd+=(spdTo-spd)*ke;
     [twistNow,arcNow]=twistAt(nowT);
@@ -75392,18 +75591,18 @@ function hzSkyBoot(){
     // ULTRA: ultraE eases in over about a second and out over about 900 ms; the arrival's surge x^2 e^(2(1-x)) peaks at 1 s
     const uT=ultraWant?1:0;ultraE=still?uT:ultraE+(uT-ultraE)*(1-Math.exp(-dt/(uT>ultraE?.3:EASE_S)));if(Math.abs(uT-ultraE)<.001)ultraE=uT;
     const sx=surgeAt?(nowT-surgeAt)/1000/SURGE_T:9,env=sx<7?sx*sx*Math.exp(2*(1-sx)):0,surge=env*ultraE;
-    const amp_=skyMode==="full"?1:.5,slm_=skyMode==="full"?1.3:1;neonBase+=(neonTo-neonBase)*(still?1:1-Math.exp(-dn/.4));neon=neonBase*(1+.56*ultraE*amp_+.45*surge*slm_);surgeNow=surge;   // the surge at full in Balanced, its light x1.3 in Full; the folds' twist at full in both (6b677: within 6b621's 24 deg lean)
+    const amp_=skyMode==="full"?1:.5,slm_=skyMode==="full"?1.3:1;neonBase+=(neonTo-neonBase)*(still?1:1-Math.exp(-dn/.4));neon=neonBase*(1+(.42+.3*(1-FS.dm))*ultraE*amp_+.45*surge*slm_);surgeNow=surge;   // the surge at full in Balanced, its light x1.3 in Full; the folds' twist at full in both (6b677: within 6b621's 24 deg lean)
     const fx_=surgeAt?Math.max(0,(nowT-surgeAt)/1000-.2)/.35:9,flare=fx_<6?fx_*Math.exp(1-fx_):0;flareNow=flare;
     rich=Math.min(1,.55*ultraE+.6*surge);starB=1+.3*ultraE+.3*surge+.9*flare*ultraE;vg=(.2*surge+.04)*ultraE;
-    auT+=dt*spd*(1+2.2*surge)*br[1]*(still?0:1);if(AURSPD>1)auT+=dt*spd*(1+2.2*surge)*br[1]*(still?0:1)*(AURSPD-1);   // ?hz=aurspeed=N (dev copies): the flow N times faster
+    auT+=dt*spd*(1+2.2*surge)*br[1]*(still?0:1)*(1-.3*ultraE*(1-FS.dm));if(AURSPD>1)auT+=dt*spd*(1+2.2*surge)*br[1]*(still?0:1)*(AURSPD-1);   // ?hz=aurspeed=N (dev copies): the flow N times faster
     if(waveAt){const wp=(nowT-waveAt)/WAVE_MS;if(wp>=1){waveAt=0;waveA=0;}else{const e=wp<.5?2*wp*wp:1-Math.pow(-2*wp+2,2)/2;waveR=waveY+(-40-waveY)*e;waveA=Math.min(1,wp/.3)*Math.pow(1-wp,1.1)*ultraE;   /* the band comes up over 210 ms: no flash (6b555) */}}
     aurWander(dt);
     const aTw=[(1+ATW_AMP*surgeNow)*(1+.35*(lift()?ultraE:0)),twDir*ATW_PH*surgeNow,lift()?ATW_SH*(ATW_REST*ultraE*amp_+surgeNow):0];aTwNow=aTw;   // THE ARRIVAL'S TWIST (6b621)
     if(nowT-aurFloAt>1000){aurFloAt=nowT;const cb=R(cbox()),g=R(greetEl()),box=r=>r?[r.left/innerWidth,1-r.bottom/innerHeight,r.right/innerWidth,1-r.top/innerHeight]:[0,0,0,0];
       aurFlo=cb?Math.min(.9,1-(cb.top-36)/innerHeight):.2;aurGr=box(home()?g:null);}   // the edge never comes within 36 px of the composer, never crosses the greeting
     if(neon>.002||lastAur>.002){gl.useProgram(pA);quad(pA);gl.bindFramebuffer(gl.FRAMEBUFFER,S.au.f);gl.viewport(0,0,S.au.w,S.au.h);
-      gl.uniform1f(pA.U.time,auT);gl.uniform1f(pA.U.asp,S.W/S.H);gl.uniform1f(pA.U.neon,neon);gl.uniform1f(pA.U.c2,Math.max(c2E,skyMode==="bal"?rich:0));gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));
-      gl.uniform1f(pA.U.acx,AW.cx);gl.uniform1f(pA.U.awd,AW.w);gl.uniform1f(pA.U.tph,AW.tph+aTw[1]);gl.uniform1f(pA.U.tam,AW.tam*aTw[0]);gl.uniform1f(pA.U.tws,aTw[2]);gl.uniform1f(pA.U.sgx,AW.sgX);gl.uniform1f(pA.U.sga,AW.sga);gl.uniform1f(pA.U.spl,AW.spl);gl.uniform1f(pA.U.lt,AW.lt);
+      gl.uniform1f(pA.U.time,auT);gl.uniform1f(pA.U.asp,S.W/S.H);gl.uniform1f(pA.U.neon,neon);gl.uniform1f(pA.U.c2,Math.max(c2E,skyMode==="bal"?rich:0));gl.uniform1f(pA.U.c3,skyMode==="full"?.5*c2E:0);gl.uniform1f(pA.U.c4,skyMode==="full"?.38*c2E:0);gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));   // the extra folds: Full only (6b731); rich and cool were swallowed by this comment until follow-up 14
+      gl.uniform1f(pA.U.acx,AW.cx);gl.uniform1f(pA.U.awd,AW.w*(1+.3*ultraE*(1-FS.dm)));gl.uniform1f(pA.U.tph,AW.tph+aTw[1]);gl.uniform1f(pA.U.tam,AW.tam*aTw[0]);gl.uniform1f(pA.U.tws,aTw[2]);gl.uniform1f(pA.U.sgx,AW.sgX);gl.uniform1f(pA.U.sga,AW.sga);gl.uniform1f(pA.U.spl,AW.spl);gl.uniform1f(pA.U.lt,AW.lt);
       gl.uniform1f(pA.U.hb,AW.hb*(1+.22*surgeNow)*(1+.3*(lift()?ultraE:0)));gl.uniform1f(pA.U.rch,AW.rch);gl.uniform1f(pA.U.ft,AW.ft);gl.uniform1f(pA.U.fa,AW.fa);gl.uniform1f(pA.U.wam,skyMode==="full"&&!hzS.reduced?1:.5);gl.uniform1f(pA.U.flo,aurFlo);
       gl.uniform4f(pA.U.grt,aurGr[0],aurGr[1],aurGr[2],aurGr[3]);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
@@ -75421,49 +75620,56 @@ function hzSkyBoot(){
     const lit=hzS.moon?hzS.moon.lit:.5,wax=!hzS.moon||hzS.moon.waxing,mR=Math.max(innerWidth,innerHeight)*.9;   // the moonlight: off the corner on the Moon's real side, no disc, no edge
     gl.uniform2f(pS.U.mpos,wax?innerWidth*1.08:-innerWidth*.08,-innerHeight*.12);gl.uniform1f(pS.U.mrad,mR);gl.uniform1f(pS.U.moon,.08+.62*lit);gl.uniform1f(pS.U.dscale,S.W/innerWidth);
     S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)*(1-Math.exp(-dn/.36));   // the footage eases by time, not by frame: the 60 Hz pace at 120 too (6b553); 12 % in a working view (6b621)
-    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul:0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);
+    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))*FS.fvis:0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day at Ultra the aerial comes up (x4.2: it is the hero)
     gl.uniform1f(pS.U.starsOn,hzS.starCv?1:0);gl.uniform1f(pS.U.hmix,hmix);gl.uniform1f(pS.U.lim,feedOn&&!warm?1:0);
     matrixUniforms(nowT,dt);
-    const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr));
+    const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr)*(1-FS.hero*FS.dm*(still?0:ultraE)));   // the shipped clips keep their cyan: the never-navy fold and the blue cut ease off at Ultra by day
     gl.uniform3f(pS.U.skyTop,SK[1],SK[2],SK[3]);gl.uniform3f(pS.U.skyMid,SK[4],SK[5],SK[6]);gl.uniform3f(pS.U.skyLow,SK[7],SK[8],SK[9]);
     gl.uniform1f(pS.U.boost,S.boost);gl.uniform1f(pS.U.calm,calm);gl.uniform1f(pS.U.fw,fw);gl.uniform1f(pS.U.tw,tw);gl.uniform1f(pS.U.twist,twistNow);gl.uniform1f(pS.U.arc,arcNow);
-    gl.uniform1f(pS.U.starB,starB);gl.uniform1f(pS.U.glint,ultraE*(1+1.6*flareNow));gl.uniform1f(pS.U.dbl,.65-.3*(lift()?ultraE:0));
+    gl.uniform1f(pS.U.starB,starB);gl.uniform1f(pS.U.glint,ultraE*(1+1.6*flareNow));gl.uniform1f(pS.U.dbl,(.65-.3*(lift()?ultraE:0))*(1-FS.hero*FS.dm*(still?0:ultraE)));
     gl.uniform3f(pS.U.wv,waveX,waveR,0);gl.uniform1f(pS.U.wa,waveA);gl.uniform1f(pS.U.ww,7);gl.uniform1f(pS.U.vg,vg);gl.uniform2f(pS.U.ctw,innerWidth*.5,innerHeight*.12);
-    gl.uniform1f(pS.U.expo,G[4]*(.92+.16*lit)*(1+.08*ultraE)*.9*br[0]);   // a touch darker (the beauty pass); the held breath dims it
+    gl.uniform1f(pS.U.expo,G[4]*(.92+.16*lit)*(1+.08*ultraE)*.9*br[0]*(1+.24*FS.hero*FS.dm*(still?0:ultraE)*FS.fvis));   // a touch darker (the beauty pass); the held breath dims it
     camX=still?0:4*Math.sin(t*2*Math.PI/97);camY=still?0:3*Math.sin(t*2*Math.PI/131+1.3);gl.uniform2f(pS.U.cam,camX,camY);   // a barely-there drift of the whole sky
     if(nowT-hourAt>20000){hourAt=nowT;GP=hzMoodAt(hr);document.documentElement.style.setProperty("--hz-hour-light","rgb("+GP[2].map(v=>Math.round(v*255)).join(",")+")");}   // the hour, read every 20 s; a hint of it in the greeting's bloom
     {const e=still?1:1-Math.exp(-dt/2);for(let i=0;i<4;i++)for(let j=0;j<3;j++)gp[i][j]+=(GP[i][j]-gp[i][j])*e;}   // the grade eases toward the hour's palette, never a step
-    gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gp[3]);
+    FS.hero=hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above")?1:0;   // the two shipped clips are already graded: at Ultra by day the app's hour grade keeps all of their own colour
+    const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=((FS.hero?1:.86)-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
+    gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
+    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,hzS.clip&&hzS.clip.t==="Breaking surf from above"?.2:1,still?0:ultraE*FS.fvis);gl.uniform4f(pS.U.orb,0,fm.oe,0,fm.sk);gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)
-    skyFx(nowT,t,dt);
+    skyFx(nowT,t,dt);PC.on=false;
     if(warm&&pfx){pfx.clear();pfx.star(-60,-60,1,[0,0,0],.01,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);pfx.draw(innerWidth,innerHeight,true);}   // the stars' program draws once on the first frame, so the first Ultra never stalls
     if(feedOn&&!warm){const A=S.A;S.A=S.B;S.B=A;}else if(warm)S.reset();
   };
   // one frame, for a still sky (reduced motion) whose footage just arrived
+  if(NAT){const f0=S.frame;S.frame=function(nowT){hzS.nat.begin();f0(nowT);hzS.nat.end(S,pfx);};}   // one packet a frame (6b695)
   S.still=function(){if(S.raf)return;S.frame(performance.now());if(S.raf){cancelAnimationFrame(S.raf);S.raf=0;}};
   // Calm's sky: one frame now (the stars moved, the window resized, the hour turned); no loop ever runs
   S.once=function(){if(S.raf||!hzS.mediaOn)return;S.last=0;S.still();};
   // ULTRA's sky (6b555): on (x, y: the knob's x and the composer's top; smash: an arrival, false: back quietly within
   // 1.5 s or a page opening at Ultra) or off (the power-down: everything fades with ultraE in about 900 ms)
-  S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;}};   // before the sky is told Ultra is on
+  S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;pbDay=FS.dm>.5&&hzS.heroCached===true;}};   // by day with a shipped clip: the journey (orbit, the dive, the clouds, the water)   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
   S.hangs=function(){return chand&&chand.now&&!chandOff?chand.now.map((p,i)=>[p[0],p[1],chand.P[i].x]):[];};
   S.ultra=function(on,x,y,smash){ultraWant=on;const n=performance.now();
-    if(on){if(!chand||chandOff){chandOff=0;chand=null;setTimeout(()=>{if(ultraWant&&!chand&&lift())chand=buildChand();},16);}}   // built a frame later: the arrival's own frame stays light
-    else{if(chand&&!chandOff)chandOff=n;if(uTwAt||uTwFrom){uTwFrom=uTwDeg(n);uTwTo=0;uTwAt=n;}}
+    if(on){if(!chand||chandOff){chandOff=0;chand=null;setTimeout(()=>{if(ultraWant&&!chand&&lift()&&false)chand=buildChand();},16);}}   // built a frame later: the arrival's own frame stays light
+    else{if(chand&&!chandOff)chandOff=n;if(pbAt&&!pbOff)pbOff=n;if(uTwAt||uTwFrom){uTwFrom=uTwDeg(n);uTwTo=0;uTwAt=n;}}
     if(on&&lift()&&!smash){if(!field)setTimeout(()=>{if(ultraWant&&!field)field=buildField(false);},16);}
     else if(on&&lift()){surgeAt=n;slamAt=n;twDir=Math.random()<.5?-1:1;uTwFrom=uTwDeg(n);uTwTo=UTW_DEG;uTwAt=n;
-      nextShoot=n+700+Math.random()*500;nextRain=n+300;cons=null;field=buildField(true);nextSign=n+1500+Math.random()*300;sign=null;hzS.signForce=2;wave=[];setTimeout(()=>{if(ultraWant&&lift())wave=buildWave(n);},16);nextShower=n+1300;landing=true;   // (6b621) a shooting star in the hang (was 4-7 s), a star sign and a bigger shower in the landing
+      nextShoot=n+20000+Math.random()*10000;nextRain=n+300;cons=null;field=buildField(true);nextSign=n+1500+Math.random()*300;sign=null;hzS.signForce=2;wave=[];setTimeout(()=>{if(ultraWant&&lift())wave=buildWave(n);},16);nextShower=n+45000;landing=false;   // (6b621) a shooting star in the hang (was 4-7 s), a star sign and a bigger shower in the landing
       if(x!=null){MX.arr=n;MX.kx=x;MX.top=y;MX.up=n+360;waveX=x;waveY=y;waveR=y;waveAt=n;}   // the matrix lights in one sweep out from the knob's x; the hang's wave rolls up to the greeting
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ultraWant&&home())cons=buildCons(skyClock);}));}
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ultraWant&&home()&&false)cons=buildCons(skyClock);}));}
     apply();if(skyMode==="calm"||hzS.reduced)S.once();};
   S.state=function(){return {mode:skyMode,ultraE:+ultraE.toFixed(3),neon:+neon.toFixed(3),field:field?field.P.length:0,glints:field?field.P.filter(p=>p.big).length:0,sign:sign?sign.edges.length:0,cons:cons?cons.edges.length:0,chand:chand?chand.P.length:0,
     shoot:!!shoot,shower:shower.length,rain:rain.length,aur:{cx:+AW.cx.toFixed(3),w:+AW.w.toFixed(3),spl:+AW.spl.toFixed(3),rch:+AW.rch.toFixed(3)},breath:breath(performance.now()),hmix:+hmix.toFixed(3),held,fw:+fw.toFixed(3),calm:+calm.toFixed(3),
-    matrix:field?[field.x0,field.y0,field.x1,field.y1].map(v=>Math.round(v)):null,twist:+(twistNow*180/Math.PI).toFixed(2),
+    matrix:field?[field.x0,field.y0,field.x1,field.y1].map(v=>Math.round(v)):null,cam:[FS.zN,FS.zM,FS.zF,FS.zV,FS.zA,FS.roll,FS.rise,FS.haze,FS.grain,FS.vig,FS.warm,FS.px,FS.py].map(v=>+v.toFixed(4)),twist:+(twistNow*180/Math.PI).toFixed(2),
     fspan:field?[Math.min(...field.P.map(p=>p.x)),Math.max(...field.P.map(p=>p.x))].map(v=>Math.round(v)):null,flife:field?Math.max(0,...field.P.map(p=>p.life||0)):0,workF:+workF.toFixed(3),aurfa:AW.fa,surge:+AW.sga.toFixed(3),draws:S.draws||0,gpu:S.renderer||"",atw:[+aTwNow[0].toFixed(3),+aTwNow[1].toFixed(3),+aTwNow[2].toFixed(3)],births:field?field.P.filter(p=>p.bt).length:0,wave:wave.length,waveLit:wave.filter(p=>performance.now()>=p.bt).length,deep:field?field.P.filter(p=>p.deep).length:0};};   // (6b621) the field's spread and lives, the working view's fade, the aurora's motion
   addEventListener("resize",()=>{S.size();field=null;if(ultraWant)S.ultra(true,null,null,false);if(hzFxLevel()==="calm")S.once();});
   mode(lvKey());c2E=c2To;spd=spdTo;calm=calmTo;fw=fwTo;tw=twTo;neonBase=neonTo;   // the first level is not eased in
   S.level(hzModeIndex(typeof tier==="string"?tier:""),hzEffort());
   if(hzS.effI===4)S.ultra(true,null,null,false);   // a page that opens at Ultra simply rests there
+  const hp=hzHeroProbe();
+  if(hzS.effI===4&&HZ_DEV&&!hzS.arrived)Promise.resolve(hp).then(()=>{if(hzS.effI===4&&!hzS.arrived){hzHeroClip();hzIgnite();}});   // a dev copy that opens at Ultra (the window, a scene key, a reload) plays the arrival once, by day on the hero clip (6b731 follow-up 16)
+  if(!hzS.filmI)hzS.filmI=setInterval(hzFilm,400);   // the film bars follow the home / conversation change and the slim timer (6b730)
   if(!hzS.rimI)hzS.rimI=setInterval(hzRimGlide,16000);   // Ultra at rest: the greeting's rim glide (Full)
 }
 // THE BURST (6b555, the preview's): as Ultra arrives, three waves of four-point stars leave the knob on a small GPU
@@ -75589,8 +75795,30 @@ function hzSeamWire(v){
   v.onended=()=>{v.currentTime=0;if(hzS.mediaOn&&!hzS.reduced){const p=v.play();if(p&&p.catch)p.catch(()=>{});}};
   v.onseeked=()=>{if(!hzS.seamOut)return;hzS.seamOut=false;if(hzS.sky&&hzS.sky.dissolve)hzS.sky.dissolve();};   // and dissolves from it into the new start, 1.4 s
 }
+// THE DAY ULTRA'S CLIP (6b731, per Patrick: the drone's turquoise shallows): choosing Ultra by day (the day bucket) swaps the footage to the clip that ships
+// in the app, if it is there (it is not in the App Store build) and effects are on; the same swap every clip change uses (the footage eases out and the new one in).
+// Calm and reduced motion keep what they have. Leaving Ultra leaves the clip to play on; the next open or the hour's change picks as ever.
+// whether a shipped day clip is on disk, known before the first Ultra of the session (the day journey is chosen at the click)
+async function hzHeroProbe(){
+  try{const sc=await(await api("/api/sky/cached")).json();hzS.heroCached=HZ_CLIPS.some(x=>(x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above")&&(sc.cached||[]).indexOf(x.i)>=0);}catch(e){hzS.heroCached=false;}
+  hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
+}
+async function hzHeroClip(){
+  if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK()||hzBucket(hzHourNow())!=="day")return;
+  const heroes=HZ_CLIPS.filter(x=>x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above");if(!heroes.length)return;
+  const cur=hzS.clip?hzS.clip.i:-1,others=heroes.filter(x=>x.i!==cur),c=others.length?others[Math.floor(Math.random()*others.length)]:heroes[0];   // the two alternate: never the one already playing
+  if(!c||c.i===cur)return;
+  try{const sc=await(await api("/api/sky/cached")).json();if((sc.cached||[]).indexOf(c.i)<0)return;}catch(e){return;}
+  if(hzS.effI===4)hzClipLoad(c);
+}
 function hzClipLoad(c){
   const v=$("#hz-vid");if(!v)return;
+  if(hzS.nat){   // the shell plays the clip (AVPlayer into the sky's texture) and says when its first frame is up (6b695)
+    hzS.clip=c;v.dataset.i=String(c.i);hzS.seamOut=false;window.__skyFoot=0;
+    const S=hzS.sky;if(S){S.footTo=0;S.footMul=0;S.reset();}
+    try{const r=window.pywebview.api.skyclip({i:c.i,rate:c.rate||1});if(r&&r.catch)r.catch(()=>{});}catch(e){}
+    api("/api/sky/seen",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({i:c.i})}).catch(()=>{});
+    return;}
   hzS.clip=c;v.dataset.i=String(c.i);v.loop=false;hzS.seamOut=false;hzSeamWire(v);
   const S=hzS.sky;if(S){S.footTo=0;S.footMul=0;S.reset();}
   v.addEventListener("loadedmetadata",()=>{try{v.playbackRate=c.rate;}catch(e){}},{once:true});
@@ -75916,6 +76144,9 @@ function hzHistoryPaint(){
   const cp=$("#composer"),cw=cp?Math.round(cp.getBoundingClientRect().width):0;
   if(cw>0&&box.style.maxWidth!==cw+"px")box.style.maxWidth=cw+"px";   // the composer's own width
   if(typeof hzBalance==="function")hzBalance();
+  // the list's own size drives the balance (6b731 follow-up 11): on a first start the card came up after the balance had been set
+  // without it and the composer stood 145 px low until something else ran it; the box now says when it has its size
+  if(!box._hzRO&&typeof ResizeObserver==="function"){box._hzRO=new ResizeObserver(()=>{setTimeout(()=>{if(typeof hzBalance==="function")hzBalance();},0);});box._hzRO.observe(box);}
 }
 addEventListener("resize",()=>{if(typeof hzHistoryPaint==="function")hzHistoryPaint();});
 // ---- the machines as dies in their makers' colours (this Mac, each paired
@@ -76080,12 +76311,14 @@ const HZ_EFFORT=["Low","Medium","High","Extra","Ultra"],HZ_EFFORT_KEY=["low","me
 function hzEffortKept(){let v=1;try{const s=localStorage.getItem("millen.effort");if(s!==null&&/^[0-3]$/.test(s))v=+s;}catch(e){}return v;}
 function hzEffort(){
   if(hzS&&hzS.effort!=null)return hzS.effort;
+  if(HZ_DEV){try{const d=sessionStorage.getItem("millen.devlevel");if(d!==null&&/^[0-4]$/.test(d))return +d;}catch(e){}return HZ_EMAX;}   // a dev copy opens at Ultra, and a reload (Ctrl+Opt+1/2/3/R) keeps the level it had (6b731 follow-up 15)
   return hzEffortKept();
 }
 function hzEffortWire(){return HZ_EFFORT_KEY[hzEffort()];}    // what a question carries
 function hzEffortSet(i){
   i=Math.max(0,Math.min(HZ_EMAX,Math.round(+i||0)));hzS.effort=i;
   if(i<HZ_EMAX)try{localStorage.setItem("millen.effort",String(i));}catch(e){}   // Ultra is never kept (6b677)
+  if(HZ_DEV)try{sessionStorage.setItem("millen.devlevel",String(i));}catch(e){}
   hzEffortPaint();
 }
 // a new chat comes down from Ultra to the kept level (6b677); below Ultra it keeps the level it has
@@ -76147,8 +76380,9 @@ function hzEffortPaint(){
   root.classList.toggle("hz-ultra",i===4);root.classList.toggle("hz-maxe",i===3);
   // arriving at Ultra ignites it once; leaving drains it (a page that opens at Ultra just rests there)
   if(i===4&&was!=null&&was!==4)hzIgnite();else if(was===4&&i!==4)hzUltraOut();else if(i===4&&was==null)hzSkyUltra(true,false);   // opening at Ultra: it rests there (6b555)
-  if(i===4&&was!==4)hzMotes(true);else if(was===4&&i!==4)hzMotes(false);   // the motes round the composer (6b621)
+  if(i===4&&was!==4){hzHeroClip();}else if(was===4&&i!==4)hzMotes(false);   // the motes round the composer (6b621); by day the shallows' clip (6b731)
   if(hzS.sky)hzS.sky.level(hzModeIndex(typeof tier==="string"?tier:""),i);
+  hzFilm();   // the bars (6b730)
   hzSlFeel(sl,u);   // the spring, the pull and the sky following the hand (6b621)
 }
 // ULTRA (6b544): the one moment the effects perform; the css under ULTRA does the drawing, these
@@ -76159,7 +76393,7 @@ function hzEffortPaint(){
 function hzUltraFx(){return hzMotionOK()&&hzFxLevel()!=="calm";}
 // THE SLAM'S STRENGTH (6b677): the arrival's burst at Balanced and at Full (Balanced plays the whole arrival since
 // 6b677; Full a third more); the resting Ultra keeps its levels (Balanced half)
-const HZ_SLAM_K=[1,1.35];
+const HZ_SLAM_K=[.7,.95];
 // THE STARS ABOVE THE BOX (6b552; since 6b555 drawn by the sky on the GPU with the dot matrix, the star signs, the
 // shooting stars and the showers: hzUFieldPlan and the sky's ultra(), not the DOM). hzSkyUltra tells the sky: on (an
 // arrival when smash, else quietly: a page opening at Ultra, a return within 1.5 s, Calm) or off.
@@ -76202,14 +76436,14 @@ function hzIgnite(){
   const root=document.documentElement;
   if(!hzUltraFx()){clearTimeout(hzS.igniteT);clearTimeout(hzS.fireT);root.classList.remove("hz-ultra-out","hz-ignite");hzUltraAngle();hzSkyUltra(true,false);return;}
   const now=performance.now(),dragging=hzS.effDrag!=null;
-  if(!hzUltraGate(now,hzS.ultraAt||0,!!hzS.ultraDrag,dragging)){root.classList.remove("hz-ultra-out");hzSkyUltra(true,false);return;}   // back within 3 s: the Ultra state returns quietly
-  hzS.ultraAt=now;hzS.ultraDrag=dragging;
+  if(hzS.arrived||!hzUltraGate(now,hzS.ultraAt||0,!!hzS.ultraDrag,dragging)){root.classList.remove("hz-ultra-out");hzSkyUltra(true,false);return;}   // the arrival plays once per launch (a reload, Ctrl+Alt+R, replays it), not on every move of the slider (6b731 follow-up 12)   // back within 3 s: the Ultra state returns quietly
+  hzS.ultraAt=now;hzS.ultraDrag=dragging;hzS.arrived=true;
   clearTimeout(hzS.igniteT);clearTimeout(hzS.fireT);root.classList.remove("hz-ultra-out","hz-ignite");hzUltraAngle();
   if(hzS.sky&&hzS.sky.anticipate)hzS.sky.anticipate();         // the held breath
   root.classList.add("hz-ant");setTimeout(()=>root.classList.remove("hz-ant"),300);   // the knob settles a hair (.97) while the sky holds its breath (6b621)
-  // THE SLAM'S DEPTH (6b677): the sky (its GPU canvas) draws back a hair in the held breath and swells past the window
-  // at the release (1 > .996 > 1.02 > 1 over 2.8 s, Balanced 1.016), on the layer it already has; never restarted mid-swell
-  if(!root.classList.contains("hz-slam")){root.classList.add("hz-slam");clearTimeout(hzS.slamT);hzS.slamT=setTimeout(()=>root.classList.remove("hz-slam"),2900);}
+  // THE SLAM'S DEPTH is the sky's PULL-BACK now (6b730): S.anticipate starts the camera (close, then backing off over
+  // 3.5 s, with the haze lifting), in the sky's own shader; and the film bars glide in (hzFilm)
+  hzFilm();
   hzS.fireT=setTimeout(hzUltraFire,200);                       // the held beat: 200 ms (6b677; was 140)
 }
 function hzUltraFire(){
@@ -76223,7 +76457,7 @@ function hzUltraFire(){
   // the burst, the glint and the stream leave the knob itself on the home, up through the glass (6b621, the preview's);
   // in a conversation centred over the composer's top edge (6b580). THE SLAM (6b677): full strength in Balanced too,
   // a third more in Full (HZ_SLAM_K)
-  if(b&&c&&hzS.ukx!=null){const hm=!!$("#hero"),ax=hzUAnchor(hm,c,hzS.ukx),ky=hm?hzKnobY(c):c.top;b.burst(ax,ky,HZ_SLAM_K[full?1:0]);b.glint(ax,ky);if(hm&&b.stream)b.stream(ax,ky);}
+  if(b&&c&&hzS.ukx!=null&&!hzS.dayHero){const hm=!!$("#hero"),ax=hzUAnchor(hm,c,hzS.ukx),ky=hm?hzKnobY(c):c.top;b.burst(ax,ky,HZ_SLAM_K[full?1:0]);b.glint(ax,ky);if(hm&&b.stream)b.stream(ax,ky);}
   // the greeting's rim light rides the hang: it rises as the matrix's wave reaches the greeting (1.16 s, at full, in
   // Balanced too since 6b677) and holds a beat before it fades over 1.2 s
   const g=$("#hero .greet");clearTimeout(hzS.rimT);
@@ -76313,6 +76547,29 @@ function hzGpuBadge(){if($("#hz-gpub"))return;const b=document.createElement("di
   let last=0,lt=performance.now();setInterval(()=>{const S=hzS.sky,n=S?S.draws||0:0,t=performance.now();b.textContent=S?"GPU sky on \u00b7 "+Math.round((n-last)*1000/(t-lt))+" fps \u00b7 "+(S.renderer||"?"):"GPU sky off: "+(hzS.gpuErr||"not started");last=n;lt=t;},1000);}
 // the knob's centre line (the track's middle), where the burst leaves it on the home (6b621)
 function hzKnobY(c){const tr=$("#hz-effort .hz-sl-track"),r=tr?tr.getBoundingClientRect():null;return r&&r.height?r.top+r.height/2:c.top;}
+// THE FILM BARS (6b730): html.hz-film while Ultra is chosen and effects are on (Balanced or Full, motion allowed, Visual
+// effects on); html.hz-film-slim once it is a conversation and the arrival (5.4 s) has settled. Idempotent; run by
+// hzEffortPaint, hzIgnite and a 400 ms beat (the home <> conversation change, a level change, the slim timer).
+function hzFilmEls(){
+  if(document.getElementById("hz-lbt"))return;
+  const m=$("#hz-motes");if(!m)return;
+  for(const k of ["b","t"]){const e=document.createElement("i");e.className="hz-lb "+k;e.id="hz-lb"+k;e.setAttribute("aria-hidden","true");m.after(e);}
+}
+function hzFilm(){
+  const root=document.documentElement;if(!root.classList.contains("hz"))return;
+  const ult=hzS.effI===4&&hzFxLevel()!=="calm"&&!hzS.reduced&&!(typeof noVideo!=="undefined"&&noVideo);
+  if(ult)hzFilmEls();
+  const slim=ult&&!$("#hero")&&performance.now()-(hzS.ultraAt||0)>5400;
+  root.classList.toggle("hz-film",ult);root.classList.toggle("hz-film-slim",slim);
+  // the day Ultra over a shipped (bright) clip: the home list gets a soft dark scrim and the greeting a deeper shadow (hz-fday)
+  const fday=ult&&!!hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above");
+  root.classList.toggle("hz-fday",fday);
+  const fopen=ult&&(fday||!!$("#hero")),due=3800-(performance.now()-(hzS.ultraAt||0));
+  root.classList.toggle("hz-film-open",fopen&&due<=0);   // the arrival has settled (day and night): the bars glide out, full-bleed
+  hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
+  root.classList.toggle("hz-uday",ult&&hzS.dayHero);   // the top bar's shade by day at Ultra, whichever clip the shell has up
+  clearTimeout(hzS.openT);if(fopen&&due>0)hzS.openT=setTimeout(hzFilm,due+30);   // nothing else runs hzFilm after the dive: it re-checks itself when the bars are due out (the native window kept them)
+}
 function hzUltraOut(){
   const root=document.documentElement;clearTimeout(hzS.igniteT);clearTimeout(hzS.fireT);clearTimeout(hzS.rimT);root.classList.remove("hz-ignite","hz-ant");
   hzSkyUltra(false);if(hzS.burst)hzS.burst.off();

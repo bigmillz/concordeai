@@ -23874,3 +23874,244 @@ Run Y was 1449 PASS, 8 FAIL, then a crash at the Mac shell's corner. Each red, w
   entry is caught, runs lsKept in node (millen.wake.<id> kept; millen.wakeful, millen.wake and a junk key not) and pins the sweep's text.
   storeBoot in node: millen.wake.a1b2 and millen.recentsDays stay, the junk keys go.
 Checked with the checks' own code (exec'd from the gauntlet) against a dev copy's served page (9965) and the source, not a full run.
+
+## 6b695 — sky-metal: the sky native, at the screen's rate, with no private API (phases 1-2 of 4; branch sky-metal from beta-6, per Patrick: "120 Hz smoothness", "maximum")
+
+**Why.** WKWebView caps page rendering near 60 fps; the only switch is the private PreferPageRenderingUpdatesNear60FPSEnabled feature (app.mm `allow_full_frame_rate`), which the App Store build cannot use. The public route is a CAMetalLayer in its own view UNDER the transparent web view, drawn from the view's CADisplayLink on a render thread of its own.
+
+**Built (cpp/src/mac/sky.h, sky.mm, sky_msl.hpp; harness cpp/spikes/sky/).**
+- Phase 1: `CCSky` seats the view below the web view (hitTest returns nil, so every click reaches the web view), drives `NSView displayLinkWithTarget:` (macOS 14+; CVDisplayLink before) at `CAFrameRateRangeMake(60,120,120)`, records tick/CPU/GPU/present series.
+- Phase 2: the SHOW and AUR GLSL ported to MSL (compiled at start from source, no offline toolchain). Verified bit-for-bit: tools/make_ref.py renders the page's OWN shader text in Chrome for Testing from the same uniform JSON (scenes/bal.json, ultra.json), `sky_spike --still` renders native; mean |diff| 0.000, max 1/255, over 1600x1000, with aurora, stars, moon, vignette, dither, Ultra twist and the dot matrix. The footage, trail and bloom textures are bound to 1x1 black until footage is ported.
+- The page's packet is the shaders' uniform names (`{show:{...}, aur:{...}, rates:{"show.time":1,...}, scale}`), applied by `applyState:`; `rates` extrapolates the clock fields between packets.
+- Layer colourspace is tagged sRGB (the page's canvas is). Render size is 1 px per CSS px (the page's Balanced), `renderScale` 1.5 for Full.
+
+**Traps found.** An alpha-0 on-screen window is NOT occluded (the display link runs, WebKit's rAF runs at 60); a window parked off-screen IS (nothing ticks). `MTLDrawable.presentedTime` is 0 for an alpha-0 window, so present times cannot be measured in the harness; the display link's own timestamps (the vsync clock), CPU encode and GPU time are. A sleeping display stops every tick (the harness then reports n=0). WKWebView drops a real click while the app is inactive; the harness hands the event to the web view directly (FirstClickWeb: acceptsFirstMouse).
+
+**Phases 3-4 (same build).**
+- Footage, trails, bloom: FEED and BLUR ported (sky_msl.hpp); checked over 40 frames against the page's chain, Full and Balanced, max 1/255. `playClip:` plays the clip with AVPlayerItemVideoOutput (BGRA, CVMetalTextureCache) into the shader's `vid` texture so the hour's grade applies; the last second's frame is kept for the loop seam (hmix over 1.4 s); the clip's own rate. Decoding works offscreen (hdr-beacon.mp4 through the grade); NOT yet compared pixel-for-pixel against Chrome's decode of the same clip (colour matrix of the decoder is unverified).
+- Particles: the page's star()/line() calls are recorded (hzNativePfx) and sent as packed float32; the shell expands them to the page's own nine-float vertices and draws them additive (HZ_PFX ported). The page's generation logic is untouched, so they move at the page's rate (60), not 120; the sky itself (aurora, stars, matrix, footage, trails) runs at the display's rate from packets eased over one packet interval. NOT the plan-based native animation asked for: not done.
+- Page: `hzNativeGL` is a recording stand-in for the WebGL context (names the uniforms from the shader text, records them, draws nothing); `S.frame` is wrapped to send one packet a frame through `pywebview.api.sky`; `hzClipLoad` asks the shell to play `/static/sky/<i>.mov` (`api.skyclip`); the shell calls `window.__skyReady()` at the first frame. `html.hz-nsky` makes html, body and #hz-sky transparent. Only when `window.__skyNative===true` (the shell sets it only if it has a native sky); otherwise the page draws its own WebGL as before.
+- Shell: app.mm creates `CCSky` only when `CONCORDE_NATIVE_SKY=1` (OFF by default until Patrick turns it on); on a failure the page is never told.
+- Proof (tools in cpp/spikes/sky/: proxy.py, inject.js, page_ref.py): the REAL page in Chrome with a pass-through GL recorder; one frame's pixels and uniforms captured together, native still rendered from the same uniforms, compared: Balanced home, Full home, Balanced chat, Full chat (the hero removed: the page's non-home branch, not a real conversation), Balanced and Full 1.2 s into the Ultra arrival with the page's own particles (2800 and 4140 vertices): every one mean |diff| 0.000, max 1/255. No footage in these (a dev copy has no clip cache), so the footage is proven by the FEED/BLUR comparison and the offscreen decode, not by a page-level still.
+- Measured in the harness (display awake, gauntlet running, 900x560 window): 120 Hz ticks, 1199 in 10 s, none late; CPU encode 2.3 ms mean; GPU 1.9 ms (Balanced) and 2.1 ms (Ultra) in the window, 0.55 ms in a continuous offscreen loop at 1600x1000 (the GPU clocks down at low load, so per-frame time reads higher). Battery and thermal not measured.
+- Not verified: the native sky inside the real app (no ConcordeAI build, no window, the gauntlet was running); page transparency over other opaque layers in the real page; Retina scaling and the 1.5 Full scale in a real window; the CVDisplayLink path; the Windows/Tauri path is untouched.
+
+## 6b730 — ultra-film: Ultra as a film moment, the drone pull-back (7.0 beta 5+, per Patrick: "the prettiest thing on Earth"; "this pull effect where it just backs off is just magical")
+
+Branch `ultra-film` from `sky-metal` (92a2e62). Patrick sent two stills from a drone film (letterboxed 2.39:1 aerials, warm haze) as the bar. Later in the
+same session he pushed: native Ultra as the flagship ("dead sexy", "push the VFX harder"); see Native extras and Not done.
+
+**The pull-back (the hero; replaces 6b677's CSS swell, one arrival).** `S.anticipate` (the click) starts `pbAt`; `filmState` turns it into uniforms every frame.
+Push in 0-300 ms (smootherstep), hold 250 ms (a beat of stillness; the stars' release lands in it), 3.5 s back out on the smootherstep (so it leaves slowly,
+the hang), 4.05 s all told. Near stars 1.20 > 1, middle 1.13, far 1.07, aurora 1.09, footage 1.05 (depth, not a flat zoom); the whole sky rises 2.8 % of the
+height (near layer most, `camP`'s k: 1 / .7 / .45 / .5 / .3) and rolls at most 0.6 deg (random sign per arrival), both settling to 0. THE HAZE: contrast down a
+fifth, an uneven slow veil lifting the blacks by at most 13/255 (silver at night, apricot by day), a little bloom from the trails' blur, the stars dimmed
+60 % in it and coming up as it clears; in over 520 ms, out over 3 s, clamped (the first cut had a negative tail: stars +7 % for 300 ms; caught by the node
+run). The particles (landing stars, star signs, constellation, shooting stars, chandelier) ride the near stars' camera (`hzPfxCam`: scale about the centre, roll,
+rise, drawn that much larger); the box's own field and the dot matrix do not. The CPU star map (`nearStars`) goes through `camInv`/`camFwd` so constellations
+land on the shader's stars. Removed: `hzSlamDepth`, `.hz-slam`. Leaving Ultra eases the pull out over 400 ms (`pbOff`).
+**The rest (Ultra only).** Footage drift (Ken Burns: up to +2.4 % over 75 s, about .5 % per 10 s at its fastest, plus a 9 / 5 px pan, Balanced half), fine film
+grain (24 patterns a second, 1.35 css px cells, heavier in the mids, IGN with `mod 256` and a +.37 cell offset so GLSL and MSL floor the same pixels; Full .045,
+Balanced .027, 60 % in a conversation), a soft vignette (.20 / .12), and by day the footage's own colour kept (.86) lifted up to 60 % with a warm tint. At night the
+starry sky and aurora stay. Calm and reduced motion: none (`still` zeroes the pull and the rest). Nothing changes below Ultra (the camera is the identity there;
+the shader at its rest values matches sky-metal to 1/255).
+**The bars.** Two `i.hz-lb` after `#hz-motes`, z 0: over the sky and its motes, under the header, greeting, composer and sidebar (they are positioned later).
+2.39:1 (`min(22vh, max(0, (100vh - 100vw/2.39)/2))`), solid black with an 18 px feather, `translateY` only (1.1 s `cubic-bezier(.16,1,.3,1)` in, .9 s out, no bounce);
+on the home they stay; in a conversation they slim to a 1.5 px hairline once the arrival has settled (3.8 s); Calm, reduced motion, Visual effects off, below
+Ultra: none (`hzFilm`, run by `hzEffortPaint`, `hzIgnite` and a 400 ms beat).
+**The Metal mirror.** Four vec4 uniforms (`pcam`, `pcm2`, `film`, `pan`), `camP`, the haze, vignette, grain and warm lines are in `sky_msl.hpp`; `ShowU` is 448
+bytes (host mirror + name table + defaults: the camera at rest). Proof (cpp/spikes/sky: gen_scenes.py now writes film and rest scenes, make_ref.py, cmp.py; the
+host with `SKY_PARITY=1`): bal, ultra, film, rest, ultra_foot, film_foot all mean |d| 0.000, max 1/255 (ultra_pfx max 35 at the same few particle pixels as sky-metal).
+**Native extras (Metal only; `nx`, set by the host from the matrix's level, 0 under `SKY_PARITY=1`, never sent by the page; mask `SKY_NX_MASK` bits 1 halo,
+2 flare, 4 tone, 8 shafts, 16 deep stars).** A wider halo on the brightest fifth of the near stars; a level, cool anamorphic flare on one star in forty; one warm
+key against cool shadow (split tone, at most 5 %); volumetric light shafts (ten steps of the moon's light through a drifting density, strongest while the haze is
+up); a fourth, deepest star layer on the far camera's slower turn. Cost measured with `sky_spike` (1800x1120, M4 Pro, 120 Hz, no late ticks, the film scene, the
+gauntlet running so noisy): GPU mean / p95 / p99 ms, parity 1.7 / 3.6 / 4.0, all extras 1.7 / 3.3 / 4.0; single extras within +-0.5 ms mean of the noise floor
+(halo 1.2, flare 2.0, tone 1.8, shafts 0.7, deep stars 2.0, none 0.7); well inside 6 ms p95.
+**Page timing (offscreen WKWebView, 1440x900 at 2x, night, clip 17, 5 arrivals + rest + home per row, the gauntlet running, load 4-6).** rAF delta p50 / p95: Full,
+ultra-film 17 / 18 in 4 of 5 runs, base (sky-metal) 17 / 18 in 3 of 4; each had one run hit by a load burst (ultra-film p95 28, base p95 31). Balanced: ultra-film 17 / 18
+(a second run; the first had a burst, p95 23), base 17 / 18. No regression found; a quiet-machine rerun is still owed.
+**Pins.** "6b730 the pull-back" (the curve run in node: 0 > 1 at 300 ms, hold, > 0 at 4.05 s, monotone, the hang, ranges, the haze; 7 mutants), "the shader" (the lines;
+Calm / reduced / Balanced-half; 7 mutants), "the film bars" (css + `hzFilm` in node over nine states; 7 mutants), "the Metal mirror" (names in four places, the lines, the
+size; 5 mutants), "the native extras" (4 mutants). Re-pinned at equal strength: 6b677's depth (the CSS keyframes and `hz-slam` are asserted gone, the click starts the pull-back, the bars
+come with the arrival; the old swell stacked is a mutant), 6b555's real-stars line, vignette line and footage line, the arrival's node harness (a `hzFilm` stub). Run standalone
+(14 of 14 with the 6b553 / 6b555 / 6b677 / 6b621 checks); the gauntlet itself not run.
+**Not done / judged and left out.** EDR highlights (rgba16Float target, `wantsExtendedDynamicRangeContent`, extended sRGB, a headroom ramp over 300+ ms): needs every pipeline,
+the trail textures and the drawable moved to float16 and a look on a real XDR display; none was available offscreen, so not built (the shell has the GPU headroom: see the cost
+above). Depth of field in the pull-back (needs a blurred copy of the composite). A truly 120 Hz particle simulation (the page still places particles at 60 Hz; the shell
+interpolates and extrapolates the clocks). A pull-back longer than 4 s and a larger "far more stars" were left: past the taste rules ("cut a layer and perfect the rest"). Day
+footage stays moody (the app's grade composites over near-black and text readability wins); the warm lift is 60 %, not more. The Metal side is verified offscreen only (no window,
+no ConcordeAI build): flicker, EDR and the real window are untested. GAUNTLET_TODO
+
+## 6b731 — ultra-film: the orbital sunrise, the Earth from orbit as Ultra's hero (7.0 beta 5+, per Patrick: a film still, Earth at night, city lights, a blue limb, the sun cresting with a starburst)
+
+Branch `ultra-film`, after 6b730 (same branch). Patrick: "push the Ultra VFX even harder… just the aesthetic to it"; he approved downloading NASA's public-domain Earth maps.
+**The Earth (native Metal sky, `earthLayer` in `cpp/src/mac/sky_msl.hpp`).** A lit sphere inside the show shader, drawn over the sky and under the haze and the dot
+matrix: day side NASA Blue Marble, night side NASA Black Marble (warm city lights, only in the dark), a terminator blended between them (a sunset warmth band), a thin
+Rayleigh-ish limb (Fresnel on the disc, a ~10 px exponential glow above it, bluest toward the sun), an ocean glint (pow 420, only where the day map is blue) and a
+procedural thin cloud haze (no public cloud layer was reachable: see Textures). The sun sits on the limb at the upper left of the visible arc: a core, a glow, a six-point
+starburst (spikes 22 + 62 c px) and a level anamorphic streak (40 + 150 c px, cool), all ramped by the crest c (smootherstep) so it never flashes; the sun begins
+behind the limb (S.z -.92) and crests to -.52. Composition: at orbit the planet's centre is down and right of the frame (1.05 W, 1.30 H, radius .75 W), so it fills
+the lower right with its limb arcing across; up close the frame sits on the surface (radius x7, centre .6 R below the frame's middle), looking down on the night side's
+lights. The mip level comes from the geometry (log2(4096 / (2 pi R n.z))), not from derivatives (a derivative jumped across the map's wrap and drew a seam); the mip chain
+is built once at start on the CPU. Maps are decoded at start from `SKY_EARTH_DIR` or the app's Resources/earth; nothing is fetched at run time.
+**The choreography.** One pull-back, now 4.6 s out (5.15 s with the push in and the beat of stillness; the bars slim at 5.4 s). The Earth's closeness is the pull's own state, so it
+backs out from just above the surface to orbit; the sun cresting runs over the pull's second half and half a second more (`FS.ocr`), then it hangs and settles to a slow
+turn (.004 rad/s) at rest; the longitude follows the hour (1.9 + (hr - 12)/24 x 2 pi, approximate). Amount = Ultra's own ease (`ae`): Calm and reduced motion none.
+Uniforms `orb`, `orb2` (ShowU 480 bytes). Nothing below Ultra changes: parity with SKY_PARITY=1 at orb 0 is still max 1/255 on bal, ultra, film, rest.
+**The WebGL fallback.** The same sphere, limb, terminator, sun, starburst and streak in the page's SHOW (one pass, no textures: land is a few sines, cities a sparse
+speckle on it); it holds the page's 60 fps by construction (no extra passes). Stills: `orbital-webgl-fallback-rest.png`, `-mid.png`.
+**Textures (approved download, 2026-11-13).** `cpp/resources/earth/bluemarble_2004_08.jpg` (4096x2048, 630 KB) and `blackmarble_2016.jpg` (3600x1800, 780 KB): 1.4 MB, not the
+30-60 MB asked for (it is the sharpness limit: close-up at x7 zoom is soft; larger NASA files exist, 21600x10800 and 13500x6750, not fetched). Sources, credit and licence are in
+`LICENSES/NASA.txt`: Blue Marble NG (topography + bathymetry, Aug 2004) from assets.science.nasa.gov/.../bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg?w=4096;
+Black Marble 2016 from assets.science.nasa.gov/.../imagerecords/144000/144898/BlackMarble_2016_01deg.jpg; NASA imagery is public domain. The old eoimages.gsfc.nasa.gov host
+reset the connection from this machine; NASA's pages now point at assets.science.nasa.gov. No clouds layer found (the Visible Earth cloud_combined file moved): procedural haze.
+**Proof.** Native frames of the whole arrival (the sky layer only, no UI, the page's own curves, 20 fps, `sky_spike --still` per frame): `orbital-sunrise-native.mp4`,
+`orbital-sunrise-native-contact.png`, `orbital-native-rest.png`. GPU cost (`sky_spike`, 1800x1120, M4 Pro, 120 Hz, the gauntlet running so noisy): the film scene 1.7 ms mean / 3.9 p95 /
+5.2 p99; Earth close 1.9 / 3.9 / 5.3; Earth mid-pull 1.9 / 3.6 / 5.4; Earth at rest 1.7 / 3.6 / 5.0 (late ticks 0, 1 and 9 in the three runs: load); so the Earth costs about 0.2 ms
+mean and p95 stays under 4.3 ms, inside the 6 ms budget. Pins: "6b731 the orbital sunrise" (the sphere, the sun, the mip, the maps, the fallback, the licence, 6 mutants).
+**Not done / judged.** EDR (rgba16Float, `wantsExtendedDynamicRangeContent`, extended sRGB): not built (no XDR display to judge on and every pipeline and the drawable change format);
+the sun and cities are SDR. The headline's dark shadow behind the greeting: not added (the greeting's glow system is pinned in many checks). The page's real arrival (UI over the native Earth) was not captured in
+the C++ shell: the shell was not built or run (no window); the native frames are the sky layer alone. The close-up is soft at x7 (3600 px lights map). The fallback's land is
+a few sines, not a map. GAUNTLET_TODO
+
+**6b731 follow-up (the same day).** (1) Close-up: the maps are now the 5400x2700 Blue Marble (unmodified, 2.3 MB) and the Black Marble 3 km file (13500x6750) resampled to 8192x4096 JPEG (3.4 MB): 5.7 MB
+of files, not 30-60 MB, because the GPU holds them at RGBA8 with mips (8192x4096 is 179 MB; the full 13500 file would be 485 MB) and past 8K the file size buys nothing the screen can show. The mip chain is made on the GPU at start
+(`generateMipmapsForTexture`), the level comes from the sphere's geometry (`lraw`), the close zoom is x3.7 not x7 (`exp(1.3 e)`), the lights get sub-texel grain (the streets' scatter) when magnified and a wide-mip bloom at the closest
+zoom, so the close-up reads as a lens and not pixels. No anisotropic sampler: the level is chosen explicitly, so a hardware anisotropic filter cannot apply; the clamp `max(n.z, .3)` keeps the limb from smearing. Not an ISS photograph (3 km/pixel source),
+but crisp. (2) The real aurora: while the Earth is up the sky's own curtain fades out (x (1 - amount (1 - closeness)), GLSL and MSL), and a green-to-violet band of upright rays stands on the polar limb (`earthLayer`, also in
+the fallback); at the rest framing the visible limb is mostly sunward so it shows only toward the top right. (3) The starburst: three lines of unequal weight (one pair dominant, slightly lopsided, pow 170), a softer streak.
+(4) The northern lights widened (Balanced and Full, the page's own aurora): the curtain's half-width wanders .38-.58 of the window (was .22-.38), Balanced half the swing, so it spans ~90-100 % of the width with the brightest part still at the centre
+(the existing falloff and the greeting's dimming band untouched; the AUR shader is unchanged, so no new Metal work and parity holds). Not done: more folds (the two overlapping lobes are the old ones).
+(5) Dynamic backgrounds checked: rest stills at night / dawn / day / dusk, Balanced and Full, sky-metal vs ultra-film (`rest-4hours-*-before-after.png`): the clip for each hour still plays (city, SF fog, coral reef, Bay Bridge),
+the grade follows the hour, the mean differs by .5-3 of 255 (the wider curtain and random stars). Nothing in the film code runs below Ultra. Not built: the day variant (procedural turquoise shallows with sun glitter), asked for after the Earth; the WebGL fallback and native have no water yet. GAUNTLET_TODO
+
+**6b731 follow-up 2 (the same day): the day variant, EDR behind a flag, the greeting's shadow, the limb aurora.**
+*The day variant* (native `waterLayer`, `sky_msl.hpp`; the page's lighter fallback in SHOW): by day (`FS.dm`: 0 below 6:30, 1 from 8:00 to 17:00, 0 from 18:30, smootherstep) Ultra opens on a top-down view of shallow
+tropical water in place of the Earth: depth from pale aqua over a sandy bottom to deep teal (3 noise octaves), layered wave normals (4 travelling sines), the classic iterated-warp caustic net on the sand, two soft dark shapes
+drifting under the surface, sky reflection at grazing angles, and the sun's glitter: one sparkle per ~2.2 px cell, each with its own tilt (hash) and its own twinkle phase (`t` is the host's own clock, so it changes every
+display frame, 120 Hz native), strongest on the right (the sun's path). The pull-back's closeness is the altitude (features 2.4 per width close, 15 from altitude, hazed). Fallback: noise depth, sand, haze and a sparse glitter
+(~1 cell in 130, a few hundred on screen), one pass. The Earth takes the night (cross-faded at dawn and dusk). Water covers the frame, so by day Ultra shows the shallows, not the footage: the clip layer still plays below it and returns
+below Ultra. Not tuned: the sand tiles faintly (the caustic net repeats), and the water is moody (the app's exposure and vignette).
+*EDR (behind `SKY_EDR=1`, off by default; unjudged on a screen).* The layer becomes rgba16Float with `wantsExtendedDynamicRangeContent` in extended sRGB (`kCGColorSpaceExtendedSRGB`); the headroom (the screen's
+`maximumExtendedDynamicRangeColorComponentValue` - 1) ramps in over ~.25 s at Ultra. In the shader only `pk` goes past 1: the sun's core, the water's glints and the city-light peaks, added as `pk * nxp1`, capped at 1 + headroom;
+everything else is clamped at 1. Proven offscreen only: a float16 frame (`SKY_EDR_STILL=1`, headroom 2) shows pixels above 1 only at those places (max 3.9 on the Earth, up to ~6 on glints after capping); the SDR path is unchanged
+(parity bal / ultra / film / rest max 1/255). A watched run on an XDR display is still owed: whether it glows, whether the EDR ramp reads as a flash, and the colour management of the extended layer.
+*The greeting's shadow*: `.hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}` (its own element filter; the glow system is untouched, so no glow check changed).
+*The limb aurora*: ~2x brighter, wider over the polar limb, a fine 1.9 rad/s shimmer on the host's clock. *Not done*: 2-3 extra independent curtain folds at rest and Full's lift (the AUR shader is shared with the page's WebGL and
+needs a parity pass; the page's widening (6b731 follow-up 1) is the only northern-lights change).
+*Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display, 600 frames, a quiet reading):* film scene 1.06 ms (0.85 with the native extras off), Earth 1.27, water 1.46 (close and altitude alike), p95 within .01 of the mean: all far
+under 6 ms. The float16 path was not timed (the bench target is BGRA8).
+
+**6b731 follow-up 3: the day Ultra on real footage, the extra folds.** The procedural shallows read as noise (blobs, an obvious sand tile), so they are no longer the day hero: they remain only the fallback when no day clip is on disk (`orb2.z` = day x
+no clip; now with a steeper depth edge, a warped caustic net and sharper threads). By day at Ultra (`FS.dm`) the Earth gives way (`orb2.w`) to the app's own day footage: the clip comes up x4.2 (`foot` x (1 + 3.2 dm ultraE)), the film grade's
+warm lift and the haze, the pull-back (scale and parallax), the bars, and the sky's own stars and curtain are faded out (x (1 - .9 / .85 orb.x orb2.w)) so no stars hang over a daytime sea. Native only: THE SUN'S GLITTER on the footage (`sky_msl.hpp`, bit 32 of
+the mask, on by default): a soft round sparkle per 2.4 px cell with its own tilt (pow 700) and twinkle (a new pattern every display frame, 120 Hz), masked to the sea by the footage's own colour (blue-green over red, bright enough),
+strongest on the right, its extra light to `pk` for EDR. The fallback gets the same mask with one cell in 140 (a few hundred sparks). **Honest limit:** the local day clips are the coral reef (underwater), London (a city) and kelp and dolphins (underwater);
+none is an aerial of open sea, so the glitter has only the reef's water column to sit on (sparse, visible as fine specks); with a true drone clip of turquoise shallows it would be the magic Patrick described. The shot in `day-aerial-glitter-native.mp4` is the reef.
+*The northern lights' extra folds* (the shared AUR shader, page GLSL + Metal + host table: `c3`, `c4`; the loop is 4 folds): two more independent curtains stand left and right of the first at other depths (shift -.16 / +.18 of the width,
+base heights -.07 / +.045, weights .3 / .24), each on its own phases; Full only (`c3 = .5 c2E`, `c4 = .38 c2E`), Balanced unchanged, and Full's resting light is 8 % higher (`neonTo` x 1.08). Parity (make_ref vs the host with the extras off): bal, ultra, film, rest,
+folds (the new scene: c3 .5, c4 .38), ultra_foot all mean |d| 0.000, max 1/255. Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display): film 1.09 ms, Earth 1.30, day footage with glitter 1.27 (1.00 without), folds 1.38 (1.15 without); all far under 6 ms. GAUNTLET_TODO
+
+**6b731 follow-up 4: two Pexels clips shipped in the app, the day Ultra's footage.** Patrick picked "Top View of a Turquoise Sea and a Sandy Beach" (Nino Souza, Pexels 10727189) and then added "Drone Footage of a Beach" (Mikhail Nilov, Pexels 8336059),
+and accepted the Pexels License for an edited in-app background (it is silent on bundling; selling or redistributing the footage on its own is what it forbids). Sources, creators, the edits and the checks are in `LICENSES/PEXELS.txt`.
+*Watched in full.* The shallows: 51 frames at 2 per second and three full-size frames, no people, logos or watermarks. The surf: 47 frames at 4 per second and full-size frames: no logos, watermarks or faces, but a surfer on a board (tiny, unidentifiable from
+above) enters the lower left at about 8.8 s, so the trim is 0.3-8.0 s and no person is in the clip; some dark debris specks at the top edge remain.
+*Edits (ffmpeg, local).* Both slowed to 0.65x with motion-compensated interpolation (`minterpolate mci/aobmc`, 30 fps; the app has no optical flow of its own), centre-cropped to 16:9, 1920x1080, then graded toward Patrick's reference (a drone frame of
+breaking turquoise surf): cyan-teal (green's share moved into blue), blacks lifted to .035, a soft highlight roll-off (white tops out at .955 so the foam does not clip), saturation x1.12, warm-neutral highlights with cooler shadows, fine temporal grain (alls 2),
+the first 1.5 s dissolved into the last 1.5 s for a seamless loop. `vfx/turquoise-shallows.mp4` 12.3 s, 17.0 MB; `vfx/breaking-surf.mp4` 10.2 s, 6.6 MB: 23.6 MB together. The seam: the last frame differs from the first as much as two neighbours do.
+*Wiring.* `SKY_SOURCES` gets `bundled:turquoise-shallows` and `bundled:breaking-surf` (tags and blends as sea / day, rise 1.6, hi .97, rate 1); `_sky_path` resolves them to `<app>/vfx/<name>.mp4` (never downloaded: `sky_status` says "not in this build" if
+missing); `CONCORDE_APPSTORE=1` hides both (the App Store build waits for that store's rules). `hzHeroClip`, on choosing Ultra in the day bucket (7-17 h) with effects on, swaps the footage to the one of the two that is not playing (so they alternate); the C++ shell
+plays them through the same `/static/sky/<i>.mov` route. The glitter's share is per clip (`pan.z`: shallows 1, surf .2): strong on the calm water, subtle on the foam (the colour mask already excludes white foam).
+*A bug caught on the way:* the footage line's `rise` and `hiT` uniforms had been swallowed by a `//` comment I put mid-line in follow-up 3, so by day no footage drew at all (the WebGL page; the native frames were not affected). Fixed, and pinned (the line is checked for a comment before them).
+*Not done:* Pat's reference frame itself was not given to me, so the comparison stills are against each clip's own ungraded source frame, not his picture; the day clips are not alternated at open (only on choosing Ultra).
+
+**6b731 follow-up 5: the day journey (one camera, orbit to the water).** By day (`FS.dm`, 7-17 h) with a shipped clip known to be on disk (`hzHeroProbe` at boot sets `hzS.heroCached`; the journey is chosen at the click, `pbDay`),
+the arrival is one continuous camera move (`filmState`, the `DJ` constants): it starts in ORBIT over the Earth's day side (Ultra's own ease brings the Earth in, no flash), DIVES (closeness 0 > 1 in 2.8 s on the smootherstep) toward the surface through three procedural
+CLOUD SHEETS (`cloudLayer`, native MSL: each sheet its own depth, so the nearer ones rush toward the camera faster and their features grow faster; soft-edged billows, clear sky between, lit warm from the sun's side with soft light shafts; `orb2.y` is their amount: in over the dive's middle,
+out by 3.4 s), and the Earth dissolves out under the last cloud (2.3-3.5 s) onto the drone shot, whose own pull-back (push in to 2.3 s, then 3.2 s back out, with the haze) is the finishing hang: about 5.5 s in all, no cuts. The hero clip is swapped in at the click (`hzHeroClip`) and ready by ~2 s.
+`FS.fvis` keeps the footage and the sky's day fades (stars, curtain) off until the Earth leaves (space keeps its stars through the dive). Uniforms: `orb.x` is now the Earth's own amount (night: Ultra's ease; day: the dive's), `orb2.y` the cloud amount, `pan.w` Ultra's amount x footage visibility.
+Night is unchanged (surface lights > pull-back > sun crests). Calm and reduced motion: none (`still`). The sun's flare leaves the frame as the camera dives. Everything is behind the UI. WebGL fallback: the same Earth dive and the cross-dissolve to the footage through the page's haze,
+without the cloud sheets and shafts (the fallback has no `cloudLayer`), one pass, 60 fps by construction. EDR: the sheets' sun-lit tops and the water's glints go to `pk` (behind `SKY_EDR=1`, unjudged).
+**Not yet re-shot (a full gauntlet started, so no sky_spike, ffmpeg encode, GPU bench or WebKit capture): queued** (1) re-render the 140 journey frames with `fvis` (cpp/spikes/sky/gen_journey.py then sky_spike --still), encode `day-journey-native.mp4` (uf-tools/orbit_out2.py); the contact sheet
+`day-journey-native-contact.png` exists from the frames rendered BEFORE `fvis`, so its orbit frames still show the footage behind the planet and no stars (fixed in code, not re-shot); (2) sky_spike --bench of the cloud sheets (the dive's frame 1.5 s) for the GPU table; (3) a page capture of the journey in the fallback.
+Seen in the first frames: the cloud sheets read as soft drifting banks (low-frequency, a little flat/grey), not volumetric; the Earth map is soft at the closest dive frames (8K Black Marble / 5400 Blue Marble). GAUNTLET_TODO
+
+**6b731 follow-up 6: the dive's clouds, volumetric, and the journey shot.** `cloudLayer` (native MSL) is now a short raymarch through a 3D value-noise density (`cloudDensity`: 3 octaves, stretched to a billow/gap shape, xy x4.2 so about four billows span the view from above, a height profile thinning the deck's
+base and top): the camera falls from above a deck (z -.05..1.15), through it and out below it (`zc` 2.8 > -.35 over the dive), five steps per ray, each lit by a single-scattering approximation from the sun (one density tap toward it: transmittance; a powder term; a forward-scatter glow): silver-gold tops, blue-grey
+undersides, and the shafts come only through the gaps; the sun-lit tops go to `pk` for EDR. The first version (the same raymarch with xy x1.15 and a narrow noise band) was invisible: the noise sums to a narrow band, so it is stretched; the ray's xy offsets are scaled by the ray parameter, so low frequency read as one blob.
+Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display): the dive's cloud frames 3.1-3.2 ms total (1.6 without the clouds) so the clouds cost about 1.5 ms (budget 2.5); before the 7 > 5 steps and two taps > one tap they cost 2.7; the orbit and water frames 1.3-1.5 ms. Only the dive's 1.5 s pays it.
+The journey MP4 (`day-journey-native.mp4`, 7 s, 20 fps) and contact sheet are from the final frames (stars in orbit, footage and the sky's day fades held back by `fvis` until the Earth leaves). The page's WebGL fallback journey was captured in WKWebView with the real UI over it (`day-journey-fallback-page-contact.png`): the Earth dive
+dissolves to the footage through the haze with the pull-back; the fallback has no clouds and its Earth is the map-less procedural one (flat green land). Seen there: the chat list's rows are washed out over the bright surf/shallows footage at day Ultra (the footage is bright; the scrim is the app's usual): a readability item to check. GAUNTLET_TODO
+
+**6b731 follow-up 7: a scrim for the home list over bright footage.** At day Ultra over a shipped clip (`html.hz-fday`, set by `hzFilm` from the playing clip's title) the home chat list (`#hz-history`) gets a soft dark patch behind it (`::before`: 66 % near-black, a 34 px
+box-shadow feather, `isolation` so it stays behind the rows, fading in over .9 s after .6 s so it follows the footage's arrival; none in Calm or with reduced motion), its day column's ink lifts to white .8, and the greeting's shadow deepens. Verified from the page's own frames
+(`uf-tools/aa.py`, no new render: the fallback journey capture at 3.6, 4.5 and 6.0 s, the row band, the brightest 10 % of the footage behind a glyph, the scrim composited at the stated alpha, the rows' ink (214,217,224) and the day label at white .8): bare, the row ink was 1.3-1.7:1; with the scrim at .52 the worst
+was 3.9:1 (short of AA); at .66 the worst is 6.0:1 (title 6.0-7.0, day 6.2-7.1), so .66 is what ships. Not yet seen rendered (the gauntlet is running): the re-capture is owed after it ends; the greeting is not measured (a large 96 px heading: AA large-text 3:1 holds with the
+drop-shadow on the same frames only by the shadow's darkening, unmeasured). GAUNTLET_TODO
+
+**6b731 follow-up 8: the scrim, re-captured and tuned.** The first scrim (66 % fill, box-shadow feather) was MEASURED on a rendered frame (cpp/spikes/sky/measure_list_contrast.py: the row's ink against the brighter 10 % of the pixels behind it, WKWebView, shallows clip at day Ultra) and
+fell short: the rows' ink was only luminance .63, so the title read 4.0-4.2:1, and it looked like a dark card with a hard edge. Tuned: the patch is a 70 % near-black fill whose edges dissolve by two linear mask gradients (no card edge), 62/66 px taller than the rows and 92 px wider, plus the rows' ink lifted to white .94 (day label .86) at hz-fday.
+Measured on the rendered frame: list titles 5.0-5.2:1, day labels 8.0:1, the greeting 4.0:1 (large text: AA needs 3:1; its drop-shadow was deepened); judged by eye the patch is soft and moderate, a little heavy over the brightest water but with no visible edge. Frames: scratchpad/uf/proof-scrim/. GAUNTLET_TODO
+
+### 6b731 follow-up 9 (ultra-film): Pat's four objections to the day rest frame
+
+Per Patrick: the scrim picture was not at his bar. Code and CSS, rendered once on port 9971 before the gauntlet started.
+1. **Letterbox at rest.** `hz-film-open` (set in `hzFilm` 5.8 s after the arrival, day footage only) glides the bars fully out, so the settled frame is full-bleed. The bar feather (`::after`) rules are gone: during the pull-back the edge is a hard, crisp one.
+2. **Scrim replaced.** The dark patch with mask-feathered edges is gone. At `hz-fday` the home list is a frosted-glass card in the composer's material (rgba(21,21,23,.74), blur 24 px, saturate 1.15, hairline). Picked over a grade-darkening because the card reads as designed and holds the ink at AA on the foam frame.
+3. **Grade.** The Earth-sized haze/vignette/saturation were applied to day footage; `orb2.x` is now the full-bleed amount (`FS.hero*dm*ultraE*fvis`) and lifts the vignette out (x .85), saturation +40 %, exposure +35 %. Mirrored in `sky_msl.hpp`. No whole-frame haze layer exists at rest.
+4. **Daytime specks.** Particles, matrix, bursts and motes are suppressed by day over a hero clip (`hzS.dayHero`). The GLSL fallback glitter is round (`rd`), warm and sparse, on highlights only (`smoothstep(.2,.45,L)`); the native one uses the same mask.
+
+Measured (WKWebView, 1440x900, ink vs brighter 10 % of the background): shallows list 5.2 / 7.1 / 4.8:1, greeting 2.5:1 by that metric (its tight shadow is not counted); surf list 7.1 / 7.8 / 12.5:1, greeting 1.9:1 by that metric. Frames: scratchpad/uf/proof-scrim/rest-*-glass.jpg.
+Unverified: the Metal parity run (SKY_PARITY=1) after the MSL edit, waiting on gauntlet Z.
+
+### 6b731 follow-up 10 (ultra-film): Pat's four last notes on the day rest frame (code only, not yet rendered)
+
+1. **Layout differing between clips.** Measured on the frames of follow-up 9 (stable over the last 15 frames, so not a transition): the composer sits at y 414 on shallows and 559 on surf, the greeting about 70 px lower, the list the same 145 px lower, all at 1440x900 with 3 rows and the same classes. Nothing in the page's CSS or JS depends on the clip for layout (the home is `#chat-scroll` flexing above `#composer-wrap`), so something under the list differs by 145 px; the cause is not found. `uf-tools/wkf` now writes a `layout` entry (rects of #main's children, #chat-scroll, #hero, #composer-wrap and its children, the list, the row count) into film-full.json; the next capture of both clips shows which box differs. Needs the rebuild of wkf.
+2. **List card tint.** From the composer's own token: `color-mix(var(--chat-surface) 72%, #262d4a)` at 80 %, so the card leans navy like the composer's Ultra glow instead of grey-brown. Rows stay white .94 / .86; re-measure.
+3. **Chrome over foam.** At `hz-fday`: a soft gradient (.5 to .26 to 0, 112 px) behind `#hz-top` only, plus a tight drop shadow on the gear, hamburger and wordmark, the icons at .94. Re-measure the three at 3:1 on both clips.
+4. **Greeting shadow.** Layered and warm (brown, not blue-black grey): 1 px, 9 px and a hairline, all tight. Whether this clears the foam smudge needs the render; if the layout shift is real, fixing it may move the greeting off the brightest foam.
+
+### 6b731 follow-up 11 (ultra-film): the 145 px layout shift, and the watched window
+
+The shift was not clip-dependent. On the first run against a fresh data folder the home's bottom padding was set (`hzBalance`) without the recent-chats card (267 px, composer at y 386); every later run of the same copy had it (122 px, composer at y 531). Shallows was always the first run, surf the second. Fix: a ResizeObserver on the card re-runs `hzBalance` when it gets its size (the composer now stands at 531-535 on a first start). The watched window is `watch.sh` (Ctrl+Opt+1/2/3 day shallows/surf/night, Ctrl+Opt+R replay), a dev copy on 9895 with its own folder.
+
+### 6b731 follow-up 12 (ultra-film): Ultra toned down about a quarter, the window's two bugs
+
+Per Patrick, watching the window: "cranked a little too much". Luxurious, not loud, every scene kept.
+- **Glow:** the greeting's bloom 22 % to 14 % wider each side and 72 % to 50 % taller, its rest strength .78 to .5; the composer's lit edge and glow at .7 and the ice halo .22/.12 to .15/.08; the slam's burst x.7; the aurora's Ultra boost .56 to .42.
+- **Sparkle:** the sun's starburst spikes .9 to .62 and its streak .36 to .26 (both shaders); the day glitter one cell in 200 (was 140) in the fallback and a tighter highlight (900, was 700) at .7 of the light in Metal.
+- **Colour:** saturation 1 + .28 (was .4) and exposure lift .24 (was .35), both shaders.
+- **Motion:** the day arrival 65 % as long (the dive 1.82 s, the push .2 s, the pull-back 2.1 s; the night pull-back 200 / 160 / 3000 ms), the bars due out at 3.8 s. **The arrival plays once per launch** (`hzS.arrived`; a reload or Ctrl+Alt+R replays it); a later move to Ultra is quiet.
+- **Bug: bars at rest in the window.** `hz-film-open` was only evaluated when `hzFilm` happened to run; the harness ran it again, the native window did not. `hzFilm` now schedules itself for the moment the bars are due out.
+- **Bug: the sea pale grey-white at the end of the dive.** Parity (SKY_PARITY=1, 1600x1000): film, ultra_foot and the full-bleed day scene match to 1/255 (the day scene's 100 pixels are the fallback's glitter, off under parity), so Metal and WebGL grade the same. The cause is timing: the shell's clip comes up a beat after the page asks for it, and until its first frame is up the day journey showed the Earth's procedural water (pale) at the dive's end. The Earth's hand-off to the footage now waits for the footage (`footHold`: first frame up, 450 ms ease, at most 5.2 s). The host's default orb2 is now (0,0,0,0): the old (1,.35,..) turned the full-bleed grade and the clouds on for any frame the page had not sent.
+- Not verified in the native window itself (the sky_spike frames were of fixed uniforms); verified in the WKWebView harness.
+
+### 6b731 follow-up 13 (ultra-film): Pat rejected the globe on 2026-11-13
+
+Pat, after watching the native window: "This globe thing is just tacky looking, man." The orbital Earth is removed from Ultra entirely, with its sun starburst (it was only the Earth's sun).
+- **Gone:** `earthLayer` and its sampler in `sky_msl.hpp`, the two texture slots (8, 9), `loadEarth`/`mipTextureFromFile` and `_tDay/_tNight` in `sky.mm`, the WebGL fallback's planet, `cpp/resources/earth/` (5.7 MB of NASA maps), `LICENSES/NASA.txt`, the CMake copy step, the orbit scenes and `gen_orbit.py`, the page's Earth state (`FS.oa`, `ocr`, `oph`). The `orb` uniform is now (0, the dive's closeness, 0, the high sky's share).
+- **Night Ultra** is the old magic again: the wide northern lights (the native folds, Full), made wider (x1.3 by night Ultra) and slower (x.7), brighter than by day (the Ultra boost .42 + .3 at night), a deep sky and the real fine stars. The film bars stay at night; the list sits on the same glass family as by day, subtler.
+- **Day arrival** (about 4 s): opens high in a bright sky (`FS.sk`, drawn by both shaders), sinks through the volumetric cloud sheets (white, softer-edged: the cream tint and the hard edge made them look fake), and breaks into the drone shot as the footage fades up (2.0-2.9 s, held until the clip's first frame is up), then the pull-back settles (3.9 s). The WebGL fallback has no clouds: there it is a soft fade from the sky into the footage.
+- **Dev copy:** each new dev copy (a process id in `HZ_DEV`) starts at Full and Ultra whatever an older run left in the origin's localStorage, and Ctrl+Opt+1/2/3 keep Ultra.
+- Parity (SKY_PARITY=1, 1600x1000): bal, ultra, film, ultra_foot 1/255 exactly; day_full and the new day_sky within the fallback's glitter (about 100 pixels, native-only off under parity). New scenes: `day_full.json`, `day_sky.json`.
+
+### 6b731 follow-up 14 (ultra-film): night and the arrival, to Pat's bar
+
+Per Patrick's review of the frames after the globe came out.
+- **Night bars** retract at rest too (`hz-film-open` for any Ultra on the home, 3.8 s after the arrival).
+- **Dot matrix** off at Ultra (the uniform is held at 0): it read as a halftone patch. **Motes** (the big four-point sparkles round the composer) are not started at Ultra. **No footage at night Ultra** (`FS.fvis = 1 - ae(1-dm)`): the ghost of the night clip under the list is gone, the list sits on clean sky.
+- **Aurora colour, and a bug found on the way:** the line that sets the aurora's `rich` and `cool` uniforms sat behind a mid-line `//` comment since 6b731's folds (the same trap as the footage's rise/hiT), so Ultra's aurora had been silver since then. Fixed and pinned. On top of it the Ultra palette is a soft green core fading to teal and a faint violet at the tops (both shaders), low in saturation, and the page's own grey-blue wash (`#hz-aurw`) is off at Ultra, so the GPU aurora (wide, slow) is alone.
+- **Clouds removed** (the native procedural cloud pass, `cloudLayer` and its noise, `FS.cld`): Pat rejected them as paper cutouts. The day arrival is a white-blue sky haze that brightens as the camera sinks and dissolves off the footage (the footage runs at full strength underneath, so the dissolve is not grey), then the pull-back; about 3.7 s (the dive 3.0 s, the dissolve 1.9-2.8 s, the push .25 s, the pull-back 1.8 s). Glitter, water and the haze are masked by the sky's share, so no specks in the sky.
+- Parity (SKY_PARITY=1, 1600x1000): bal, ultra, film exactly 1/255; day_sky and day_full within the fallback's glitter.
+
+### 6b731 follow-up 15 (ultra-film): Ultra sticks in the window, no constellation lines
+
+- **Why the window opened at High:** Ultra is never kept (6b677: only Low to Extra live in `millen.effort`), and the dev hook had written "2", which is High (Low 0, Medium 1, High 2, Extra 3, Ultra 4). A dev copy (`HZ_DEV`) now opens at Ultra by default, and the level in use is kept in `sessionStorage` (`millen.devlevel`, written on every change and before Ctrl+Opt+1/2/3/R reloads), so the scene keys and a reload keep whatever level is current; a new launch is a new session and starts at Ultra again. A real build is untouched. Checked in a real WKWebView against the dev page: the page's own start reports effort 4 with the harness's old "High" localStorage in place; the rest is pinned in node.
+- **Lines:** the constellation joined by hairlines is not built at Ultra, and no star signs (the other thing that joins stars with lines); meteors are rare (a shooting star every 30-50 s, the first 20-30 s after the arrival, no landing shower).
+
+### 6b731 follow-up 16 (ultra-film): what the live window showed
+
+- **The W of lines at night** was the chandelier (hairline threads from the top edge with links between neighbouring stars), built at every Ultra arrival; it is not built at Ultra any more.
+- **The murky day start after a scene key** was the page reopening at Ultra with no arrival at all (an arrival only ran when the level moved up): the shell showed the day with its footage still coming up, the procedural water and a half-eased Ultra. A dev copy that opens at Ultra now plays the arrival once at boot (hero clip first by day); a launch, a scene key and Ctrl+Opt+R all play it.
+- **The faint gear** over bright water: the top bar's shade and glyph shadows hung on `hz-fday` (the playing clip's title); in the window the clip up after a reload was not always a hero clip. They hang on `hz-uday` (day at Ultra with the hero clip on disk) now. Measured in the harness: gear 6.6:1, hamburger 5.9:1, wordmark 6.6:1.

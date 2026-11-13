@@ -34,8 +34,12 @@ inline const char* const BRIDGE_SHIM = R"JS((function(){
     if (typeof cmd.u === "number") m.u = cmd.u;
     return invoke(m);
   }
+  // the native sky (6b695): one frame of the page's sky state, and the footage's clip; the shell ignores both
+  // unless it has a native sky (window.__skyNative is set only then)
+  function sky(p){ return invoke({op: "sky", p: p}); }
+  function skyclip(c){ c = c || {}; return invoke({op: "skyclip", i: +c.i, rate: +c.rate}); }
   var api = Object.freeze({ api_token: function(){ return invoke({op: "api_token"}); },
-                            pick_folder: pick, voice: voice });
+                            pick_folder: pick, voice: voice, sky: sky, skyclip: skyclip });
   Object.defineProperty(window, "pywebview", {
     value: Object.freeze({ platform: "concorde-cpp", api: api }), writable: false, configurable: false });
   var fire = function(){ try { window.dispatchEvent(new Event("pywebviewready")); } catch (e) {} };
