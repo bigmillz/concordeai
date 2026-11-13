@@ -13,7 +13,7 @@ for i in range(140):
     if ms>FADE0+OUT+100: p=0;e=1;fade=1;cld=0
     h=hazeAt(m2)
     j=json.loads(json.dumps(base));sh=j["show"]
-    sh.update(pcam=[1+.2*p,1+.13*p,1+.07*p,(1+.05*p)*1.012],pcm2=[.0105*p,.028*1000*p,h,1+.09*p],mon=1,film=[.045,.2,.15,.35],orb=[(1-fade),e,3,1.9],orb2=[1,cld,0,1],pan=[0,0,1,1],
-      vmap=[1/1.06,1/1.06,.5-.5/1.06,.5-.5/1.06],time=2222.25+ms/1000,foot=1.0,gx=[1,1.28,0],dbl=0,blim=0)
+    sh.update(pcam=[1+.2*p,1+.13*p,1+.07*p,(1+.05*p)*1.012],pcm2=[.0105*p,.028*1000*p,h,1+.09*p],mon=1,film=[.045,.2,.15,.35],orb=[(1-fade),e,3,1.9],orb2=[1,cld,0,1],pan=[0,0,1,fade],
+      vmap=[1/1.06,1/1.06,.5-.5/1.06,.5-.5/1.06],time=2222.25+ms/1000,foot=1.0*fade,gx=[1,1.28,0],dbl=0,blim=0)
     j["vidImage"]=src+"/"+fs[i%len(fs)]
     json.dump(j,open("%s/f%04d.json"%(out,i),"w"))

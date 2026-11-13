@@ -40210,7 +40210,7 @@ check("horizon: the night is one GPU canvas over the app's own aerial (same-orig
       '<video id="hz-vid" muted playsinline preload="auto" crossorigin="anonymous"></video>' in page   # no native loop: the seam fades through (6b553)
       and 'v.src="/static/sky/"+c.i+".mov";' in _hz_js and "v.playbackRate=c.rate;" in _hz_js
       and "float hi=smoothstep(hiT,hiT+.54,l);" in _hz_js and "smoothstep(0.,rise,uv.y)" in _hz_js
-      and "gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE)):0);" in _hz_js
+      and "gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))*FS.fvis:0);" in _hz_js
       and 'powerPreference:"high-performance"' in _hz_js and "gap=hzS.gen&&hzS.genLocal?1000/15:0;" in _hz_js   # (6b542 on beta-1) no gap below Full any more
       and 'document.documentElement.classList.add("hz-novfx")' in _hz_js and ".hz.hz-novfx #hz-vid{opacity:1;" in _hz_css
       and "S.level=function(m,e){e=Math.max(0,Math.min(4,e));S.lvl=[.2,.28,.45,.58,.66][Math.max(0,Math.min(4,m))]+Math.min(e,3)*.035+Math.max(0,e-3)*.14;S.setNeon();};" in _hz_js   # (6b621) Ultra lifts the curtain .14 more   # the preview's level (6b555): Ultra lifts by its own light
@@ -53950,7 +53950,7 @@ def _u731_earth(js, msl, host, lic):
             and 'bluemarble_2004_08.jpg' in host and 'blackmarble_2016.jpg' in host and "getenv(\"SKY_EARTH_DIR\")" in host and "[en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];" in host
             and "float oK=orb.x;if(oK>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
             and "vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));" in sky and "texture2D(day" not in sky
-            and "FS.dm=dm;FS.oa=ae*(1-dm);FS.oe=p;FS.ocr=pbAt?ss5(cu):1;FS.cld=0;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
+            and "FS.dm=dm;FS.oa=ae*(1-dm);FS.oe=p;FS.ocr=pbAt?ss5(cu):1;FS.cld=0;FS.fvis=1;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
             and "cu=Math.max(0,Math.min(1,(msA-(FILM.IN+FILM.HOLD+FILM.OUT*.5))/(FILM.OUT*.5+500)))" in sky                    # the crest over the pull's second half and half a second more
             and "NASA Earth Observatory" in lic and "public domain" in lic and "bluemarble_2004_08.jpg" in lic and "blackmarble_2016.jpg" in lic
             and lic.count("https://assets.science.nasa.gov") >= 2)
@@ -54038,7 +54038,7 @@ def _u734_clips(js, src, lic):
             and 'return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vfx", SKY_SOURCES[i][8:] + ".mp4")' in src and 'os.environ.get("CONCORDE_APPSTORE") == "1"' in src
             and 'x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above"' in hero and 'hzBucket(hzHourNow())!=="day"' in hero and 'hzFxLevel()==="calm"||hzS.reduced' in hero
             and "others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]" in hero                                                    # the two alternate
-            and "hzHeroClip();}" in js and 'Breaking surf from above"?.2:1,still?0:ultraE);' in sky
+            and "hzHeroClip();}" in js and 'Breaking surf from above"?.2:1,still?0:ultraE*FS.fvis);' in sky
             and "Nino Souza" in lic and "Mikhail Nilov" in lic and "Pexels License" in lic and "10727189" in lic and "8336059" in lic
             and "tiny and unidentifiable" in lic and "CONCORDE_APPSTORE=1" in lic)
 _u734_src = _MILLENAI_SRC; _u734_lic = open("LICENSES/PEXELS.txt").read()
@@ -54059,7 +54059,7 @@ def _u735_journey(js, msl):
             and "pbDay=FS.dm>.5&&hzS.heroCached===true;" in sky and "async function hzHeroProbe(){" in js and "hzHeroProbe();" in js           # chosen at the click, only with a shipped clip
             and "e=ss5(Math.max(0,Math.min(1,mj/DJ.DIVE)))" in sky and "FS.oa=ae*((1-dm)+dm*(1-fade));" in sky                                # the Earth in with Ultra's own ease, gone under the last cloud
             and "FS.cld=ss5(Math.max(0,Math.min(1,(e-.3)/.3)))*(1-ss5(Math.max(0,Math.min(1,(mj-2500)/900))));" in sky                        # the clouds in over the middle, out by 3.4 s: never a flash
-            and "gl.uniform4f(pS.U.orb2,1,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and ",still?0:ultraE);" in sky                  # still (Calm, reduced motion): no journey
+            and "gl.uniform4f(pS.U.orb2,1,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and ",still?0:ultraE*FS.fvis);" in sky                  # still (Calm, reduced motion): no journey
             and "static inline float3 cloudLayer(constant ShowU& u, float2 pc, float3 col, thread float3& pk) {" in msl
             and "if (u.orb2.y > .001) col = cloudLayer(u, pc, col, pk);" in msl and "for (int i = 0; i < 3; i++) {" in msl                      # three sheets
             and "float cov = smth(.44 - .02 * fi, .56, dn);" in msl and "pk += float3(1., .97, .92) * a * smth(.72, 1., dn) * sd * .8;" in msl   # the sun on the cloud tops, for EDR
@@ -54070,7 +54070,7 @@ check("6b731 the day journey: one camera from orbit through three cloud sheets t
       and not _u735_journey(_hz_js.replace("(1-ss5(Math.max(0,Math.min(1,(mj-2500)/900))))", "1"), _u696_m)                                        # clouds that never leave
       and not _u735_journey(_hz_js.replace("FS.oa=ae*((1-dm)+dm*(1-fade));", "FS.oa=ae;"), _u696_m)                                              # the Earth over the water for good
       and not _u735_journey(_hz_js, _u696_m.replace("for (int i = 0; i < 3; i++) {\n    float fi", "for (int i = 0; i < 1; i++) {\n    float fi"))      # one sheet, no parallax
-      and not _u735_journey(_hz_js.replace(",still?0:ultraE);", ",ultraE);"), _u696_m), "")                                                        # a journey in Calm
+      and not _u735_journey(_hz_js.replace(",still?0:ultraE*FS.fvis);", ",ultraE*FS.fvis);"), _u696_m), "")                                                        # a journey in Calm
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
