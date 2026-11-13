@@ -2083,14 +2083,6 @@ check("three-tab glide in thirds", "width:calc(33.334% - 2px)" in page
       and "translateX(200%)" in page)
 check("funnels tab present", 'data-m="funnel"' in page
       and 'id="fn-goal"' in page and 'id="fn-stages"' in page)
-# 6b253: the funnel lane gets DECISIONS, not questions — 190 rotating
-# across 10 themed groups plus 10 "stuck" prompts surfaced persistently
-# (the escape hatch for a decision that's on no list)
-check("funnel decision chips + persistent stuck chip",
-      "const FUNNEL_SETS=[" in page and "const FUNNEL_STUCK=[" in page
-      and "startFunnel" in page and 'id="fnl-stuck"' in page
-      and ".sugg.stuck{" in page
-      and page.count("FUNNEL_SETS") >= 2)
 # tender decisions shift the funnel from narrowing to SUPPORTING, and
 # it keys off the GOAL TEXT so a typed decision gets the same care as a
 # clicked chip
@@ -17875,569 +17867,7 @@ check("the composer grows with its text: typing, pasting and code that fills it 
       and 'set(v){d.set.call(this,v);fitInput();}' in _MILLENAI_SRC
       and "Math.round(innerHeight*0.45)" in _MILLENAI_SRC and "max-height:45vh;" in _MILLENAI_SRC
       and "#input{\n  flex:0 0 auto;background:none;" in _MILLENAI_SRC)   # flex:1 in the column ignored its height
-print("== starter chips from your chats (6b390) ==")
-check("topic chips: the pass is capped at what a server may write, in the request itself",
-      "SUGGEST_MAX_TOKENS = 1600" in _MILLENAI_SRC
-      and "server_side_text(ask, ctx, max_tokens=SUGGEST_MAX_TOKENS)" in _MILLENAI_SRC
-      and "max_tokens=SUGGEST_MAX_TOKENS, quiet=True" in _MILLENAI_SRC
-      and '{"num_predict": int(max_tokens)} if max_tokens else {}' in _MILLENAI_SRC
-      and "server_stream(m[\"label\"], messages, parts.append, max_tokens)" in _MILLENAI_SRC)
-# THE THREE CHIPS FOLLOW WHAT THE PERSON ASKS (6b390). Only a topic summary
-# (chat titles, scrubbed and cut) is sent, in the background, to the server
-# first, else a loaded model here, in Cloud Only the cloud; the summary is
-# kept in the profile's suggest.json; every failure is the fixed pool.
-import ast as _sg_ast
-import hashlib as _sg_hash
-import random as _sg_random
-import threading as _sg_th
-
-_SG_START = "# ------------------------------------------- starter chips from your chats"
-_SG_END = "# ------------------------------------------------------------- voice\n"
-
-
-_SG_CODE = {}
-
-
-def _sg_code(src):
-    """The pieces of src the block needs, parsed and compiled once per source
-    (a parse of the whole file is slow, and the mutants make many namespaces)."""
-    k = _sg_hash.sha1(src.encode("utf-8")).hexdigest()
-    if k not in _SG_CODE:
-        _SG_CODE.clear()
-        out = []
-        for n_ in _sg_ast.parse(src).body:
-            nm = getattr(n_, "name", None)
-            if nm is None and isinstance(n_, _sg_ast.Assign):
-                nm = next((getattr(t, "id", None) for t in n_.targets), None)
-            if nm in ("_TENDER_RX", "_looks_degenerate", "_chat_msgs", "_chat_ts",
-                      "strip_think", "strip_special", "_THINK_RE", "END_TOKENS"):
-                out.append(_sg_ast.get_source_segment(src, n_))
-        out.append(src[src.index(_SG_START):src.index(_SG_END)])
-        _SG_CODE[k] = [compile(c_, "<starter-chips>", "exec") for c_ in out]
-    return _SG_CODE[k]
-
-
-def _sg_ns(src, **stubs):
-    """The suggestion block of src (a mutated copy too) as a namespace, with
-    the real tender-topic pattern and degeneracy test, and the stubs given."""
-    class StaleProfile(OSError):          # millenai's: a profile switch mid-write (6b356)
-        pass
-    ns = {"re": re, "random": _sg_random, "hashlib": _sg_hash, "time": time, "os": os,
-          "json": json, "threading": _sg_th, "TEST_HOOKS": frozenset(),
-          "_hook_arg": lambda n: "", "StaleProfile": StaleProfile}
-    for c_ in _sg_code(src):
-        exec(c_, ns)
-    ns.update(stubs)
-    return ns
-
-
-def _sgc(cid, title, q, lane="ai", ts=0):
-    c = {"id": cid, "lane": lane, "ts": ts,
-         "messages": [{"role": "user", "content": q}, {"role": "assistant", "content": "ok"}]}
-    if title is not None:
-        c["title"] = title
-    return c
-
-
-# every chip at most 30 characters beside its emoji (6b453): the width of a third of the 780 px row
-_SG_CAR = ["\U0001F527 How do I change my brake pads?", "\U0001F697 Why does my car shake so much?",
-           "\U0001F6E0\uFE0F How often should I change oil?", "\U0001F6DE When should I rotate my tires?",
-           "\U0001F50B Why does my battery die fast?",
-           "\U0001F4A1 Why is the engine light on?"]
-_SG_EAT = ["\U0001F957 What are easy healthy dinners?",
-           "\U0001F34E How do I cut sugar cravings?",
-           "\U0001F966 Which vegetables keep a week?"]
-# the reply as a model writes it: a fragment among the good ones, and a topic with one good chip
-_SG_REPLY = ("TOPIC: car repairs | COUNT: 6\n- " + "\n- ".join(_SG_CAR)
-             + "\nTOPIC: healthy eating | COUNT: 2\n- " + "\n- ".join(_SG_EAT) + "\n- Meal prep ideas\n"
-             + "TOPIC: sourdough | COUNT: 1\n- \U0001F35E Why won't my sourdough rise?\n")
-_SG_B30 = "How do I change my brake pads?"      # 30 characters exactly
-_SG_CAR2 = ["\U0001F697 Why is my car so loud lately?", "\U0001F527 Why is my car slow to start?"]
-
-
-def _sg_unit(src):
-    """Every behaviour of the pass that needs no running copy, by name."""
-    o = {}
-    labels = ["Front brake pads wear", "Easy weeknight pasta"]
-    ns = _sg_ns(src)
-    chip = lambda raw, lb=labels, hide=frozenset(): ns["_suggest_chip"](raw, lb, set(hide))
-    o["a good chip kept as written"] = chip("\U0001F527 How do I change my brake pads?") == "\U0001F527 How do I change my brake pads?"
-    o["a bullet and quotes stripped, a missing emoji supplied, the first letter raised"] = (
-        chip('- "how do I bleed brakes?"') == "\U0001F4A1 How do I bleed brakes?")
-    o["too short, too few words or too long refused"] = (
-        chip("\U0001F527 Brakes?") is None and chip("\U0001F527 Why?!") is None and chip("\U0001F527 Why brake pads wear?") is None
-        and chip("\U0001F527 How do brakes work?") is None and chip("\U0001F527 How is it?") is None
-        and chip("\U0001F527 " + "How do I change my brake pads " * 4 + "?") is None and chip("\U0001F527 Brakesbrakesbrakes") is None
-        and chip("\U0001F527 How is it that I can do so much on my own if it is not a big deal at all?") is None
-        and chip("\U0001F527 Why do I go to bed at 2 am?") is None)       # nine words in 27 characters
-    o["30 characters kept, 31 refused (6b453): a longer one is dropped, never cut"] = (
-        len(_SG_B30) == 30 and chip("\U0001F527 " + _SG_B30) == "\U0001F527 " + _SG_B30
-        and chip("\U0001F527 " + _SG_B30[:-1] + "s?") is None
-        and chip("\U0001F3B9 How do I choose a piano for home practice?") is None
-        and chip("\U0001F30D What is the official language spoken in Brazil?") is None)
-    o["20 characters kept, 19 refused"] = (chip("\U0001F527 How do I fry an egg?") is not None
-                                           and chip("\U0001F527 How do I fry an eg?") is None)
-    o["fragments and labels with a question mark refused"] = all(chip(x) is None for x in (
-        "\U0001F697 Vehicle performance?", "\U0001F30D New culture facts?", "\U0001F570\uFE0F Past era details?",
-        "\u2708\uFE0F Best travel tips?", "\U0001F9D8 Does meditation actually work?",
-        "\u2708\uFE0F Best travel tips for first timers?", "\U0001F697 Vehicle performance and engine upgrade options?"))
-    o["no question mark, or no question word, refused"] = (
-        chip("\U0001F527 How do I change my brake pads") is None and chip("\U0001F527 How do I change my brake pads.") is None
-        and chip("\U0001F527 Replace the brake pads on my own car?") is None
-        and chip("\U0001F527 My brake pads wear fast, why?") is None
-        and chip("\U0001F527 Brake pad prices in my own town?") is None)
-    o["real questions kept"] = all(chip(x) == x for x in (
-        "\U0001F30D Which Portuguese city is best?",
-        "\U0001F373 Can home cooking save money?",
-        "\U0001F6D2 Should I buy a heat pump?",
-        "\U0001F4D6 Explain how interest adds up?",
-        "\U0001F4BB Tell me which laptop is best?",
-        "\U0001F4C8 Isn't a slow start fixable?"))
-    o["an address, a link or a long number refused"] = all(chip(x) is None for x in (
-        "\U0001F527 Can I email pat@example.com?", "\U0001F527 Should I see www.example.org?",
-        "\U0001F527 Can I call 5551234 for help?", "\U0001F527 Should I read https://x.io?",
-        "\U0001F527 Is it example.com for brakes?"))
-    o["a tender topic refused"] = all(chip(x) is None for x in (
-        "\U0001F9E0 How do I handle work anxiety?", "\U0001F494 Should I leave my marriage?",
-        "\U0001F48A Do medications mix with tea?", "\U0001FAC2 What helps a grieving friend?"))
-    o["a word of the person's own name or place refused"] = (
-        chip("\U0001F697 How do I fix a car in Denver?", hide={"denver"}) is None
-        and chip("\U0001F697 How do I fix a car in Denver?") is not None)
-    o["a copy of a chat they already have refused"] = (
-        chip("\U0001F527 Why do front brake pads wear?") is None
-        and chip("\U0001F527 How do front brake pads wear?") is None
-        and chip("\U0001F527 How do I change spark plugs?") is not None)
-    parse = lambda t, lb=labels, hide=frozenset(): ns["suggest_parse"](t, lb, set(hide))
-    tp = parse(_SG_REPLY, labels * 4)
-    o["a reply read into topics, the biggest first, six and three chips, a fragment and a one-chip topic dropped"] = (
-        [t["topic"] for t in tp] == ["car repairs", "healthy eating"] and [t["n"] for t in tp] == [6, 2]
-        and [t["chips"] for t in tp] == [_SG_CAR, _SG_EAT])
-    tp2 = parse("TOPIC: cooking | COUNT: 1\n- \U0001F373 How do I fry an egg neatly?\n- \U0001F373 Why is my omelette rubbery?\n"
-                "TOPIC: cars | COUNT: 9\n- \U0001F697 Why is my car so loud lately?\n- \U0001F697 Why is my car so loud lately?\n"
-                "- \U0001F527 Why is my car slow to start?\n")
-    o["biggest first whatever the order written, a repeat once, counts held to the lines sent"] = (
-        [t["topic"] for t in tp2] == ["cars", "cooking"] and tp2[0]["chips"] == _SG_CAR2 and tp2[0]["n"] == 2)
-    o["a near copy of another chip is dropped"] = (
-        len(parse("TOPIC: cars | COUNT: 3\n- \U0001F697 Why is my car so loud lately?\n- \U0001F697 Why is my car loud lately?\n"
-                  "- \U0001F527 Why is my car slow to start?\n")[0]["chips"]) == 2)
-    o["no more than six chips a topic"] = len(parse("TOPIC: cars | COUNT: 3\n" + "".join(
-        "- \U0001F697 Why does my %s fail?\n" % w for w in
-        ("brakes", "engine", "gearbox", "clutch", "exhaust", "radiator", "starter", "alternator")))[0]["chips"]) == 6
-    o["fewer than two good chips in a topic: the topic dropped; none left is nothing"] = (
-        parse("TOPIC: cars | COUNT: 3\n- \U0001F697 Brakes?\n- \U0001F527 Why is my car loud at speed?\n") == []
-        and parse("") == [] and parse("no topics here, sorry") == []
-        and parse("TOPIC: cars | COUNT: 3\n- \U0001F697 Vehicle performance?\n- \U0001F30D New culture facts?\n") == [])
-    o["a topic with no safe chip is left out, the rest kept"] = (
-        [t["topic"] for t in parse("TOPIC: mail | COUNT: 4\n- \U0001F4E7 Can I mail pat@example.com?\nTOPIC: cars | COUNT: 3\n"
-                                   "- \U0001F697 Why is my car so loud lately?\n- \U0001F527 Why is my car slow to start?\n")] == ["cars"])
-    _ws = ("brakes", "engine", "gearbox", "clutch", "exhaust", "radiator")
-    o["at most four topics"] = len(parse("".join(
-        "TOPIC: t%d | COUNT: %d\n- \U0001F697 Why do my %s wear out?\n- \U0001F527 How do I check my %s?\n"
-        % (i, 9 - i, _ws[i], _ws[i]) for i in range(6)), labels * 6)) == 4
-    # the prompt: whole, short questions, 6 a topic, bad and good examples
-    pr = ns["SUGGEST_PROMPT"]
-    o["the prompt asks for 6 whole questions of 5 to 8 words and 30 characters a topic, shows bad and good, and ends at the labels"] = (
-        "6 different follow-up questions" in pr and "5 to 8 words" in pr and "ends with a question mark" in pr
-        and "at most 30 characters, counting spaces" in pr and "never cut off" in pr
-        and "at most 4 topics" in pr and "Bad (labels and fragments)" in pr and "Vehicle performance?" in pr
-        and "New culture facts?" in pr and "Bad (too long for the button)" in pr and "piano for home practice?" in pr
-        and "Good (whole, short questions" in pr and "one step further" in pr
-        and "never a person's name" in pr and pr.endswith("\nCHATS:\n") and pr.count("- <emoji> <question>") == 6
-        and ns["SUGGEST_MAX_TOKENS"] == 1600 and ns["SUGGEST_CHIP_MIN"] == 20 and ns["SUGGEST_CHIP_MAX"] == 30
-        and ns["SUGGEST_WORDS_MIN"] == 5 and ns["SUGGEST_WORDS_MAX"] == 8)
-    # the prompt's own examples obey its rules
-    o["the prompt's good examples pass the filter whole, its bad ones are refused"] = (
-        all(chip(x) == x for x in ("\U0001F527 Are my brake rotors worn too?", "\U0001F35D Which meals keep all week?"))
-        and all(chip(x) is None for x in ("\U0001F697 Vehicle performance?", "\U0001F30D New culture facts?",
-                                          "\U0001F3B9 How do I choose a piano for home practice?")))
-    # the picking
-    pick = ns["suggest_pick"]
-    cache = {"topics": tp}
-    rng = _sg_random.Random(7)
-    draws = [pick(cache, rng) for _ in range(60)]
-    o["three chips a painting, from both topics, none twice"] = all(
-        len(d) == 3 and len(set(d)) == 3 and any(c in _SG_CAR for c in d) and any(c in _SG_EAT for c in d) for d in draws)
-    o["each painting draws afresh"] = len({tuple(sorted(d)) for d in draws}) >= 8
-    big = {"topics": [{"topic": "a", "n": 9, "chips": ["a0 ?", "a1 ?", "a2 ?"]}, {"topic": "b", "n": 1, "chips": ["b0 ?", "b1 ?", "b2 ?"]}]}
-    first_b = sum(pick(big, _sg_random.Random(i))[0].startswith("b") for i in range(400))
-    o["a bigger topic is likelier but not always"] = 4 <= first_b <= 120
-    pool12 = {"topics": [{"topic": "a", "n": 6, "chips": ["a%d ?" % i for i in range(6)]},
-                         {"topic": "b", "n": 4, "chips": ["b%d ?" % i for i in range(4)]},
-                         {"topic": "c", "n": 2, "chips": ["c%d ?" % i for i in range(2)]}]}
-    pool12["pool"] = ns["suggest_pool"](pool12["topics"])
-    o["the pool lists every chip with its topic"] = len(pool12["pool"]) == 12 and pool12["pool"][6] == {"c": "b0 ?", "t": 1, "n": 4}
-    o["a first painting takes one chip from each of three topics"] = all(
-        sorted(c[0] for c in pick(pool12, _sg_random.Random(i))) == ["a", "b", "c"] for i in range(30))
-
-    def run10(cache_, seed, n=10):
-        r_, shown_, outs = _sg_random.Random(seed), [], []
-        for _ in range(n):
-            ch = pick(dict(cache_, shown=list(shown_)), r_)
-            outs.append(ch)
-            shown_ = (shown_ + [ch])[-2:]
-        return outs
-    runs = [run10(pool12, sd) for sd in range(40)]
-    o["10 paintings from a pool of 12: three chips each, none repeating within the last two paintings"] = all(
-        all(len(o_[i]) == 3 and len(set(o_[i])) == 3 for i in range(10))
-        and all(not (set(o_[i]) & set(o_[j])) for i in range(10) for j in (i - 1, i - 2) if j >= 0) for o_ in runs)
-    o["...and between them they cover most of the pool"] = all(len({c for d in o_ for c in d}) >= 10 for o_ in runs)
-    o["the next painting differs from the last as far as the pool allows"] = all(
-        len(set(o_[i]) & set(o_[i - 1])) == 0 for o_ in runs for i in range(1, 10))
-    small = {"topics": [{"topic": "a", "n": 2, "chips": ["a0 ?", "a1 ?", "a2 ?"]}, {"topic": "b", "n": 1, "chips": ["b0 ?"]}]}
-    sm = pick(dict(small, shown=[["a0 ?", "a1 ?", "a2 ?"]]), _sg_random.Random(1))
-    o["a pool too small to avoid: still three chips, the fresh one among them"] = len(sm) == 3 and "b0 ?" in sm
-    sm2 = pick(dict(small, shown=[["a0 ?", "a1 ?"], ["a2 ?", "b0 ?"]]), _sg_random.Random(1))
-    o["a small pool gives back the older painting's chips before the last one's"] = (
-        len(sm2) == 3 and set(sm2) >= {"a0 ?", "a1 ?"} and len(set(sm2)) == 3)
-    tie = {"topics": [dict(tp[0], n=3), dict(tp[1], n=3)]}
-    td = [pick(tie, _sg_random.Random(i)) for i in range(60)]
-    o["a tie for the biggest is by lot"] = (any(td[i][0] in _SG_CAR for i in range(60))
-                                            and any(td[i][0] in _SG_EAT for i in range(60)))
-    one = pick({"topics": [tp[0]]}, rng)
-    o["one topic gives three, none gives nothing, a short pool what it has"] = (
-        len(one) == 3 and all(c in _SG_CAR for c in one) and pick({}, rng) == [] and pick({"topics": []}, rng) == []
-        and len(pick({"topics": [{"topic": "a", "n": 1, "chips": ["a0 ?", "a1 ?"]}]}, rng)) == 2)
-    # the kept file: v2 as written, and a v1 file upgraded in the reading
-    store = {}
-    nsr = _sg_ns(src, _read_json=lambda f, ctx, t: store["d"], StoreReadError=OSError, NoProfile=KeyError)
-    v1 = {"v": 1, "sig": "abc", "n": 9, "tried": 5, "at": 6, "checked": 7, "made": "test",
-          "topics": [{"topic": "car repairs", "n": 6, "chips": ["\U0001F527 How do I change my brake pads?",
-                                                                  "\U0001F697 Why does my car shake so much?",
-                                                                  "\U0001F6E0 Vehicle performance?"]},
-                     {"topic": "healthy eating", "n": 2, "chips": ["\U0001F957 What are easy healthy dinners?",
-                                                                    "\U0001F34E How do I cut down on sugar?",
-                                                                    "\U0001F966 Meal prep ideas for a week"]},
-                     {"topic": "travel", "n": 1, "chips": ["\U0001F30D New culture facts?", "\u2708\uFE0F Best travel tips?",
-                                                            "\U0001F4CD Why is my car so loud at low speed?"]}]}
-    store["d"] = v1
-    up = nsr["suggest_read"](None)
-    o["a v1 file is read as v2: fragments dropped, a topic with fewer than two good chips dropped, a pool built, a new pass due"] = (
-        up["v"] == 2 and up["upgraded"] is True and up["sig"] == "" and up["shown"] == []
-        and [t["topic"] for t in up["topics"]] == ["car repairs", "healthy eating"]
-        and up["topics"][0]["chips"] == v1["topics"][0]["chips"][:2]
-        and len(up["topics"][1]["chips"]) == 2 and "\U0001F966 Meal prep ideas for a week" not in str(up)
-        and [e["c"] for e in up["pool"]] == up["topics"][0]["chips"] + up["topics"][1]["chips"]
-        and nsr["suggest_due"](dict(up, tried=time.time() - 3600, at=time.time(), checked=time.time())) is True
-        and nsr["suggest_due"](dict(up, tried=time.time() - 60)) is False
-        and len(nsr["suggest_pick"](up, rng)) == 3 and all(c in str(up["pool"]) for c in nsr["suggest_pick"](up, rng)))
-    store["d"] = {"v": 2, "topics": tp, "pool": [{"c": "x ?", "t": 0, "n": 1}], "shown": [["x ?"]]}
-    o["a v2 file is read as it is, anything else as nothing"] = (
-        nsr["suggest_read"](None) == store["d"] and not (store.update(d=[1]) or nsr["suggest_read"](None))
-        and not (store.update(d={"v": 3}) or nsr["suggest_read"](None)))
-    # a v2 file from before 6b453: chips up to 90 characters, which overran their chips
-    v2old = {"v": 2, "sig": "abc", "n": 9, "at": 6, "checked": 7, "tried": 5, "made": "test", "shown": [["x ?"]],
-             "topics": [{"topic": "pianos", "n": 6, "chips": ["\U0001F3B9 How do I choose a piano for home practice?",
-                                                             "\U0001F3B9 Which piano suits a flat?", "\U0001F3B9 Is a digital piano enough?"]},
-                        {"topic": "history", "n": 2, "chips": ["\U0001F3E0 How did households manage without electricity?",
-                                                              "\U0001F30D What is the official language spoken in Brazil?"]}]}
-    v2old["pool"] = ns["suggest_pool"](v2old["topics"])
-    store["d"] = v2old
-    up2 = nsr["suggest_read"](None)
-    o["a v2 file with long chips is read like a v1: the long ones gone, the short kept, a pool rebuilt, a new pass due at once"] = (
-        up2["v"] == 2 and up2["upgraded"] is True and up2["sig"] == "" and up2["shown"] == []
-        and [t["topic"] for t in up2["topics"]] == ["pianos"] and up2["topics"][0]["chips"] == v2old["topics"][0]["chips"][1:]
-        and [e["c"] for e in up2["pool"]] == v2old["topics"][0]["chips"][1:] and "home practice" not in str(up2)
-        and all(len(e["c"].split(" ", 1)[1]) <= 30 for e in up2["pool"])
-        and nsr["suggest_due"](dict(up2, tried=time.time() - 3600, at=time.time(), checked=time.time())) is True)
-    # the labels
-    chats = [_sgc("a%d" % i, "Brakes %d topic" % i, "q", ts=1000 - i) for i in range(40)]
-    lb, n = ns["suggest_labels"](chats)
-    o["the newest 30 labels, every chat counted"] = len(lb) == 30 and n == 40 and lb[0] == "Brakes 0 topic"
-    lb, n = ns["suggest_labels"]([
-        _sgc("1", "Fix nginx", "q", lane="code", ts=9), _sgc("2", "Funnel thing", "q", lane="funnel", ts=8),
-        _sgc("3", "Therapy for anxiety", "q", ts=7), _sgc("4", None, "my sourdough is flat, any ideas", ts=6),
-        _sgc("5", "Old chat (copy)", "how do I pickle onions", ts=5),
-        _sgc("6", "Mail pat@example.com about https://x.example/y or 5551234567", "q", ts=4),
-        _sgc("7", "A" * 90, "q", ts=3), _sgc("8", "Brakes", "q", ts=2),
-        {"id": "9", "lane": "ai", "ts": 1, "title": "No messages", "messages": []}])
-    o["only chat-lane chats, no tender label, a missing or copied title from the first question"] = (
-        lb == ["my sourdough is flat, any ideas", "how do I pickle onions", "Mail about or", "A" * 60, "Brakes"] and n == 6)
-    o["an address, a link and a long number scrubbed from a label, a long one cut at 60"] = (
-        "Mail about or" in lb and "A" * 60 in lb and all(len(x) <= 60 for x in lb))
-    # the model asked
-    calls = []
-    srv, loc, cloud, up = [None], [None], [[]], [True]
-
-    def _stubs(tier="Fast"):
-        return dict(
-            profile_local=lambda ctx: {"tier": tier},
-            gate_ladder=lambda lad, req=None, only=False: lad if only else [],
-            cloud_only_tier=lambda t: t == "Cloud Only", cloud_tier_pid=lambda t: "",   # (6b440)
-            fast_cloud_ladder=lambda utility=False: cloud[0],
-            cloud_text=lambda c, m, **k: (calls.append("cloud") or "<think>x</think>CLOUD " + c["id"]),
-            server_side_text=lambda m, ctx=None, role="fast", max_tokens=0: (calls.append("server") or srv[0]),
-            _suggest_local_label=lambda: loc[0],
-            server_mode_candidates=lambda ctx: ([{"sid": "s"}] if up[0] else []),
-            _srv_seen={"s": {"at": time.time()}},
-            run_model=lambda lb_, m, emit: (calls.append("local") or emit("LOCAL " + lb_)),
-            strip_think=lambda t: t.replace("<think>x</think>", ""), strip_special=lambda t: t)
-
-    def ask(nsx):
-        calls.clear()
-        r = nsx["suggest_ask"](None, "p")
-        return r, list(calls)
-    cloud[0] = [{"id": "g"}]
-    srv[0], loc[0] = "SERVER", "Phi"
-    up[0] = True
-    ns2 = _sg_ns(src, **_stubs())
-    o["the server first"] = ask(ns2) == (("SERVER", "your server"), ["server"])
-    up[0] = False
-    o["a server that is not answering is not asked, and never woken"] = ask(ns2) == (("LOCAL Phi", "this computer"), ["local"])
-    up[0] = True
-    ns2["_srv_seen"]["s"]["at"] = time.time() - 99999
-    o["a server last heard from long ago is not asked either"] = ask(ns2) == (("LOCAL Phi", "this computer"), ["local"])
-    ns2["_srv_seen"]["s"]["at"] = time.time()
-    srv[0] = None
-    o["then a loaded model of this computer"] = ask(ns2) == (("LOCAL Phi", "this computer"), ["server", "local"])
-    loc[0] = None
-    o["no model free: nothing, and the cloud never asked"] = ask(ns2) == ((None, ""), ["server"])
-    srv[0], loc[0] = "SERVER", "Phi"
-    ns3 = _sg_ns(src, **_stubs("Cloud Only"))
-    o["Cloud Only: the cloud and nothing else"] = ask(ns3) == (("CLOUD g", "the cloud"), ["cloud"])
-    cloud[0] = []
-    o["Cloud Only with no cloud: nothing, never the server or a local model"] = ask(ns3) == ((None, ""), [])
-    cloud[0] = [{"id": "g"}]
-    ns4 = _sg_ns(src, **dict(_stubs("Thinking"), profile_local=lambda ctx: (_ for _ in ()).throw(KeyError("x"))))
-    o["a profile whose mode can't be read is not Cloud Only"] = ask(ns4) == (("SERVER", "your server"), ["server"])
-    o["the loaded-model pick wants a capable one already up"] = (
-        _sg_ns(src, MODEL_ROUTES={"A": ("mlx", 1), "B": ("mlx", 2), "C": ("ollama", "c:1")},
-               MODEL_MEM_BYTES={"A": 1e9, "B": 9e9, "C": 3e9}, _engine_up=lambda p: p == 2,
-               _ollama_loaded=lambda: ["c:1"])["_suggest_local_label"]() == "C"
-        and _sg_ns(src, MODEL_ROUTES={"A": ("mlx", 1)}, MODEL_MEM_BYTES={"A": 1e9}, _engine_up=lambda p: True,
-                   _ollama_loaded=lambda: [])["_suggest_local_label"]() is None
-        and _sg_ns(src, MODEL_ROUTES={"B": ("mlx", 2)}, MODEL_MEM_BYTES={"B": 9e9}, _engine_up=lambda p: False,
-                   _ollama_loaded=lambda: [])["_suggest_local_label"]() is None)
-
-    # busy
-    def busy(**k):
-        st = dict(turns_live_count=lambda ctx: 0, _bench={"running": False}, _bench_busy={"n": 0, "srv": 0},
-                  _modup={"state": "idle"}, _setup_lock=_sg_th.Lock(), _setup_jobs={})
-        st.update(k)
-        return _sg_ns(src, **st)["suggest_busy"](None)
-    o["nothing running is not busy"] = busy() is False
-    o["an answer being written is busy"] = busy(turns_live_count=lambda ctx: 1) is True
-    o["a benchmark is busy"] = (busy(_bench={"running": True}) is True and busy(_bench_busy={"n": 1, "srv": 0}) is True
-                                and busy(_bench_busy={"n": 0, "srv": 1}) is True)
-    o["a model download or an update is busy"] = (
-        busy(_setup_jobs={"M": {"status": "downloading"}}) is True and busy(_setup_jobs={"M": {"status": "queued"}}) is True
-        and busy(_modup={"state": "running"}) is True and busy(_setup_jobs={"M": {"status": "done"}}) is False)
-    o["a question it can't answer is busy"] = busy(turns_live_count=lambda ctx: 1 / 0) is True
-    # when a pass is due
-    due = ns["suggest_due"]
-    now = time.time()
-    h = 3600
-    ns["_suggest_state"].clear()
-    full = {"topics": [{"topic": "x", "n": 1, "chips": ["a b"]}], "at": now - 1 * h, "checked": now - 1 * h, "tried": now - 1 * h}
-    o["a fresh summary is left alone"] = due(full) is False
-    o["a summary older than six hours is looked at again"] = due(dict(full, at=now - 7 * h, checked=now - 7 * h, tried=now - 7 * h)) is True
-    o["a look made lately counts as fresh"] = due(dict(full, at=now - 7 * h, checked=now - 1 * h, tried=now - 1 * h)) is False
-    o["no summary yet is due, a quarter hour apart"] = (
-        due({}) is True and due({"tried": now - 5 * 60}) is False and due({"tried": now - 20 * 60}) is True)
-    o["a failed pass is not repeated for fifteen minutes, old summary or not"] = (
-        due(dict(full, at=now - 7 * h, checked=now - 7 * h, tried=now - 60)) is False)
-    o["a refresh asked for is due whatever the age"] = due(full, True) is True
-    ns["_suggest_state"]["running"] = True
-    o["never two at once"] = due({}) is False and due(full, True) is False
-    ns["_suggest_state"].clear()
-    ns["_suggest_state"]["hold"] = now + 60
-    o["held back while something was busy"] = due({}) is False and due(full, True) is True
-    # the switch
-    o["the switch is on unless saved off"] = (
-        _sg_ns(src, user_prefs=lambda ctx: {})["suggest_on"](None) is True
-        and _sg_ns(src, user_prefs=lambda ctx: {"suggest_own": True})["suggest_on"](None) is True
-        and _sg_ns(src, user_prefs=lambda ctx: {"suggest_own": False})["suggest_on"](None) is False
-        and _sg_ns(src, user_prefs=lambda ctx: 1 / 0)["suggest_on"](None) is False)
-
-    # a pass, end to end, on stand-ins for the store and the model
-    def run_pass(chats, old=None, on=(True,), busy_=False, answer=(_SG_REPLY, "test"), force=False, user=None, boom=False):
-        written, asks, seq = [], [], iter(on)
-
-        def load(ctx):
-            if boom:
-                raise OSError("x")
-            return chats
-        nsx = _sg_ns(src, suggest_on=lambda ctx: next(seq, on[-1]), _chats_lock=_sg_th.Lock(), load_chats=load,
-                     suggest_read=lambda ctx: dict(old or {}), _write_json=lambda n_, d, ctx, **k: written.append(d),
-                     suggest_busy=lambda ctx: busy_, user_prefs=lambda ctx: dict(user or {}),
-                     suggest_ask=lambda ctx, p: (asks.append(p) or answer))
-        nsx["_suggest_state"].clear()
-        nsx["_suggest_state"]["running"] = True
-        nsx["suggest_pass"](None, force)
-        return written, asks, nsx
-    five = [_sgc("p%d" % i, t, "q", ts=100 - i) for i, t in enumerate(
-        ["Replacing front brake pads", "Car shaking", "Oil change interval", "Easy weeknight pasta", "Spark plugs"])]
-    w, a, nsx = run_pass(five)
-    o["a pass keeps the topics, who wrote them and when, and asks once with the labels only"] = (
-        len(w) == 1 and len(a) == 1 and a[0] == nsx["SUGGEST_PROMPT"] + "\n".join(
-            ["Replacing front brake pads", "Car shaking", "Oil change interval", "Easy weeknight pasta", "Spark plugs"])
-        and [t["topic"] for t in w[0]["topics"]] == ["car repairs", "healthy eating"] and w[0]["made"] == "test"
-        and w[0]["v"] == 2 and w[0]["n"] == 5 and abs(w[0]["at"] - time.time()) < 30 and len(w[0]["sig"]) == 40
-        and [e["c"] for e in w[0]["pool"]] == _SG_CAR + _SG_EAT and w[0]["upgraded"] is False)
-    o["a pass always ends: the running flag is cleared"] = nsx["_suggest_state"].get("running") is False
-    w, a, nsx = run_pass(five[:2])
-    o["fewer than three chats: kept as none, no model asked"] = (
-        a == [] and len(w) == 1 and w[0]["topics"] == [] and w[0]["n"] == 2 and w[0]["at"] == 0)
-    sig = _sg_hash.sha1("\n".join(["Replacing front brake pads", "Car shaking", "Oil change interval",
-                                   "Easy weeknight pasta", "Spark plugs"]).encode()).hexdigest()
-    oldc = {"v": 2, "sig": sig, "topics": [{"topic": "x", "n": 1, "chips": ["zzz yyy"]}], "pool": [{"c": "zzz yyy", "t": 0, "n": 1}],
-            "at": 5, "checked": 5, "made": "z", "shown": [["zzz yyy"]]}
-    w, a, nsx = run_pass(five, old=oldc)
-    o["nothing new: only looked at, not asked"] = (a == [] and len(w) == 1 and w[0]["checked"] > time.time() - 30
-                                                   and w[0]["topics"] == oldc["topics"] and w[0]["at"] == 5)
-    w, a, nsx = run_pass(five, old=oldc, force=True)
-    o["a refresh asks though nothing is new"] = len(a) == 1 and w[0]["made"] == "test"
-    o["a pass replaces the pool wholesale: no old chip lingers; what was shown is kept"] = (
-        [e["c"] for e in w[0]["pool"]] == _SG_CAR + _SG_EAT and "zzz yyy" not in str(w[0]["topics"]) + str(w[0]["pool"]) and w[0]["shown"] == [["zzz yyy"]]
-        and w[0]["sig"] == sig)
-    w, a, nsx = run_pass(five, old=dict(oldc, upgraded=True))
-    o["an upgraded v1 summary is asked again though the titles are as they were"] = (
-        len(a) == 1 and w[0]["made"] == "test" and w[0]["upgraded"] is False and len(w[0]["pool"]) == 9)
-    w, a, nsx = run_pass(five, busy_=True)
-    o["busy: nothing asked, nothing written, held back"] = (
-        a == [] and w == [] and nsx["_suggest_state"].get("hold", 0) > time.time() + 30)
-    w, a, nsx = run_pass(five, on=(True, False))
-    o["switched off while it ran: nothing written"] = len(a) == 1 and w == []
-    w, a, nsx = run_pass(five, old=oldc, answer=(None, ""), force=True)
-    o["no answer: the old topics stay, the try is noted"] = (
-        len(a) == 1 and len(w) == 1 and w[0]["topics"] == oldc["topics"] and w[0]["at"] == 5 and w[0]["tried"] > time.time() - 30)
-    w, a, nsx = run_pass(five, old=dict(oldc, sig="oldsig", pool=oldc["pool"]), answer=(None, ""))
-    o["a pass that fails keeps the old sig and pool, so the next look asks again"] = (
-        len(w) == 1 and w[0]["sig"] == "oldsig" and w[0]["pool"] == oldc["pool"])
-    w, a, nsx = run_pass(five, answer=("I cannot help with that.", "test"))
-    o["an answer that is no list: the try is noted, no topics"] = w[0]["topics"] == [] and w[0]["tried"] > time.time() - 30
-    w, a, nsx = run_pass(five, user={"user_name": "Dana Whitfield"},
-                         answer=("TOPIC: cars | COUNT: 3\n- \U0001F697 Why is Dana's car so loud?\n"
-                                 "- \U0001F527 Why is my car slow to start?\n"
-                                 "- \U0001F527 Why is my car so loud lately?\n", "test"))
-    o["a word of the person's own name keeps a chip out"] = (
-        len(w) == 1 and w[0]["topics"] and not any("Dana" in c for c in w[0]["topics"][0]["chips"])
-        and len(w[0]["topics"][0]["chips"]) == 2)
-    w, a, nsx = run_pass(five, boom=True)
-    o["a failure is swallowed and the pass still ends"] = w == [] and nsx["_suggest_state"].get("running") is False
-
-    # starting one
-    def start(on_, due_):
-        started = []
-
-        class _T:
-            def start(self_):
-                started.append(1)
-        nsx = _sg_ns(src, suggest_on=lambda c: on_, suggest_read=lambda c: {},
-                     suggest_due=lambda cache, force=False: due_, ctx_thread=lambda target=None, args=(), daemon=False: _T())
-        nsx["_suggest_state"].clear()
-        return nsx["suggest_start"](None), len(started), nsx["_suggest_state"].get("running")
-    o["a pass starts when it is on and due, once, marked running"] = start(True, True) == (True, 1, True)
-    o["not when it is off or not due"] = start(False, True) == (False, 0, None) and start(True, False) == (False, 0, None)
-
-    # what the route answers
-    def view(on_=True, busy_=False, cache=None, refresh=False):
-        forgot, forced = [], []
-        kept = {"d": cache or {}}
-        nsx = _sg_ns(src, suggest_on=lambda c: on_, suggest_busy=lambda c: busy_, suggest_read=lambda c: dict(kept["d"]),
-                     suggest_forget=lambda c: forgot.append(1), _write_json=lambda n_, d, ctx, **k: kept.update(d=dict(d)),
-                     suggest_start=lambda c, force=False: (forced.append(force) or True))
-        nsx["_suggest_state"].clear()
-        nsx["_kept"] = kept
-        return nsx["suggest_view"](None, refresh), forgot, forced
-    good = {"v": 2, "topics": tp, "at": 5, "made": "test", "n": 9}
-    r, f, g = view(cache=good)
-    o["the route gives three chips at once, and starts a pass if one is due"] = (
-        len(r["chips"]) == 3 and r["on"] is True and r["n"] == 9 and r["topics"] == ["car repairs", "healthy eating"]
-        and r["started"] is True and g == [False])
-    r, f, g = view(on_=False, cache=good)
-    o["switched off: the pool, the summary erased, no pass"] = (
-        r == {"on": False, "chips": [], "refreshing": False} and f == [1] and g == [])
-    r, f, g = view(on_=False)
-    o["switched off with nothing kept: nothing to erase"] = f == []
-    r, f, g = view(busy_=True, cache=good, refresh=True)
-    o["busy: the kept chips, no pass, and it says why"] = r["busy"] is True and r["started"] is False and g == [] and len(r["chips"]) == 3
-    r, f, g = view(cache=good, refresh=True)
-    o["Refresh forces a pass"] = g == [True] and r["started"] is True
-    # every look a different set, remembered in the profile's own file, two paintings deep
-    kept = {"d": dict(good, pool=ns["suggest_pool"](tp))}
-    nsv = _sg_ns(src, suggest_on=lambda c: True, suggest_busy=lambda c: False, suggest_read=lambda c: dict(kept["d"]),
-                 _write_json=lambda n_, d, ctx, **k: kept.update(d=dict(d)), suggest_start=lambda c, force=False: False)
-    nsv["_suggest_state"].clear()
-    seq = [nsv["suggest_view"](None)["chips"] for _ in range(10)]
-    o["each look of the route gives a new set: three chips, none repeating within two looks, most of the pool seen"] = (
-        all(len(x) == 3 for x in seq) and all(not (set(seq[i]) & set(seq[j])) for i in range(10) for j in (i - 1, i - 2) if j >= 0)
-        and len({c for x in seq for c in x}) >= 8)
-    o["what was shown is written to the profile's file, the last two looks only, the rest of the summary kept"] = (
-        kept["d"]["shown"] == seq[-2:] and kept["d"]["topics"] == tp and kept["d"]["v"] == 2)
-    kept = {"d": {"v": 2, "topics": [], "pool": []}}
-    nsv = _sg_ns(src, suggest_on=lambda c: True, suggest_busy=lambda c: False, suggest_read=lambda c: dict(kept["d"]),
-                 _write_json=lambda n_, d, ctx, **k: kept.update(d=dict(d)), suggest_start=lambda c, force=False: False)
-    nsv["_suggest_state"].clear()
-    o["nothing to show writes nothing"] = nsv["suggest_view"](None)["chips"] == [] and kept["d"] == {"v": 2, "topics": [], "pool": []}
-    return o
-
-
-_sg_good = _sg_unit(_MILLENAI_SRC)
-check("starter chips: the topic labels, the chip filter, the picking, the model's route, busy, due and a whole pass (%d checks)" % len(_sg_good),
-      all(_sg_good.values()), "%r" % [k for k, v in _sg_good.items() if not v])
-# A CHIP FITS ITS CHIP (6b453, per Patrick: "Make sure the suggestions are worded such that they fit into the chips."):
-# a third of the 780 px row holds 208 px of 12 px text beside the emoji, 32 to 34 characters measured; 30 is the limit
-check("starter chips: a chip fits its chip whole (6b453): at most 30 characters beside the emoji and 5 to 8 words, the prompt says so "
-      "and its own examples obey it, a longer one is dropped rather than cut, and an old file's long chips are never shown",
-      _sg_good["30 characters kept, 31 refused (6b453): a longer one is dropped, never cut"]
-      and _sg_good["the prompt's good examples pass the filter whole, its bad ones are refused"]
-      and _sg_good["a v2 file with long chips is read like a v1: the long ones gone, the short kept, a pool rebuilt, a new pass due at once"]
-      and all(len(c.split(" ", 1)[1]) <= 30 and 5 <= len(c.split(" ", 1)[1].split()) <= 8 for c in _SG_CAR + _SG_EAT),
-      "%r" % [k for k, v in _sg_good.items() if not v])
-
-# the page and the server's source
 _SG_PAGE = _ireq(INST, "/", token=False)[1].decode("utf-8", "replace")
-_SG_STATIC = [
-    ("the pool still the fallback", lambda p, s: "const SUGG_SETS=[" in p and "const pick=SUGG_SETS.map(" in p),
-    ("chat-lane chips from the server first", lambda p, s: "  const own=suggOwn.slice().sort(()=>Math.random()-0.5);\n"
-     "  box.innerHTML=own.map(q=>'<button class=\"sugg\" type=\"button\" data-own=\"1\" title=\"'" in p),
-    ("the personal chips ahead of the fixed ones", lambda p, s: "+esc(q)+'</button>').join(\"\")\n    +pick.map(q=>" in p),
-    ("only whole questions painted", lambda p, s: "?suggOk(c)" not in p and "d.chips.filter(suggOk).slice(0,3)" in p
-     and 'return typeof c==="string"&&c.length>=20&&/\\?\\s*$/.test(c)' in p),
-    ("the set shown is spent and the next one asked for", lambda p, s: "  suggFresh=false;suggLoad();" in p
-     and "  if(suggFlight)return;" in p and "suggFresh=suggOwn.length>0;" in p),
-    ("long chips cut with an ellipsis, three to a row", lambda p, s: ".sugg[data-own]{max-width:calc((100% - 14px)/3)}" in p
-     and "@media (max-width:640px){.sugg[data-own]{max-width:100%}}" in p and ".sugg{max-width:100%}" in p
-     and "min-width:0;overflow:hidden;text-overflow:ellipsis;" in p),
-    # A CHIP FITS ITS CHIP (6b453): the server's limit is the chip's width, a narrow window clips at a word
-    ("the limit the chip's third of the row allows", lambda p, s: "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 20, 30   # characters" in s
-     and "SUGGEST_WORDS_MIN, SUGGEST_WORDS_MAX = 5, 8   # a chip is a sentence" in s),
-    ("a narrow window clipping at a word boundary, never mid-word", lambda p, s: "function suggFitWords(box){" in p
-     and '    while(el.scrollWidth>el.clientWidth&&words.length>3&&guard++<12){\n      words.pop();\n'
-         '      el.textContent=words.join(" ")+"\\u2026";' in p
-     and "    if(el.textContent!==full)el.textContent=full;" in p),
-    ("the clip run after the row trim and at a resize", lambda p, s: "    suggFitWords(box);\n  };\n  requestAnimationFrame(trimRow);\n  setTimeout(trimRow,60);" in p
-     and 'addEventListener("resize",()=>{\n  const b=$("#suggest");\n  if(b&&!b.hidden)suggFitWords(b);\n});' in p),
-    ("a clipped chip sending its whole question", lambda p, s: '      input.value=(el.getAttribute("title")||el.textContent)\n        .replace(/^[^\\w"\'(]+\\s*/,"").trim();' in p),
-    ("an old file's long chips never shown", lambda p, s: '    if d.get("v") == 2 and _suggest_chips_current(d):\n        return d\n    if d.get("v") in (1, 2):' in s),
-    ("a fetch that never holds a painting", lambda p, s: 'api("/api/suggest").then(r=>r.json()).then(d=>{' in p),
-    ("the page's state declared with var", lambda p, s: "var suggOwn=[],suggGot=false,suggAsked=0,suggWaits=0,suggFlight=false,suggFresh=false;" in p),
-    ("a few looks while a pass runs", lambda p, s: "const wait=!suggOwn.length&&d&&d.refreshing&&suggWaits++<8;" in p
-     and "    if(wait)setTimeout(()=>{suggAsked=0;suggLoad();},4000);" in p),
-    ("only the first answer repaints", lambda p, s: 'if(first&&suggOwn.length&&uiMode==="ai"&&$("#hero")&&!generating)paintSuggest();' in p),
-    ("the switch in Personality, on by default", lambda p, s: '<div class="toggle-row on" id="sugg-toggle"' in p
-     and p.index('id="sugg-toggle"') > p.index('id="p-persona"') and p.index('id="sugg-toggle"') < p.index('id="p-cloud"')),
-    ("the switch's name and its note", lambda p, s: "<span>Personal suggestions</span></div>" in p
-     and "From the titles of recent chats. Written on your machines." in p),
-    ("a Refresh button", lambda p, s: 'id="sugg-refresh" type="button">Refresh</button>' in p),
-    ("the switch saved as the person's own setting", lambda p, s: "body:JSON.stringify({suggest_own:on})" in p),
-    ("the switch read when Settings opens", lambda p, s: '$("#sugg-toggle").classList.toggle("on",pr.suggest_own!==false);' in p),
-    ("Refresh asking the server", lambda p, s: '/api/suggest/refresh",{method:"POST"}' in p),
-    ("the summary in the profile's own files", lambda p, s: '"bench_targets.jsonl", "suggest.json", "images", "videos",' in s),
-    ("the switch a synced, typed setting", lambda p, s: '    "suggest_own": ("one of", (True, False)),' in s
-     and '"funnel_cloud", "polish", "suggest_own"))' in s),
-    ("the route answering from what is kept", lambda p, s: '            self._send_json(suggest_view(self.ctx))' in s),
-    ("Refresh forcing a pass", lambda p, s: '            self._send_json(suggest_view(self.ctx, refresh=True))' in s),
-    ("the summary erased with the chats", lambda p, s: '                suggest_forget(base)    # the summary of them goes too (6b390)' in s),
-    ("a pass started on the asker's own ctx, a daemon", lambda p, s: "    ctx_thread(target=_suggest_thread, args=(ctx, force), daemon=True).start()" in s),
-    ("the cloud's call capped", lambda p, s: "max_tokens=SUGGEST_MAX_TOKENS, quiet=True" in s),
-    ("the model asked with the labels only", lambda p, s: 'suggest_ask(ctx, SUGGEST_PROMPT + "\\n".join(labels))' in s),
-    ("the test route only with its hook", lambda p, s: 'if self.path == "/api/test/suggest" and _suggest_hooked():' in s),
-]
-_sg_bad = [n for n, f in _SG_STATIC if not f(_SG_PAGE, _MILLENAI_SRC)]
-check("starter chips: the page, the switch, the routes, the profile's file and the guards are in place (%d)" % len(_SG_STATIC),
-      not _sg_bad, "%r" % _sg_bad)
-
 # 6b451, per Patrick: "fix this misalignment and any others still in there. this has been an
 # ongoing issue." Refresh sat as an inline-block button beside a baseline span, 4px off its
 # text; elsewhere a 30.5px button top-aligned against 28px and 32px fields through a
@@ -18459,10 +17889,6 @@ _al_bad = [n for n, ok in [
      and "width:auto;margin:0;flex:none" not in _AL_ROW),
     ("fields the button's height", ".ctlrow>input,.ctlrow>select,.wkey>input,.srv-tokf>input,.srv-pair>input{\n"
      "  height:30px;box-sizing:border-box;margin:0}" in _AL_ROW),
-    ("Refresh in a row, not after a <br>", '<div id="sugg-row" class="ctlrow"><button class="about-btn slim" '
-     'id="sugg-refresh" type="button">Refresh</button><span id="sugg-status"></span></div>' in _SG_PAGE
-     and "#sugg-note .about-btn.slim{display:inline-block" not in _SG_PAGE
-     and "#sugg-status{display:inline-block;margin-top:6px}" not in _SG_PAGE),
     ("the static rows carry the class", all(s in _SG_PAGE for s in (
         '<div id="cloudkey-row" class="ctlrow">', '<div id="ws-row" class="ctlrow">',
         '<div id="remote-foot" class="ctlrow">', '<div id="task-head" class="ctlrow">'))),
@@ -18502,371 +17928,6 @@ _ls_bad = [n for n, ok in [
 check("6b463: a RESET replays the answer once and a lane switch leaves the streaming message alone",
       not _ls_bad, "%r" % _ls_bad)
 
-# ---- live: a copy of its own, the model replaced by a stand-in (suggest-fake)
-_SG_NOW = int(time.time() * 1000)
-_SG_CORE = [("Replacing front brake pads", "How do I replace the front brake pads on my Civic?"),
-            ("Car shaking at highway speed", "Why does my car shake at 70mph?"),
-            ("Oil change interval", "How often should I change oil in a 2015 Camry?"),
-            ("Check engine light causes", "check engine light came on what now"),
-            ("Spark plug replacement", "how to change spark plugs"),
-            ("Tire rotation schedule", "when should I rotate tires"),
-            ("Easy weeknight pasta", "what is a quick pasta for tonight"),
-            ("Sourdough starter help", "my sourdough starter is flat"),
-            ("Therapy for anxiety", "I think I need therapy for my anxiety, said Dana Whitfield")]
-
-
-def _sg_chats(extra=True):
-    cs = [_sgc("c%d" % i, t, q, ts=_SG_NOW - i * 1000) for i, (t, q) in enumerate(_SG_CORE)]
-    cs.append(_sgc("code1", "Fix nginx on the server", "fix nginx", lane="code", ts=_SG_NOW))
-    if extra:
-        cs.append(_sgc("m1", "Mail pat@example.com about https://x.example/y or 5551234567", "q", ts=_SG_NOW - 20000))
-        cs.append(_sgc("m2", "L" * 90, "q", ts=_SG_NOW - 21000))
-        cs += [_sgc("f%d" % i, "Filler topic %d" % i, "q", ts=_SG_NOW - 100000 - i) for i in range(25)]
-    return cs
-
-
-def _sg_seed(chats):
-    def f(home):
-        os.makedirs(home, exist_ok=True)
-        with open(os.path.join(home, "chats.v2.json"), "w") as fh:
-            json.dump({"v": 2, "chats": chats, "gone": []}, fh)
-    return f
-
-
-def _sg_q(inst, path, method="GET", data=None):
-    s_, b_ = _ireq(inst, path, method=method, data=None if data is None else json.dumps(data).encode(),
-                   headers={"Content-Type": "application/json"} if data is not None else None)
-    try:
-        return s_, json.loads(b_ or b"{}")
-    except ValueError:
-        return s_, {}
-
-
-def _sg_wait(inst, pred, secs=20):
-    end = time.time() + secs
-    d_ = {}
-    while time.time() < end:
-        d_ = _sg_q(inst, "/api/suggest")[1]
-        if pred(d_) and not d_.get("refreshing"):
-            return d_
-        time.sleep(0.15)
-    return d_
-
-
-def _sg_cache(inst):
-    try:
-        with open(os.path.join(inst.home, "suggest.json")) as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return None
-
-
-def _sg_asks(inst):
-    return _sg_q(inst, "/api/test/suggest")[1]
-
-
-_SG = Instance(9903, "SG", seed=_sg_seed(_sg_chats()), env={"MILLENAI_TEST_HOOKS": "suggest-fake"}).start()
-_sg_s0 = _sg_q(_SG, "/api/suggest")
-_sg_d1 = _sg_wait(_SG, lambda d: d.get("chips"))
-_sg_a1 = _sg_asks(_SG)
-_sg_c1 = _sg_cache(_SG)
-_sg_prompt = _sg_a1.get("prompt", "")
-_sg_lines = _sg_prompt.split("CHATS:\n", 1)[-1].split("\n")
-check("starter chips (live): the first look answers at once and starts a pass in the background; then two chips of the "
-      "biggest topic and one of the next, asked of the model once",
-      _sg_s0[0] == 200 and _sg_s0[1].get("on") is True and _sg_s0[1].get("started") is True
-      and len(_sg_d1.get("chips") or []) == 3 and all(c in _SG_CAR + _SG_EAT for c in _sg_d1["chips"])
-      and any(c in _SG_CAR for c in _sg_d1["chips"]) and any(c in _SG_EAT for c in _sg_d1["chips"])
-      and _sg_d1.get("topics") == ["car repairs", "healthy eating"] and _sg_d1.get("made") == "test"
-      and _sg_a1.get("asks") == 1, "%r" % [_sg_s0, _sg_d1, _sg_a1.get("asks")])
-check("starter chips (live): only a topic summary is sent: the newest 30 chat titles, scrubbed and cut, no question, no "
-      "answer, no code-lane chat, no tender topic, no address, link or number",
-      len(_sg_lines) == 30 and _sg_lines[0] == "Replacing front brake pads" and "Easy weeknight pasta" in _sg_lines
-      and not any(x in _sg_prompt for x in ("Civic", "Camry", "70mph", "Dana", "Whitfield", "Therapy", "anxiety", "nginx",
-                                           "pat@", "http", "5551234567", "assistant"))
-      and any(len(x) == 60 for x in _sg_lines) and all(len(x) <= 60 for x in _sg_lines),
-      "%r" % [len(_sg_lines), _sg_lines[:3]])
-check("starter chips (live): the summary is kept in the profile's own folder, and later looks ask no model",
-      _sg_c1 is not None and _sg_c1.get("v") == 2 and _sg_c1.get("n") == 36 and len(_sg_c1.get("pool") or []) == 9
-      and [t["topic"] for t in _sg_c1.get("topics") or []] == ["car repairs", "healthy eating"]
-      and [_sg_q(_SG, "/api/suggest")[1].get("n") for _ in range(3)] == [36] * 3 and _sg_asks(_SG).get("asks") == 1
-      and (_sg_c1.get("shown") or []) != [],
-      "%r" % [_sg_c1 and _sg_c1.get("n"), _sg_asks(_SG)])
-# EVERY LOOK A NEW SET (6b438)
-_sg_seq = [_sg_q(_SG, "/api/suggest")[1].get("chips") for _ in range(8)]
-check("starter chips (live): every look gives a different set of three, none repeating within two looks, the whole pool of nine seen, "
-      "all of them whole questions",
-      all(len(x or []) == 3 for x in _sg_seq) and all(not (set(_sg_seq[i]) & set(_sg_seq[j])) for i in range(8) for j in (i - 1, i - 2) if j >= 0)
-      and {c for x in _sg_seq for c in x} == set(_SG_CAR[:6] + _SG_EAT) and all(c.endswith("?") for x in _sg_seq for c in x)
-      and (_sg_cache(_SG) or {}).get("shown") == _sg_seq[-2:] and _sg_asks(_SG).get("asks") == 1, "%r" % [_sg_seq, _sg_asks(_SG)])
-check("starter chips (live): the routes answer only with the launch key and the API token, the test route only to its hook",
-      [_ireq(_SG, p, token=False, method=m)[0] for p, m in (("/api/suggest", "GET"), ("/api/suggest/refresh", "POST"))] == [403, 403]
-      and _ireq(_SG, "/api/suggest", cookie="millen_key_9903=" + "y" * 43)[0] == 403
-      and _ireq(_SG, "/api/test/suggest", token=False)[0] == 403 and _ireq(INST, "/api/test/suggest")[0] == 404)
-# the age rule: a recent summary stays even when chats were added; an old one is looked at again
-_sg_json = json.load(open(os.path.join(_SG.home, "chats.v2.json")))
-_sg_json["chats"].insert(0, _sgc("new1", "Brake fluid flush", "q", ts=_SG_NOW + 5000))
-json.dump(_sg_json, open(os.path.join(_SG.home, "chats.v2.json"), "w"))
-_sg_q(_SG, "/api/suggest")
-time.sleep(0.6)
-_sg_asked_young = _sg_asks(_SG).get("asks")
-_sg_old = _sg_cache(_SG)
-_sg_old.update(at=time.time() - 7 * 3600, checked=time.time() - 7 * 3600, tried=time.time() - 7 * 3600)
-json.dump(_sg_old, open(os.path.join(_SG.home, "suggest.json"), "w"))
-_sg_q(_SG, "/api/suggest")
-_sg_wait(_SG, lambda d: _sg_asks(_SG).get("asks") == 2)
-_sg_c2 = _sg_cache(_SG)
-# older than six hours and nothing new: looked at, not asked
-_sg_old = dict(_sg_c2, at=time.time() - 7 * 3600, checked=time.time() - 7 * 3600, tried=time.time() - 7 * 3600)
-json.dump(_sg_old, open(os.path.join(_SG.home, "suggest.json"), "w"))
-_sg_q(_SG, "/api/suggest")
-time.sleep(1.0)
-_sg_c3 = _sg_cache(_SG)
-check("starter chips (live): new chats alone don't re-ask within six hours; past six hours with new chats it asks again; "
-      "past six hours with nothing new it only looks",
-      _sg_asked_young == 1 and _sg_asks(_SG).get("asks") == 2 and _sg_c2.get("sig") != _sg_c1.get("sig")
-      and "Brake fluid flush" in _sg_asks(_SG).get("prompt", "")
-      and _sg_c3.get("checked", 0) > time.time() - 60 and _sg_c3.get("sig") == _sg_c2.get("sig"),
-      "%r" % [_sg_asked_young, _sg_asks(_SG).get("asks"), _sg_c3.get("checked")])
-# the switch
-_sg_p = _sg_q(_SG, "/api/prefs", "POST", {"suggest_own": False})
-_sg_off = _sg_q(_SG, "/api/suggest")
-_sg_off2 = _sg_q(_SG, "/api/suggest")
-time.sleep(0.5)
-_sg_pv = _sg_q(_SG, "/api/prefs")[1]
-check("starter chips (live): switched off, the pool only, the kept summary gone and no model asked",
-      _sg_p[0] == 200 and _sg_pv.get("suggest_own") is False and _sg_off[1] == {"on": False, "chips": [], "refreshing": False}
-      and _sg_off2[1].get("chips") == [] and _sg_cache(_SG) == {} and _sg_asks(_SG).get("asks") == 2)
-_sg_bad_v = _sg_q(_SG, "/api/prefs", "POST", {"suggest_own": "yes"})
-check("starter chips (live): the switch takes only true or false", _sg_q(_SG, "/api/prefs")[1].get("suggest_own") is False
-      and "suggest_own" in (_sg_bad_v[1].get("ignored") or []), "%r" % [_sg_bad_v])
-_sg_q(_SG, "/api/prefs", "POST", {"suggest_own": True})
-_sg_q(_SG, "/api/suggest")
-_sg_d3 = _sg_wait(_SG, lambda d: d.get("chips"))
-check("starter chips (live): switched on again, a pass runs and the chips come back",
-      len(_sg_d3.get("chips") or []) == 3 and _sg_asks(_SG).get("asks") == 3, "%r" % [_sg_d3, _sg_asks(_SG).get("asks")])
-# Refresh
-_sg_r = _sg_q(_SG, "/api/suggest/refresh", "POST", {})
-_sg_d4 = _sg_wait(_SG, lambda d: _sg_asks(_SG).get("asks") == 4)
-check("starter chips (live): Refresh runs a pass now, inside the six hours",
-      _sg_r[0] == 200 and _sg_r[1].get("started") is True and _sg_asks(_SG).get("asks") == 4 and len(_sg_d4.get("chips") or []) == 3,
-      "%r" % [_sg_r, _sg_asks(_SG).get("asks")])
-# an old v1 file: its fragments never shown, a new pass at once, then a v2 file with a pool
-_sg_v1 = {"v": 1, "sig": (_sg_cache(_SG) or {}).get("sig"), "n": 36, "tried": time.time() - 3600, "at": time.time(), "checked": time.time(),
-          "made": "test", "topics": [{"topic": "car repairs", "n": 6, "chips": [_SG_CAR[0], _SG_CAR[1], "\U0001F6E0 Vehicle performance?"]},
-                                     {"topic": "culture", "n": 2, "chips": ["\U0001F30D New culture facts?", "\U0001F570 Past era details?"]}]}
-json.dump(_sg_v1, open(os.path.join(_SG.home, "suggest.json"), "w"))
-_sg_u0 = _sg_q(_SG, "/api/suggest")[1]
-_sg_u1 = _sg_wait(_SG, lambda d: _sg_asks(_SG).get("asks") == 5)
-_sg_cu = _sg_cache(_SG) or {}
-check("starter chips (live): an old file with three chips a topic and no pool shows only what the new rules accept, starts a new pass at once, "
-      "and is replaced by a file with a pool",
-      _sg_u0.get("started") is True and set(_sg_u0.get("chips") or []) == set(_SG_CAR[:2])
-      and _sg_asks(_SG).get("asks") == 5 and _sg_cu.get("v") == 2 and len(_sg_cu.get("pool") or []) == 9
-      and "Vehicle performance?" not in json.dumps(_sg_cu) and "New culture facts?" not in json.dumps(_sg_cu),
-      "%r" % [_sg_u0, _sg_cu])
-# a new person: fewer than three chats is the pool, and no model is asked
-with open(os.path.join(_SG.home, "chats.v2.json"), "w") as _fh:
-    json.dump({"v": 2, "chats": [_sgc("n1", "Brakes", "q", ts=_SG_NOW), _sgc("n2", "Oil", "q", ts=_SG_NOW - 1)], "gone": []}, _fh)
-_sg_q(_SG, "/api/suggest/refresh", "POST", {})
-time.sleep(1.2)
-_sg_new = _sg_q(_SG, "/api/suggest")[1]
-_sg_cn = _sg_cache(_SG)
-check("starter chips (live): fewer than three chats is the fixed pool, and no model is asked",
-      _sg_new.get("chips") == [] and _sg_cn and _sg_cn.get("n") == 2 and _sg_cn.get("topics") == [] and _sg_asks(_SG).get("asks") == 5,
-      "%r" % [_sg_new, _sg_cn, _sg_asks(_SG).get("asks")])
-# Forget my chats takes the summary too
-_sg_fg = _sg_q(_SG, "/api/forget", "POST", {"scopes": ["chats"]})
-check("starter chips (live): erasing the chats erases the summary of them", _sg_fg[0] == 200 and _sg_cache(_SG) == {},
-      "%r" % [_sg_fg, _sg_cache(_SG)])
-_SG.stop()
-
-# a benchmark running is busy: no pass, then one when it stops
-_SG2 = Instance(9903, "SG2", seed=_sg_seed(_sg_chats(False)),
-                env={"MILLENAI_TEST_HOOKS": "suggest-fake,bench-fake,bench-pace=0.4"}).start()
-_sg2_b = _sg_q(_SG2, "/api/bench/start", "POST", {})
-_sg2_v = _sg_q(_SG2, "/api/suggest")[1]
-time.sleep(0.5)
-_sg2_v2 = _sg_q(_SG2, "/api/suggest")[1]
-_sg2_r = _sg_q(_SG2, "/api/suggest/refresh", "POST", {})[1]
-_sg2_n = _sg_asks(_SG2).get("asks")
-_sg_q(_SG2, "/api/bench/stop", "POST", {})
-for _i in range(100):
-    if not _sg_q(_SG2, "/api/bench")[1].get("running"):
-        break
-    time.sleep(0.1)
-_sg2_s = _sg_q(_SG2, "/api/suggest")[1]
-_sg2_d = _sg_wait(_SG2, lambda d: d.get("chips"))
-check("starter chips (live): while a benchmark runs no pass starts and Refresh says so; once it stops one does",
-      _sg2_b[0] == 200 and _sg2_v.get("busy") is True and _sg2_v.get("started") is False and _sg2_v2.get("chips") == []
-      and _sg2_r.get("busy") is True and _sg2_r.get("started") is False and _sg2_n == 0
-      and _sg2_s.get("busy") is False and len(_sg2_d.get("chips") or []) == 3 and _sg_asks(_SG2).get("asks") == 1,
-      "%r" % [_sg2_v, _sg2_r, _sg2_n, _sg2_s, _sg_asks(_SG2)])
-_SG2.stop()
-
-# a model that writes things that must never be shown: all refused, the pool, and no second try for a quarter hour
-_SG3 = Instance(9903, "SG3", seed=_sg_seed(_sg_chats(False)), env={"MILLENAI_TEST_HOOKS": "suggest-fake=unsafe"}).start()
-_sg_q(_SG3, "/api/suggest")
-_sg3_d = _sg_wait(_SG3, lambda d: _sg_asks(_SG3).get("asks") == 1)
-time.sleep(0.5)
-_sg3_c = _sg_cache(_SG3)
-for _i in range(3):
-    _sg_q(_SG3, "/api/suggest")
-time.sleep(0.5)
-check("starter chips (live): a model that writes an address, a link, a tender topic, a fragment or a chip too long for its "
-      "chip gets none of it shown, and is not asked again at once",
-      _sg3_d.get("chips") == [] and _sg3_c and _sg3_c.get("topics") == [] and _sg_asks(_SG3).get("asks") == 1,
-      "%r" % [_sg3_d, _sg3_c, _sg_asks(_SG3)])
-_SG3.stop()
-# a model that gives nothing
-_SG4 = Instance(9903, "SG4", seed=_sg_seed(_sg_chats(False)), env={"MILLENAI_TEST_HOOKS": "suggest-fake=fail"}).start()
-_sg_q(_SG4, "/api/suggest")
-_sg4_d = _sg_wait(_SG4, lambda d: _sg_asks(_SG4).get("asks") == 1)
-for _i in range(3):
-    _sg_q(_SG4, "/api/suggest")
-time.sleep(0.5)
-check("starter chips (live): a model that gives nothing is the fixed pool, never an error, and is not asked again for a quarter hour",
-      _sg4_d.get("chips") == [] and _sg4_d.get("on") is True and _sg_asks(_SG4).get("asks") == 1
-      and (_sg_cache(_SG4) or {}).get("topics") == [] and (_sg_cache(_SG4) or {}).get("tried", 0) > time.time() - 120,
-      "%r" % [_sg4_d, _sg_asks(_SG4), _sg_cache(_SG4)])
-_SG4.stop()
-
-# ---- the same checks on a MUTATED copy of the code must fail: (what, anchor, replacement)
-_SG_MUT = [
-    ("a chip of any length or word count", '    if not (SUGGEST_CHIP_MIN <= len(body) <= SUGGEST_CHIP_MAX) \\\n            or not (SUGGEST_WORDS_MIN <= len(body.split()) <= SUGGEST_WORDS_MAX) \\\n            or not emoji:',
-     '    if not body:'),
-    ("a chip longer than 30 characters", "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 20, 30", "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 20, 31"),
-    ("a chip of 90 characters, as before 6b453", "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 20, 30", "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 20, 90"),
-    ("a chip shorter than 20 characters", "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 20, 30", "SUGGEST_CHIP_MIN, SUGGEST_CHIP_MAX = 8, 30"),
-    ("a chip of two words", "SUGGEST_WORDS_MIN, SUGGEST_WORDS_MAX = 5, 8", "SUGGEST_WORDS_MIN, SUGGEST_WORDS_MAX = 2, 8"),
-    ("a chip of any number of words", "SUGGEST_WORDS_MIN, SUGGEST_WORDS_MAX = 5, 8", "SUGGEST_WORDS_MIN, SUGGEST_WORDS_MAX = 5, 40"),
-    ("an old file's long chips shown", '    if d.get("v") == 2 and _suggest_chips_current(d):\n        return d', '    if d.get("v") == 2:\n        return d'),
-    ("the page cutting a narrow chip mid-word", "    suggFitWords(box);\n  };\n  requestAnimationFrame(trimRow);", "  };\n  requestAnimationFrame(trimRow);"),
-    ("a clipped chip sending its clipped text", '      input.value=(el.getAttribute("title")||el.textContent)', '      input.value=(el.textContent)'),
-    ("the prompt without its length", "at most 30 characters, counting spaces", "as long as it needs to be, counting spaces"),
-    ("the prompt without its too-long example", '"Bad (too long for the button): "', '"Bad (also): "'),
-    ("a chip with no question mark", '    if not body.endswith("?") or not _SUGGEST_Q_RX.match(body):', '    if not _SUGGEST_Q_RX.match(body):'),
-    ("a chip with no question word", '    if not body.endswith("?") or not _SUGGEST_Q_RX.match(body):', '    if not body.endswith("?"):'),
-    ("a question word list without how", "    r\"^(?:what|why|how|which", "    r\"^(?:what|why|which"),
-    ("a topic with one good chip kept", 'len(t["chips"]) >= SUGGEST_TOPIC_MIN]', 'len(t["chips"]) >= 1]'),
-    ("every topic kept", "    return topics[:SUGGEST_TOPICS]", "    return topics"),
-    ("more than six chips a topic", 'if not c or len(cur["chips"]) >= SUGGEST_PER_TOPIC:', 'if not c:'),
-    ("a repeated question kept", "            if any(len(cw & o) / len(cw | o) >= 0.8 for o in seen if cw | o):\n                continue                    # the same question again\n", ""),
-    ("the prompt asking for three", "write 6 different follow-up", "write 3 different follow-up"),
-    ("the prompt allowing any length", "a full sentence of 5 to 8 words", "a short phrase of 2 to 8 words"),
-    ("the prompt without its examples", '"Bad (labels and fragments): ', '"Note: '),
-    ("the pass allowed to write more", "SUGGEST_MAX_TOKENS = 1600", "SUGGEST_MAX_TOKENS = 6000"),
-    ("the cloud's call uncapped", "max_tokens=SUGGEST_MAX_TOKENS, quiet=True", "max_tokens=9000, quiet=True"),
-    ("a painting ignoring the last two", '    tiers = [[e for e in pool if e["c"] not in any_shown],', '    tiers = [list(pool),'),
-    ("only the last painting avoided", "    any_shown = set().union(*shown) if shown else set()", "    any_shown = set(newest)"),
-    ("one painting back avoided", "SUGGEST_AVOID = 2 ", "SUGGEST_AVOID = 1 "),
-    ("a small pool giving fewer than three", "        avail = next((t for t in tiers if t), None)", "        avail = tiers[0] or None"),
-    ("the last painting's chips before the older ones", "        avail = next((t for t in tiers if t), None)", "        avail = next((t for t in reversed(tiers) if t), None)"),
-    ("chips from one topic", '        fresh = [e for e in avail if e.get("t") not in used] or avail', '        fresh = avail'),
-    ("topics drawn without weight", 'max(1, max(int(e.get("n") or 1) for e in fresh\n                            if e.get("t") == t))', '1'),
-    ("always the biggest topic first", "        r, t = rng.random() * sum(wt.values()), ts[-1]", "        r, t = -1, ts[0]"),
-    ("always the same chip of a topic", '        e = rng.choice([e for e in fresh if e.get("t") == t])', '        e = [e for e in fresh if e.get("t") == t][0]'),
-    ("a painting not remembered", "                _write_json(SUGGEST_FILE, c, ctx)\n            except StaleProfile:", "                pass\n            except StaleProfile:"),
-    ("a history kept for ever", "                              + [chips])[-SUGGEST_AVOID:]", "                              + [chips])[-99:]"),
-    ("the route not taking a new painting", "    chips, c = suggest_take(ctx)       # a different painting each look (6b438)", "    c = suggest_read(ctx)\n    chips = suggest_pick(c)"),
-    ("a pool built from nothing", "    return [{\"c\": c, \"t\": i, \"n\": int(t.get(\"n\") or 1)}", "    return [{\"c\": c, \"t\": 0, \"n\": 1}"),
-    ("the old pool kept after a pass", "            base.update(topics=topics, pool=suggest_pool(topics), sig=sig,", "            base.update(topics=topics, sig=sig,"),
-    ("a pass undoing what was shown", "        base[\"shown\"] = (suggest_read(ctx).get(\"shown\")\n                         or base.get(\"shown\") or [])", "        base[\"shown\"] = []"),
-    ("a v1 file trusted as it is", "            ch = [c for c in (_suggest_chip(x, [], set()) for x in\n                              (t.get(\"chips\") or []) if isinstance(x, str)) if c]", "            ch = [x for x in (t.get(\"chips\") or []) if isinstance(x, str)]"),
-    ("a v1 file not upgraded", '    if d.get("v") in (1, 2):\n        tps = []', '    if False:\n        tps = []'),
-    ("a v1 file not marked for a new pass", "shown=[], upgraded=True)", "shown=[], upgraded=False)"),
-    ("an upgraded file not due at once", '    if cache.get("upgraded") or not cache.get("topics"):', '    if not cache.get("topics"):'),
-    ("an upgraded file left alone by its sig", 'and old.get("sig") == sig \\\n                and not old.get("upgraded"):', 'and old.get("sig") == sig:'),
-    ("a failed pass writing the new sig", '        base = {"v": 2, "sig": old.get("sig", ""), "n": n, "tried": now,', '        base = {"v": 2, "sig": sig, "n": n, "tried": now,'),
-    ("an unchanged list asked again", '        if not force and old.get("topics") and old.get("sig") == sig \\\n                and not old.get("upgraded"):', '        if False:'),
-    ("a failed pass leaving no try", "                        upgraded=False)\n        suggest_save(base, ctx)", "                        upgraded=False)\n            suggest_save(base, ctx)"),
-    ("a failed pass erasing the old topics", '                "topics": old.get("topics") or [],\n                "pool": old.get("pool") or [],', '                "topics": [],\n                "pool": old.get("pool") or [],'),
-    ("a failed pass erasing the old pool", '                "pool": old.get("pool") or [], "made"', '                "pool": [], "made"'),
-    ("the filter letting an address through", '    if re.search(r"https?:|www\\.|@|\\.com\\b|\\d{4,}|[<>{}|\\\\]", body) \\\n            or _TENDER_RX.search(body):',
-     '    if _TENDER_RX.search(body):'),
-    ("the filter letting a tender topic through", '    if re.search(r"https?:|www\\.|@|\\.com\\b|\\d{4,}|[<>{}|\\\\]", body) \\\n            or _TENDER_RX.search(body):',
-     '    if re.search(r"https?:|www\\.|@|\\.com\\b|\\d{4,}|[<>{}|\\\\]", body):'),
-    ("the person's own words not refused", "    if w & hide:\n        return None\n", ""),
-    ("a copy of a chat shown", "        if lw and w and len(w & lw) / len(w | lw) >= 0.7:\n            return None\n", "        pass\n"),
-    ("a missing emoji left bare", '("\\U0001F4A1", s)', '("", s)'),
-    ("tender chat titles sent", "        if len(t) < 3 or _TENDER_RX.search(t) or t.lower() in seen:", "        if len(t) < 3 or t.lower() in seen:"),
-    ("code-lane chats read", '            and (c.get("lane") or "ai") == "ai" and _suggest_first_user(c)]', '            and _suggest_first_user(c)]'),
-    ("labels not scrubbed", '    t = re.sub(r"https?://\\S+|www\\.\\S+|\\S+@\\S+", " ", str(text or ""))\n    t = re.sub(r"\\d{4,}", " ", t)\n', '    t = str(text or "")\n'),
-    ("labels not cut", "    return t[:SUGGEST_LABEL_MAX].strip(", "    return t.strip("),
-    ("every label sent", "        if len(out) >= SUGGEST_LABELS:\n            break\n", ""),
-    ("a copied title kept", '        if not t or t.endswith("(copy)"):', '        if not t:'),
-    ("counts not held to the lines sent", '"n": max(1, min(int(m.group(2) or 1), len(labels) or 1)),', '"n": int(m.group(2) or 1) or 1,'),
-    ("topics not ordered by their count", "    topics.sort(key=lambda t: -t[\"n\"])\n", ""),
-    ("the server never asked first", "    out = (server_side_text(ask, ctx, max_tokens=SUGGEST_MAX_TOKENS)\n           if _suggest_server_up(ctx) else None)\n    if out is not None:", "    out = None\n    if out is not None:"),
-    ("a server with nothing loaded asked", "if _suggest_server_up(ctx) else None)", "if True else None)"),
-    ("a stale server check counts as up", "< SUGGEST_SERVER_FRESH_S for m in server_mode_candidates(ctx))", "< 1e18 for m in server_mode_candidates(ctx))"),
-    ("a server's model asked in Cloud Only", '    if cloud_only:\n        for conf in gate_ladder(fast_cloud_ladder(utility=True), None, True):', '    if False:\n        for conf in gate_ladder(fast_cloud_ladder(utility=True), None, True):'),
-    ("the cloud asked outside Cloud Only", '    if cloud_only:\n        for conf in gate_ladder(fast_cloud_ladder(utility=True), None, True):', '    if True:\n        for conf in gate_ladder(fast_cloud_ladder(utility=True), None, True):'),
-    ("Cloud Only falling back to this computer", '                return strip_think(out), "the cloud"\n        return None, ""', '                return strip_think(out), "the cloud"\n        pass'),
-    ("a model loaded for a side pass", "        if (kind == \"mlx\" and _engine_up(tgt)) \\\n                or (kind == \"ollama\" and tgt in up_ollama):\n            live.append(lb)",
-     "        live.append(lb)"),
-    ("a tiny model taken", "        if MODEL_MEM_BYTES.get(lb, 0) < 2.4e9:\n            continue\n", ""),
-    ("an answer being written not busy", "        if turns_live_count(ctx) or _bench.get(\"running\") \\\n                or _bench_busy.get(\"n\") or _bench_busy.get(\"srv\"):\n            return True",
-     "        if _bench.get(\"running\") \\\n                or _bench_busy.get(\"n\") or _bench_busy.get(\"srv\"):\n            return True"),
-    ("a benchmark not busy", "or _bench.get(\"running\") \\\n                or _bench_busy.get(\"n\") or _bench_busy.get(\"srv\"):", "\\\n                :"),
-    ("an update not busy", "        if _modup.get(\"state\") == \"running\":\n            return True\n", ""),
-    ("a download not busy", "        with _setup_lock:\n            return any((j or {}).get(\"status\") in (\"downloading\", \"queued\")\n                       for j in _setup_jobs.values())", "        return False"),
-    ("a question it can't answer not busy", "    except Exception:\n        return True\n\n\ndef _suggest_local_label", "    except Exception:\n        return False\n\n\ndef _suggest_local_label"),
-    ("a fresh summary asked again", "    return now - max(float(cache.get(\"at\") or 0),\n                     float(cache.get(\"checked\") or 0)) >= SUGGEST_AGE_S", "    return True"),
-    ("no back-off after a failure", "            or now - float(cache.get(\"tried\") or 0) < SUGGEST_RETRY_S:\n        return False", "            :\n        return False"),
-    ("two passes at once", "    if _suggest_state.get(\"running\"):\n        return False\n    if force:", "    if force:"),
-    ("a refresh obeying the age", "    if force:\n        return True\n    if now < _suggest_state.get(\"hold\", 0)", "    if now < _suggest_state.get(\"hold\", 0)"),
-    ("a pass held back for a busy moment not remembered", "            st[\"hold\"] = now + 90          # the page asks again later\n", ""),
-    ("a busy moment written down as a try", "        if suggest_busy(ctx):\n            st[\"hold\"] = now + 90          # the page asks again later\n            return",
-     "        if suggest_busy(ctx):\n            _write_json(SUGGEST_FILE, base, ctx)\n            return"),
-    ("a pass that doesn't look at busy", "        if suggest_busy(ctx):\n            st[\"hold\"]", "        if False:\n            st[\"hold\"]"),
-    ("the route ignoring a busy moment", "    if not busy:\n        started = suggest_start(ctx, refresh)", "    if True:\n        started = suggest_start(ctx, refresh)"),
-    ("fewer than three chats asked", "        if n < SUGGEST_MIN_CHATS or len(labels) < SUGGEST_MIN_CHATS:", "        if False:"),
-    ("a switched-off person asked", "        if not suggest_on(ctx) or not suggest_due(", "        if not suggest_due("),
-    ("a pass not marked running", "        _suggest_state[\"running\"] = True\n    ctx_thread(", "        pass\n    ctx_thread("),
-    ("a pass that isn't due started", "or not suggest_due(suggest_read(ctx), force):\n            return False", ":\n            return False"),
-    ("a pass written after the switch went off", "        if not suggest_on(ctx):\n            return                         # switched off while it ran", "        if False:\n            return                         # switched off while it ran"),
-    ("the person's own name not read", '        for k in ("user_name", "home_area"):\n            hide |= _suggest_words(user.get(k, ""))', '        for k in ():\n            pass'),
-    ("the switch off unless saved on", '        return user_prefs(ctx).get("suggest_own", True) is not False', '        return user_prefs(ctx).get("suggest_own", False) is not False'),
-    ("an off switch keeping the summary", "        if suggest_read(ctx):\n            suggest_forget(ctx)\n", "        pass\n"),
-    ("an off switch still starting a pass", "    if not suggest_on(ctx):\n        if suggest_read(ctx):", "    if suggest_on(ctx):\n        if suggest_read(ctx):"),
-    ("a bare except hiding a switch", "    except Exception:\n        pass            # the fixed pool is always there", "    except ZeroDivisionError:\n        pass            # the fixed pool is always there"),
-    ("a running flag never cleared", "    finally:\n        st[\"running\"] = False", "    finally:\n        pass"),
-    ("Refresh not forcing", "        started = suggest_start(ctx, refresh)", "        started = suggest_start(ctx)"),
-    # the page and its wiring
-    ("the page never asking", 'api("/api/suggest").then(r=>r.json())', 'api("/api/prefs").then(r=>r.json())'),
-    ("the switch not saved", "body:JSON.stringify({suggest_own:on})", "body:JSON.stringify({})"),
-    ("the switch off by default", '<div class="toggle-row on" id="sugg-toggle"', '<div class="toggle-row" id="sugg-toggle"'),
-    ("the file not the profile's own", '"bench_targets.jsonl", "suggest.json", "images"', '"bench_targets.jsonl", "images"'),
-    ("the switch not a setting", '"funnel_cloud", "polish", "suggest_own"))', '"funnel_cloud", "polish"))'),
-    ("the chats erased and the summary kept", "                suggest_forget(base)    # the summary of them goes too (6b390)\n", ""),
-    ("Refresh not forced by the route", "            self._send_json(suggest_view(self.ctx, refresh=True))", "            self._send_json(suggest_view(self.ctx))"),
-    ("a state in a let (a dead page)", "var suggOwn=[],suggGot=false,suggAsked=0,suggWaits=0,suggFlight=false,suggFresh=false;", "let suggOwn=[],suggGot=false,suggAsked=0,suggWaits=0,suggFlight=false,suggFresh=false;"),
-    ("the personal chips never painted", "  box.innerHTML=own.map(q=>'<button class=\"sugg\" type=\"button\" data-own=\"1\" title=\"'", "  box.innerHTML=pick.map(q=>'<button class=\"sugg\" type=\"button\" data-own=\"1\" title=\"'"),
-    ("a painting that never asks for the next set", "  suggFresh=false;suggLoad();", "  suggFresh=false;"),
-    ("looks piling up", "  if(suggFlight)return;", "  if(false)return;"),
-    ("a fragment painted", "d.chips.filter(suggOk).slice(0,3)", 'd.chips.filter(c=>typeof c==="string").slice(0,3)'),
-    ("a long chip overflowing", ".sugg[data-own]{max-width:calc((100% - 14px)/3)}", ".sugg[data-own]{}"),
-]
-
-_sg_mm = []
-for _what, _a, _b in _SG_MUT:
-    if _MILLENAI_SRC.count(_a) != 1:
-        _sg_mm.append((_what, "anchor"))
-        continue
-    _ms = _MILLENAI_SRC.replace(_a, _b)
-    try:
-        _r = _sg_unit(_ms)
-        _caught = any(not v for v in _r.values())
-    except Exception:
-        _caught = True                    # it no longer runs: caught
-    if not _caught:
-        _page = _SG_PAGE.replace(_a, _b)
-        _caught = any(not f(_page, _ms) for n_, f in _SG_STATIC)
-    _sg_mm.append((_what, "caught" if _caught else "MISSED"))
-check("starter chips: %d mutations (a filter let through, a model asked out of turn, a busy moment ignored, a summary "
-      "asked again too soon, the page's wiring), each caught" % len(_SG_MUT),
-      all(_sg_good.values()) and all(v == "caught" for w, v in _sg_mm), "%r" % [x for x in _sg_mm if x[1] != "caught"])
 # ==== starter chips: end ====
 
 # ==== pasted links: start ====
@@ -21292,8 +20353,7 @@ def _svc_page(src):
         # the badge: the server by name; a server's model or name never
         # reads as the cloud; a council names its servers beside "this Mac"
         "badge": o[4] == ["Desktop", "this Mac + Desktop", "cloud + Desktop", "cloud box",
-                          "this Mac", "cloud + Desktop", "Desktop \u00b7 llava:7b"]
-        and "    const where=whereBadge(lastModels,srvWho);" in src,
+                          "this Mac", "cloud + Desktop", "Desktop \u00b7 llava:7b"],
         # (review) the Access token: said on the card, changed from it
         "token": ">Token saved<" in o[0] and ">No token<" in o[1]
         and 'data-a="tok">Change token' in o[0] and 'data-a="tok"' not in o[1]
@@ -23702,7 +22762,7 @@ def _p2c_funpage(src):
         "no race": o["loaded"] == [False, True, False] and o["touched"] == [True, True],
         "type check": ok("funnel_cloud", True) and ok("funnel_cloud", False) and not ok("funnel_cloud", "yes")
         and not ok("funnel_cloud", 1) and not ok("funnel_cloud", None) and ok("funnel_effort", "fast"),
-        "in the synced set": '    "user_name", "persona", "length", "home_area", "funnel_effort",\n    "funnel_cloud", "polish", "suggest_own"))' in src,
+        "in the synced set": '    "user_name", "persona", "length", "home_area", "funnel_effort",\n    "funnel_cloud", "polish"))' in src,
         # directly under the effort radios, above the button
         "placement": html.index('</div>\n    <!-- 6b339') > html.index('name="fn-eff" value="normal"')
         and html.index('id="fn-cloud"') < html.index("</label>", html.index('id="fn-cloud"'))
@@ -36528,7 +35588,7 @@ _B41_MUT = [
     ("a server-only chat not held", "            self._bench_srv_held = True\n", "            pass\n", [14]),
     ("the chat's server hold never released", "            if self._bench_srv_held:\n                self._bench_srv_held = False\n                bench_release_remote()\n",
      "            if self._bench_srv_held:\n                self._bench_srv_held = False\n", [14]),
-    ("the profile's file not personal", "\"remote_known_hosts\", \"bench_targets.jsonl\", \"suggest.json\", \"images\"", "\"remote_known_hosts\", \"suggest.json\", \"images\"", [14]),
+    ("the profile's file not personal", "\"remote_known_hosts\", \"bench_targets.jsonl\", \"images\"", "\"remote_known_hosts\", \"images\"", [14]),
     ("a provider rested by a benchmark call", "    if spec.get(\"understood\") is not True:\n        raise _BenchRefuse(", "    cloud_glitch({}, '')\n    if spec.get(\"understood\") is not True:\n        raise _BenchRefuse(", [14]),
     ("the passage changed", "\"Using only the passage above, explain step by step how a tide mill \"", "\"Using only the passage above, explain how a tide mill \"", [13, 14]),
     # stored runs from other builds, hand-edited or damaged (12, 13)
@@ -37058,7 +36118,7 @@ def _cm_page(src):
 
 def _cm_wiring(src):
     """The handler, the wire and the page's saving, pinned: one parser each side, nothing local answers, the picture rule,
-    titles and chips stay inside the pick, the saved choice restored and sent back when it goes dark."""
+    the saved choice restored and sent back when it goes dark."""
     ch = src[src.index("        _cl_mode, _cl_pid = cloud_tier_parse(tier)"):src.index("        # ADVANCED overrides (6b248")]
     got = {
         "one parser each side": src.count("def cloud_tier_parse(tier)") == 1 and src.count("function cloudTierParse(t){") == 1
@@ -37076,8 +36136,6 @@ def _cm_wiring(src):
                                                                       and "claude_refusal_conf" not in src[src.index("def run_cloud_plan"):src.index("def _cloud_all_down")]),
         "no local engine, no server in the plan's code": all(x not in src[src.index("def run_cloud_plan"):src.index("def _cloud_all_down")]
                                                               for x in ("run_model", "server_answer", "ensure_mlx_engine", "server_stream")),
-        "titles, chips and memory stay in the pick": "            if _only_pid and _provider_of(conf) != _only_pid:\n                continue\n" in src
-        and "        cloud_only = cloud_only_tier(_tier)\n" in src,
         "a picture is read by that mode's own kind of model": "            _vis_cloud = [c for c in (\n                vision_ladder(\"Pro\" if _cl_mode == \"Pro\" else" in src,
         "tiers rows": "                out.update(cloud_mode_tiers())\n" in src,
         "saved and restored": ("    if(isCloudMode(t)&&!cloudTierParse(t).mode)t=\"Fast\";" in src
@@ -37182,7 +36240,6 @@ _CM_MUT = [
     ("the council ignoring the plan's seats", "    if cloud_plan is not None:        # a mode's own seats (6b440)\n        _bench = cloud_plan[\"seats\"]\n", ""),
     ("the council ignoring the plan's merge", "    _ladder = (cloud_plan[\"comp\"] if cloud_plan is not None\n               else compositor_ladder())",
      "    _ladder = compositor_ladder()"),
-    ("titles asked of another provider", "            if _only_pid and _provider_of(conf) != _only_pid:\n                continue\n", ""),
     ("Max without a roster of its own", "\n            _seats = (max_tier_seats(self.ctx) if _max\n", "\n            _seats = (resolve_tier_seats(tier, self.ctx) if _max\n"),
     ("Max not run as a council", "            elif _max and (_max_bench or len(council) > 1) and not images:", "            elif False:"),
     ("Max cut at twelve", "[:(40 if max_mode else 12)]", "[:12]"),
@@ -38219,7 +37276,7 @@ def _u45_state(plan=None, managed=True, digest=True):
 def _u45_srvns(src):
     ns, ctx, d = _s7_ns(src)
     exec(_sv_sect(src, "model freshness"), ns)
-    ns.update(SUGGEST_SERVER_FRESH_S=600, auto_cleanup_on=lambda: ns.get("_U45_AUTO", True))
+    ns.update(SERVER_FRESH_S=600, auto_cleanup_on=lambda: ns.get("_U45_AUTO", True))
     return ns, ctx, d
 
 
@@ -38417,7 +37474,7 @@ _U45_MUT = [
     # so server_update_view retires nothing whatever the guard says
     ("the switch ignored", "    if not auto_cleanup_on():\n        return out\n    try:\n        entries = _srv_read(ctx)",
      "    try:\n        entries = _srv_read(ctx)"),
-    ("a sleeping server asked", "    return now - float((_srv_seen.get(e[\"id\"]) or {}).get(\"at\") or 0) < SUGGEST_SERVER_FRESH_S",
+    ("a sleeping server asked", "    return now - float((_srv_seen.get(e[\"id\"]) or {}).get(\"at\") or 0) < SERVER_FRESH_S",
      "    return True"),
     # ("the cache copy retired") is not a mutant: a cache copy's name is never a retired
     # tag, so on_retired never holds one; "the cache copy managed" below guards the list
@@ -39832,9 +38889,9 @@ def _c515_pins(src):
         "Fast's second pass writes under the brief too": src.count("brief_system(full_messages[0])") == 3,
         "the answer's own length on the card": '"%d chars" % (shown_n[0] or sent[0])' in ch,
         "the page reads RATE, measures from the first character after the last RESET, and says both times":
-            # 6b528: USAGE and DONE joined the list (RUBIN is 6b519's); the speed line is the
+            # 6b528: USAGE and DONE joined the list (6b519's RUBIN left with Deep, 6b765); the speed line is the
             # spine's final step, the writer's real output tokens over the RATE clock
-            'const FRAME_TAGS="RUN|STATUS|DRAFT|SOURCES|PHOTOS|MAP|CTX|PLACEHINT|PLACES2|STEP|APPROVE|RATE|USAGE|DONE|RUBIN|OFFER|CUT|SAVE";' in src
+            'const FRAME_TAGS="RUN|STATUS|DRAFT|SOURCES|PHOTOS|MAP|CTX|PLACEHINT|PLACES2|STEP|APPROVE|RATE|USAGE|DONE|OFFER|CUT|SAVE";' in src
             and "RATE:j=>{try{rateInfo=JSON.parse(j);}catch(e){}}," in src
             and "if(cut!==genCut){genCut=cut;genT0=0;}\n      if(full.length&&!genT0)genT0=lastChunkT;" in src
             and "const tps=(rateInfo&&rateInfo.tps>0)?rateInfo.tps:lastRate;" in src
@@ -40178,526 +39235,6 @@ check("the final writer's reasoning level goes only to gpt-oss, and a server tha
       and 'synth[0]["_think"] = final_think_level()' in _MILLENAI_SRC
       and 'm.get("_think") for m in messages' in _ss18, "")
 # ==== quality-2 (6b518): end ====
-# ==== VERA RUBIN (6b519) the extreme-effort mode: begin ====
-# Patrick (2026-10-24): "a feature to emulate a Vera Rubin ... where it just sits there and will show Vera Rubin
-# and just goes and goes and goes." The loop (run_rubin) on stand-in machines: the stop rules (Stop, three
-# rounds without improvement, the ceiling), only an improvement replaces the answer, the frames, one job at a
-# time per machine, the server's card rule, the cloud only when it is on; then the tier, the handler, the saved
-# turn and the console pinned in the source, and the mutants.
-print("== Vera Rubin (6b519) ==")
-import threading as _t519
-import time as _tm519
-import random as _r519
-import contextlib as _cl519
-
-
-def _r519_ns(src):
-    """The section out of the source, on the real grounded-search and craft helpers (6b514/6b515) and stand-ins
-    for the machines, the web and the page."""
-    class Ctl(str):
-        pass
-
-    class AppText(str):
-        pass
-
-    class Gone(Exception):
-        pass
-
-    class Stale(Exception):
-        pass
-    ns = dict(_g14)
-    ns.update({"Ctl": Ctl, "AppText": AppText, "NUL": "\0", "_DraftAbandoned": Gone, "StaleProfile": Stale,
-               "threading": _t519, "time": _tm519, "random": _r519, "json": json, "re": re,
-               "strip_think": lambda t: t, "_looks_degenerate": lambda t: False,
-               "ctx_thread": lambda target, args=(), daemon=True: _t519.Thread(target=target, args=args, daemon=daemon),
-               "profile_cache": lambda n, v: v, "cloud_text": lambda *a, **k: "",
-               "server_first_deadline": lambda s: _cl519.nullcontext(), "run_model": None, "run_council": None,
-               "SYNTH_INSTRUCTION": "Below ... Write ONE final answer ...", "server_label": lambda l: " · " in str(l),
-               "SERVER_SEP": " · ", "MODEL_ROUTES": {}, "fast_cloud_ladder": lambda: [], "bound_ctx": lambda: None,
-               "gpu_utilization": lambda: 41.0, "HAS_PSUTIL": False, "psutil": None, "mem_pressure": lambda: 22.0,
-               "IS_MAC": False, "SRV_USAGE_S": 3, "_srv_json": lambda e, m, p, timeout=3: (404, {}),
-               "_srv_read": lambda ctx: [], "_srv_paired": lambda e: bool(e.get("paired")), "_srv_seen": {},
-               "srv_is_nofit": lambda sid, m, size=0: False, "server_speeds": lambda ctx: {},
-               "resolve_tier": lambda n: ["Gemma 4 26B"], "cloud_allowed": lambda: False,
-               "compositor_ladder": lambda: [{"name": "Claude", "model": "opus"}],
-               "TIERS": {"Vera Rubin": {"desc": "throws everything at one question"}}})
-    _exec_names(ns, {"_srv_fits", "_srv_params", "srv_rank", "srv_role_ok", "_srv_flags", "_SRV_WORD",
-                     "_SRV_STEM", "_SRV_FAMILY", "_srv_usage_gpu", "_srv_usage_ram", "_SRV_PARAMS_RX"})
-    exec(src[src.index("ANSWER_BRIEF = ("):src.index("\n\n\nRESEARCH_PLAN = (")], ns)
-    exec(src[src.index("# ==== VERA RUBIN (6b519): begin ===="):src.index("# ==== VERA RUBIN (6b519): end ====")], ns)
-    ns["RUBIN_BACKOFF_S"] = (0.0, 0.05, 0.05)
-    return ns
-
-
-_R519_Q = "What is the most powerful AI chip right now, and what does Anthropic run Claude on?"
-
-
-class _R519Ground:
-    """A finished grounded search: n new sources, each read."""
-    _n = [0]
-
-    def __init__(self, q, k=2):
-        self.terms = ["chip", "Anthropic"]
-        self.rows = []
-        for _i in range(k):
-            _R519Ground._n[0] += 1
-            j = _R519Ground._n[0]
-            self.rows.append({"url": "https://news%d.example/p%d" % (j, j), "title": "Page %d" % j,
-                              "host": "news%d.example" % j, "date": "2026-10-0%d" % (1 + j % 9),
-                              "body": "snippet %d" % j, "paras": ["Paragraph %d about the chip and Anthropic." % j]})
-
-    def wait(self, on_phase=None, timeout=0):
-        return self
-
-    def snapshot(self):
-        return list(self.rows), "", len(self.rows), len(self.rows)
-
-
-def _r519_run(src, script, ns=None, stop_at=None, ceiling=60.0, sample=False, lanes_kw=None, with_search=True,
-              stall_n=3, new_sources=True, same_notes=False):
-    """One run on stand-ins. script(kind, lane, round, n) -> the QUALITY a revision gets. Every answer carries
-    QUALITY=x; the stand-in judges score each answer by it, so a verdict is the script's. Returns
-    (state, frames, texts, calls, peak jobs per machine)."""
-    ns = ns or _r519_ns(src)
-    frames, texts, calls = [], [], []
-    active, peak = {}, {}
-    lk = _t519.Lock()
-    stop = _t519.Event()
-    rnd = {"n": 0}
-
-    def fake(lane, model, msgs, collect):
-        u = str(msgs[-1]["content"])
-        with lk:
-            active[lane.name] = active.get(lane.name, 0) + 1
-            peak[lane.name] = max(peak.get(lane.name, 0), active[lane.name])
-        try:
-            _tm519.sleep(0.01)
-            if u.startswith("Plan the research"):
-                kind = "plan"
-                collect(json.dumps({"parts": [{"q": "Which is the fastest chip?", "need": "vendor specs",
-                                               "search": ["fastest AI chip 2026"]},
-                                              {"q": "What does Claude run on?", "need": "Anthropic's posts",
-                                               "search": ["Anthropic Claude TPU Trainium 2026"]}]}))
-            elif u.startswith("You are reviewing a draft answer"):
-                kind = "critic"
-                k = 0 if same_notes else rnd["n"]
-                collect("- MISSING: the interconnect between the chips, angle %d\n"
-                        "- WRONG: 'the B200 is the newest in round %d' — unsupported" % (k, k))
-            elif u.startswith("You judge a contest"):
-                kind = "judge"
-                sc = {}
-                for L, body in re.findall(r"=== ANSWER ([A-Z]) ===\n(.*?)(?=\n\n=== ANSWER |\Z)", u, re.S):
-                    m = re.search(r"QUALITY=(\d+(?:\.\d+)?)", body)
-                    q = float(m.group(1)) if m else 1.0
-                    sc[L] = {"grounded": q, "correct": q, "complete": q, "clear": q, "fit": q}
-                best = max(sc, key=lambda k: sc[k]["grounded"]) if sc else "A"
-                collect("```json\n" + json.dumps({"scores": sc, "best": best, "why": "covers the interconnect"}) + "\n```")
-            elif u.startswith("Below are a question"):
-                kind = "check"
-                collect("[]")
-            else:
-                kind = "write"
-                q = script(kind, lane, rnd["n"], len(calls))
-                if stop_at is not None and stop_at(lane, rnd["n"]):
-                    stop.set()
-                collect(("Revised answer by %s in round %d, QUALITY=%s [1]. " % (lane.name, rnd["n"], q))
-                        + "The chip has 288 GB of HBM4 [1]. Anthropic runs Claude on TPUs [2]. " * 8)
-            calls.append((kind, lane.name, model, rnd["n"]))
-        finally:
-            with lk:
-                active[lane.name] -= 1
-
-    def council(labels, messages, emit, status, **kw):
-        calls.append(("first", labels[0], kw.get("craft"), 0))
-        emit(ns["Ctl"]("\0STEP:" + json.dumps({"id": "verify", "l": "Checked 4 claims, fixed 1", "s": "done"}) + "\0"))
-        emit("First answer, QUALITY=5 [1]. " + "The fastest chip is the B200 [1]. Claude runs on GPUs [2]. " * 8)
-
-    def search(q, qs):
-        return _R519Ground(q, 2 if new_sources else 0)
-    L = ns["RubinLane"]
-    kw = lanes_kw or {}
-    lanes = kw.get("lanes") or [L("mac", "This Mac", ["Gemma 4 26B"], run=fake),
-                                L("server", "Box", ["Box · gpt-oss:20b", "Box · ministral-3:14b"], run=fake, sid="s1")]
-    for l in lanes:
-        l._run = fake
-    orig_round = ns["rubin_round"]
-
-    def counted_round(*a, **k):
-        rnd["n"] += 1
-        return orig_round(*a, **k)
-    ns["rubin_round"] = counted_round
-
-    def emit(c):
-        (frames if isinstance(c, ns["Ctl"]) else texts).append(str(c))
-    ns["rubin_mac_load"] = lambda: {"gpu": 55.0, "cpu": 30.0, "mem_used": 3 << 30, "mem_total": 48 << 30,
-                                    "pressure": 20.0, "thermal": "nominal"}
-    ns["rubin_server_load"] = lambda e: {"ok": True, "gpu": 97, "vram_used": 14 << 30, "vram_total": 16 << 30,
-                                         "ram_used": 9 << 30, "ram_total": 62 << 30, "temp": None, "power": None}
-    ground = _R519Ground(_R519_Q, 3)
-    t0 = _tm519.time()
-    st = ns["run_rubin"](_R519_Q, [{"role": "system", "content": "SYS"}, {"role": "user", "content": _R519_Q}],
-                         emit, lambda t: None, lambda *a: None, stop, ground=ground, lanes=lanes,
-                         servers={"s1": {"id": "s1"}}, search=search if with_search else (lambda q, qs: _R519Ground(q, 0)),
-                         council=council, ceiling_s=ceiling, stall_n=stall_n, sample=sample)
-    return st, frames, texts, calls, peak, _tm519.time() - t0
-
-
-def _r519_frames(frames, kind):
-    out = []
-    for f in frames:
-        if f.startswith("\0RUBIN:"):
-            d = json.loads(f[7:-1])
-            if d.get("k") == kind:
-                out.append(d)
-    return out
-
-
-def _r519_helpers(src):
-    ns = _r519_ns(src)
-    got = {}
-    sc = ns["rubin_score"]
-    got["the score: the rubric's weighted mean, each criterion held to 1-10"] = (
-        sc({"grounded": 10, "correct": 10, "complete": 10, "clear": 10, "fit": 10}) == 10.0
-        and sc({"grounded": 8, "correct": 6, "complete": 4, "clear": 10, "fit": 2}) == 6.1
-        and sc({"grounded": 40}) == 10.0 and sc({}) == 0.0 and sc(None) == 0.0)
-    jp = ns["rubin_judge_parse"]
-    one = jp('Sure:\n```json\n{"scores": {"A": {"grounded": 7, "correct": "8", "complete": 6, "clear": 7, "fit": 7},'
-             ' "B": {"grounded": 9, "correct": 9, "complete": 9, "clear": 9, "fit": 9},}, "best": "b", "why": "more sources"}\n```',
-             ["A", "B"])
-    got["a judge's reply: through a fence, a string number and a trailing comma; a missing answer voids it"] = (
-        one and one["best"] == "B" and one["scores"]["A"]["correct"] == 8.0 and one["why"] == "more sources"
-        and jp('{"scores": {"A": {"grounded": 7}}, "best": "A"}', ["A", "B"]) is None
-        and jp("I think B is better.", ["A", "B"]) is None
-        and jp('{"scores": {"A": {"grounded": 7}}, "best": "Z"}', ["A"])["best"] == "")
-    comb, picks, whys = ns["rubin_combine"]([one, None, jp('{"scores": {"A": {"grounded": 5, "correct": 6, "complete": 6, '
-                                                            '"clear": 5, "fit": 5}, "B": {"grounded": 7, "correct": 7, '
-                                                            '"complete": 7, "clear": 7, "fit": 7}}, "best": "B"}', ["A", "B"])],
-                                            ["A", "B"])
-    got["two judges are averaged, one that didn't answer is left out"] = (
-        comb["B"]["crit"]["grounded"] == 8.0 and comb["A"]["crit"]["correct"] == 7.0 and picks == ["B", "B"]
-        and 7.9 <= comb["B"]["score"] <= 8.1)
-    acc = ns["rubin_accept"]
-    got["only an improvement replaces the answer: the margin in the same judging, and no judge for the old one"] = (
-        acc(6.0, 6.25, [1]) and not acc(6.0, 6.2, [1]) and not acc(6.0, 7.5, [1, 0]) and acc(6.0, 7.5, [1, -1])
-        and not acc(8.0, 7.0, [1]))
-    S = ns["RubinState"]
-    st = S(_R519_Q, ceiling_s=100, stall_n=3)
-    ev = _t519.Event()
-    stop_rules = [ns["rubin_should_stop"](st, ev)]
-    st.stalls = 3
-    stop_rules.append(ns["rubin_should_stop"](st, ev))
-    st.stalls = 0
-    stop_rules.append(ns["rubin_should_stop"](st, ev, now=st.t0 + 101))
-    ev.set()
-    stop_rules.append(ns["rubin_should_stop"](st, ev))
-
-    class _IO:
-        gone = BrokenPipeError()
-    st.io = _IO()
-    stop_rules.append(ns["rubin_should_stop"](st, ev))
-    got["the stop rules: none, three stalled rounds, the ceiling, Stop, the reader gone"] = (
-        stop_rules == ["", "settled", "ceiling", "stopped", "gone"])
-    st = S(_R519_Q)
-    a = st.add_sources(_R519Ground(_R519_Q, 3).rows, ["chip"])
-    rows2 = _R519Ground(_R519_Q, 2).rows
-    b = st.add_sources(rows2 + [dict(rows2[0], url=rows2[0]["url"] + "?utm=x")], ["Anthropic"])
-    c = st.add_sources([{"url": "https://thin.example/a", "title": "t"}])
-    d = st.add_sources([{"url": "https://thin.example/b", "title": "t"}], keep_all=True)
-    pk = ns["rubin_pack"](st)
-    pk2 = ns["rubin_pack"](st, only=[5], budget=1500)
-    got["the evidence: stable numbers, a page once, a thin row only from the handler's own pack, pages read counted"] = (
-        (a, b, c, d) == (3, 2, 0, 1) and len(st.sources) == 6 and len(st.read_urls) == 5
-        and [r["u"] for r in st.rows()][3] == rows2[0]["url"]
-        and "[1] Page" in pk and "[5] Page" in pk and "6 sources" in pk and pk.index("[1] ") < pk.index("[5] ")
-        and pk2.index("[5] ") < (pk2.index("[1] ") if "[1] " in pk2 else 10 ** 6))
-    got["citations: [2][7] and [2, 4] read, a mark past the pack counted"] = (
-        ns["rubin_cites"]("a [2][7] b [2, 4] c [9] arr", 7) == ([2, 4, 7], 1))
-    plan = ns["rubin_plan_parse"]('{"parts": [{"q": "Which chip is fastest?", "need": "specs", "search": ["fastest AI chip 2026", "x", "y"]}]}',
-                                  _R519_Q)
-    plan0 = ns["rubin_plan_parse"]("no json here", _R519_Q)
-    got["the plan: the model's parts (two queries each at most), else the question's own parts"] = (
-        plan == [{"q": "Which chip is fastest?", "need": "specs", "search": ["fastest AI chip 2026", "x"]}]
-        and len(plan0) == 2 and all(p["search"] for p in plan0))
-    st.plan = [{"q": "What does Anthropic run Claude on?", "need": "", "search": ["Anthropic Claude TPU 2026"]},
-               {"q": "Which chip has the most memory?", "need": "", "search": ["AI chip HBM4 memory 2026"]}]
-    st.best["text"] = "Anthropic runs Claude on TPUs and Trainium."
-    gaps = ns["rubin_gaps"](st)
-    items = ns["rubin_queries"](st, "- WRONG: 'the B200 is the newest' — it is not\n- MISSING: power and cooling\n- praise", gaps)
-    st.searched.add(ns["_ground_key"]("power and cooling"))
-    items2 = ns["rubin_queries"](st, "- MISSING: power and cooling", [])
-    got["the weak points: the plan's open part, the critic's doubtful claim and missing angle, no search twice"] = (
-        [p["q"] for p in gaps] == ["Which chip has the most memory?"]
-        and items == [("Which chip has the most memory?", ["AI chip HBM4 memory 2026"]),
-                      ("the B200 is the newest", []), ("power and cooling", [])]
-        and items2 == [])
-    rd = ns["rubin_reader"]("x\n\nFrom earlier conversations you remember these facts about the user:\n- works in IT ops\n"
-                            "Never OPEN an answer...\n\nThe user's name is Pat \u2014 they told you so\n\nLENGTH: Keep it short.")
-    off, said = ns["rubin_mech"]("Rubin has 288 GB of HBM4 [1]. It ships in 2026. The provided sources do not "
-                                 "name a price. Blackwell Ultra doubles it [9].", 3)
-    off0, said0 = ns["rubin_mech"]("Rubin has 288 GB of HBM4 [1]. Blackwell Ultra doubles it [2, 3].", 3)
-    got["the counted part of the score: bare figures, marks past the pack, talk about the sources"] = (
-        off.get("grounded", 0) > 1.5 and off.get("clear") == 0.75 and len(said) == 3
-        and "carry no source number" in said[0] and off0 == {} and said0 == []
-        and ns["rubin_apply_mech"]({0: {"score": 8.0, "crit": {"grounded": 8, "correct": 8, "complete": 8,
-                                                              "clear": 8, "fit": 8}}},
-                                   ["The provided sources do not say [1]."], 3)[0]["crit"]["clear"] == 7.25)
-    yd = ns["rubin_yardstick"]
-    got["one yardstick: where the judges put the winner between the first answer and 10, on the first score"] = (
-        yd(5.0, 5.0, 7.0) == 7.0 and yd(5.4, 4.0, 7.2) == 7.85 and yd(9.0, 5.0, 9.0) == 9.8
-        and yd(6.3, 4.0, 10.0) == 10.0 and yd(6.0, 7.0, 6.5) == 6.0 and yd(0.0, None, 7.3) == 7.3)
-    got["an improvement never shows a lower score than the answer it replaced; a check may not gut the answer"] = (
-        'shown = max(st.best["score"], rubin_yardstick(st.anchor_score, a_now, w_score))' in src
-        and 'if res["fixed"] and new and len(new) >= RUBIN_CHECK_KEEP * len(text):' in src
-        and "RUBIN_CHECK_KEEP = 0.85" in src)
-    got["a judge's pick of the yardstick is no verdict between the best and a revision"] = (
-        "    if not rubin_accept(best_now, w_score, [p for p in picks if p != a_i]):" in src
-        and "        texts.append(st.anchor)" in src)
-    jw = ns["rubin_judge_parse"]('{"weak": {"A": ["no price", "  vague  "]}, "scores": {"A": {"grounded": 6}}, "best": "A"}', ["A"])
-    got["a judge's weaknesses are kept for the next writers"] = jw["weak"] == {"A": ["no price", "vague"]}
-    got["the reader the judges judge fit for: the name, the facts, the length"] = (
-        "Name: Pat" in rd and "works in IT ops" in rd and "Keep it short." in rd
-        and "smart general reader" in ns["rubin_reader"](""))
-    ft = ns["rubin_footer"](st)
-    got["the record saved with the answer"] = ft.startswith("\n\n*Vera Rubin \u00b7 0 rounds") and "sources read" in ft
-    # the server's card: only what fits it whole, never a coder, never a refusal, the switch respected
-    ns["_srv_read"] = lambda ctx: [{"id": "s1", "name": "Box", "paired": True},
-                                   {"id": "s2", "name": "Off", "paired": True, "prefer": False}]
-    G = 1 << 30
-    ns["_srv_seen"] = {"s1": {"at": 1, "reachable": True, "auth": True, "gpu": {"vram_bytes": None}, "models": [
-        {"name": "qwen3.8:27b", "placement": "gpu", "size": 17 * G},
-        {"name": "gpt-oss:20b", "placement": "gpu", "size": 13 * G},
-        {"name": "devstral-small-2:24b", "placement": "gpu", "size": 14 * G},
-        {"name": "ministral-3:14b", "placement": "gpu", "size": 9 * G},
-        {"name": "gemma4:12b", "placement": "gpu", "size": 8 * G, "nofit": True},
-        {"name": "big:30b", "placement": "gpu+ram", "size": 18 * G}]},
-        "s2": {"at": 1, "reachable": True, "auth": True, "gpu": {"vram_bytes": 24 * G},
-               "models": [{"name": "llama:8b", "placement": "gpu", "size": 5 * G}]}}
-    ns["rubin_server_load"] = lambda e: {"vram_total": 16 * G}
-    ln = ns["rubin_server_lanes"](None)
-    ns["rubin_server_load"] = lambda e: {"vram_total": None}
-    ns["_rubin_vram"].clear()
-    ln0 = ns["rubin_server_lanes"](None)
-    got["the server's lane: its two best that fit the 16 GB card whole, no coder, no refused model, the switch respected"] = (
-        len(ln) == 1 and ln[0][0].models == ["Box · gpt-oss:20b", "Box · ministral-3:14b"] and ln[0][0].kind == "server"
-        and ln0 == [])
-    ns["cloud_allowed"] = lambda: False
-    l1, _s1 = ns["rubin_lanes"](None, mac_label="Gemma 4 26B")
-    ns["cloud_allowed"] = lambda: True
-    l2, _s2 = ns["rubin_lanes"](None, mac_label="Gemma 4 26B")
-    got["never the cloud, even with cloud power on (6b521)"] = (
-        [l.kind for l in l1] == ["mac"] and [l.kind for l in l2] == ["mac"])
-    act, pk, outs = [0], [0], []
-    lk = _t519.Lock()
-
-    def slow(lane_, m, msgs, collect):
-        with lk:
-            act[0] += 1
-            pk[0] = max(pk[0], act[0])
-        _tm519.sleep(0.3)
-        with lk:
-            act[0] -= 1
-        collect("text from " + m)
-    one = ns["RubinLane"]("server", "Box", ["a"], run=slow)
-    ev2 = _t519.Event()
-    ths = [_t519.Thread(target=lambda: outs.append(one.call("a", [], "x", ev2, 10))) for _i in range(2)]
-    [t.start() for t in ths]
-    [t.join() for t in ths]
-    got["a machine runs one job at a time, whoever asks"] = pk[0] == 1 and outs == [("text from a", "")] * 2
-    lane = ns["RubinLane"]("server", "Box", ["a", "b"])
-    lane.resident = "b"
-    got["a server lane starts with the model already on its card (one swap a round)"] = (
-        lane.order() == ["b", "a"] and ns["RubinLane"]("server", "Box", ["a", "b"]).order() == ["a", "b"])
-    return got
-
-
-def _r519_loop(src):
-    got = {}
-    # 1. nothing better comes: three stalled rounds, then it settles on the first answer
-    st, fr, tx, calls, peak, secs = _r519_run(src, lambda *a: 5.0)
-    rounds = [r["r"] for r in st.history_rows]
-    got["three rounds in a row without an improvement end it (settled), the first answer standing"] = (
-        st.reason == "settled" and rounds == [0, 1, 2, 3] and st.best["text"].startswith("First answer, QUALITY=5")
-        and not any(r["improved"] for r in st.history_rows[1:]) and st.stalls == 3)
-    got["round 0 writes as Thinking does (the craft), the plan on the other machine beside it"] = (
-        ("first", "Box · gpt-oss:20b", True, 0) in calls and any(c[0] == "plan" and c[1] == "This Mac" for c in calls)
-        and st.plan and st.checked >= 4 and st.fixed >= 1)
-    got["every round: both machines review, every writer revises, both machines judge"] = (
-        sum(1 for c in calls if c[0] == "write" and c[3] == 1) == 3
-        and {c[1] for c in calls if c[0] == "critic" and c[3] == 1} == {"This Mac", "Box"}
-        and {c[1] for c in calls if c[0] == "judge" and c[3] == 1} == {"This Mac", "Box"})
-    got["one job at a time on each machine (the gateway's rule, one engine here)"] = (
-        peak and all(v == 1 for v in peak.values()))
-    last = tx[-1] if tx else ""
-    got["the end: the best answer sent once more after a RESET, with its record"] = (
-        last.startswith("First answer, QUALITY=5") and "*Vera Rubin \u00b7 4 rounds" in last
-        and "no further improvement" in last and any(f == "\0RESET\0" for f in fr))
-    # 2. an improvement replaces it; a later revision that is no better doesn't
-    seq = {1: 7.0}
-    st, fr, tx, calls, peak, secs = _r519_run(src, lambda k, lane, n, i: seq.get(n, 6.0)
-                                              if lane.name == "This Mac" else 4.0)
-    imp = [r for r in st.history_rows if r["improved"] and r["r"] > 0]
-    got["a better revision replaces the answer (judged in the same round), a worse one never does"] = (
-        len(imp) == 1 and imp[0]["r"] == 1 and imp[0]["by"] == "Gemma 4 26B" and "QUALITY=7.0" in st.best["text"]
-        and st.best["score"] == 7.0 and st.reason == "settled" and [r["r"] for r in st.history_rows] == [0, 1, 2, 3, 4]
-        and any("QUALITY=7.0" in t for t in tx[:-1]) and "QUALITY=7.0" in tx[-1]
-        and not any("QUALITY=6.0" in t or "QUALITY=4.0" in t for t in tx))
-    got["the score rises only with the answer: 5.0 then 7.0, and the sparkline says so"] = (
-        _r519_frames(fr, "state")[-1]["spark"][:2] == [5.0, 7.0] and _r519_frames(fr, "state")[-1]["score"] == 7.0)
-    st2, fr2, tx2, _c2, _p2, _s2 = _r519_run(src, lambda k, lane, n, i: 5.2 if lane.name == "This Mac" else 4.0)
-    got["a revision inside the margin (5.2 against 5.0) is not an improvement"] = (
-        not any(r["improved"] for r in st2.history_rows[1:]) and "QUALITY=5" in st2.best["text"])
-    # 3. Stop: pressed while the revisions are being written; the round is cut, the best answer ends it cleanly
-    st, fr, tx, calls, peak, secs = _r519_run(src, lambda *a: 9.0, stop_at=lambda lane, n: n == 2, ceiling=15.0)
-    got["Stop mid-round: it ends promptly with the best answer so far, the cut round unrecorded"] = (
-        st.reason == "stopped" and secs < 20 and [r["r"] for r in st.history_rows] == [0, 1]
-        and "QUALITY=9.0" in st.best["text"] and tx[-1].startswith("Revised answer") and "stopped by you" in tx[-1]
-        and not any(c[0] == "judge" and c[3] == 2 for c in calls))
-    # 4. the ceiling: the safety net ends a run that would go on
-    st, fr, tx, calls, peak, secs = _r519_run(src, lambda k, lane, n, i: 5.0 + 0.3 * n, ceiling=0.6)
-    got["the ceiling ends a run that keeps improving"] = (
-        st.reason == "ceiling" and "time limit reached" in tx[-1] and secs < 30)
-    # 5. budget sanity: a round with nothing new (the same notes, no source, no open part) runs no writer
-    ns = _r519_ns(src)
-    st, fr, tx, calls, peak, secs = _r519_run(src, lambda *a: 5.0, ns=ns, new_sources=False, same_notes=True)
-    w = [c for c in calls if c[0] == "write"]
-    got["a round with nothing new to work on runs no writer and counts as stalled"] = (
-        st.reason == "settled" and {c[3] for c in w} == {1} and len(st.history_rows) == 4
-        and "nothing new to work on" in st.history_rows[-1].get("why", "") + st.changed)
-    # 6. the frames the console reads
-    st, fr, tx, calls, peak, secs = _r519_run(src, lambda *a: 5.0, sample=True)
-    sts, lds, sta = _r519_frames(fr, "state"), _r519_frames(fr, "load"), _r519_frames(fr, "start")
-    srcf = [json.loads(f[9:-1]) for f in fr if f.startswith("\0SOURCES:")]
-    got["the frames: start (the machines), state (round, counters, score, phase), load (both machines)"] = (
-        len(sta) == 1 and [x["n"] for x in sta[0]["lanes"]] == ["This Mac", "Box"]
-        and len(sts) >= 8 and sts[-1]["done"] and sts[-1]["reason"] == "settled" and sts[-1]["round"] == 3
-        and all(k in sts[-1] for k in ("read", "sources", "drafts", "checked", "fixed", "score", "spark", "el",
-                                       "changed", "phase", "lanes", "stalls"))
-        and lds and lds[-1]["m"][0]["name"] == "This Mac" and lds[-1]["m"][1]["gpu"] == 97
-        and lds[-1]["m"][1]["vram_total"] == 16 << 30 and "tps" in lds[-1]["m"][0])
-    got["the sources row grows, the first pages keeping their numbers"] = (
-        len(srcf) >= 2 and len(srcf[-1]) > len(srcf[0]) and srcf[-1][:len(srcf[0])] == srcf[0])
-    # 7. no machine at all: said, and nothing runs
-    ns = _r519_ns(src)
-    out = []
-    st = ns["run_rubin"](_R519_Q, [{"role": "user", "content": "q"}], out.append, None, None, _t519.Event(), lanes=[],
-                         sample=False)
-    got["with no model here and no server, it says so and nothing runs"] = (
-        out and "needs a model on this Mac or a paired server" in out[0] and not st.history_rows)
-    return got
-
-
-def _r519_picks(src):
-    """Vera Rubin's picks on this Mac are Fast's, in Fast's order."""
-    t = src[src.index("TIERS = {"):src.index("# ------------------------------------------------------------- agents")]
-    fast = re.search(r'"Fast": \{.*?"picks": (\[.*?\]),', t, re.S)
-    rub = re.search(r'"Vera Rubin": \{.*?"picks": (\[.*?\]),', t, re.S)
-    return bool(fast and rub) and _ast.literal_eval(fast.group(1)) == _ast.literal_eval(rub.group(1))
-
-
-def _r519_pins(src):
-    ch = src[src.index('        if self.path != "/api/chat":'):]
-    page = src[src.index('HTML_CONTENT = r"""'):]
-    return {
-        "the tier: its name exactly, its honest line, its own loop, Fast's ladder on this Mac":
-            '    "Vera Rubin": {\n        "icon": "\\U0001f52d",\n'
-            '        "desc": "throws everything at one question and keeps improving it until you stop it",\n' in src
-            and '        "count": 1, "rubin": True,\n    },\n' in src
-            and _r519_picks(src)
-            and 'RUBIN_TIER = "Vera Rubin"' in src,
-        "every round's critic is quality-2's: the persona, its lines checked, its corrections carried and checked":
-            'critic_prompt(block, [st.best["text"]], persona=persona)' in src
-            and 'notes, _dropped = critic_filter(notes, [block, st.best["text"]], time.strftime("%Y"))' in src
-            and "corrections=st.corrections)" in src and "known=corrections_stuck(text, st.corrections))" in src
-            and "txt = trim_recap(txt)" in src,
-        "/api/tiers has its row": '                if t.get("rubin"):\n'
-                                  '                    # Vera Rubin (6b519): this Mac, the servers, the cloud only when on\n'
-                                  '                    out[name] = rubin_tier_row(self.ctx)\n' in src,
-        "the handler runs it on its own, with the Stop channel and the handler's evidence, before Max":
-            '            elif _rubin and not images:' in ch
-            and "                run_rubin(prompt, full_messages, memit, status, step, hurry_ev,\n"
-                "                          ctx=self.ctx, ground=_ground, web=bool(auto_web))" in ch
-            and ch.index("            elif _rubin and not images:") < ch.index("            elif _max and (_max_bench")
-            and '_rubin = bool(TIERS.get(tier, {}).get("rubin")) if isinstance(tier, str) else False' in ch,
-        "the saved turn lifts the frame out, as the page does": '"|RUBIN")' in src
-            and 'const FRAME_TAGS="RUN|STATUS|DRAFT|SOURCES|PHOTOS|MAP|CTX|PLACEHINT|PLACES2|STEP|APPROVE|RATE|USAGE|DONE|RUBIN|OFFER|CUT|SAVE";' in src,
-        "the console: drawn from the frames beside the body, its clock on a timer, its Stop delegated":
-            "RUBIN:j=>{const k=/^\\{\"k\":\"(\\w+)\"/.exec(j);if(k)rbFr[k[1]]=j;}," in page
-            and "if(sig!==rbSeen){rbSeen=sig;searched=true;rubinPaint(aiDiv,rbFr);}" in page
-            and "aiDiv.insertBefore(con,b||null);" in page and "live.tick=setInterval(()=>{" in page
-            and 'const b=e.target.closest&&e.target.closest(".rbstop");' in page
-            and "inner.addEventListener(\"click\",e=>{\n  const b=e.target.closest&&e.target.closest(\".rbstop\");" in page
-            and 'api("/api/chat/hurry",{method:"POST",headers:{"Content-Type":"application/json"},\n    body:JSON.stringify({hid:curHid})})' in page
-            and "if(rubinLive&&rubinLive.div===aiDiv)rubinEnd();" in page,
-        "the console says it all: the title, the counters, the score's line, both machines, what changed":
-            '<span class="rbtitle">VERA RUBIN</span>' in page and 'stat("Sources read"' in page
-            and 'stat("Claims"' in page and 'stat("Score"' in page and "rbSpark(st.spark)" in page
-            and 'stat("Elapsed"' in page and 'rbBar("VRAM"' in page and 'rbBar("GPU",m.gpu)+rbBar("CPU",m.cpu)' in page
-            and "<b>What changed</b>" in page and " tok/s</span>" in page,
-        "reduced motion and visual effects off still the console's motion":
-            "@media (prefers-reduced-motion:reduce){.rbcon::before,.rblive{animation:none}" in page
-            and ".novideo .rbcon::before,.novideo .rblive{animation:none}" in page,
-        "the send button's first press stops it cleanly; no countdown, no Answer now":
-            # (6b627) the key stops only the chat that is answering: robStopHere() is generating in that chat
-            "robStopHere()?(rubinStop()||abortCtl.abort()):sendSafe()" in page
-            and "return !!(generating&&abortCtl&&(genChat==null||curChat===genChat));" in page
-            and 'etaTxt=(runTier!=="Vera Rubin"&&!streamDone' in page
-            and 'const nowBtn=(runTier!=="Vera Rubin"&&curHid' in page,
-        "the menu: under Max, no words on its row (6b458), its pop-out, the chip says its name":
-            '+(TIER_META["Vera Rubin"]?modeRow("Vera Rubin",TIER_META["Vera Rubin"].icon,"Vera Rubin",' in page
-            and 'const MODE_LABEL={Max:"all models"};' in page and 'else if(name==="Vera Rubin")h=rubinTierPopHtml(info);' in page
-            and "Throws everything at one question and keeps improving it until you stop it." in page
-            and 'if(t==="Vera Rubin")return "Vera Rubin";' in page,
-        "the saved answer's line is its record": "if(rbS)meta.innerHTML='<span class=\"wbadge\">'+esc(where)+'</span><b>Vera Rubin</b> · '" in page,
-    }
-
-
-def _r519_all(src):
-    out = {}
-    for fn in (_r519_helpers, _r519_loop, _r519_pins):
-        try:
-            for k, v in fn(src).items():
-                out[fn.__name__[6:] + ": " + k] = bool(v)
-        except Exception as e_:
-            out[fn.__name__[6:] + ": raised %r" % (e_,)] = False
-    return out
-
-
-for _n519, _o519 in _r519_all(_MILLENAI_SRC).items():
-    check("6b519 Vera Rubin — " + _n519, _o519, "")
-_R519_MUT = [
-    ("no margin", "    if cand < best_now + margin:\n        return False", "    if cand < best_now:\n        return False"),
-    ("a split verdict accepted", "    return not any(p == 0 for p in picks)", "    return True"),
-    ("one stall too many", "    if st.stalls >= st.stall_n:", "    if st.stalls > st.stall_n:"),
-    ("Stop not heard", '    if stop.is_set():\n        return "stopped"', '    if False:\n        return "stopped"'),
-    ("no ceiling", "    if now - st.t0 >= st.ceiling_s:", "    if False:"),
-    ("the end not re-sent", '            io.answer(st.best["text"] + rubin_footer(st, final=True))', "            pass"),
-    ("a round with nothing new still writes", "    if not new_n and not gaps and (not notes_list or nkey == st.last_notes) \\\n",
-     "    if False and (not notes_list or nkey == st.last_notes) \\\n"),
-    ("two jobs at once on a machine", "        while not self.lock.acquire(timeout=0.5):\n",
-     "        self.lock = threading.Lock()\n        while not self.lock.acquire(timeout=0.5):\n"),
-    ("a model too big for the card", "            if _srv_fits(m, vram, bool(probe)):", "            if True:"),
-    ("a cloud writer added", "    return lanes, servers\n",
-     "    lanes.append(RubinLane(\"cloud\", \"Claude\", [{\"name\": \"Claude\"}]))\n    return lanes, servers\n"),
-    ("the frame not lifted from the saved turn", '              "|RUBIN")', '              "")'),
-    ("the yardstick dropped", "    return round(max(1.0, min(10.0, anchor_score + frac * (10.0 - anchor_score))), 2)",
-     "    return round(cand_now, 2)"),
-    ("a falling line on an improvement", '    shown = max(st.best["score"], rubin_yardstick(st.anchor_score, a_now, w_score))',
-     "    shown = rubin_yardstick(st.anchor_score, a_now, w_score)"),
-    ("the improved answer not sent", "    io.answer(w_text + rubin_footer(st))\n    return True", "    return True"),
-]
-_r519_caught = []
-_r519_eh, _t519.excepthook = _t519.excepthook, (lambda _a: None)   # a broken lock's thread dies loudly
-for _mn, _ma, _mb in _R519_MUT:
-    _ms = _MILLENAI_SRC.replace(_ma, _mb, 1)
-    if _ms == _MILLENAI_SRC:
-        _r519_caught.append((_mn, "anchor missing"))
-        continue
-    if all(_r519_all(_ms).values()):
-        _r519_caught.append((_mn, "not caught"))
-_t519.excepthook = _r519_eh
-check("6b519's rules each break a check when broken (%d mutants)" % len(_R519_MUT), not _r519_caught,
-      "%r" % _r519_caught)
-# ==== VERA RUBIN (6b519): end ====
 
 # ==== HORIZON (6b526, per Patrick): the home, the GPU night, the opening, the effort slider, the Look ====
 # The served page carries the Horizon layer; every rule of it is scoped under html.hz so
@@ -40714,7 +39251,7 @@ check("horizon: the served page carries the night canvas, the header, the mode p
       'id="hz-sky"' in page and '<canvas id="hz-gl"></canvas>' in page and 'id="hz-top"' in page and 'id="hz-effort"' in page
       and '<div id="hz-menu" role="menu" aria-label="Mode"></div>' in page and 'id="look-sel"' in page and 'id="fx-level"' in page and 'id="hz-machines"' in page
       and "/* HORIZON TOKENS (6b526) */" in page and "/* MODE NAMES (6b526) */" in page
-      and 'const MODE_NAMES={"Vera Rubin":"Deep"};' in page
+      and 'const MODE_NAMES={};' in page
       and "const modeName=t=>MODE_NAMES[t]||t;" in page
       and "const HZ_PLACE=" in page and "const HZ_CLIPS=[" in page and "var hzSeen=" in page
       and not any(tk in page for tk in ("__HZ_PLACE__", "__HZ_DEBUG__", "__HZ_FONTS__", "__SKY_ORBIT__", "__HZ_SEEN__", "__SKY_HZ__")), "")
@@ -40857,9 +39394,9 @@ check("horizon: the real-sky math lands (GMST at J2000, Polaris at the latitude,
 _hz_alias = {}
 exec(_MILLENAI_SRC[_MILLENAI_SRC.index("MODE_ALIASES = {"):_MILLENAI_SRC.index("_HZ_PLACE_CACHE = profile_cache(")], _hz_alias)
 _hz_post = _MILLENAI_SRC[_MILLENAI_SRC.index('        if tier == "Power":'):_MILLENAI_SRC.index("_cl_mode, _cl_pid = cloud_tier_parse(tier)")]
-check("horizon: Deep (6b544) and the old display names (6b534's Alpha, Gamma, Sigma, Omega; 6b526's Flare, Zenith, Meridian, Odyssey) are understood by /api/chat beside Smart/Best/Power, shown by the chip and the menu, and the home itself names no model",
-      _hz_alias["MODE_ALIASES"] == {"Deep": "Vera Rubin", "Alpha": "Fast", "Gamma": "Thinking", "Sigma": "Pro", "Omega": "Vera Rubin",
-                                    "Flare": "Fast", "Zenith": "Thinking", "Meridian": "Pro", "Odyssey": "Vera Rubin"}
+check("horizon: Deep (6b544, gone in 6b765: Max) and the old display names (6b534's Alpha, Gamma, Sigma, Omega; 6b526's Flare, Zenith, Meridian, Odyssey) are understood by /api/chat beside Smart/Best/Power, shown by the chip and the menu, and the home itself names no model",
+      _hz_alias["MODE_ALIASES"] == {"Deep": "Max", "Vera Rubin": "Max", "Alpha": "Fast", "Gamma": "Thinking", "Sigma": "Pro", "Omega": "Max",
+                                    "Flare": "Fast", "Zenith": "Thinking", "Meridian": "Pro", "Odyssey": "Max"}
       and "tier = MODE_ALIASES[tier]" in _hz_post and "MODE_ALIASES[tier] in TIERS" in _hz_post
       and 'function tierLabel(){return (typeof hzModeWords==="function"?hzModeWords(tierShown(tier)):tierShown(tier))||model;}' in _MILLENAI_SRC
       and "hzMenuBrand(engMenu);" in _MILLENAI_SRC and "hzMenuBrand(engSub);" in _MILLENAI_SRC
@@ -40983,7 +39520,7 @@ check("horizon: Effort (Low, Medium, High, Max, Ultra) is sent with each questio
 # its machines' dies, its real models sliding out on hover, Escape and arrows; no hint in the composer
 check("horizon: the mode picker shows the name only and opens a menu of the modes (what each is for, its machines, its real models on hover, the current one marked); no description or time hint in the composer",
       'const HZ_MODE_DESC={"Fast":"Fast answers","Thinking":"Thinks it through",' in _MILLENAI_SRC
-      and '"Pro":"Every model on your machines","Max":"Every model, every machine",\n  "Vera Rubin":"Keeps going until you stop it"};' in _MILLENAI_SRC
+      and '"Pro":"Every model on your machines","Max":"Every model, every machine"};' in _MILLENAI_SRC
       and 'o.setAttribute("role","menuitemradio")' in _hz_js and 'o.setAttribute("aria-checked",String(m===t));' in _hz_js
       and 'class="hz-pick" aria-haspopup="menu" aria-expanded="false" aria-controls="hz-menu"' in _hz_js
       and 'if(e.key==="Escape"&&menu.classList.contains("open")){e.stopPropagation();hzMenuClose(true);}' in _hz_js
@@ -41550,7 +40087,7 @@ def _jsconst(src, head):
 def _spine_js(pg):
     js = "const IS_PC=false;const SRV_SEP=\" \\u00b7 \";const esc=s=>String(s).replace(/&/g,\"&amp;\").replace(/</g,\"&lt;\").replace(/>/g,\"&gt;\").replace(/\"/g,\"&quot;\");\n"
     js += "const document={body:{classList:{contains:()=>false}}};\n"
-    for h in ("const STEP_ORDER=", "const MODE_NAMES=", "const modeName=", "const SIGN_BRAND=", "const PROVIDER_WORDS=",
+    for h in ("const STEP_ORDER=", "const MODE_NAMES=", "const modeName=", "const MODE_GONE=", "const SIGN_BRAND=", "const PROVIDER_WORDS=",
               "const THINK_WORDS=", "const ORDINAL=", "const ROLE_WORDS="):
         js += _jsconst(pg, h)
     for h in ("function fmtTok(n){", "function fmtSecs(s){", "function usageTotals(u){", "function usageFinal(u){",
@@ -41626,9 +40163,9 @@ check("the spine's pure pieces: figures, totals, the final call, a row per step 
       and _so.get("think") == ["checking 12 claims", "writing a first draft", "drafting, 2 of 3", "thinking", "reading 4 pages"]
       and _so.get("sign") == '<i class="dot" aria-hidden="true"></i><b>Concorde Thinking</b><span class="st">writing</span>'
       and _so.get("signPlain") == '<i class="dot" aria-hidden="true"></i><b>Concorde</b><span class="st"></span>'
-      and _so.get("signOd") == '<i class="dot" aria-hidden="true"></i><b class="shim">Concorde Deep</b><span class="st">writing</span>'
+      and _so.get("signOd") == '<i class="dot" aria-hidden="true"></i><b class="shim">Concorde</b><span class="st">writing</span>'   # a Deep answer from before (6b765)
       and _so.get("signMer") == '<i class="dot" aria-hidden="true"></i><b class="shim soft">Concorde Pro</b><span class="st"></span>'
-      and _so.get("signModeOnly") == '<i class="dot" aria-hidden="true"></i><b>Concorde Deep</b><span class="st">writing</span>'   # the mode alone never shimmers (OVERRIDE 4)
+      and _so.get("signModeOnly") == '<i class="dot" aria-hidden="true"></i><b>Concorde</b><span class="st">writing</span>'   # the mode alone never shimmers (OVERRIDE 4)
       and _so.get("tok") == [{"n": 120, "est": False}, {"n": 30, "est": True}]
       and _so.get("day") == ["Today", "Yesterday", "This week", "Earlier"]
       and _so.get("mark") == "Best <mark>GPU</mark> for home", "%r" % (_so,))
@@ -41659,7 +40196,7 @@ check("the answer's actions, the code cards' line numbers, the spine's steps and
       and "@keyframes hzShim{to{background-position:300% 0}}" in page
       and "  .hz .msg,.hz .chat-item,.hz #undobar,.hz .msg.ai.live .who .dot,.hz .behind .spine li.live .node,.hz .msg.ai.live .who b.shim,\n  .hz .msg.ai.live .liveline .die,.hz .msg.ai.live .liveline em{animation:none!important}" in page   # scoped under html.hz (integration)
       and "caretIn(" not in page and ".caret{" not in page   # the caret stays retired (6b257, per Patrick; integration)
-      and '/* MODE NAMES (6b526) */\nconst MODE_NAMES={"Vera Rubin":"Deep"};\nconst modeName=t=>MODE_NAMES[t]||t;' in page
+      and '/* MODE NAMES (6b526) */\nconst MODE_NAMES={};\nconst modeName=t=>MODE_NAMES[t]||t;' in page
       and "/* HORIZON TOKENS (6b526) */" in page and "--hz-ink-read:#e8ebf5;" in page
       and ".hz .msg.ai{display:grid;grid-template-columns:minmax(0,640px);align-items:start;margin:0 0 40px}" in page   # 6b580: one column; the flow's 240 only with room
       and ".hz.hz-flow .msg.ai{grid-template-columns:minmax(0,640px) 240px;column-gap:40px}" in page
@@ -41894,7 +40431,7 @@ def _f570_page(src):
     js = ("const IS_PC=false;const SRV_SEP=\" \\u00b7 \";const esc=s=>String(s);let engineState={\"Gemma 4 26B\":{up:true}},lastModels=\"\";\n"
           "let srvList=[{id:\"5b346919\",name:\"Ollama1\",paired:true}];\n"
           "const document={body:{classList:{contains:()=>false}},querySelector:()=>null,querySelectorAll:()=>[]};\n")
-    for h in ("const MODE_NAMES=", "const modeName=", "const SIGN_BRAND=", "const THINK_WORDS=", "const MACH="):
+    for h in ("const MODE_NAMES=", "const modeName=", "const MODE_GONE=", "const SIGN_BRAND=", "const THINK_WORDS=", "const MACH="):
         js += _jsconst(src, h)
     for h in ("function signMode(mode){", "function signatureHTML(mode,st,eff){", "function thinkPhrase(steps,status,nDrafts){",
               "function machineKind(label){", "function machineName(label){", "function fmtSecs(s){",
@@ -41918,7 +40455,7 @@ process.stdout.write(JSON.stringify(o));
     except Exception as e_:
         return False, {"err": repr(e_)}
     want = {"sign": ["Concorde Thinking \u00b7 Ollama1", "Concorde \u00b7 Ollama1", "Concorde Pro \u00b7 your server",
-                     "Concorde Thinking \u00b7 cloud", "Concorde \u00b7 Claude", "Concorde Thinking", "Concorde Deep", "Concorde"],
+                     "Concorde Thinking \u00b7 cloud", "Concorde \u00b7 Claude", "Concorde Thinking", "Concorde", "Concorde"],
             "st": "Drafting on Ollama1", "run": "Drafting on Ollama1", "alone": "Asking Ollama1",
             "bare": "Asking Ollama1", "local": "Drafting on this Mac"}
     bad = {k: o.get(k) for k in want if o.get(k) != want[k]}
@@ -46077,7 +44614,7 @@ check("6b542 the Horizon rules added stay scoped under .hz and name no outside U
 # ==== CALM BY DEFAULT, BALANCED, BALANCE AND STING (6b542, per Patrick): end ====
 
 # ==== plain names, the Ultra moment, the focus hairline, the writing star (6b544): begin ====
-# Patrick (2026-11-09): the Greek names go ("Fast · Thinking · Pro · Max · Deep"; effort "Low · Medium ·
+# Patrick (2026-11-09): the Greek names go ("Fast · Thinking · Pro · Max · Deep"; Deep itself went in 6b765; effort "Low · Medium ·
 # High · Extra · Ultra"); "that's where I want to use VFX to have it pull something off" (Ultra); "make the
 # Ultra switch rival ... whatever Claude has" (the living ULTRA); "clean up how it writes and delivers the
 # final result ... I like the star effect, but rethink it" (the writing star). The friend page's values.
@@ -46086,23 +44623,23 @@ _GREEK544 = re.compile(r"\b(Alpha|Gamma|Sigma|Omega|Flare|Zenith|Meridian|Odysse
 _tiers544 = re.findall(r'^    "([^"]+)": \{', _MILLENAI_SRC[_MILLENAI_SRC.index("TIERS = {"):_MILLENAI_SRC.index("# ------------------------------------------------------------- agents")], re.M)
 def _names544(pg, src, js, al):
     return (not _GREEK544.search(pg)                                        # no Greek display name anywhere in the page
-            and 'const MODE_NAMES={"Vera Rubin":"Deep"};' in pg and "const modeName=t=>MODE_NAMES[t]||t;" in pg
-            and 'function hzModes(){return ["Fast","Thinking","Pro","Max","Vera Rubin"].filter(n=>TIER_META[n]);}' in js
-            and 'const HZ_MODE_DESC={"Fast":"Fast answers","Thinking":"Thinks it through",\n  "Pro":"Every model on your machines","Max":"Every model, every machine",\n  "Vera Rubin":"Keeps going until you stop it"};' in pg
+            and 'const MODE_NAMES={};' in pg and "const modeName=t=>MODE_NAMES[t]||t;" in pg
+            and 'function hzModes(){return ["Fast","Thinking","Pro","Max"].filter(n=>TIER_META[n]);}' in js
+            and 'const HZ_MODE_DESC={"Fast":"Fast answers","Thinking":"Thinks it through",\n  "Pro":"Every model on your machines","Max":"Every model, every machine"};' in pg
             and 'const HZ_EFFORT=["Low","Medium","High","Extra","Ultra"],HZ_EFFORT_KEY=["low","medium","high","max","ultra"],HZ_EMAX=HZ_EFFORT.length-1;' in js
-            and 'const hzModeWords=s=>String(s||"").replace(/^(Fast|Thinking|Pro|Max|Vera Rubin)(?=$| \\u00b7 )/,m=>modeName(m));' in pg   # the page carries the escape itself
-            and al.get("Deep") == "Vera Rubin"
-            and all(al.get(k) in _tiers544 for k in ("Deep", "Alpha", "Gamma", "Sigma", "Omega", "Flare", "Zenith", "Meridian", "Odyssey"))
+            and 'const hzModeWords=s=>String(s||"").replace(/^(Fast|Thinking|Pro|Max)(?=$| \\u00b7 )/,m=>modeName(m));' in pg   # the page carries the escape itself
+            and al.get("Deep") == "Max" and al.get("Vera Rubin") == "Max" and "Vera Rubin" not in _tiers544   # Deep is gone (6b765)
+            and all(al.get(k) in _tiers544 for k in ("Deep", "Vera Rubin", "Alpha", "Gamma", "Sigma", "Omega", "Flare", "Zenith", "Meridian", "Odyssey"))
             and "tier = MODE_ALIASES[tier]" in src
             and "Switch to Fast, Thinking or Pro to answer here." in src and "or switch to Fast, Thinking or Pro." in src
             and "Thinking seats one writer and one critic" in src
             and "<span>Use for Fast, Thinking, Pro and Code</span>" in pg and "Now on Thinking, cloud only." in pg
             and '"Fast, cloud only: "' in pg and '". Fast answered.</div>"' in pg)
-check("6b544 plain names: Fast, Thinking, Pro, Max, Deep in the picker (Max out of More modes), Extra for the fourth effort, no Greek display name in the page, Deep and every old name an alias that resolves to a tier; the mutants are caught",
+check("6b544 plain names: Fast, Thinking, Pro, Max in the picker (Max out of More modes; Deep gone, 6b765), Extra for the fourth effort, no Greek display name in the page, Deep and every old name an alias that resolves to a tier (Deep's to Max); the mutants are caught",
       _names544(page, _MILLENAI_SRC, _hz_js, _hz_alias["MODE_ALIASES"])
-      and not _names544(page.replace('"Vera Rubin":"Deep"', '"Vera Rubin":"Omega"'), _MILLENAI_SRC, _hz_js, _hz_alias["MODE_ALIASES"])      # a Greek name back
+      and not _names544(page.replace('const MODE_NAMES={};', 'const MODE_NAMES={"Max":"Omega"};'), _MILLENAI_SRC, _hz_js, _hz_alias["MODE_ALIASES"])      # a Greek name back
       and not _names544(page, _MILLENAI_SRC, _hz_js, {k: v for k, v in _hz_alias["MODE_ALIASES"].items() if k != "Deep"})                   # Deep not an alias
-      and not _names544(page, _MILLENAI_SRC, _hz_js.replace('"Pro","Max","Vera Rubin"]', '"Pro","Vera Rubin"]'), _hz_alias["MODE_ALIASES"])   # Max out of the picker
+      and not _names544(page, _MILLENAI_SRC, _hz_js.replace('"Pro","Max"]', '"Pro"]'), _hz_alias["MODE_ALIASES"])   # Max out of the picker
       and not _names544(page, _MILLENAI_SRC, _hz_js.replace('"High","Extra","Ultra"]', '"High","Max","Ultra"]'), _hz_alias["MODE_ALIASES"]), "")
 # THE KNOB STAYS THE KNOB AT ULTRA (6b553, per Patrick: "that little star ... one star that sits there spinning just
 # looks tacky"): the thumb holds only the halo and the rounded square at every level; no svg or path in the slider's
@@ -47550,10 +46087,10 @@ def _b3_hdr_static(css, js, pg):
             and "const on=!f.hidden" in upd and "api(" not in upd and 'g.title="Settings ("+(hzIsPC()?"Ctrl+,":"⌘,")+")";' in js
             and ".hz #hz-top.hz-hd4 #hz-update{display:none}" in css and ".hz #hz-top.hz-hd4 #hz-settings.hz-upd::after{display:block}" in css
             and not re.search(r"#hz-(settings|update)[^{}]*\{[^{}]*(text-shadow|filter:|animation:)", css)     # no shine, no glow
-            # the home's recent-chat list is gone, code and all; Classic's chips stay hidden under Horizon
+            # the home's recent-chat list is gone, code and all; the chips' row is gone too (6b765)
             and '<nav id="hz-history" aria-label="Recent chats" hidden></nav>' in pg and ".sort((a,b)=>(+b.ts||0)-(+a.ts||0)).slice(0,3);" in js
             and ".hz .hz-row .k" not in css and "hzK(" not in js                                            # no counts on the rows (beta 4)
-            and ".hz #skyline,.hz #skyload,.hz #suggest,.hz #celebrate{display:none!important}" in css
+            and ".hz #skyline,.hz #skyload,.hz #celebrate{display:none!important}" in css
             and "function hzBalanceFor(H,compH){" in js)
 _b3_h_ok = _b3_hdr_run()
 _b3_h_mut = _b3_hdr_run([[_B624_LOOP, ""], ['if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");', ""],
@@ -49012,15 +47549,15 @@ check("6b624 the page: %d mutants served in place of the page, each caught by th
       all(x_[1] for x_ in _c624m), "%r" % [x_ for x_ in _c624m if not x_[1]])
 # ==== 6b624 the header, the column and the sidebar: end ====
 # ==== 6b625 the polish: begin ====
-print("== the polish: Settings in the demo's dialog, one type system, the palette, dictation, the PDF chip, no hidden suggestions call, the Code lane, Funnels (6b625) ==")
+print("== the polish: Settings in the demo's dialog, one type system, the palette, dictation, the PDF chip, the Code lane, Funnels (6b625) ==")
 # THE POLISH (6b625, per Patrick: "I want this UI to be perfect"; the web demo's Settings, ddfdf72, and DESIGN.md's governing
 # rule). Five parts, each with mutants the same predicate catches. (1) The css: the demo's dialog values (672 x 640,
 # #141416, a hairline at 10 %, radius 14, a 55 % backdrop, the 180 ms fade and 6 px rise), the rail (184, the 11 px caps
 # label at 50 %, rows 13 px and 30 high, #1a1a1d / #1f1f22), 48 px rows, the segmented #1a1a1d / #2a2a2f, squared
 # switches 32 x 18, 32 px inputs on #0e0e10, 28 px buttons; Inter where mono caps were; the ember outline for danger; no
 # light blue key; the import sheet over black; every rule Horizon's; no glow. (2) Pure, in node, on the page's own
-# functions: plural rules, the palette's lane, the PDF chip's words and action, the lane placeholders, suggLoad asking
-# nothing in Horizon, What's new saying whose notes they are. (3) About's version and build from the source's constants.
+# functions: plural rules, the palette's lane, the PDF chip's words and action, the lane placeholders, What's new
+# saying whose notes they are. (3) About's version and build from the source's constants.
 # (4) The server: run_remote_agent lifted and driven with stand-ins: a batch with danger commands asks once per danger
 # command, just before it runs; a no stops the batch there. (5) Live, headless Chromium on the copy's page with stand-in
 # streams: Settings by the gear (fade, rise, focus on the rail, arrows, Tab kept inside, Esc fades and gives focus back,
@@ -49064,7 +47601,6 @@ def _px_css_ok(css):
             and ".hz .msg .apcard.hz-ap.danger:not(.decided){border-color:rgba(232,65,90,.6)}" in r_
             and ".hz .apbtn.ok{background:transparent;" in r_ and "#9fc0ff" not in r_ and "hz-accent" not in r_
             and ".hz #imp-sheet{border-radius:14px;border:var(--sx-hl) solid rgba(255,255,255,.1);background:var(--sx-s1);box-shadow:none;" in r_
-            and ".hz #about-veil #sugg-toggle,.hz #about-veil #sugg-note{display:none}" in r_
             and "@media (prefers-reduced-motion:reduce){.hz #about-veil:not([hidden]),.hz #about-veil #about-card," in r_)
 check("6b625 the css: Settings, the night edition (Pat's pick A): a translucent graphite sheet (720 wide, sized to its content up to 600, radius 16, a 1 px top highlight, a soft shadow, the sky behind blurred), no eyebrow, a 208 rail of 28 px rows with 16 px line icons and a filled selection, a quiet x and no footer, grouped inset lists (radius 12, hairlines inset 14), small grey group labels, a 150 ms pane fade, the page behind stepping back; the 180 ms fade and 6 px rise, the segmented control, 34 x 20 ice switches with squared knobs, 32 px inputs with a soft ice ring, pill buttons, a phone's full screen; Inter where mono caps were; the danger card's ember outline; no light blue; the import sheet over black; every rule Horizon's, no glow; seven mutants caught",
       _px_css_ok(_px_css)
@@ -49119,24 +47655,6 @@ _px_pm = [("plural by n<=1, so 0 answer", 'return k==="one"?one:(many||one+"s");
 _px_pmr = [(d_, _px_pure_ok(_px_pure(page.replace(a_, b_, 1))) if a_ in page else "anchor missing") for d_, a_, b_ in _px_pm]
 check("6b625 pure (the page's own functions): plural rules (1 request, 0 answers), the palette's lane (a Code chat says Code), the PDF chip in plain words with a Remove key and no emoji, each lane's placeholder and the funnel's \"Or type your own answer\"; five mutants caught",
       _px_pure_ok(_px_o) and all(r_ is False for _, r_ in _px_pmr), "%r %r" % (_px_o, _px_pmr))
-# the hidden suggestions call: suggLoad asks nothing in Horizon, and still asks in Classic
-_PX_SUGG = r'''
-let hz=true,calls=0;const document={documentElement:{classList:{contains:c=>c==="hz"&&hz}}};
-const api=u=>{calls++;return Promise.resolve({json:()=>({on:false,chips:[]})});};
-var suggFlight=false,suggAsked=0,suggOwn=[],suggFresh=false,suggWaits=0,suggGot=false,uiMode="ai",generating=false;
-function suggOk(){return true;}function suggPane(){}function paintSuggest(){}const $=()=>null;
-suggLoad();const a=calls;hz=false;suggFlight=false;suggLoad();
-setTimeout(()=>process.stdout.write(JSON.stringify({hz:a,classic:calls})),20);
-'''
-def _px_sugg(pg):
-    try:
-        return _node_json(_jsfn(pg, "function suggLoad(){") + _PX_SUGG, "sugg625.js")
-    except Exception as e_:
-        return {"err": repr(e_)}
-_px_s = _px_sugg(page)
-_px_sm = _px_sugg(page.replace('  if(document.documentElement.classList.contains("hz"))return;   // Horizon shows no chips (6b555): no hidden model call (6b625)\n', "", 1))
-check("6b625 no hidden suggestions call: in Horizon suggLoad never asks /api/suggest (the home shows no chips, so Gemma 26B is not loaded for nothing); Classic still asks; the Personal suggestions switch is Classic's; the mutant without the guard is caught",
-      _px_s == {"hz": 0, "classic": 1} and _px_sm == {"hz": 1, "classic": 2}, "%r %r" % (_px_s, _px_sm))
 # What's new says whose notes they are: this version's, the one on offer, or another release's by name
 _PX_NOTES = r'''
 const els={};const $=s=>els[s]||(els[s]={textContent:"",innerHTML:"",hidden:true});let R;
@@ -49337,7 +47855,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
       if(id==="p-models"){const rs=[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null);o.rd=rs.filter(e=>{const d=e.querySelector(".rd:not(.rerr)");return d&&d.offsetParent!==null;}).length;o.tips=rs.filter(e=>e.title).length;
         o.gh=[...p.querySelectorAll(".ros-gh")].filter(e=>e.offsetParent!==null).map(e=>e.textContent.trim());}
       if(id==="p-usage")o.prose=["#us-fresh","#bm-note"].map(s=>{const e=p.querySelector(s);return e?getComputedStyle(e).display:"none";}).concat([(()=>{const e=p.querySelector("#bm-desc");return e&&!e.classList.contains("sx-cost")?getComputedStyle(e).display:"none";})()]);
-      p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,#fx-level-note,#micwarm-note,#sugg-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
+      p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,#fx-level-note,#micwarm-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
       if(id==="p-models")o.rosH=Math.max(0,...[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null).map(e=>Math.round(e.getBoundingClientRect().height)));
       p.querySelectorAll(".us-card:not(.us-chart),.plan-card,.set-card,#acct-card").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopWidth!=="0px")o.cards.push(id+" boxed "+(e.id||e.className));});
       p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="12px")o.cards.push(id+" group "+(e.id||e.className));});
@@ -49483,7 +48001,6 @@ _px_w = _px_live(1440); _px_p = _px_live(390, "settings")
 check("6b625 live (headless Chromium, the copy's page, stand-in streams): fewer words (row labels and group labels at most three words, a pane's line at most five, Local's models by name and size with their purpose on hover under \"Installed\" and \"Available\", Usage with no paragraph, You's \"Name\" and \"Keep in mind\"); Settings in the night edition (a 720 sheet sized to its content, the sky behind blurred, a rail of line icons and 28 px rows, a quiet x that closes it, no footer, General's Updates and Microphone groups under one grey line, the page behind stepped back while open and back after) and tight (five sections: General, Appearance, Models with Local, Cloud, Servers and Usage under it, You, About; General the version with What's new behind its link and Check now, the channel, automatic checks and the microphone; Appearance Look and Effects; You the two optional fields and your chats and folders; About one quiet line and the site; every row one line and 40 high, no helper sentence over six words, no boxed sub-card, the roster one line a model, 24 px padding) and in one language; one switch, one segmented size, neutral notes, the title left; You two optional fields, what to call you and anything to keep in mind, no place, job or units; the account, update channel, look and the rest under one Advanced per pane); the header keeps the status dot, a clean line gear (Settings, ⌘,) and no light/dark button, and ⌘, opens Settings; Settings by the gear fades in (180 ms) and rises, no caps, no mono; focus on the rail, the arrow moves panes, Tab stays inside, Esc fades it out and gives focus back; on a phone the dialog is the screen and the rail a row; no /api/suggest on load; the palette's Code chat and its arrow; the dictation level with no ember send; the host chip, its sheet with the same eight fields, Esc; a danger command's own ember card under its line, Approve not light blue; Funnels' form as the home in place of the composer, back out once it starts, the stage hairline at 1 of 3 and \"Or type your own answer\"",
       _px_full_ok(_px_w) and _px_set_ok(_px_p, phone=True), json.dumps({"w": _px_w, "p": _px_p})[:2500])
 _px_mw = [
-    ("the hidden suggestions call back", [['  if(document.documentElement.classList.contains("hz"))return;   // Horizon shows no chips (6b555): no hidden model call (6b625)\n', ""]]),
     ("Settings not wired (no fade out, no focus on the rail)", [["function sxBoot(){\n  sxSetWire();", "function sxBoot(){\n  "]]),
     ("a Code chat called Chat", [['return l==="code"?"code":l==="funnel"?"funnel":"chat";', 'return "chat";']]),
     ("no level while dictating", [['  if(typeof dictMeter==="function")dictMeter(e.inputBuffer.getChannelData(0));   // the live level (6b625)\n', ""]]),
@@ -53714,7 +52231,7 @@ function api(u,o){posts.push([u,o&&o.method,o&&JSON.parse(o.body)]);return Promi
 '''
 def _q643_persona(pg):
     try:
-        a_ = pg.index("// THE NAME AND THE NOTE SAVE THEMSELVES"); b_ = pg.index('/* "Personalise suggestions"', a_)
+        a_ = pg.index("// THE NAME AND THE NOTE SAVE THEMSELVES"); b_ = pg.index("const LEN_NAMES=", a_)
         js = _Q643_PS + pg[a_:b_] + r'''
 const o={};
 els["#user-name"].value="Quinn ";els["#user-name"].fire("input");o.typed=posts.length;   // nothing while typing
