@@ -51291,7 +51291,7 @@ ch.stderr.on("data", async d => {
       const A = await ev(`(window.__A=curChat,window.__ac=abortCtl,curChat)`);
       await fresh(); s.inNew = await ev(K);
       await ask("And apples?"); await sleep(400);
-      s.click = await ev(`({gen:generating,genA:genChat===window.__A,queued:document.querySelector("#composer").classList.contains("queued"),line:(document.querySelector("#chat-queued")||{}).textContent})`);
+      s.click = await ev(`({gen:generating,genA:genChat===window.__A,queued:document.querySelector("#composer").classList.contains("queued"),line:((document.querySelector("#chat-queued .cq-t")||{}).textContent||"")})`);
       await ev(`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`); await sleep(300);
       s.esc = await ev(`generating&&!window.__ac.signal.aborted`);
       await ev(`loadChat(window.__A)`); await sleep(500); s.backInA = await ev(K);
@@ -51383,7 +51383,7 @@ def _r627_page_ok(r):
     k_["sendstop"] = ((s_.get("inA") or {}).get("label") == "Stop" and (s_.get("inNew") or {}).get("label") == "Send"
                       and (s_.get("inNew") or {}).get("stop") is False and (s_.get("inNew") or {}).get("hit") is True
                       and (s_.get("click") or {}).get("gen") is True and (s_.get("click") or {}).get("genA") is True
-                      and (s_.get("click") or {}).get("queued") is True and (s_.get("click") or {}).get("line") == "Sends when the other chat\u2019s answer is done"
+                      and (s_.get("click") or {}).get("queued") is True and str((s_.get("click") or {}).get("line") or "").startswith("Sends after the other chat")
                       and s_.get("esc") is True and (s_.get("backInA") or {}).get("label") == "Stop"
                       and a_.get("aborted") == 0 and a_.get("savedA") == [["user", False], ["assistant", False]] and a_.get("lenA", 0) > 200
                       and a_.get("newMsgs") == ["user:And apples?", "assistant"])
@@ -53926,6 +53926,198 @@ check("6b692 the CSP names no font host and the head carries no font link",
       and "style-src 'self' 'unsafe-inline' https://unpkg.com; " in _MILLENAI_SRC and "__FONT_LINKS__" not in _MILLENAI_SRC
       and 'rel="preconnect"' not in page, "")
 # ==== 6b692 type-1: end ====
+
+# ==== 6b720 fluid-1: begin ====
+print("== fluid-1 (6b720): no answer holds the page for ever; the queued line says what it waits on; every veil has an Escape ==")
+# 6b720, per Patrick: "very fluid, very clean". An answer that went quiet (a dead connection, a hung step under a heartbeat) held
+# `generating` for ever, and a question typed in another chat said "Sends when the other chat's answer is done" and never sent.
+_F720_PINS = [
+    # the watchdog: 75 s without a byte, 10 min with only the heartbeat
+    ("const WD=Object.assign({quiet:75000,stuck:600000,tick:5000},globalThis.__caiWd||{});", "watchdog limits"),
+    ("if(now-wdLast>WD.quiet)why=\"quiet\";", "quiet cut"),
+    ("else if(now-wdProg>WD.stuck&&!aiDiv.querySelector(\".apcard:not(.decided)\"))why=\"stuck\";", "stuck cut, not over an approval"),
+    ("await Promise.race([reader.read(),stallP]);", "reads race the stall"),
+    ("const resp=await Promise.race([stallP,api(\"/api/chat\",{", "headers race the stall"),
+    ("if(err.name===\"AbortError\"&&!stallCut)wasAborted=true;", "a stall is not a Stop"),
+    ("clearInterval(wdT);setTimeout(()=>robOrphan(gid),4000);", "orphan sweep armed"),
+    # the queued line
+    ("function robLiveWords(){", "live words"), ("class=\"cq-open\">Open it<", "Open it"), ("class=\"cq-stop\">Stop it and send<", "Stop it and send"),
+    ("if(sendQueued){e.preventDefault();sendQueued=false;", "Escape lets a waiting follow-up go"),
+    ("function robReattach(id){", "a chat opened mid-answer gets the live answer"),
+    # the other escapes
+    ("const upFail=(why)=>", "update never stuck"), ("const FN_STEP_S=240;", "funnel stage timeout"),
+    ("if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}", "Escape ends a funnel stage"),
+    ("Dictation didn’t start. Try again.", "dictation start watchdog"), ("Stopped listening after 5 minutes.", "dictation cap"),
+    ("const vs=[...document.querySelectorAll('[id$=\"-veil\"]')].filter(v=>!v.hidden)", "Escape closes the topmost veil"),
+]
+check("6b720 the page carries the watchdog (75 s / 10 min), the queued line's Open it and Stop it and send, Escape for a waiting follow-up, "
+      "every veil and a funnel stage, the update key that cannot stick, and dictation's two guards",
+      all(a_ in page for a_, _ in _F720_PINS), str([w_ for a_, w_ in _F720_PINS if a_ not in page]))
+check("6b720 the server: a quiet stand-in only in a dev copy's hook, the approval wait ends when the page leaves, an update the app would refuse is refused up front",
+      '"stream-hang" in TEST_HOOKS and prompt.startswith("\\u00a7hang")' in _MILLENAI_SRC
+      and "not _client_gone(self.connection):\n                            got = ev.wait(1)" in _MILLENAI_SRC
+      and 'not _update.get("sha_url") or _app_bundle_path() is None:' in _MILLENAI_SRC, "")
+
+_F720_JS = r'''
+const cfg = JSON.parse(process.env.F720);
+const { chromium } = require(cfg.pw);
+(async () => {
+  const browser = await chromium.launch({ executablePath: cfg.chromium, headless: true, args: ["--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] });
+  const res = {};
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1320, height: 860 } });
+    await ctx.addCookies([{ name: "millen_key_" + cfg.port, value: cfg.key, domain: "127.0.0.1", path: "/" }]);
+    await ctx.addInitScript(a => { window.pywebview = { platform: "cocoa", api: { api_token: () => Promise.resolve(a.t) } }; if (a.wd) window.__caiWd = a.wd; }, { t: cfg.token, wd: cfg.wd });
+    const page = await ctx.newPage();
+    const errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 200)));
+    if (cfg.mut) await page.route(cfg.base + "/", async route => {
+      const r = await route.fetch(); let b = await r.text();
+      if (b.indexOf(cfg.mut[0]) < 0) res.anchor = false;
+      await route.fulfill({ response: r, body: b.split(cfg.mut[0]).join(cfg.mut[1]) });
+    });
+    await page.goto(cfg.base + "/", { waitUntil: "load" });
+    await page.waitForFunction(() => typeof send === "function" && document.querySelector("#input"), null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    const ask = async q => { await page.fill("#input", q); await page.keyboard.press("Enter"); };
+    const free = (ms) => page.waitForFunction(() => !generating, null, { timeout: ms }).then(() => true, () => false);
+    if (cfg.mode === "real") {   // the real limit: a silent stream, a follow-up queued behind it from another chat
+      await ask("§hang silent");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      const t0 = Date.now();
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("and then this");
+      res.queued = await page.evaluate(() => document.querySelector("#composer").classList.contains("queued"));
+      res.freed = await free(95000);
+      res.secs = (Date.now() - t0) / 1000;
+      await page.waitForTimeout(3000);
+      res.users = await page.evaluate(() => [...document.querySelectorAll("#chat-inner .msg.user")].map(x => x.innerText.trim()));
+    } else {
+      await ask("§hang silent");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      res.freedA = await free(30000);
+      res.cut = await page.evaluate(() => { const a = [...document.querySelectorAll("#chat-inner .msg.ai")].pop(); return a ? a.innerText : ""; });
+      res.tryAgain = await page.evaluate(() => !!document.querySelector(".chat-err-go"));
+      // the heartbeat alone: cut as stuck
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await page.evaluate(() => { window.__caiWd.quiet = 60000; });   // the heartbeat alone is the only thing that arrives
+      await ask("§hang beat");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      res.freedB = await free(60000);
+      await page.evaluate(() => { window.__caiWd.quiet = 6000; });
+      res.stuck = await page.evaluate(() => { const a = [...document.querySelectorAll("#chat-inner .msg.ai")].pop(); return a ? a.innerText : ""; });
+      // the queued line, Open it, Stop it and send (the watchdog set aside, so only the key can free the page)
+      await page.evaluate(() => { window.__caiWd.quiet = 600000; window.__caiWd.stuck = 600000; });
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("§hang silent");
+      await page.waitForFunction(() => generating, null, { timeout: 10000 });
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("send me after");
+      await page.waitForTimeout(1500);
+      res.line = await page.evaluate(() => (document.querySelector("#chat-queued .cq-t") || {}).textContent || "");
+      res.hit = await page.evaluate(() => [...document.querySelectorAll("#chat-queued button")].map(b => { const r = b.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (h === b || b.contains(h)); }));
+      await page.click(".cq-open"); await page.waitForTimeout(500);
+      res.opened = await page.evaluate(() => ({ cur: curChat === genChat, live: !!document.querySelector("#chat-inner .msg.ai.live") }));
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await page.evaluate(() => { const i = document.querySelector("#input"); i.value = "send me after"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.keyboard.press("Enter"); await page.waitForTimeout(500);
+      await page.click(".cq-stop");
+      res.freedC = await free(20000);
+      await page.evaluate(() => { window.__caiWd.quiet = 6000; window.__caiWd.stuck = 9000; });
+      await page.waitForTimeout(2500);
+      res.sentAfterStop = await page.evaluate(() => [...document.querySelectorAll("#chat-inner .msg.user")].map(x => x.innerText.trim()));
+      // Escape lets a waiting follow-up go
+      await ask("§hang silent"); await page.waitForTimeout(500);
+      await page.click("#newchat"); await page.waitForTimeout(300);
+      await ask("never sent"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+      res.esc = await page.evaluate(() => ({ q: document.querySelector("#composer").classList.contains("queued"), val: document.querySelector("#input").value }));
+      // a veil with no Escape of its own
+      await page.evaluate(() => { const v = document.querySelector("#task-veil"); if (v) v.hidden = false; });
+      await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+      res.veil = await page.evaluate(() => { const v = document.querySelector("#task-veil"); return v ? v.hidden : null; });
+    }
+    res.errs = errs;
+  } catch (e) { res.err = String(e).slice(0, 300); }
+  finally { await browser.close(); }
+  process.stdout.write(JSON.stringify(res));
+})();
+'''
+
+
+def _f720_run(inst, mode="fast", mut=None):
+    pw_, cr_ = _f570_pw()
+    wd_ = {"quiet": 6000, "stuck": 9000, "tick": 500} if mode == "fast" else None
+    env_ = dict(os.environ, F720=json.dumps({"pw": pw_, "chromium": cr_, "base": inst.base, "port": str(inst.port), "key": inst.key,
+                                              "token": inst.token, "mode": mode, "wd": wd_, "mut": list(mut[:2]) if mut else None}))
+    p_ = os.path.join(_SMOKE_TMP, "f720.js")
+    open(p_, "w").write(_F720_JS)
+    r_ = subprocess.run(["node", p_], env=env_, capture_output=True, text=True, timeout=400)
+    try:
+        return json.loads(r_.stdout)
+    except ValueError:
+        return {"err": (r_.stdout + r_.stderr)[-400:]}
+
+
+def _f720_ok(o, real=False):
+    if real:
+        return {"the stream is cut and the queue freed within 75 s + 5 s": o.get("freed") is True and 70 <= (o.get("secs") or 0) <= 82,
+                "the follow-up queued, then went": o.get("queued") is True and "and then this" in (o.get("users") or []),
+                "no page errors": not o.get("err") and not o.get("errs")}
+    return {
+        "a silent stream is cut, not Stopped, with Try again": o.get("freedA") is True and "The connection dropped" in (o.get("cut") or "") and o.get("tryAgain") is True,
+        "a heartbeat over a status that never changes is cut as stuck": o.get("freedB") is True and "Nothing new for 10 minutes" in (o.get("stuck") or ""),
+        "the queued line names the wait (a status and a clock) and has both keys, hittable":
+            bool(re.match(r"Sends after the other chat · \w[\w ]* \d+:\d\d", o.get("line") or "")) and o.get("hit") == [True, True],
+        "Open it opens the chat with its answer live": (o.get("opened") or {}).get("cur") is True and (o.get("opened") or {}).get("live") is True,
+        "Stop it and send stops the other answer and sends this one": o.get("freedC") is True and "send me after" in (o.get("sentAfterStop") or []),
+        "Escape lets a waiting follow-up go, its words kept": (o.get("esc") or {}).get("q") is False and (o.get("esc") or {}).get("val") == "never sent",
+        "Escape closes a veil that had no Escape": o.get("veil") is True,
+        "no page errors": not o.get("err") and not o.get("errs") and o.get("anchor") is not False,
+    }
+
+
+_pw720, _cr720 = _f570_pw()
+if not (_pw720 and _cr720 and shutil.which("node")):
+    print("  SKIP  fluid-1 (page, live): no Playwright and Chromium on this machine")
+else:
+    _F720_NOWEB = os.path.join(_SMOKE_TMP, "f720-noweb.json")
+    open(_F720_NOWEB, "w").write('{"queries": [], "pages": {}}')
+    _I720 = Instance(9966, "FLUID", env={"MILLENAI_TEST_HOOKS": "stream-hang,local-record,search-fixture=" + _F720_NOWEB}).start()
+    try:
+        urllib.request.urlopen(urllib.request.Request(_I720.base + "/api/prefs", data=json.dumps({"wizard_done": True, "seen_opening": True}).encode(),
+                                                       headers=dict(_I720.headers, **{"Content-Type": "application/json"}), method="POST"), timeout=10).read()
+        _o720 = _f720_run(_I720)
+        _k720 = _f720_ok(_o720)
+        check("6b720 live, through the page: a silent stream is cut and the page freed, a heartbeat-only stream is cut as stuck, the queued line "
+              "shows the wait with Open it and Stop it and send, Escape lets a follow-up go and closes a bare veil",
+              all(_k720.values()), "%r" % [{k: v for k, v in _k720.items() if not v}, _o720])
+        _r720 = _f720_run(_I720, "real")
+        _kr720 = _f720_ok(_r720, True)
+        check("6b720 live, at the real limit: a silent stream is cut and the queue released within 75 s + 5 s, and the waiting question is sent",
+              all(_kr720.values()), "%r" % [{k: v for k, v in _kr720.items() if not v}, _r720])
+        _M720 = [
+            ("no quiet cut", ("if(now-wdLast>WD.quiet)why=\"quiet\";", "if(0)why=\"quiet\";", ""), "a silent stream is cut, not Stopped, with Try again"),
+            ("a stall read as a Stop", ("if(err.name===\"AbortError\"&&!stallCut)wasAborted=true;", "if(err.name===\"AbortError\")wasAborted=true;", ""),
+             "a silent stream is cut, not Stopped, with Try again"),
+            ("no stuck cut", ("else if(now-wdProg>WD.stuck&&", "else if(0&&", "beat"), "a heartbeat over a status that never changes is cut as stuck"),
+            ("Stop it and send does nothing", ("if(generating&&abortCtl)abortCtl.abort();}   // the follow-up", "void 0;}   // the follow-up", ""),
+             "Stop it and send stops the other answer and sends this one"),
+            ("Escape leaves the follow-up queued", ("if(sendQueued){e.preventDefault();sendQueued=false;", "if(0){e.preventDefault();sendQueued=false;", ""),
+             "Escape lets a waiting follow-up go, its words kept"),
+            ("the veils' Escape back to the old six", ("if(vs.length){const v=vs[0];", "if(vs.length&&/^#?(bmc|bmv|new|update|about|setup)-veil$/.test(vs[0].id)){const v=vs[0];", ""),
+             "Escape closes a veil that had no Escape"),
+        ]
+        _m720 = []
+        for _d7, _mu7, _w7 in _M720:
+            _om7 = _f720_run(_I720, "fast", _mu7)
+            if _om7.get("anchor") is False:
+                _m720.append((_d7, "anchor missing"))
+                continue
+            _m720.append((_d7, _f720_ok(_om7).get(_w7) is False))
+        check("6b720 live: %d mutations served to the page, each caught" % len(_M720), all(v_ is True for _, v_ in _m720), "%r" % _m720)
+    finally:
+        _I720.stop()
+# ==== 6b720 fluid-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

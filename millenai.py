@@ -47702,6 +47702,10 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(apply_model_offer(plan))
             return
         if self.path == "/api/update/install":
+            # (6b720) an offer the app would refuse says so now, not after a download that stands at "Downloading"
+            if not _update.get("url") or not _update.get("sha_url") or _app_bundle_path() is None:
+                self._send_json({"ok": False, "err": "This update can\u2019t be installed from here."})
+                return
             if _update["state"] in ("idle", "error"):
                 ctx_thread(target=_do_update, daemon=True).start()
             self._send_json({"ok": True})
@@ -50852,7 +50856,25 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 pass
         try:
-            if images and _vis_cloud and _cloud_vision():
+            if "stream-hang" in TEST_HOOKS and prompt.startswith("\u00a7hang"):
+                # (6b720, dev copies only) a stand-in answer that goes quiet, for the page's watchdog: "§hang silent" stops
+                # the heartbeat and sends nothing (a dead connection); "§hang beat" keeps the heartbeat going over a status
+                # that never changes (a hung step); "§hang ok" answers. Ends when the page hangs up, or after 200 s.
+                _hm = prompt.split()[1] if len(prompt.split()) > 1 else "silent"
+                if _hm == "ok":
+                    emit("A short answer.")
+                elif _hm == "words":      # a long answer, a few words at a time, for the page's stall numbers
+                    for _wi in range(120):
+                        emit("".join("word%d " % (_wi * 8 + k) for k in range(8)) + ("\n\n" if _wi % 10 == 9 else ""))
+                        time.sleep(0.05)
+                else:
+                    status("Researching the web\u2026")
+                    if _hm == "silent":
+                        hb_stop.set()
+                    _hend = time.time() + 200
+                    while time.time() < _hend and not _client_gone(self.connection):
+                        time.sleep(0.5)
+            elif images and _vis_cloud and _cloud_vision():
                 pass          # a cloud model read the picture (6b308)
             elif cloud_only and images:
                 # no vision rung right now: a key that is only resting is
@@ -50896,7 +50918,11 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                                     + NUL).encode("utf-8"))
                         except Exception:
                             pass
-                        got = ev.wait(600)
+                        # (6b720) polled: a page that left (Stop, a closed window) frees the run now, not in ten minutes
+                        _aw_end = time.time() + 600
+                        got = ev.is_set()
+                        while not got and time.time() < _aw_end and not _client_gone(self.connection):
+                            got = ev.wait(1)
                         with _remote_lock:
                             j = _remote_jobs.pop(jid, {})
                         # NOBODY ANSWERED is not "no" (6b309): a timeout
@@ -58170,7 +58196,12 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-inner{padding-top:104px}
    display none, so it never showed) */
 .hz #composer.queued::after{content:"";inset:-1px;font:inherit;color:inherit}
 .hz #chat-queued{position:absolute;left:16px;bottom:calc(100% + 8px);font:450 12px/16px var(--hz-font-chat);letter-spacing:-.005em;
-  color:var(--chat-ink-3);pointer-events:none;opacity:0;transition:opacity .15s var(--hz-ease-in-out);-webkit-font-smoothing:auto}
+  color:var(--chat-ink-3);pointer-events:none;opacity:0;transition:opacity .15s var(--hz-ease-in-out);-webkit-font-smoothing:auto;display:flex;gap:12px;align-items:baseline}
+.hz #chat-queued .cq-a{display:none;gap:12px}
+.hz #chat-queued.other .cq-a{display:inline-flex}
+.hz #composer.queued #chat-queued.other{pointer-events:auto}
+.hz #chat-queued .cq-a button{font:inherit;color:var(--chat-ink-2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.hz #chat-queued .cq-a button:hover,.hz #chat-queued .cq-a button:focus-visible{color:var(--chat-ink-1,currentColor)}
 .hz #composer.queued #chat-queued{opacity:1;transition-timing-function:var(--hz-ease-out)}
 /* ---- the send key and the stop key: the same 36 px key, a drawn arrow or a small square, crisp */
 .hz #send svg{width:16px;height:16px;stroke-width:1.5;transform:none}
@@ -61121,6 +61152,7 @@ let messages=[], generating=false, abortCtl=null;
 // an Edit & resend pressed while an answer is being written (6b343): the answer
 // is stopped, and the edit opens once the stop has finished and saved
 let pendingEdit=null,genChat=null;  // genChat: the chat whose answer is being written
+let genLive=null,genSeq=0;          // genLive: the answer on its way, for the queued line, the watchdog and the orphan sweep (6b698)
 // (6b570) a follow-up typed while an answer is on its way is sent when it lands (sendQueued); the
 // "Answer on this Mac" key asks the next send to run here once (hereOnce: the server's name)
 let sendQueued=false,hereOnce=null;
@@ -64744,7 +64776,11 @@ function hzStarPaint(body){
   // 4 px into place (one read: the newest words' tops, here, with the aim's)
   if(ink&&ink.length&&hzFxLevel()!=="calm"){const bt=body.getBoundingClientRect().top,top0=ink[0].getBoundingClientRect().top-bt;
     if(hzStar.lineTop!=null&&top0>hzStar.lineTop+2){let a=+ink[0].dataset.a;
-      for(const x of ink){if(Math.abs(x.getBoundingClientRect().top-bt-top0)>2)break;a=+x.dataset.a;if(!x.classList.contains("rise")){x.classList.add("rise");x.style.animationDelay=x.style.animationDelay+", 0ms";}}
+      // (6b698) every read first, then every write: a read after a class change laid the whole answer out again for each word
+      // (a few hundred layouts a frame on a long answer: the stream's worst stall)
+      const tops=ink.map(x=>x.getBoundingClientRect().top-bt),upd=[];
+      for(let k=0;k<ink.length;k++){if(Math.abs(tops[k]-top0)>2)break;a=+ink[k].dataset.a;upd.push(ink[k]);}
+      for(const x of upd)if(!x.classList.contains("rise")){x.classList.add("rise");x.style.animationDelay=x.style.animationDelay+", 0ms";}
       hzStar.rise={a:a,t:now};}
     hzStar.lineTop=top0;}
   hzStarAim(body);          // a fresh walk: the wrap split the tail node, so the list above is stale
@@ -64824,7 +64860,7 @@ function trustLine(div,kind,gb){
   const old=div.querySelector(':scope>.chat-err[data-trust="'+kind+'"]');if(old)old.remove();
   const row=document.createElement("div");row.className="chat-err trustline";row.dataset.trust=kind;
   row.setAttribute("role",kind==="low"?"status":"alert");
-  const t=kind==="cut"?"The connection dropped."
+  const t=kind==="cut"?(gb==="stuck"?"Nothing new for 10 minutes, so it was stopped.":"The connection dropped.")
     :kind==="nosave"?"Couldn\u2019t save this answer: your disk is full. It\u2019s still on screen."
     :"Your disk is almost full ("+(Math.round((+gb||0)*10)/10)+" GB free). New answers may not save.";
   row.innerHTML='<span class="chat-err-t"></span>'+(kind==="cut"
@@ -65681,9 +65717,11 @@ async function send(){
   const turn={chat_id:myChat,lane:(chats.find(x=>x.id===myChat)||{}).lane||uiMode,
     after_len:myMessages.length-1,after_hash:chatHash(myMessages,myMessages.length-1)};
   generating=true; document.body.classList.add("gen"); genChat=myChat;
+  const gid=++genSeq;genLive={gid:gid,chat:myChat,t0:performance.now(),msgs:myMessages,uDiv:uDiv,aiDiv:null,wd:false,clear:null,beat:null};   // (6b698)
   if(globalThis.hzReady)hzOnSend();           // Horizon: the shockwave, the live aurora (6b526)
   chatSendKey(true);   // the stop key (6b590): a drawn square, not a "■" glyph
   const aiDiv=addMsg("assistant","",null,null,null,null,null,null,{live:true,mode:tier,effort:typeof hzEffortWire==="function"?hzEffortWire():""}); const body=aiDiv.querySelector(".body");
+  genLive.aiDiv=aiDiv;
   if(globalThis.hzReady&&typeof hzStarStart==="function")hzStarStart(aiDiv);   // the writing star (6b544)
   aiDiv.classList.add("live");     // soft mask on the newest line
   // the pulsing caret is RETIRED (6b257, per Patrick): the first 5s
@@ -65705,6 +65743,27 @@ async function send(){
   liveLinePaint(aiDiv);
   const liveT=setInterval(()=>{if(!document.hidden)liveLinePaint(aiDiv);},200);
   const robQT=setInterval(()=>robQuietTick(aiDiv,full),500);   // a long silence mid-answer is said (6b627)
+  // THE WATCHDOG (6b698, per Patrick: "very fluid, very clean"): no answer holds the page for ever. The server's heartbeat
+  // re-sends the last STATUS every 20 s, so a stream that gives no byte for WD.quiet (75 s) is dead, not slow: it is cut as
+  // "The connection dropped" (with Try again), the generating flag and the queue go free. A stream whose bytes are only
+  // that heartbeat (nothing in the words, the status, the steps or the drafts changing) for WD.stuck (10 min) is cut too,
+  // unless an approval card is waiting on the person. WD is a page global only a test sets.
+  const myCtl=abortCtl;
+  let stallCut="",wdLast=performance.now(),wdProg=wdLast,wdSig="",stallRej=null;
+  const stallP=new Promise((_,no)=>{stallRej=no;});stallP.catch(()=>{});
+  const WD=Object.assign({quiet:75000,stuck:600000,tick:5000},globalThis.__caiWd||{});
+  const wdT=setInterval(()=>{
+    const now=performance.now();let why="";
+    if(now-wdLast>WD.quiet)why="quiet";
+    else{
+      const sig=full.length+"|"+status+"|"+steps.length+"|"+drafts.length+"|"+rbSeen+"|"+stepRunning.join(",");
+      if(sig!==wdSig){wdSig=sig;wdProg=now;}
+      else if(now-wdProg>WD.stuck&&!aiDiv.querySelector(".apcard:not(.decided)"))why="stuck";
+    }
+    if(why&&!stallCut){stallCut=why;try{myCtl.abort();}catch(e){}stallRej(new DOMException("Stalled","AbortError"));}
+  },WD.tick);
+  genLive.wd=true;genLive.beat=()=>performance.now()-wdLast;
+  genLive.clear=()=>{clearInterval(liveT);clearInterval(robQT);clearInterval(wdT);};
   // the writer's pace (6b515): the server's RATE frame when it sent one, else
   // the page's own clock from the first character shown after the last RESET
   let rateInfo=null,genT0=0,genCut=-1,lastChunkT=0;
@@ -65758,7 +65817,7 @@ async function send(){
     const tr=chatTrunc;chatTrunc=null;
     if(tr&&tr.id===myChat)turn.rewind={op:"truncate",id:tr.id,
       to_len:tr.to,prefix_hash:tr.hash};
-    const resp=await api("/api/chat",{
+    const resp=await Promise.race([stallP,api("/api/chat",{
       method:"POST",headers:{"Content-Type":"application/json"},
       signal:abortCtl.signal,
       body:JSON.stringify(Object.assign(annExtra,advUse
@@ -65773,7 +65832,8 @@ async function send(){
           here:hereFrom?true:undefined,            // "Answer on this Mac" (6b570)
           // the Remote agent (6b249) carries the autonomy throttle
           autonomy:agent==="Remote"?autonomy:undefined},turn)),
-    });
+    })]);
+    wdLast=performance.now();
     // refused before anything was saved (a store it can't read answers
     // 503): the line is shown as the error it is, and the question leaves
     // the page's copy too, since the server kept nothing (review of 6b322)
@@ -65920,7 +65980,8 @@ async function send(){
     let raw="";
     const apSeen=new Set();     // approval cards already drawn (6b309)
     while(true){
-      const {done,value}=await reader.read();
+      const {done,value}=await Promise.race([reader.read(),stallP]);
+      wdLast=performance.now();
       if(done)break;
       raw+=dec.decode(value,{stream:true});
       // pull progress markers out so they never land in the answer;
@@ -66050,12 +66111,16 @@ async function send(){
     // the swap's height pin and classes go with the stream (6b539)
     body.style.minHeight="";body.classList.remove("swapwait","swapout","swapin");
   }catch(err){
-    if(err.name==="AbortError")wasAborted=true;
+    if(err.name==="AbortError"&&!stallCut)wasAborted=true;
     else{
       // the wire died but drafts already arrived: the best draft IS the
       // answer — only surface the error when we truly have nothing
       const rescued=drafts.filter(x=>!/^\(no answer/.test(x.t));
-      if(!full.trim()&&rescued.length)full=rescued[0].t;
+      if(stallCut){   // the watchdog cut it (6b698): what came stays, the line says so, Try again is there
+        cutInfo=cutInfo||{stall:stallCut};
+        if(!full.trim())full=rescued.length?rescued[0].t:"⚠️ "+(stallCut==="stuck"?"Nothing new for 10 minutes, so it was stopped.":"The connection dropped.");
+      }
+      else if(!full.trim()&&rescued.length)full=rescued[0].t;
       else full+="\n\n⚠️ "+err.message;
     }
   }
@@ -66064,6 +66129,7 @@ async function send(){
   aiDiv.classList.remove("live");
   clearInterval(liveT);
   clearInterval(robQT);robQuietTick(aiDiv,null);   // (6b627)
+  clearInterval(wdT);setTimeout(()=>robOrphan(gid),4000);   // nothing below awaits: if the flag is still up in 4 s, something threw (6b698)
   const secs0=(performance.now()-t0)/1000;
   // the spine settles (6b528): every node done, the run's numbers, the sources
   collapseSteps(searched?sources:null,{drafts:drafts,usage:usage,run:runInfo,secs:secs0,
@@ -66130,7 +66196,7 @@ async function send(){
     document.visibilityState!=="hidden");
   // the way on under a server pick that couldn't answer (6b570), and the line when this Mac took it
   if(offer&&!wasAborted)offerRow(aiDiv,offer);
-  if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut");      // (6b620)
+  if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut",cutInfo.stall==="stuck"?"stuck":"");      // (6b620; 6b698: the watchdog's two)
   if(saveInfo&&saveInfo.fail&&full)trustLine(aiDiv,"nosave");
   else if(saveInfo&&saveInfo.low)trustLine(aiDiv,"low",saveInfo.low);
   if(hereFrom&&full&&!isErr&&!wasAborted)
@@ -66203,7 +66269,7 @@ async function send(){
       body:JSON.stringify({text:stripTokens(full)})});
   }
   setToks(0,"idle");
-  generating=false;abortCtl=null;genChat=null;document.body.classList.remove("gen");
+  generating=false;abortCtl=null;genChat=null;genLive=null;document.body.classList.remove("gen");
   if(globalThis.hzReady)hzOnLand(wasAborted);  // Horizon: the sky settles (6b526)
   srvBoost=false;     // the bars go back to their normal rate (6b461)
   chatSendKey(false);   // back to the send arrow (6b590)
@@ -66212,7 +66278,7 @@ async function send(){
   chatJumpPaint();                 // the ↓ is a streaming control only
   input.focus();
   // the chat as saved (the stream has closed, so the answer is on disk)
-  const saved=await syncChat(myChat,null,wasAborted?myMessages.length:0);
+  const saved=await syncChat(myChat,null,wasAborted||stallCut?myMessages.length:0);
   if(goesUnread&&saved&&unreadDecision(true,false,false,saved.id,curChat,
       document.visibilityState!=="hidden"))setUnread(saved.id,true);
   if(saved&&!saved.named&&full&&!isErr){
@@ -67459,6 +67525,7 @@ function loadChat(id){
   chatBulk++;
   try{messages.forEach(m=>addMsg(m.role==="user"?"user":"assistant",m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m,m.imp?by:"",m.model));}
   finally{chatBulk--;}
+  robReattach(id);                 // its answer still being written comes back live (6b698)
   noAnswerPaint();                 // a question left with no answer says so (beta 4)
   fnHzRest(c);                     // Horizon: a funnel reopens as its flow, at rest (6b622)
   renderChats();
@@ -67540,7 +67607,8 @@ let fnState=null,fnAnswer=null;
    to a 12 s cap; after that a quiet tile. A new stage, a pick, or
    leaving the funnel stops them all. */
 const FN_IMG_TRIES=5,FN_IMG_BASE=1500,FN_IMG_CAP=12000;
-let fnImgGen=0,fnImgAb=null;
+let fnImgGen=0,fnImgAb=null,fnStepAb=null;
+const FN_STEP_S=240;   // (6b698) the most a funnel stage waits
 // the first ask of each card is spread over 2 s, so six don't land at once
 let fnImgJitter=()=>Math.floor(Math.random()*2000);
 // the wait before try n (0 = the first), or -1 once they're spent
@@ -67618,13 +67686,17 @@ async function fnStep(pick){
   // just showed) and, at the end, the summary (0b 5.5, 6b322); the reply
   // carries the chat as saved and the page adopts it
   const fid=fnState.chat,fn=messages.length-1;
+  // (6b698) a stage that never answers is let go after FN_STEP_S, with Try again (it waited for ever, with no Stop)
+  const fnAbC=new AbortController(),fnAbT=setTimeout(()=>fnAbC.abort(),FN_STEP_S*1000);
+  fnStepAb=fnAbC;
   try{
-    d=await(await api("/api/funnel",{method:"POST",
+    d=await(await api("/api/funnel",{method:"POST",signal:fnAbC.signal,
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify(Object.assign({},fnState,{chat_id:fid,
         cloud:fnCloudLoaded?fnCloudOn:undefined,
         after_len:fn,after_hash:chatHash(messages,fn)}))})).json();
-  }catch(e){d={err:"Couldn\u2019t reach the model. Try again."};}
+  }catch(e){d=e&&e.name==="AbortError"?{bench:true,err:"That took too long. Try again."}:{err:"Couldn\u2019t reach the model. Try again."};}
+  clearTimeout(fnAbT);if(fnStepAb===fnAbC)fnStepAb=null;
   fnPg.stop();
   // adopted only while the page still has the chat: one deleted or
   // erased mid-stage stays gone (review of 6b322)
@@ -68083,16 +68155,20 @@ document.addEventListener("keydown",e=>{
     if(srvAllClose()){e.preventDefault();return;}
     if(engMenuEsc()){e.preventDefault();return;}
     if(typeof sxHostEsc==="function"&&sxHostEsc()){e.preventDefault();return;}   // the host sheet (6b625)
+    if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}   // a funnel stage still waiting is let go, with Try again (6b698)
     if(robStopHere()){e.preventDefault();abortCtl.abort();return;}   // only in the chat that is answering (6b627)
+    if(sendQueued){e.preventDefault();sendQueued=false;{const qc=$("#composer");if(qc)qc.classList.remove("queued");}return;}   // a follow-up waiting on the other chat is let go; its words stay in the box (6b698)
     // close whatever modal is open, outermost last
     if(srvSheetAt){srvSheetClose();e.preventDefault();return;}
     if(impAskRun){impAskClose(false);e.preventDefault();return;}   // the drop's ask
     if(impEsc()){e.preventDefault();return;}     // bring your chats (6b529)
-    for(const sel of ["#bmc-veil","#bmv-veil","#new-veil","#update-veil",
-                      "#about-veil","#setup-veil"]){
-      const el=$(sel);
-      if(el&&!el.hidden){el.hidden=true;return;}
-    }
+    // the topmost veil, by stacking (6b698: Advanced, the studio gear, tasks, the clean-up and the what's-new sheet had no Escape)
+    {const vs=[...document.querySelectorAll('[id$="-veil"]')].filter(v=>!v.hidden)
+      .sort((a,b)=>(+getComputedStyle(b).zIndex||0)-(+getComputedStyle(a).zIndex||0));
+     if(vs.length){const v=vs[0];e.preventDefault();
+       if(v.id==="bmc-veil"&&typeof bmCloudClose==="function")bmCloudClose();else v.hidden=true;
+       if(v.id==="gear-veil"&&typeof paintStudios==="function")paintStudios();
+       return;}}
     return;
   }
   // ↑ in an empty box opens your last question in place, as Save and Cancel (6b590)
@@ -69605,6 +69681,20 @@ document.addEventListener("keyup",e=>{
 },true);
 addEventListener("blur",dictAway);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)dictAway();});
+// DICTATION CANNOT STICK (6b698): a start that has not finished in 10 s is let go (the mic key back, the hotkey clean), and a
+// listening that runs 5 minutes ends with the words kept
+{let sSince=0,rSince=0;
+ setInterval(()=>{
+  const now=performance.now();
+  if(dictStarting){if(!sSince)sSince=now;
+    else if(now-sSince>10000){sSince=0;dictStarting=false;dictPend=false;
+      try{micDetach(false);dictDrop();}catch(e){}
+      dictLit(false);dictKey({type:"end"},0);input.placeholder="Dictation didn’t start. Try again.";}}
+  else sSince=0;
+  if(recording){if(!rSince)rSince=now;
+    else if(now-rSince>300000){rSince=0;dictAct("stop");input.placeholder="Stopped listening after 5 minutes.";}}
+  else rSince=0;
+ },2000);}
 // the warm microphone (6b345) ends with a new chat and with the page itself
 // (a profile change reloads it, and profileChanged lets go first)
 $("#newchat").addEventListener("click",micGone);
@@ -70093,6 +70183,8 @@ function finishSetupChrome(st,stars,anyDl){
     setupNote.textContent="";
   }
   setupGo.dataset.act="";
+  if(anyDl&&/Waiting to resume/.test(dlLeft("batch",st.have_b,st.want_b,null,st.checking)||""))
+    setupNote.textContent="No progress. It carries on when the connection is back. You can close this.";   // (6b698)
   if(anyDl){
     setupGo.disabled=true;setupGo.textContent="Downloading\u2026";
   }else if(setupManual){
@@ -73893,7 +73985,7 @@ $("#about-forget").addEventListener("click",()=>{
 
 /* --------------------------------------------------------- self-update */
 const upVeil=$("#update-veil"),upBar=$("#up-bar"),upGo=$("#up-go");
-let upInfo=null,lastUpCheck=0;
+let upInfo=null,lastUpCheck=0,upT0n=Date.now();
 async function checkUpdate(){
   lastUpCheck=Date.now();
   try{
@@ -73924,10 +74016,18 @@ upGo.addEventListener("click",async()=>{
   }
   upGo.disabled=true;upGo.textContent="Downloading\u2026";
   upBar.hidden=false;
-  await api("/api/update/install",{method:"POST"});
+  // (6b698) never stuck on "Downloading": a refusal, a copy that never starts, or a download that stands still is said, and the key comes back
+  const upFail=(why)=>{upGo.disabled=false;upGo.textContent="Try again";upBar.hidden=true;$("#up-detail").textContent=why;};
+  let ir=null;try{ir=await(await api("/api/update/install",{method:"POST"})).json();}catch(e){}
+  if(!ir||ir.ok===false){upFail((ir&&ir.err)||"Couldn\u2019t start the update. Try again.");return;}
+  const upT0=Date.now();let upLast=Date.now(),upPct=-1,upIdle=0;
   const poll=setInterval(async()=>{
     let st;try{st=await(await api("/api/update/status")).json();}
-    catch(e){return;}   // the app is restarting — the fetch will fail
+    catch(e){if(Date.now()-upLast>120000){clearInterval(poll);upFail("The app stopped answering. Try again.");}return;}   // the app is restarting — the fetch will fail
+    upLast=Date.now();
+    if(st.state==="idle"&&++upIdle>=4){clearInterval(poll);upFail("The update didn\u2019t start. Try again.");return;}
+    if(st.pct!==upPct||st.state!=="downloading"){upPct=st.pct;upT0n=Date.now();}
+    if(st.state==="downloading"&&Date.now()-upT0n>120000){clearInterval(poll);upFail("The download stopped. Check the connection and try again.");return;}
     upBar.querySelector("i").style.width=(st.pct||0)+"%";
     if(st.state==="installing")upGo.textContent="Installing\u2026";
     if(st.state==="restarting"){
@@ -76846,8 +76946,13 @@ function chatInit(){
   });
   input.addEventListener("paste",chatPaste);
   {const c=$("#composer");if(c&&!$("#chat-queued")){const q=document.createElement("div");q.id="chat-queued";q.setAttribute("aria-live","polite");
-    q.textContent="";c.appendChild(q);
-    new MutationObserver(()=>{if(c.classList.contains("queued"))q.textContent=robQueuedLine();}).observe(c,{attributes:true,attributeFilter:["class"]});}}
+    c.appendChild(q);robQueuedPaint();
+    new MutationObserver(()=>{if(c.classList.contains("queued"))robQueuedPaint();}).observe(c,{attributes:true,attributeFilter:["class"]});
+    q.addEventListener("click",e=>{   // Open it / Stop it and send (6b698)
+      const b=e.target.closest&&e.target.closest("button");if(!b)return;
+      if(b.classList.contains("cq-open")){if(genLive)loadChat(genLive.chat);if(isHz())input.focus({preventScroll:true});}
+      else if(b.classList.contains("cq-stop")){if(generating&&abortCtl)abortCtl.abort();}   // the follow-up in the box goes the moment it lands
+    });}}
   const comp=$("#composer");let dn=0;
   addEventListener("dragenter",e=>{if(hasFiles(e)&&comp){dn++;comp.classList.add("drop");}});
   addEventListener("dragleave",e=>{if(hasFiles(e)&&comp&&--dn<=0){dn=0;comp.classList.remove("drop");}});
@@ -76877,11 +76982,73 @@ function robStopHere(){
 function robKeySync(){
   if(typeof chatSendKey==="function")chatSendKey(robStopHere());
   const q=document.getElementById("chat-queued"),c=document.getElementById("composer");
-  if(q&&c&&c.classList.contains("queued"))q.textContent=robQueuedLine();
+  if(q&&c&&c.classList.contains("queued"))robQueuedPaint();
 }
 function robQueuedLine(){
-  return generating&&genChat!=null&&curChat!==genChat?"Sends when the other chat’s answer is done"
+  return generating&&genChat!=null&&curChat!==genChat?"Sends after the other chat"
     :"Sends when this answer is done";
+}
+// THE QUEUED LINE SAYS WHAT IT WAITS ON (6b698, per Patrick: it said "Sends when the other chat's answer is done" and
+// nothing else, for as long as that answer took, or for ever). Another chat's answer shows its live words and clock
+// ("Researching 1:42"), with Open it (that chat, the answer still writing) and Stop it and send (the other answer stops,
+// keeping what it has, and this one goes). The line repaints every second while it shows.
+function robLiveWords(){
+  const L=genLive;if(!L)return "";
+  const st=String(typeof stepStatus==="string"?stepStatus:"");
+  let w=/wak/i.test(st)?"Waking a server":/search|research|read|source|look/i.test(st)?"Researching"
+    :/writ|polish|merge|compos|sharpen/i.test(st)?"Writing":/load|download/i.test(st)?"Loading a model":"Thinking";
+  if(L.aiDiv&&L.aiDiv.classList.contains("writing"))w="Writing";
+  const sec=Math.max(0,Math.round((performance.now()-L.t0)/1000));
+  let t=w+" "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+  const q=L.beat?Math.round(L.beat()/1000):0;
+  if(q>=30)t+=" · quiet for "+q+" s";
+  return t;
+}
+function robQueuedPaint(){
+  const q=document.getElementById("chat-queued");if(!q)return;
+  let t=q.querySelector(".cq-t");
+  if(!t){
+    q.innerHTML='<span class="cq-t"></span><span class="cq-a"><button type="button" class="cq-open">Open it</button><button type="button" class="cq-stop">Stop it and send</button></span>';
+    t=q.querySelector(".cq-t");
+  }
+  const other=!!(generating&&genChat!=null&&curChat!==genChat);
+  const txt=other?robQueuedLine()+" · "+robLiveWords():robQueuedLine();
+  if(t.textContent!==txt)t.textContent=txt;
+  q.classList.toggle("other",other);
+}
+// A FLAG THAT COULD NOT COME DOWN (6b698): send() puts `generating` up and brings it down in the code after the stream,
+// which paints a lot. If any of that threw, the flag stayed up, every later question queued behind an answer that was
+// long over, and nothing ever sent. Nothing after the stream awaits, so a flag still up 4 s after it ended is that;
+// a send whose watchdog never armed (it threw first) is the same, seen from the 1 s sweep below.
+function robRelease(){
+  const L=genLive;
+  try{if(L&&L.clear)L.clear();}catch(e){}
+  generating=false;abortCtl=null;genChat=null;genLive=null;document.body.classList.remove("gen");
+  try{setToks(0,"idle");}catch(e){}
+  try{srvBoost=false;}catch(e){}
+  try{chatSendKey(false);}catch(e){}
+  try{document.querySelectorAll("#chat-inner .msg.ai.live").forEach(d=>d.classList.remove("live"));}catch(e){}
+  if(sendQueued){
+    sendQueued=false;{const qc=document.getElementById("composer");if(qc)qc.classList.remove("queued");}
+    if(input.value.trim())setTimeout(sendSafe,60);
+  }
+}
+function robOrphan(gid){if(generating&&genSeq===gid)robRelease();}
+setInterval(()=>{
+  if(generating&&genLive&&!genLive.wd&&performance.now()-genLive.t0>5000)robRelease();
+  const c=document.getElementById("composer");
+  if(c&&c.classList.contains("queued")&&!document.hidden)robQueuedPaint();
+},1000);
+// a chat opened while its answer is still being written gets that answer back, live (6b698): the page's saved copy has
+// only what the server wrote so far, and the writing bubble had been left behind
+function robReattach(id){
+  const L=genLive;if(!L||L.chat!==id||!L.aiDiv||inner.contains(L.aiDiv))return;
+  messages=L.msgs;
+  inner.innerHTML="";
+  chatBulk++;
+  try{L.msgs.forEach(m=>addMsg(m.role==="user"?"user":"assistant",m.content,m.drafts,m.sources,m.map,m.photos,m.places,m.loc,m));}
+  finally{chatBulk--;}
+  inner.appendChild(L.aiDiv);
 }
 // AN ANSWER CUT OFF SAYS SO. The engine died mid-answer (or its connection broke): the server sends CUT and saves the
 // turn with cut: true. The live line says "Cut off" instead of "Done in", and one line under the words says what

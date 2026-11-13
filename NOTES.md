@@ -23594,3 +23594,38 @@ What the numbers say:
   released after 10 idle minutes.
 - The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
 - Copy: nothing new on screen. "Ask anything" is the only text touched, as before.
+
+## 6b720 — fluid-1: no answer holds the page for ever (per Patrick: "very fluid, very clean")
+
+**The jam.** A question typed on the home screen in Deep said "Sends when the other chat's answer is done" for ever: another chat's
+answer still held `generating`/`genChat`, with no progress shown, no way to send now and no timeout. Which can happen: both. A Deep
+answer legitimately runs minutes (each server call may wait SRV_FIRST_S = 600 s for its turn and a load, and a council makes several);
+and a stream that goes silent (a dead connection, a hung step under the server's heartbeat) had no end on the page, since
+`reader.read()` had no timeout. The wake of a sleeping server is already bounded (SRV_WAKE_ASK_S 10 s with Skip, SRV_WAKE_WAIT_S 60 s,
+and it says so); left alone (wake-1 owns that card).
+
+**Fixes, each with its proof in the 6b720 block of the gauntlet (live, through the page, with mutants).**
+- *Watchdog* (send): no byte for 75 s (the heartbeat is every 20 s) cuts the answer as "The connection dropped" with Try again (what
+  came stays, `rec.cut`); only-heartbeat for 10 min (words, status, steps, drafts unchanged; not while an approval card waits) cuts
+  as "Nothing new for 10 minutes, so it was stopped." Both release `generating`, the key and the queue. `window.__caiWd` is the
+  page-global a test sets ({quiet, stuck, tick}). The fetch and each read race a stall promise, so a platform whose stream ignores
+  abort still ends.
+- *Orphan sweep*: nothing after the stream awaits, so a flag still up 4 s after it ended (or a send whose watchdog never armed in 5 s)
+  means something threw; `robRelease()` brings it down and sends the queued follow-up.
+- *Queued line*: "Sends after the other chat · Researching 1:42" (live words from the status, a clock, "quiet for N s" past 30 s),
+  Open it (the chat, with its answer live again: `robReattach`, also on any chat-list click) and Stop it and send (aborts the other
+  answer, saved as stopped; the follow-up goes as it lands). Escape lets a waiting follow-up go, the words stay in the box.
+- *Escapes*: Escape closes the topmost `-veil` by z-index (Advanced, studio gear, tasks, clean-up, what's new had none), a funnel stage
+  waits at most 240 s then offers Try again (Escape ends it), the update key never sticks on "Downloading" (refusal up front for an
+  offer with no checksum or bundle; idle, a stalled download and a dead app each end with a line and Try again), dictation's start is
+  let go after 10 s and a listening ends at 5 minutes, the first-run download dialog says when it makes no progress, the Remote
+  agent's approval wait stops when the page leaves (it held the run 10 min).
+- *Test hook* `stream-hang` (dev copies): "§hang silent | beat | ok | words" as a message.
+- *Stalls*: reads before writes in hzStarPaint's rise loop. The per-frame full re-render of the answer (innerHTML of the whole text
+  each drip frame, then one forced layout) is the remaining cost: ~5 s of layout in a 6.5 s stream at 6x CPU slowdown, no long task at 1x.
+  Incremental rendering is the real fix; not done here.
+
+**Copy, old to new.** "Sends when the other chat’s answer is done" to "Sends after the other chat · Researching 1:42"; new "Open it",
+"Stop it and send"; new "Nothing new for 10 minutes, so it was stopped."; new "Dictation didn’t start. Try again.", "Stopped listening
+after 5 minutes.", "That took too long. Try again." (funnel), "This update can’t be installed from here.", "The update didn’t start. Try
+again.", "The download stopped. Check the connection and try again.", "No progress. It carries on when the connection is back. You can close this."
