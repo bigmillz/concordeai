@@ -34,6 +34,7 @@
 #include "scripts.hpp"
 #import "engine_panel.h"
 #import "voice.h"
+#import "sky.h"
 
 namespace concorde {
 extern std::string g_resource_dir;
@@ -183,6 +184,7 @@ static void allow_full_frame_rate(WKPreferences* prefs) {
 @property BOOL quitting;
 @property(strong) CCEnginePanel* enginePanel;
 @property(strong) CCVoice* voice;  // dictation, native (6b642)
+@property(strong) CCSky* sky;      // the native sky under the transparent page (6b695); nil unless CONCORDE_NATIVE_SKY=1
 @end
 
 @implementation CCApp {
@@ -506,6 +508,26 @@ static NSString* focus_name() {
   if (@available(macOS 13.3, *)) web.inspectable = YES;
 #endif
   [box addSubview:web];
+  // THE NATIVE SKY (6b695): a Metal layer under the transparent web view, at the screen's own rate. OFF unless
+  // CONCORDE_NATIVE_SKY=1 until it is proven to match the page's WebGL sky (stills, footage, Ultra); on a failure
+  // the page is never told (window.__skyNative stays unset) and draws its own, as everywhere else.
+  if (env("CONCORDE_NATIVE_SKY")) {
+    NSString* serr = nil;
+    CCSky* sky = [[CCSky alloc] initInView:box below:web error:&serr];
+    if (sky) {
+      sky.scene = @"sky";
+      __weak CCApp* ws = self;
+      sky.onReady = ^{ dispatch_async(dispatch_get_main_queue(), ^{ [ws.web evaluateJavaScript:@"window.__skyReady&&window.__skyReady()" completionHandler:nil]; }); };
+      [sky start];
+      self.sky = sky;
+      [ucc addUserScript:[[WKUserScript alloc] initWithSource:@"window.__skyNative=true;"
+                                                injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                             forMainFrameOnly:YES]];
+      mark("native sky on");
+    } else {
+      fprintf(stderr, "[sky] native sky off: %s\n", serr.UTF8String);
+    }
+  }
   w.contentView = box;
   self.window = w;
   self.web = web;
@@ -666,6 +688,28 @@ static NSString* focus_name() {
   if ([op isEqualToString:@"api_token"]) {
     std::string t = _host->token();
     reply(t.empty() ? nil : S(t), nil);
+    return;
+  }
+  if ([op isEqualToString:@"sky"]) {   // one frame of the page's sky state (6b695)
+    if (self.sky) [self.sky applyPacket:msg.body[@"p"]];
+    reply(nil, nil);
+    return;
+  }
+  if ([op isEqualToString:@"skyclip"]) {   // the page's footage choice: play /static/sky/<i>.mov from the loopback server
+    NSNumber* i = msg.body[@"i"];
+    NSNumber* rate = msg.body[@"rate"];
+    if (self.sky && [i isKindOfClass:NSNumber.class] && i.intValue >= 0 && i.intValue < 100000) {
+      int port = _host->public_port();
+      std::string key = _host->key();
+      NSURL* url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/static/sky/%d.mov", port, i.intValue]];
+      NSHTTPCookie* ck = [NSHTTPCookie cookieWithProperties:@{NSHTTPCookieName : [NSString stringWithFormat:@"millen_key_%d", port],
+                                                              NSHTTPCookieValue : S(key), NSHTTPCookieDomain : @"127.0.0.1",
+                                                              NSHTTPCookiePath : @"/"}];
+      float r = [rate isKindOfClass:NSNumber.class] ? rate.floatValue : 1.f;
+      if (!(r > .1f && r < 4.f)) r = 1.f;
+      [self.sky playClip:url cookies:ck ? @[ ck ] : nil rate:r];
+    }
+    reply(nil, nil);
     return;
   }
   if ([op isEqualToString:@"voice"]) {  // dictation in the shell (voice.mm, 6b642)

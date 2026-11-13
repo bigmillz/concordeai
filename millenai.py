@@ -56758,6 +56758,9 @@ __HZ_FONTS__
 .hz #hz-gl.on{opacity:1}
 .hz.hz-novfx #hz-vid{opacity:1;filter:brightness(.7) saturate(.85) contrast(1.08);transition:opacity 2.8s var(--hz-ease-out)}
 .hz.hz-novfx #hz-gl{display:none}
+/* the shell draws the sky under a transparent page (6b695): nothing of the page's own may be opaque over it */
+html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!important}
+.hz.hz-nsky #hz-gl,.hz.hz-nsky #hz-vid{display:none!important}
 .hz #hz-moonglow{position:absolute;top:-6%;right:-4%;width:min(760px,70vw);height:min(760px,70vw);border-radius:50%;
   background:radial-gradient(circle,rgba(246,241,228,.5) 0%,rgba(228,230,236,.2) 16%,rgba(196,200,212,.07) 42%,rgba(196,200,212,0) 68%);   /* neutral moonlight (6b621: was ice) */
   mix-blend-mode:screen;opacity:.3;transition:opacity 2s var(--hz-ease-in-out)}
@@ -74385,10 +74388,51 @@ function hzUFieldPlan(home,g,c,vw,full,rnd){
   if(home)for(let i=0,m=full?40:20;i<m;i++){const p=hzUFieldStar({},b,false,home,rnd);p.s=.6+rnd()*.3;p.a=.25+rnd()*.2;p.sh=true;p.amp=.55;p.w=2*Math.PI/(1.6+rnd()*2.4);p.deep=1;P.push(p);}   // the deeper layer (6b621): tiny (.9-1.5 px), dim (.18-.35), drifting at half the pace
   return {box:b,P};
 }
+// THE NATIVE SKY (6b695, per Patrick: "120 Hz smoothness"). In the C++ Mac window WKWebView draws a page at 60 fps at
+// most, so the sky is drawn by the shell instead: a Metal layer under this transparent page, at the screen's own rate,
+// from the same shaders (cpp/src/mac/sky_msl.hpp is a port of the GLSL below, checked bit for bit). The page keeps
+// every piece of state and logic; only the GL calls change hands. hzNativeGL stands in for the WebGL context: it
+// compiles nothing, draws nothing, and records the uniforms the page sets by name; at the end of a frame they go to
+// the shell as one packet (with the particles as packed float32 and, when the catalogue's stars change, their PNG).
+// Only when the shell says so (window.__skyNative, set by the shell when it has a native sky); everywhere else (Tauri,
+// the browser demo, a native failure) the page draws its own WebGL as before.
+function hzNativeAvail(){try{return window.__skyNative===true&&!!(window.pywebview&&window.pywebview.api&&window.pywebview.api.sky);}catch(e){return false;}}
+function hzF32b64(a){if(!a.length)return "";const u=new Uint8Array(new Float32Array(a).buffer);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
+function hzNativePfx(){const st=[],ln=[];
+  return {clear(){st.length=0;ln.length=0;},count(){return st.length/8+ln.length/10;},
+    star(x,y,s,col,a,rot){if(a<.004||s<.3)return;st.push(x,y,s,col[0],col[1],col[2],a,rot||0);},
+    line(x0,y0,x1,y1,wd,col,a0,a1){if(a0<.004&&a1<.004)return;ln.push(x0,y0,x1,y1,wd,col[0],col[1],col[2],a0,a1);},
+    draw(){},take(){return {st:st.slice(),ln:ln.slice()};}};}
+function hzNativeGL(){
+  const K={};let kc=0,cur=null,act=0,pend={},drawn={show:0,aur:0,feed:0,blur:0};const rec={show:{},aur:{}};
+  const parseU=src=>{const n=[];src.replace(/uniform\s+(?:highp\s+|mediump\s+)?(?:float|int|vec[234]|sampler2D|mat[234])\s+([^;]+);/g,(m,l)=>{l.split(",").forEach(x=>n.push(x.trim().replace(/\[\d+\]$/,"")));return m;});return n;};
+  const kindOf=src=>src.indexOf("uniform sampler2D vid,trail,bl1")>=0?"show":src.indexOf("uniform float time,asp,neon")>=0?"aur":src.indexOf("uniform sampler2D vid,prev")>=0?"feed":src.indexOf("uniform vec2 stp")>=0?"blur":"other";
+  const setU=(l,v)=>{if(!l)return;const d=l.p.kind==="show"?rec.show:l.p.kind==="aur"?rec.aur:null;if(d)d[l.n]=v;};
+  const arr=v=>Array.prototype.slice.call(v);
+  const g={createShader(k){return {k:k,s:""};},shaderSource(sh,s){sh.s=s;},compileShader(){},getShaderParameter(){return true;},
+    createProgram(){return {sh:[],U:{},kind:"other",names:[]};},attachShader(p,sh){p.sh.push(sh);},
+    linkProgram(p){p.src=p.sh.map(x=>x.s).join("\n");p.kind=kindOf(p.src);p.names=parseU(p.src);},
+    getProgramParameter(p,k){return k===K.ACTIVE_UNIFORMS?p.names.length:true;},getActiveUniform(p,i){return {name:p.names[i]};},
+    getUniformLocation(p,n){return {p:p,n:n};},getAttribLocation(){return 0;},createBuffer(){return {};},createTexture(){return {};},createFramebuffer(){return {};},
+    getExtension(){return null;},getParameter(){return "native";},useProgram(p){cur=p;},activeTexture(u){act=u;},
+    uniform1f(l,v){setU(l,v);},uniform1i(){},uniform2f(l,a,b){setU(l,[a,b]);},uniform3f(l,a,b,c){setU(l,[a,b,c]);},uniform4f(l,a,b,c,d){setU(l,[a,b,c,d]);},
+    uniform4fv(l,v){setU(l,arr(v));},uniform3fv(l,v){setU(l,arr(v));},
+    texImage2D(){const a=arguments,x=a[a.length-1];if(a.length===6&&typeof HTMLCanvasElement!=="undefined"&&x instanceof HTMLCanvasElement&&act===K.TEXTURE7){try{pend.stars=x.toDataURL("image/png");}catch(e){}}},
+    drawArrays(){if(cur&&drawn[cur.kind]!==undefined)drawn[cur.kind]=1;}};
+  const gl=new Proxy(g,{get(t,k){if(k in t)return t[k];if(typeof k==="string"&&/^[A-Z][A-Z0-9_]*$/.test(k))return K[k]||(K[k]=++kc);return function(){};}});
+  gl.__nat={begin(){drawn={show:0,aur:0,feed:0,blur:0};},
+    end(S,pfx){if(!drawn.show)return;const aur=Object.assign({},rec.aur);if(!drawn.aur)aur.neon=0;
+      const pk={show:Object.assign({},rec.show),aur:aur,feed:drawn.feed,blur:drawn.blur,scale:S.W/innerWidth,css:[innerWidth,innerHeight]};
+      const t=pfx.take();pk.st=hzF32b64(t.st);pk.ln=hzF32b64(t.ln);if(pend.stars){pk.stars=pend.stars;pend={};}
+      try{const r=window.pywebview.api.sky(pk);if(r&&r.catch)r.catch(()=>{});}catch(e){}}};
+  return gl;
+}
 function hzSkyBoot(){
   const cv=$("#hz-gl"),vid=$("#hz-vid");if(!cv||!vid||hzS.sky!==undefined)return;
   hzS.sky=null;
-  let gl=null;try{gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});}catch(e){}
+  let gl=null;const NAT=hzNativeAvail();
+  if(NAT){gl=hzNativeGL();hzS.nat=gl.__nat;document.documentElement.classList.add("hz-nsky");window.__skyReady=()=>{window.__skyFoot=1;if(hzS.sky)hzS.sky.footTo=1;};}   // the shell draws the sky (6b695)
+  else try{gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});}catch(e){}
   if(!gl){hzS.gpuErr="no WebGL context";console.error("[sky] the GPU sky is off: no WebGL context");document.documentElement.classList.add("hz-novfx");return;}   // no WebGL: the plain footage shows (6b621: said, not silent)
   const HEAD="precision highp float;varying vec2 uv;uniform vec4 vmap;vec2 V(vec2 u){return u*vmap.xy+vmap.zw;}float L(vec3 c){return dot(c,vec3(.299,.587,.114));}";
   // the trails' feed: a light entering the footage ramps in over about 600 ms (the attack limiter, .8 of full scale a
@@ -74618,7 +74662,7 @@ function hzSkyBoot(){
       const ox=(hzSkyHash(hzF32(gx+hzF32(1.7)),hzF32(gy+hzF32(1.7)))*.8+.1)*46,oy=(hzSkyHash(hzF32(gx+hzF32(3.1)),hzF32(gy+hzF32(3.1)))*.8+.1)*46,qx=gx*46+ox,qy=gy*46+oy,[sx,sy]=toScreen(qx,qy,t);
       if(sx<x0||sx>x1||sy<y0||sy>y1)continue;pts.push({qx,qy,b:(h-.84)/.16,sx,sy});}
     return pts;}
-  const pfx=hzPfxProgram(gl),ICE=hzHexRGB("#cfe0ff"),WHITE=[1,1,1],ptr={x:-999,y:-999};
+  const pfx=NAT?hzNativePfx():hzPfxProgram(gl),ICE=hzHexRGB("#cfe0ff"),WHITE=[1,1,1],ptr={x:-999,y:-999};
   let landing=false,cons=null,shoot=null,nextShoot=0,rain=[],nextRain=0,chand=null,chandOff=0,field=null,fieldChk=0,sign=null,nextSign=0,signPlace=Math.floor(Math.random()*4),nextShower=0,workF=1;const shower=[];
   // THE CONSTELLATION on arrival: 7-12 of the sky's brightest stars near the composer, joined by their minimum spanning
   // tree in hairlines drawing in over 260 ms each; it holds to 1.1 s and fades over 1.2 s. Lines, no circles.
@@ -74849,7 +74893,7 @@ function hzSkyBoot(){
     const dt=Math.min(.5,Math.max(.004,(nowT-(S.last||nowT-16))/1000)),dn=Math.min(.1,dt);S.last=nowT;
     const lk=lvKey();if(lk!==skyMode)mode(lk);
     const still=skyMode==="calm"||hzS.reduced;      // CALM (6b542): one still, drawn by S.once, never a loop; reduced motion the same
-    const hasVid=vidReady&&vid.readyState>=2&&!!vid.dataset.i;
+    const hasVid=NAT?window.__skyFoot===1&&!!vid.dataset.i:vidReady&&vid.readyState>=2&&!!vid.dataset.i;
     if(!S.ready){S.ready=true;cv.classList.add("on");}
     const ke=still?1:1-Math.exp(-dt/EASE_S);calm+=(calmTo-calm)*ke;if(Math.abs(calmTo-calm)<.002)calm=calmTo;fw+=(fwTo-fw)*ke;tw+=(twTo-tw)*ke;c2E+=(c2To-c2E)*ke;spd+=(spdTo-spd)*ke;
     [twistNow,arcNow]=twistAt(nowT);
@@ -74928,6 +74972,7 @@ function hzSkyBoot(){
     if(feedOn&&!warm){const A=S.A;S.A=S.B;S.B=A;}else if(warm)S.reset();
   };
   // one frame, for a still sky (reduced motion) whose footage just arrived
+  if(NAT){const f0=S.frame;S.frame=function(nowT){hzS.nat.begin();f0(nowT);hzS.nat.end(S,pfx);};}   // one packet a frame (6b695)
   S.still=function(){if(S.raf)return;S.frame(performance.now());if(S.raf){cancelAnimationFrame(S.raf);S.raf=0;}};
   // Calm's sky: one frame now (the stars moved, the window resized, the hour turned); no loop ever runs
   S.once=function(){if(S.raf||!hzS.mediaOn)return;S.last=0;S.still();};
@@ -75079,6 +75124,12 @@ function hzSeamWire(v){
 }
 function hzClipLoad(c){
   const v=$("#hz-vid");if(!v)return;
+  if(hzS.nat){   // the shell plays the clip (AVPlayer into the sky's texture) and says when its first frame is up (6b695)
+    hzS.clip=c;v.dataset.i=String(c.i);hzS.seamOut=false;window.__skyFoot=0;
+    const S=hzS.sky;if(S){S.footTo=0;S.footMul=0;S.reset();}
+    try{const r=window.pywebview.api.skyclip({i:c.i,rate:c.rate||1});if(r&&r.catch)r.catch(()=>{});}catch(e){}
+    api("/api/sky/seen",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({i:c.i})}).catch(()=>{});
+    return;}
   hzS.clip=c;v.dataset.i=String(c.i);v.loop=false;hzS.seamOut=false;hzSeamWire(v);
   const S=hzS.sky;if(S){S.footTo=0;S.footMul=0;S.reset();}
   v.addEventListener("loadedmetadata",()=>{try{v.playbackRate=c.rate;}catch(e){}},{once:true});

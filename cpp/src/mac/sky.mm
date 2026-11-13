@@ -163,6 +163,9 @@ static AurU lerpA(const AurU& a, const AurU& b, float k) {
   return o;
 }
 
+static NSData* b64(NSString* s);
+static void expandParticles(std::vector<float>& out, const float* st, size_t nst, const float* ln, size_t nln);
+
 @interface CCSky () {
   id<MTLDevice> _dev;
   id<MTLCommandQueue> _q;
@@ -397,6 +400,12 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   if ([st[@"rates"] isKindOfClass:NSDictionary.class]) {
     _rates = st[@"rates"];
     _packetAt = -1;   // taken at the next frame's clock
+  }
+  if ([st[@"st"] isKindOfClass:NSString.class] || [st[@"ln"] isKindOfClass:NSString.class]) {   // particles, as a packet's
+    NSData* sd = b64(st[@"st"]);
+    NSData* ld = b64(st[@"ln"]);
+    expandParticles(_pv, (const float*)sd.bytes, sd.length / 4, (const float*)ld.bytes, ld.length / 4);
+    if ([st[@"css"] isKindOfClass:NSArray.class] && [st[@"css"] count] == 2) _css = {[st[@"css"][0] floatValue], [st[@"css"][1] floatValue]};
   }
   if ([st[@"scene"] isKindOfClass:NSString.class]) _scene = st[@"scene"];
   if ([st[@"feed"] isKindOfClass:NSNumber.class]) _feedOn = [st[@"feed"] boolValue];
@@ -727,8 +736,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       float k = (float)std::min(1.0, std::max(0.0, (now_s() - _pktAt) / std::max(.008, _pktDur)));
       su = lerpS(_fromShow, _toShow, k);
       au = lerpA(_fromAur, _toAur, k);
-      pvLocal = _pv;
     }
+    pvLocal = _pv;
     if (_rates) {
       if (_packetAt < 0) _packetAt = ts;
       float dt = (float)std::min(ts - _packetAt, 10.0 * 60);

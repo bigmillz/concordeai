@@ -53927,6 +53927,24 @@ check("6b692 the CSP names no font host and the head carries no font link",
       and 'rel="preconnect"' not in page, "")
 # ==== 6b692 type-1: end ====
 
+# ==== 6b695 sky-metal: begin ====
+# THE NATIVE SKY (6b695): the page hands its GL calls to the shell only when the shell says so; WebGL stays the
+# fallback; the shell's switch is off unless CONCORDE_NATIVE_SKY=1; the bridge carries two more methods.
+_cpp_app = open("cpp/src/mac/app.mm").read()
+_cpp_shim = open("cpp/src/mac/scripts.hpp").read()
+check("6b695 the page draws its own WebGL unless the shell set __skyNative (the recorder is guarded)",
+      "function hzNativeAvail(){try{return window.__skyNative===true&&" in page
+      and "else try{gl=cv.getContext(\"webgl\"" in page and "if(NAT){gl=hzNativeGL();" in page
+      and "window.__skyNative=true" not in page, "")
+check("6b695 the native frame: one packet a frame, the clip and the transparent page",
+      "S.frame=function(nowT){hzS.nat.begin();f0(nowT);hzS.nat.end(S,pfx);}" in page
+      and "pywebview.api.skyclip({i:c.i" in page and "html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!important}" in page
+      and "const hasVid=NAT?window.__skyFoot===1" in page, "")
+check("6b695 the shell's native sky is opt-in and the bridge has sky and skyclip",
+      'if (env("CONCORDE_NATIVE_SKY"))' in _cpp_app and "window.__skyNative=true;" in _cpp_app
+      and "sky: sky, skyclip: skyclip" in _cpp_shim and '[op isEqualToString:@"skyclip"]' in _cpp_app, "")
+# ==== 6b695 sky-metal: end ====
+
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
 for n, o, d in RESULTS:
