@@ -54097,6 +54097,8 @@ check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shall
       "const HZ_DEV=__HZ_DEV__;" in _MILLENAI_SRC and ".replace(\"__HZ_DEV__\", \"true\" if DEV_HOME else \"false\")" in _MILLENAI_SRC
       and "Digit1:\"11:30:00,clip=89\",Digit2:\"11:30:00,clip=90\",Digit3:\"23:30:00,clip=17\"" in _MILLENAI_SRC and "e.code===\"KeyR\"" in _MILLENAI_SRC
       and "__HZ_DEV__" not in page and "const HZ_DEV=" in page, "")
+check("6b731 follow-up 11: the home's balance is re-run by a ResizeObserver on the recent-chats card, so a first start does not stand the composer 145 px low",
+      "box._hzRO=new ResizeObserver(()=>{if(typeof hzBalance===\"function\")hzBalance();});box._hzRO.observe(box);" in _MILLENAI_SRC, "")
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

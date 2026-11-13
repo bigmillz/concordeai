@@ -23791,3 +23791,7 @@ Unverified: the Metal parity run (SKY_PARITY=1) after the MSL edit, waiting on g
 2. **List card tint.** From the composer's own token: `color-mix(var(--chat-surface) 72%, #262d4a)` at 80 %, so the card leans navy like the composer's Ultra glow instead of grey-brown. Rows stay white .94 / .86; re-measure.
 3. **Chrome over foam.** At `hz-fday`: a soft gradient (.5 to .26 to 0, 112 px) behind `#hz-top` only, plus a tight drop shadow on the gear, hamburger and wordmark, the icons at .94. Re-measure the three at 3:1 on both clips.
 4. **Greeting shadow.** Layered and warm (brown, not blue-black grey): 1 px, 9 px and a hairline, all tight. Whether this clears the foam smudge needs the render; if the layout shift is real, fixing it may move the greeting off the brightest foam.
+
+### 6b731 follow-up 11 (ultra-film): the 145 px layout shift, and the watched window
+
+The shift was not clip-dependent. On the first run against a fresh data folder the home's bottom padding was set (`hzBalance`) without the recent-chats card (267 px, composer at y 386); every later run of the same copy had it (122 px, composer at y 531). Shallows was always the first run, surf the second. Fix: a ResizeObserver on the card re-runs `hzBalance` when it gets its size (the composer now stands at 531-535 on a first start). The watched window is `watch.sh` (Ctrl+Opt+1/2/3 day shallows/surf/night, Ctrl+Opt+R replay), a dev copy on 9895 with its own folder.

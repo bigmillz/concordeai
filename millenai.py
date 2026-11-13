@@ -75630,6 +75630,9 @@ function hzHistoryPaint(){
   const cp=$("#composer"),cw=cp?Math.round(cp.getBoundingClientRect().width):0;
   if(cw>0&&box.style.maxWidth!==cw+"px")box.style.maxWidth=cw+"px";   // the composer's own width
   if(typeof hzBalance==="function")hzBalance();
+  // the list's own size drives the balance (6b731 follow-up 11): on a first start the card came up after the balance had been set
+  // without it and the composer stood 145 px low until something else ran it; the box now says when it has its size
+  if(!box._hzRO&&typeof ResizeObserver==="function"){box._hzRO=new ResizeObserver(()=>{if(typeof hzBalance==="function")hzBalance();});box._hzRO.observe(box);}
 }
 addEventListener("resize",()=>{if(typeof hzHistoryPaint==="function")hzHistoryPaint();});
 // ---- the machines as dies in their makers' colours (this Mac, each paired
