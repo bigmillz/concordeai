@@ -9,6 +9,9 @@
 NS_ASSUME_NONNULL_BEGIN
 @interface CCVoice : NSObject
 - (instancetype)initWithWeb:(WKWebView*)web;
+// the local server's door for the refinement (NOTES 6b693): {port, key, token}
+// of the server's own loopback port, or nil before it is up. Set by the window.
+@property(nonatomic, copy, nullable) NSDictionary* _Nullable (^refineAuth)(void);
 // one window.pywebview.api.voice(cmd) call; reply runs on the main thread
 - (void)handle:(NSDictionary*)cmd reply:(void (^)(id _Nullable))reply;
 // the microphone let go (quit, a WebContent crash, the page navigating away)

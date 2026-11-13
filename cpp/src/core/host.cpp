@@ -113,6 +113,11 @@ std::string Host::token() const {
   return token_;
 }
 
+std::string Host::key() const {
+  std::lock_guard<std::mutex> g(mu_);
+  return key_;
+}
+
 long Host::sidecar_pid() const {
   std::lock_guard<std::mutex> g(mu_);
   return child_ ? child_->pid() : 0;
@@ -417,6 +422,7 @@ void Host::run_once() {
   {
     std::lock_guard<std::mutex> g(mu_);
     token_ = note->token;
+    key_ = note->key;
   }
   front_.set_upstream(note->port);
   // the note again, for every native caller: the public port, this pid

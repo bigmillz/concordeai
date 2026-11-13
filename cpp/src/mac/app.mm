@@ -669,7 +669,16 @@ static NSString* focus_name() {
     return;
   }
   if ([op isEqualToString:@"voice"]) {  // dictation in the shell (voice.mm, 6b642)
-    if (!self.voice) self.voice = [[CCVoice alloc] initWithWeb:self.web];
+    if (!self.voice) {
+      self.voice = [[CCVoice alloc] initWithWeb:self.web];
+      Host* host = _host;   // the refinement posts to the server's own loopback door (6b693)
+      self.voice.refineAuth = ^NSDictionary* {
+        std::string k = host->key(), t = host->token();
+        int p = host->private_port();
+        if (k.empty() || t.empty() || p <= 0) return nil;
+        return @{@"port" : @(p), @"key" : S(k), @"token" : S(t)};
+      };
+    }
     [self.voice handle:msg.body
                  reply:^(id o) {
                    reply(o, nil);

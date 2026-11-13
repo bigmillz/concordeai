@@ -60,6 +60,7 @@ class Host {
   std::string setup_details() const;
   int private_port() const { return front_.upstream(); }
   std::string token() const;  // the API token, once the server is up
+  std::string key() const;    // the launch key (the cookie's value), once the server is up (6b693: the shell's own local posts)
   std::string home() const { return home_; }
   long sidecar_pid() const;
   Front& front() { return front_; }
@@ -78,7 +79,7 @@ class Host {
   HostCallbacks cb_;
   mutable std::mutex mu_;
   std::unique_ptr<Sidecar> child_;
-  std::string token_;
+  std::string token_, key_;
   std::atomic<bool> quitting_{false};
   std::atomic<int> restarts_{0};
   std::atomic<bool> retry_{false};

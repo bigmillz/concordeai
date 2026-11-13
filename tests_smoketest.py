@@ -27880,7 +27880,7 @@ const navigator={mediaDevices:{getUserMedia(c){gumLog.push(c);
 let recording=false,recBuf=[],voiceReady=true,voicePoll=null,voiceChat=false,sent=0,inputs=0;
 const mkCL=()=>({s:new Set(),add(c){this.s.add(c);},remove(c){this.s.delete(c);},
   toggle(c,on){if(on===undefined)on=!this.s.has(c);on?this.s.add(c):this.s.delete(c);return on;},contains(c){return this.s.has(c);}});
-const input={placeholder:"",value:"",dispatchEvent(){inputs++;},classList:mkCL(),addEventListener(){}};
+const input={placeholder:"",value:"",dispatchEvent(){inputs++;},classList:mkCL(),style:{},addEventListener(){}};
 const micBtn={classList:mkCL()};
 function send(){sent++;}
 function Event(){}
@@ -29127,7 +29127,7 @@ for _k, _rm, _wm in _dps_mut:
         _dps_bad.append(_k + " survived")
 check("dictation polished: each server rule fails when broken (%d mutants)" % len(_dps_mut), not _dps_bad, "%r" % _dps_bad)
 check("dictation polished: whisper is always told the language (mlx and faster-whisper both), never left to detect it",
-      "mlx_whisper.transcribe(audio, path_or_hf_repo=WHISPER_REPO, language=wl)" in _MILLENAI_SRC
+      "mlx_whisper.transcribe(audio, path_or_hf_repo=WHISPER_REPO, language=wl, **kw)" in _MILLENAI_SRC   # 6b693: **kw is the prompt and quick options
       and "beam_size=5 if gpu else 1, language=wl)" in _MILLENAI_SRC
       and len(re.findall(r"mlx_whisper\.transcribe\(", _MILLENAI_SRC)) == 1
       and len(re.findall(r"_fw_model\.transcribe\(", _MILLENAI_SRC)) == 1, "")
@@ -29212,6 +29212,325 @@ for _dpq in (_dp_s, _dp_x):
     if _dpq.get("sid"):
         req("/api/dictate/cancel?sid=" + _dpq["sid"], "POST", b"", headers={"Content-Type": "application/octet-stream"})
 # ==== 6b641 dictation polished: end ====
+# ==== 6b693 dictation refined: begin ====
+print("== dictation refined (6b693): whisper reads the whole utterance at the stop ==")
+# 6b693, per Patrick: dictation "gets words wrong" ("Hey, tell me it's the new version" typed
+# "Hey, tell me it was the new.") and words "show up late". The bench (tools/voice_bench, 48 `say`
+# clips, a quarter noisy, fed in real time to voice_sa.swift's own engine) put Apple's partials at
+# 16.5% WER and whisper-large-v3-turbo (MLX, cached) with the app's words at 2.3% for ~0.43 s a call.
+# So: Apple's partials word by word as before; at the stop the shell posts the utterance's 16 kHz
+# PCM to the server's own door, whisper reads it again, the page swaps the changed words in with a
+# quiet crossfade. Here: the server's rules on a stand-in whisper (cold, busy, long, short, the
+# spelling pass), the live route on the dev copy's fake engine, the page's rules in node on 6b345's
+# stubs, and the shell's source rules; each with mutants.
+_RF_SRV_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_VOCAB = ("):_MILLENAI_SRC.index("def _dict_oneshot(audio)")]
+
+
+def _rf_srv(src=None, **over):
+    """The refinement's server code on stand-ins: whisper returns what `say` says it heard."""
+    import threading as _t
+    log = {"asked": [], "warm": 0}
+    ns = {"re": re, "sys": sys, "time": time, "threading": _t, "TEST_HOOKS": frozenset(),
+          "_whisper_lock": _t.Lock(), "_whisper_warmed": {"v": False},
+          "_whisper_libs": lambda: True, "_whisper_weights": lambda: True,
+          "ctx_thread": lambda target, **kw: type("T", (), {"start": lambda s: (log.__setitem__("warm", log["warm"] + 1), target())})(),
+          "_wav_to_f32": None}
+    import numpy as _np
+
+    def _tr(audio, lang="", prompt="", quick=False):
+        log["asked"].append((len(audio), lang, prompt, quick))
+        return " Hey, tell me it's the new version of Concorde AI and gpt oss on ollama. "
+    ns["_transcribe_audio"] = _tr
+    ns["np"] = _np
+    ns.update(over)
+    exec(src or _RF_SRV_SRC, ns)
+    return ns, log
+
+
+def _rf_srv_run(src=None):
+    r = {}
+    try:
+        import numpy as _np
+        ns, log = _rf_srv(src)
+        pcm = (_np.ones(16000 * 2, _np.int16) * 3000).tobytes()          # 2 s
+        c = ns["_dict_refine"](pcm, "en-US")                              # cold: never a wait
+        r["cold"] = c == {"ok": False, "why": "cold"} and log["warm"] == 1 and ns["_refine"]["loaded"] is True
+        a = ns["_dict_refine"](pcm, "en-US")
+        r["text"] = a.get("ok") is True and a["text"].startswith("Hey, tell me it's the new version of ConcordeAI and GPT-OSS on Ollama.") \
+            and a["secs"] == 2.0
+        r["told"] = log["asked"][-1][1] == "en-US" and log["asked"][-1][3] is True and "ConcordeAI" in log["asked"][-1][2] \
+            and "GPT-OSS" in log["asked"][-1][2]
+        r["short"] = ns["_dict_refine"](pcm[:3200], "en-US") == {"ok": True, "text": "", "ms": 0, "secs": 0.1}
+        r["long"] = ns["_dict_refine"](b"\0" * 32000 * 30, "en-US") == {"ok": False, "why": "long"}
+        ns["_whisper_lock"].acquire()
+        t0 = time.time()
+        b = ns["_dict_refine"](pcm, "en-US")
+        try:
+            ns["_whisper_lock"].release()
+        except RuntimeError:
+            pass
+        r["busy"] = b == {"ok": False, "why": "busy"} and time.time() - t0 < 1.5
+        wav = None
+        import io, wave as _w
+        bio = io.BytesIO()
+        with _w.open(bio, "wb") as w_:
+            w_.setnchannels(1); w_.setsampwidth(2); w_.setframerate(16000); w_.writeframes(pcm)
+        ns["_wav_to_f32"] = lambda body: _np.frombuffer(body[44:], _np.int16).astype(_np.float32) / 32768.0
+        r["wav"] = abs(len(ns["_pcm_to_f32"](bio.getvalue())) - 32000) <= 2 and len(ns["_pcm_to_f32"](pcm)) == 32000
+        n2, _l2 = _rf_srv(src, _whisper_weights=lambda: False)
+        r["noweights"] = n2["_dict_refine"](pcm, "") == {"ok": False, "why": "no-whisper"}
+        n3, _l3 = _rf_srv(src, TEST_HOOKS=frozenset({"dict-fake"}))
+        r["fake"] = n3["_dict_refine"](pcm, "")["text"] == "refined by the fake"
+        fx = ns["dict_vocab_fix"]
+        r["fix"] = (fx("open concorde ai now") == "open ConcordeAI now" and fx("Concorde-AI") == "ConcordeAI"
+                    and fx("run gpt oss and OLLAMA") == "run GPT-OSS and Ollama" and fx("it is ultra fast") == "it is ultra fast"
+                    and fx("a Qwen model") == "a Qwen model")
+        # idle release: the weights go after DICT_REFINE_IDLE_S, and a fresh warm loads them again
+        ns["_refine"]["last"] = time.time()
+        ns["_refine_release"]()
+        kept = ns["_refine"]["loaded"] is True
+        ns["_refine"]["last"] = time.time() - ns["DICT_REFINE_IDLE_S"] - 1
+        ns["_refine_release"]()
+        r["idle"] = kept and ns["_refine"]["loaded"] is False
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_RF_SB = _rf_srv_run()
+_rf_ok = lambda *ns_: all(_RF_SB.get(n_) is True for n_ in ns_)
+check("dictation refined: a cold model is never waited for (it loads and answers cold), a warm one reads the clip with the "
+      "language and the app's words, the spellings are the app's, a clip under 0.3 s is empty, over 25 s is left alone",
+      _rf_ok("cold", "text", "told", "short", "long", "fix"), "%r" % _RF_SB)
+check("dictation refined: a busy whisper, missing weights and the test engine each answer without a wait; a WAV or raw PCM "
+      "both read; the weights are let go after ten idle minutes", _rf_ok("busy", "noweights", "fake", "wav", "idle"), "%r" % _RF_SB)
+_RF_SMUT = [
+    ("cold", '    if not _refine["loaded"]:\n        _refine_warm()\n        return {"ok": False, "why": "cold"}\n', ''),
+    ("told", 'prompt=dict_vocab_prompt(), quick=True).strip())\n    _refine["last"]', 'prompt="").strip())\n    _refine["last"]'),
+    ("short", '    if secs < 0.3:', '    if secs < 0.0:'),
+    ("long", '    if secs > DICT_REFINE_MAX_S:', '    if secs > 9999:'),
+    ("busy", '    if not _whisper_lock.acquire(timeout=0.4):', '    if False:'),
+    ("noweights", '    if not _refine_ready():\n        return {"ok": False, "why": "no-whisper"}', ''),
+    ("wav", 'if body[:4] == b"RIFF":', 'if False:'),
+    ("fix", '    for rx, w in _VOCAB_FIX:\n        text = rx.sub(w, text)\n', ''),
+    ("idle", '    if time.time() - _refine["last"] < DICT_REFINE_IDLE_S or not _refine["loaded"]:\n        return\n', ''),
+    ("text", '"ms": int((time.time() - t0) * 1000), "secs": round(secs, 2)}', '"ms": int((time.time() - t0) * 1000), "secs": 0}'),
+]
+_rf_bad = []
+for _nm, _a, _b in _RF_SMUT:
+    if _RF_SRV_SRC.count(_a) != 1:
+        _rf_bad.append("anchor %r x%d" % (_a[:40], _RF_SRV_SRC.count(_a)))
+        continue
+    if _rf_srv_run(_RF_SRV_SRC.replace(_a, _b)).get(_nm) is True:
+        _rf_bad.append("%s survived" % _nm)
+check("dictation refined: every mutation of the server rules is caught (%d mutants)" % len(_RF_SMUT), not _rf_bad and _RF_SB.get("err") is None, "%r %r" % (_rf_bad, _RF_SB))
+
+# ---- the route, live, on the dev copy's test engine; the door (token, cookie, content type) is the app's own
+_rf_h = {"Content-Type": "application/octet-stream"}
+_rf_s, _rf_hd, _rf_b = req("/api/dictate/refine?lang=en-US", "POST", b"\x01\x00" * 16000, headers=_rf_h)
+_rf_j = json.loads(_rf_b or b"{}")
+_rf_s2, _, _rf_b2 = req("/api/dictate/refine?warm=1", "POST", b"", headers=_rf_h)
+_rf_s3, _, _ = req("/api/dictate/refine?lang=en-US", "POST", b"\x01\x00" * 16000, headers=_rf_h, token=False)
+_rf_s4, _, _ = req("/api/dictate/refine", "POST", b"\x01\x00" * 100, headers={"Content-Type": "application/x-www-form-urlencoded"})
+check("dictation refined: POST /api/dictate/refine answers {ok, text} on the test engine, ?warm=1 answers ready; no token is refused; "
+      "a form content type is refused", _rf_s == 200 and _rf_j.get("ok") is True and _rf_j.get("text") == "refined by the fake"
+      and _rf_s2 == 200 and json.loads(_rf_b2).get("ok") is True and _rf_s3 == 403 and _rf_s4 == 403, "%r %r %r %r" % (_rf_s, _rf_j, _rf_s3, _rf_s4))
+
+# ---- the vocabulary: one list, the server's (whisper's prompt) and the shell's (Apple's contextualStrings)
+_RF_SW = open("cpp/src/mac/voice_sa.swift", encoding="utf-8").read()
+_RF_VM = open("cpp/src/mac/voice.mm", encoding="utf-8").read()
+_rf_sw_list = re.search(r"static var vocabulary: \[String\] = \[(.*?)\]", _RF_SW, re.S)
+_rf_sw_words = re.findall(r'"([^"]+)"', _rf_sw_list.group(1)) if _rf_sw_list else []
+_rf_py_words = list(re.findall(r'"([^"]+)"', _RF_SRV_SRC[_RF_SRV_SRC.index("DICT_VOCAB = ("):_RF_SRV_SRC.index(")\nDICT_REFINE_MAX_S")]))
+check("dictation refined: the server's DICT_VOCAB and the shell's contextualStrings are the same %d words (the ones the bench measured)" % len(_rf_py_words),
+      _rf_sw_words == _rf_py_words and "ConcordeAI" in _rf_py_words and "GPT-OSS" in _rf_py_words and "Ollama" in _rf_py_words and len(_rf_py_words) >= 20,
+      "%r %r" % (_rf_sw_words, _rf_py_words))
+
+# ---- the shell's source: the audio is kept, the vocabulary handed to the analyzer, the post stays on this computer
+_rf_sh = {
+    "context": "ctx.contextualStrings[.general] = CCSAEngine.vocabulary" in _RF_SW and "try await a.setContext(ctx)" in _RF_SW,
+    "pcm": "func takePCM() -> Data" in _RF_SW and "pcmFormatInt16, sampleRate: 16000, channels: 1" in _RF_SW and "keep(b)" in _RF_SW,
+    "header": "- (NSData*)takePCM;" in open("cpp/src/mac/voice_sa.h", encoding="utf-8").read(),
+    "loopback": 'http://127.0.0.1:%@%@' in _RF_VM and "connectionProxyDictionary = @{}" in _RF_VM,
+    "budget": "kRefineBudgetMs = 1200" in _RF_VM and "kRefineMaxS = 25" in _RF_VM and "[t cancel]" in _RF_VM,
+    "atstop": "[self refine:u pcm:[_sa takePCM] locale:locale tStop:tStop];" in _RF_VM,
+    "event": '@"ev" : @"refined"' in _RF_VM and "api_token" in open("cpp/src/mac/app.mm", encoding="utf-8").read(),
+    "door": "refineAuth" in open("cpp/src/mac/app.mm", encoding="utf-8").read() and "std::string Host::key() const" in open("cpp/src/core/host.cpp", encoding="utf-8").read(),
+    "nonet": not re.search(r"https?://(?!127\.0\.0\.1)", _RF_SW + _RF_VM.replace("https://", "")),
+}
+check("dictation refined: the shell keeps the utterance as 16 kHz Int16, gives Apple the app's words, posts it at the stop to the server's own "
+      "loopback door only (no proxy, 1.2 s budget, 25 s cap) and sends one 'refined' event; no other address is in the source",
+      all(_rf_sh.values()), "%r" % _rf_sh)
+_rf_shm = [("pcm", _RF_SW, 'keep(b)\n    if conv == nil', 'if conv == nil'),
+           ("context", _RF_SW, 'try await a.setContext(ctx)', 'try await a.setContext(AnalysisContext())'),
+           ("budget", _RF_VM, "kRefineBudgetMs = 1200", "kRefineBudgetMs = 12000"),
+           ("loopback", _RF_VM, "connectionProxyDictionary = @{}", ""),
+           ("atstop", _RF_VM, "[self refine:u pcm:[_sa takePCM] locale:locale tStop:tStop];", "")]
+_rf_shbad = [n_ for n_, src_, a_, b_ in _rf_shm if src_.count(a_) != 1]
+check("dictation refined: the shell's pieces each exist exactly once to be mutated (%d)" % len(_rf_shm), not _rf_shbad, "%r" % _rf_shbad)
+
+# ---- the page, in node on 6b345's stubs
+_RF_PRE = _DP_SCEN.split("(async()=>{")[0].replace("dictNat=null;\n  delete window.pywebview;", "dictNat=null;dictRef=null;dictLast=null;\n  delete window.pywebview;")
+_RF_SCEN = _RF_PRE + r"""
+(async()=>{
+const R=(ev)=>window.__concordeVoice(ev);
+const race=(q)=>Promise.race([q,new Promise(r=>realST(r,60))]);
+// a dictation through the shell: partials, the stop, Apple's final; returns once the composer holds it
+const dictate=async(partial,final,voice)=>{
+  reset();natOn();voiceChat=!!voice;
+  await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:partial});
+  NOW+=1000;const p=stopRec();await tick();
+  R({ev:"final",u:7,text:final});R({ev:"done",u:7});
+  await race(p);
+};
+// 1. whisper's text replaces Apple's where Apple's is still on screen; the cursor goes to the end of the words
+await sec("swap",async()=>{
+  await dictate("Hey, tell me it was the new","Hey, tell me it was the new.");
+  const before=input.value==="Hey, tell me it was the new.";
+  R({ev:"refined",u:7,text:"Hey, tell me it's the new version.",ms:420});await tick();
+  const a=before&&input.value==="Hey, tell me it's the new version."&&input.style.transition===""&&dictLast===null;
+  // nothing heard by Apple: whisper's words rescue it, and the "didn't catch that" goes
+  await dictate("","");
+  const none=input.placeholder.includes("catch that")&&input.value==="";
+  R({ev:"refined",u:7,text:"Hello there my friend",ms:400});await tick();
+  o.swap=a&&none&&input.value==="Hello there my friend"&&input.placeholder==="Ask anything";
+});
+// 2. it is not taken: typed over, empty, much shorter, another utterance's, or a second one
+await sec("skip",async()=>{
+  await dictate("one two three four five","one two three four five.");
+  input.value="one two three four five. and then I typed";
+  R({ev:"refined",u:7,text:"One two three four five six.",ms:400});await tick();
+  const typed=input.value==="one two three four five. and then I typed";
+  await dictate("one two three four five","one two three four five.");
+  R({ev:"refined",u:7,text:"",ms:400});await tick();
+  const empty=input.value==="one two three four five.";
+  await dictate("one two three four five six seven eight","one two three four five six seven eight.");
+  R({ev:"refined",u:7,text:"One two.",ms:400});await tick();
+  const short=input.value==="one two three four five six seven eight.";
+  await dictate("one two three","one two three.");
+  R({ev:"refined",u:6,text:"Another thing entirely.",ms:400});await tick();
+  const other=input.value==="one two three."&&dictRef.text===null&&dictRef.done===false;
+  R({ev:"refined",u:7,text:"One, two, three.",ms:400});await tick();
+  const first=input.value==="One, two, three.";
+  R({ev:"refined",u:7,text:"Won, too, free.",ms:400});await tick();
+  o.skip=typed&&empty&&short&&other&&first&&input.value==="One, two, three.";
+});
+// 3. whisper first, Apple's final second (a slow final): applied the moment the words land
+await sec("early",async()=>{
+  reset();natOn();await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"it was the new"});
+  NOW+=1000;const p=stopRec();await tick();
+  R({ev:"refined",u:7,text:"it's the new version",ms:300});
+  R({ev:"final",u:7,text:"it was the new"});R({ev:"done",u:7});
+  await race(p);await tick();
+  o.early=input.value==="it's the new version";
+});
+// 4. at the caret: what was typed before and after stays
+await sec("caret",async()=>{
+  reset();natOn();input.value="hello world";input.selectionStart=6;input.selectionEnd=6;
+  await dictStart();R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"there is a cat"});
+  NOW+=1000;const p=stopRec();await tick();
+  R({ev:"final",u:7,text:"there is a cat"});R({ev:"done",u:7});await race(p);
+  const mid=input.value==="hello there is a cat world";
+  R({ev:"refined",u:7,text:"there's a cat",ms:400});await tick();
+  o.caret=mid&&input.value==="hello there's a cat world";
+});
+// 5. a voice chat sends at once, so it waits for the better words (or sends Apple's when there are none)
+await sec("voice",async()=>{
+  reset();natOn();voiceChat=true;await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"what was the new"});
+  NOW+=1000;const p=stopRec();await tick();
+  R({ev:"final",u:7,text:"what was the new"});R({ev:"done",u:7});await tick();
+  const held=sent===0;
+  R({ev:"refined",u:7,text:"What's the news?",ms:400});await race(p);await tick();
+  const better=sent===1&&input.value==="What's the news?";
+  reset();natOn();voiceChat=true;await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"hello there"});
+  NOW+=1000;const p2=stopRec();await tick();
+  R({ev:"final",u:7,text:"hello there"});R({ev:"done",u:7});
+  R({ev:"refined",u:7,text:"",ms:0});await race(p2);await tick();
+  const none=sent===1&&input.value==="hello there";
+  reset();natOn();voiceChat=true;await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"one two three four five"});
+  NOW+=1000;const p3=stopRec();await tick();
+  R({ev:"final",u:7,text:"one two three four five"});R({ev:"done",u:7});
+  R({ev:"refined",u:7,text:"One.",ms:300});await race(p3);await tick();
+  o.voice=held&&better&&none&&sent===1&&input.value==="one two three four five";
+});
+// 6. the diff is by words: equal runs stay, a changed place holds the old words and the new
+await sec("diff",async()=>{
+  const d=dictDiff("Hey, tell me it was the new".split(" "),"Hey, tell me it's the new version.".split(" "));
+  const eq=d.filter(x=>x.eq!==undefined).map(x=>x.eq).join(" ");
+  const ch=d.filter(x=>x.eq===undefined).map(x=>x.o.join(" ")+">"+x.w.join(" "));
+  const same=dictDiff(["a","b"],["a","b"]).every(x=>x.eq!==undefined);
+  o.diff=eq==="Hey, tell me the new"&&ch.join("|")==="it was>it's|>version."&&same;
+});
+// 7. dictation text is instant: the box does not ease while the partials come, and eases again after
+await sec("instant",async()=>{
+  reset();natOn();await dictStart();R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"one"});
+  const during=input.style.transition==="none";
+  NOW+=1000;const p=stopRec();await tick();R({ev:"final",u:7,text:"one"});R({ev:"done",u:7});await race(p);
+  o.instant=during&&input.style.transition==="";
+});
+// 8. a new dictation drops the last one's second reading
+await sec("fresh",async()=>{
+  await dictate("alpha beta gamma","alpha beta gamma.");
+  const keep=dictLast!==null;
+  natOn();await dictStart();
+  o.fresh=keep&&dictLast===null;
+});
+process.stdout.write(JSON.stringify(o));
+})();"""
+_RF_NAMES = ["swap", "skip", "early", "caret", "voice", "diff", "instant", "fresh"]
+
+
+def _rf_page(js):
+    try:
+        return _node_json(js + _RF_SCEN, "refined693.js")
+    except Exception as _e:
+        return {"err": str(_e)}
+
+
+_RF_PG = _rf_page(_FS_GLUE)
+_rfp = lambda *ns_: all(_RF_PG.get(n_) is True for n_ in ns_)
+check("dictation refined (page): whisper's text replaces Apple's at the stop, at the caret, once; typed over, empty, much shorter or "
+      "another utterance's is never taken (node)", _rfp("swap", "skip", "caret"), "%r" % _RF_PG)
+check("dictation refined (page): it works whichever lands first; a voice chat holds its send for the better words; the diff keeps "
+      "the equal words and pairs the changed ones; the composer's box doesn't ease under dictation; a new dictation drops the old (node)",
+      _rfp("early", "voice", "diff", "instant", "fresh"), "%r" % _RF_PG)
+_RF_PMUT = [
+    ("skip", '  if(input.value!==l.value||!dictRefineOk(l.apple,r.text)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),
+    ("skip", '  return r>0&&r*10>=a*7;', '  return r>0;'),
+    ("skip", '  if(!r||r.u!==ev.u)return;\n  r.done=true;', '  if(!r)return;\n  r.done=true;'),
+    ("early", '  if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();\n}', '}'),
+    ("caret", '  const val=l.pre+r.text+l.suf,pos=(l.pre+r.text).length;', '  const val=r.text,pos=r.text.length;'),
+    ("voice", '  if(voiceChat&&text)text=await dictRefineWait(text);', ''),
+    ("voice", '  const pick=()=>dictRefineOk(apple,r.text)?r.text:apple;', '  const pick=()=>r.text||apple;'),
+    ("diff", '    if(i<n&&j<m&&a[i]===b[j]){flush();ops.push({eq:a[i]});i++;j++;}', '    if(false){}'),
+    ("instant", '  input.style.transition=final?"":"none";', ''),
+    ("fresh", 'dictStarting=true;dictPend=false;dictLast=null;', 'dictStarting=true;dictPend=false;'),
+    ("swap", '  input.placeholder="Ask anything";\n  input.style.transition="none";', '  input.style.transition="none";'),
+    ("swap", '  input.style.transition="";\n}\n// a ghost', '  input.style.transition="none";\n}\n// a ghost'),
+    ("swap", '  if(ev&&ev.ev==="refined")return dictRefinedEv(ev);', ''),
+]
+_rf_pbad = []
+for _nm, _a, _b in _RF_PMUT:
+    if _FS_GLUE.count(_a) != 1:
+        _rf_pbad.append("anchor %r x%d" % (_a[:40], _FS_GLUE.count(_a)))
+        continue
+    if _rf_page(_FS_GLUE.replace(_a, _b)).get(_nm) is not False:
+        _rf_pbad.append("%s survived %r" % (_nm, _a[:40]))
+check("dictation refined (page): every mutation of the new rules breaks the scenario aimed at it (%d mutants, node)" % len(_RF_PMUT),
+      not _rf_pbad and _RF_PG.get("err") is None and _rfp(*_RF_NAMES), "%r %r" % (_rf_pbad, _RF_PG))
+check("dictation refined (page): the crossfade moves only the changed words (a ghost layer over the composer, no text colour change "
+      "kept past 360 ms, a user's keystroke ends it, reduced motion skips it) and the composer has no per-word buffering or animation",
+      'host.appendChild(g);' in _MILLENAI_SRC and "setTimeout(end,360)" in _MILLENAI_SRC and 'input.style.color=was' in _MILLENAI_SRC
+      and "prefers-reduced-motion: reduce" in _MILLENAI_SRC[_MILLENAI_SRC.index("function dictApplyRefined"):_MILLENAI_SRC.index("function dictCrossfade")]
+      and 'input.addEventListener("input",end)' in _MILLENAI_SRC
+      and "requestAnimationFrame" not in _MILLENAI_SRC[_MILLENAI_SRC.index("function dictShow"):_MILLENAI_SRC.index("function dictDrop")], "")
+# ==== 6b693 dictation refined: end ====
+
 
 
 # ==== 6b340 funnel pictures: begin ====
