@@ -21444,8 +21444,9 @@ def _svc_timing(src):
     _sv_fake(ns, [slow] * 8)
     ns["SRV_CHECK_S"] = 1
     r2 = ns["server_check"](e)
-    out["deadline"] = (r2.get("err") == "Desktop took more than 1 seconds to answer a check."
-                       and len(calls) <= 3 and r2.get("reachable") is False)
+    # (server-1) the deadline still ends the check; past a signed whoami it is a slow line, not a server that is off
+    out["deadline"] = (calls[:1] == ["/v1/whoami"] and len(calls) <= 3 and r2.get("reachable") is True
+                       and r2.get("auth") is True and not r2.get("err"))
     return all(v if isinstance(v, bool) else v[0] for v in out.values()), out
 
 
@@ -54725,6 +54726,228 @@ check("6b763 the fluid-1 and stream-1 blocks' copies take a free port (the prefe
       and 'Instance(_free_gauntlet_port(9903, 9902, 9901), "STREAM1"' in open(__file__).read()
       and 'Instance(9966' not in open(__file__).read().replace("'Instance(9966'", "") and 'Instance(9967' not in open(__file__).read().replace("'Instance(9967'", ""), "")
 # ==== 6b763 perfect-2: end ====
+
+# ==== 6b767 server-1: begin ====
+print("== server-1 (6b767): the server list stays true, a wake a question sent is followed, a server that didn't wake is said and called less, a slow line isn't sleep ==")
+# 6b767, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up". His app showed
+# Ollama1's status from the window's launch, 5.3 hours old; a wake a question sent was never followed past its own wait; the
+# server's word stayed "asleep, wakes when you ask" through a wake that got no answer; the "Woke" step kicked a full check of
+# the server at every streamed chunk; a check that ran out of time after a signed whoami called an awake server asleep.
+def _s1_srv(src):
+    out = {}
+    ns, ctx, d = _sv_ns(src)
+    _sv_paired(ns, ctx)
+    sid = ns["_srv_read"](ctx)[0]["id"]
+    t = [1000.0]
+    packets = []
+    ns["_srv_wake_clock"] = lambda: t[0]
+
+    def _spin(s_):
+        if t[0] > 90000:
+            raise RuntimeError("the wake never gave up")
+        t[0] += s_
+    ns["_srv_wake_sleep"] = _spin
+    ns["_srv_udp"] = lambda pkt, addr: packets.append((pkt, addr))
+    ns["_srv_bcast_addrs"] = lambda: ["255.255.255.255"]
+    routes, off = _w46_ok_routes(ns)
+    routes["/v1/sleep-config"] = [_SvResp(200, {"enabled": True, "minutes": 30, "supported": True, "wake": [_W46_MAC]})]
+    log = []
+    _w46_router(ns, routes, log)
+    ns["server_sleep_get"](ctx, sid)
+    e = ns["_srv_read"](ctx)[0]
+    seen = ns["_srv_seen"]
+
+    def down():
+        routes["/v1/whoami"] = [off]
+        routes["/v1/info"] = [off]
+        ns["server_check"](e)
+
+    def call():                                    # a mode's wake, ten seconds
+        n_ = len(packets)
+        r_ = ns["server_wake"](e, wait_s=10)
+        return r_, len(packets) > n_
+    # a call that gets no answer is counted; the modes' gap doubles with each: 5, 10, 20, then 30 min at most
+    down()
+    r1, sent1 = call()
+    gaps = [ns["_srv_wake_gap"](e)]
+    out["counted"] = r1 == "tried" and sent1 and seen[sid].get("wake_miss") == 1
+    t[0] += 301
+    r2, sent2 = call()
+    gaps.append(ns["_srv_wake_gap"](e))
+    t[0] += 400                                    # inside the doubled gap: no call, nothing waited
+    ta = t[0]
+    r3, sent3 = call()
+    out["backoff"] = (sent2 and not sent3 and r3 == "" and t[0] == ta and seen[sid].get("wake_miss") == 2
+                      and not ns["_srv_wake_due"](e) and ns["server_sleepers"](ctx) == [])
+    for _ in range(4):
+        t[0] += 1801
+        call()
+        gaps.append(ns["_srv_wake_gap"](e))
+    out["gaps"] = gaps == [300, 600, 1200, 1800, 1800, 1800] and ns["SRV_WAKE_GAP_MAX_S"] == 1800
+    # "<name> Only" keeps the five minutes: the person asked for that server alone
+    t[0] += 301
+    n0 = len(packets)
+    ns["server_wake"](e, wait_s=10, rewait=True, only=True)
+    out["only keeps 5 min"] = len(packets) > n0
+    # a check that still finds it off keeps the count; one that finds it up clears it, and the gap is 5 min again
+    down()
+    kept = seen[sid].get("wake_miss", 0) >= 6
+    routes["/v1/whoami"] = [_SvResp(200, {"device_id": "x"})]
+    ns["server_check"](e)
+    out["cleared"] = kept and not seen[sid].get("wake_miss") and ns["_srv_wake_gap"](e) == 300
+    # waking: the seconds since the call while it may still come up, none once a check finds it signed in or after 240 s
+    ns["_srv_wake_at"].clear()
+    down()
+    ns["server_wake"](e, wait_s=10)
+    t[0] += 20
+    w1 = ns["_srv_public"](e)["status"]["waking"]
+    t[0] += 230
+    w2 = ns["_srv_public"](e)["status"]["waking"]
+    ns["_srv_wake_at"][sid] = t[0] - 30
+    w3 = ns["_srv_public"](e)["status"]["waking"]
+    routes["/v1/whoami"] = [_SvResp(200, {"device_id": "x"})]
+    ns["server_check"](e)
+    w4 = ns["_srv_public"](e)["status"]["waking"]
+    out["waking"] = w1 == 30 and w2 is None and w3 == 30 and w4 is None and ns["SRV_WAKE_FOLLOW_S"] == 240
+    # said: asleep after a call that got no answer is "didn't wake", in the bubble's note and the mode's
+    down()
+    seen[sid]["wake_miss"] = 1
+    st_ = ns["server_only_state"](e)
+    ms_ = ns["server_mode_state"](e, "Fast")
+    seen[sid].pop("wake_miss")
+    st0 = ns["server_only_state"](e)
+    out["said"] = (st_["asleep"] and st_["missed"] and st_["note"].startswith("Desktop didn\u2019t wake when it was last asked, so it may be off.")
+                   and ms_["note"].startswith("Desktop didn\u2019t wake when it was last asked, so it may be off. It tries again when you ask; Fast")
+                   and st0["asleep"] and not st0["missed"] and st0["note"].startswith("Desktop is asleep. Picking this wakes it")
+                   and ns["_srv_public"](e)["status"]["wake_miss"] == 0)
+    # SIGNED IN, THEN SLOW: whoami answered signed, the model list didn't come in time: up, with the last check's models
+    routes["/v1/whoami"] = [_SvResp(200, {"device_id": "x"})]
+    routes["/api/tags"] = [_SvResp(200, {"models": [{"name": "small:8b"}]})]
+    ns["server_check"](e)
+    routes["/api/tags"] = [off]
+    sl = ns["server_check"](e, 5)
+    out["slow after sign-in"] = (sl["reachable"] is True and sl["auth"] is True and not sl["err"] and sl["kind"] == ""
+                                 and [m["name"] for m in sl["models"]] == ["small:8b"]
+                                 and ns["server_sleepers"](ctx) == [] and ns["server_only_state"](e)["ok"])
+    # ... but a whoami that doesn't answer is still off
+    routes["/v1/whoami"] = [off]
+    sl2 = ns["server_check"](e, 5)
+    out["off before sign-in"] = sl2["reachable"] is False and sl2["kind"] == "offline"
+    routes["/api/tags"] = [_SvResp(200, {"models": [{"name": "small:8b"}]})]
+    return all(out.values()), out
+
+
+_s1_r = _s1_srv(_MILLENAI_SRC)
+_S1_SMUT = [
+    ("a call with no answer not counted", '            _ss["wake_miss"] = int(_ss.get("wake_miss") or 0) + 1\n', ""),
+    ("the gap never doubled", "    return min(SRV_WAKE_GAP_MAX_S, SRV_WAKE_GAP_S * 2 ** max(0, min(miss, 8) - 1))", "    return SRV_WAKE_GAP_S"),
+    ("\"<name> Only\" backed off too", "< (SRV_WAKE_GAP_S if only else _srv_wake_gap(e))", "< _srv_wake_gap(e)"),
+    ("a count kept after it answered", '    if not seen["reachable"] and prev.get("wake_miss"):', '    if prev.get("wake_miss"):'),
+    ("a wake under way not said", "    if not 0 <= w < SRV_WAKE_FOLLOW_S:\n        return None", "    if True:\n        return None"),
+    ("a server that didn't wake still said asleep", '    out["missed"] = bool(out["asleep"] and s.get("wake_miss"))', '    out["missed"] = False'),
+    ("a slow line after sign-in read as off", '        if seen["auth"] and se.kind == "offline":', '        if False:'),
+]
+_s1_sm = [(n_, _s1_srv(_MILLENAI_SRC.replace(a_, b_, 1))[0] if a_ in _MILLENAI_SRC else "anchor missing") for n_, a_, b_ in _S1_SMUT]
+check("6b767 the app's side, in process on the stand-in transport and a clock of its own: a wake-up call that got no answer is counted until a check finds the server up, the modes' next call waits 5, 10, 20 then 30 min (\"<name> Only\" keeps 5), status.waking says a wake is under way (seconds, for 240 s, none once it answers), a server that didn't wake is said so in the bubble and the mode, a slow line after a signed whoami keeps an awake server awake (with its last models) and a silent whoami is still off; seven mutants caught",
+      _s1_r[0] and all(r_ is False for _, r_ in _s1_sm), "%r %r" % (_s1_r[1], _s1_sm))
+# the page: the STEP frames are re-read whole on every chunk, so its wake hooks run once an answer; a wake the page didn't
+# send is followed (wkAdopt, no packet from here); the list is checked again when the window comes back and every 5 minutes
+_S1_NODE = r"""
+let NOW=5000000;Date.now=()=>NOW;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+var calls={load:[],kick:0,posts:[],timers:[]},hidden=false;
+global.setTimeout=(f,ms)=>{calls.timers.push(ms);if(ms===2600)return 1;NOW+=ms||0;Promise.resolve().then(f);return 1;};
+global.setInterval=()=>1;global.clearInterval=()=>{};global.addEventListener=()=>{};
+global.localStorage={getItem:()=>null,setItem:()=>{}};
+global.document={get hidden(){return hidden;},getElementById:()=>null,querySelector:()=>null,createElement:()=>({setAttribute(){},style:{}}),body:{appendChild(){}},addEventListener:()=>{}};
+async function loadServers(r){calls.load.push(!!r);}
+function srvUseKick(){calls.kick++;}
+function addStep(){} var hzReady=false;function hzTele(){}
+var srvList=[],srvAt=0,SRV_LAN_BLOCKED="b",srvMsgs={};
+function srvPut(){} function srvMsg(){} function paintServers(){} function srvMetersRefresh(){}
+var script=[];
+async function srvPost(op,b){calls.posts.push(op);NOW+=1200;const x=script.length?script.shift():"off";return {ok:true,phase:x};}
+"""
+_S1_RUN = r"""
+const out={};
+(async()=>{
+  // STEP, as the stream reads it: every frame again at every chunk, 40 chunks
+  const frames=[{id:"wake",l:"Waking Desk",s:"run",d:"10 s"},{id:"wake",l:"Woke Desk",s:"done",d:""}];
+  for(let c=0;c<40;c++)frames.forEach(f=>on.STEP(JSON.stringify(f)));
+  await new Promise(r=>setImmediate(r));
+  out.step=[calls.kick,calls.load.filter(x=>!x).length,calls.timers.indexOf(1500)>=0];
+  // a wake a question sent: followed from the call's own start, never a second packet, Awake reads the list again
+  calls.load=[];calls.posts=[];script=["off","off","ready"];
+  const s={id:"a",name:"Desk",paired:true,status:{waking:30,wake_miss:0},only:{asleep:true}};
+  wkAdopt([s]);
+  const w=srvWake.a;out.adopt=[w&&w.state,w&&NOW-w.t0>=30000,w&&w.ph];
+  for(let i=0;i<2000&&srvWake.a&&srvWake.a.state==="run";i++)await new Promise(r=>setImmediate(r));
+  out.follow=[srvWake.a&&srvWake.a.state,calls.posts.indexOf("wake-test"),calls.posts.filter(p=>p==="wake-probe").length,calls.load.indexOf(true)>=0];
+  // the same call, ended here, isn't followed again; a newer call is
+  srvWake.b={t0:NOW-40000,ph:1,state:"fail",why:"x"};
+  wkAdopt([{id:"b",paired:true,status:{waking:40}}]);const same=srvWake.b.state;
+  wkAdopt([{id:"b",paired:true,status:{waking:5}}]);out.again=[same,srvWake.b.state];
+  wkAdopt([{id:"c",paired:true,status:{waking:null}},{id:"d",paired:false,status:{waking:3}}]);out.none=[!!srvWake.c,!!srvWake.d];
+  Object.keys(srvWake).forEach(k=>delete srvWake[k]);
+  // the list checked again: a minute old when the window comes back, five minutes while it shows; never hidden, never twice
+  calls.load=[];srvList=[{id:"a",paired:true}];srvAt=NOW-30000;
+  const f1=srvFreshen(SRV_FRESH_MS);srvAt=NOW-61000;const f2=srvFreshen(SRV_FRESH_MS),f3=srvFreshen(SRV_FRESH_MS);
+  srvAt=NOW-120000;const f4=srvFreshen(SRV_FRESH_EVERY_MS);srvAt=NOW-301000;hidden=true;const f5=srvFreshen(SRV_FRESH_EVERY_MS);
+  hidden=false;srvWake.a={state:"run",t0:NOW};const f6=srvFreshen(SRV_FRESH_EVERY_MS);delete srvWake.a;
+  const f7=srvFreshen(SRV_FRESH_EVERY_MS);srvList=[{id:"x",paired:false}];srvAt=0;const f8=srvFreshen(SRV_FRESH_MS);
+  out.fresh=[f1,f2,f3,f4,f5,f6,f7,f8,calls.load.join()];
+  // the words: a server that didn't wake says so; one that is only asleep says that
+  const m={id:"a",name:"Desk",paired:true,wakeable:true,status:{wake_miss:2},only:{asleep:true}},z={id:"z",name:"Desk",paired:true,wakeable:true,status:{wake_miss:0},only:{asleep:true}};
+  out.words=[srvMissed(m),srvMissed(z),srvMissed({paired:true,status:{wake_miss:1},only:{asleep:false}}),srvWakeNote(m).indexOf(SRV_MISS_LINE)>=0,srvWakeNote(z)===""];
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+def _s1_page_js(pg):
+    a_ = pg.index("        STEP:j=>{try{const sd=JSON.parse(j);")
+    b_ = pg.index("srvUseKick();}catch(e){}},", a_) + len("srvUseKick();}catch(e){}}")
+
+    def line(head):
+        i_ = pg.index(head)
+        return pg[i_:pg.index("\n", i_) + 1]
+    return ("let srvWakeSeen=0;const on={" + pg[a_:b_].strip() + "};\n"
+            + line("function srvAsleep(s){") + line("function srvMissed(s){")
+            + _jsfn(pg, "function srvWakeNote(s){") + line("var SRV_MISS_LINE=")
+            + pg[pg.index("var SRV_FRESH_MS="):pg.index('addEventListener("focus",()=>srvFreshen(SRV_FRESH_MS));')]
+            + pg[pg.index("// ==== wake-js (6b710): begin ===="):pg.index("// ==== wake-js (6b710): end ====")])
+def _s1_page(pg):
+    try:
+        return _node_json(_S1_NODE + "var srvLan=false;const SRV_LAN_LINE='l';\n" + _s1_page_js(pg) + _S1_RUN, "server1.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+def _s1_page_ok(o, pg):
+    return bool(o.get("step") == [1, 1, True]
+                and o.get("adopt") == ["run", True, 1]
+                and (o.get("follow") or [0])[0] == "ready" and o["follow"][1] == -1 and o["follow"][2] >= 3 and o["follow"][3] is True
+                and o.get("again") == ["fail", "run"] and o.get("none") == [False, False]
+                and o.get("fresh") == [False, True, False, False, False, False, True, False, "true,true"]
+                and o.get("words") == [True, False, False, True, True]
+                and 'addEventListener("focus",()=>srvFreshen(SRV_FRESH_MS));' in pg
+                and "setInterval(()=>srvFreshen(SRV_FRESH_EVERY_MS),30000);" in pg
+                and 'else{srvMetersRefresh();if(typeof srvFreshen==="function")srvFreshen(SRV_FRESH_MS);}' in pg
+                and 'if(typeof wkAdopt==="function")wkAdopt(srvList);' in pg
+                and "srvMissed(s)?'<div class=\"engnote\">'+\"didn\u2019t wake \u00b7 may be off\"+'</div>':" in pg
+                and 'esc(srvAsleep(s)?(srvMissed(s)?"Didn\u2019t wake. It may be off.":"Asleep. Wakes when you ask.")' in pg)
+_s1_po = _s1_page(page)
+_S1_PMUT = [
+    ("the Woke kick at every chunk", '&&!(srvWakeSeen&2)&&(srvWakeSeen|=2))', ")"),
+    ("the list read at every chunk", 'if(sd&&sd.id==="wake"&&!(srvWakeSeen&1)){srvWakeSeen|=1;', 'if(sd&&sd.id==="wake"){'),
+    ("a question's wake not followed", "    const sec=s&&s.paired&&s.status?s.status.waking:null;if(typeof sec!==\"number\"||sec<0)return;", "    return;"),
+    ("the same call followed again", "if(cur&&(cur.state===\"run\"||cur.t0>=t0-3000))return;", "if(cur&&cur.state===\"run\")return;"),
+    ("the page sending its own signal", "    wkChanged(true);wkLoop(s.id,w);});}", "    wkChanged(true);srvPost(\"wake-test\",{id:s.id});wkLoop(s.id,w);});}"),
+    ("a hidden window asking", "  if(document.hidden||!srvList.some(s=>s.paired)||Date.now()-srvAt<age)return false;", "  if(!srvList.some(s=>s.paired)||Date.now()-srvAt<age)return false;"),
+    ("checked on every look", "||Date.now()-srvAt<age)return false;", ")return false;"),
+    ("a server that didn't wake not said on its card", "  const miss=typeof srvMissed===\"function\"&&srvMissed(s)?", "  const miss=false?"),
+]
+_s1_pm = [(n_, _s1_page_ok(_s1_page(page.replace(a_, b_, 1)), page.replace(a_, b_, 1)) if a_ in page else "anchor missing") for n_, a_, b_ in _S1_PMUT]
+check("6b767 the page (its STEP hooks, wkAdopt, srvFreshen and the words, in node): the wake's list read and the Woke kick once an answer, not at every re-read chunk; a wake a question sent followed from the call's own start with the probe only (no packet), to Awake and a fresh list; the same call not followed twice, a newer one is; the list checked when the window comes back (a minute old) and every 5 minutes while it shows, never hidden or during a followed wake; \"didn't wake, may be off\" in the menu, its row and the card; eight mutants caught",
+      _s1_page_ok(_s1_po, page) and all(r_ is False for _, r_ in _s1_pm), "%r %r" % (_s1_po, _s1_pm))
+# ==== 6b767 server-1: end ====
+
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

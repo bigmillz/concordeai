@@ -28738,6 +28738,8 @@ SRV_WAKE_WAIT_S = 60            # then up to this long for it to answer
 SRV_WAKE_ASK_S = 10             # (6b461, per Patrick) a question that may go elsewhere waits only this long, with a Skip
 SRV_WAKE_REWAIT_S = 20          # (6b570) inside the gap no call goes out, but "<name> Only" still waits this long at least
 SRV_WAKE_POLL_S = 2
+SRV_WAKE_GAP_MAX_S = 1800       # (server-1) a call that got no answer doubles the gap for the modes: 5, 10, 20, then 30 min
+SRV_WAKE_FOLLOW_S = 240         # (server-1) after a call, the page follows a server this long while it may still be coming up
 _SRV_MAC_RX = re.compile(r"[0-9a-f]{2}(?::[0-9a-f]{2}){5}")
 _srv_wake_at = profile_cache("_srv_wake_at", {})
 _srv_wake_tl = threading.local()
@@ -29969,6 +29971,8 @@ def server_only_state(e) -> dict:
     # chat on it wakes it first (server_only_wake) or says it didn't wake
     out["asleep"] = bool(not out["ok"] and _srv_wakeable(e) and s.get("at")
                          and (s.get("kind") == "offline" or not s.get("reachable")))
+    # (server-1) asleep, but the last call got no answer: it may be off, or its wake doesn't reach it. Still pickable
+    out["missed"] = bool(out["asleep"] and s.get("wake_miss"))
     tail = " Nothing runs on this computer or in the cloud."
     out["note"] = (
         ("The strongest model on %s that fits its card, answering alone." % n + tail)
@@ -29980,6 +29984,9 @@ def server_only_state(e) -> dict:
         ("Nothing on %s fits its card whole, so it is running with what it has: "
          "its smallest model, alone." % n + tail)
         if out["how"] == "smallest" else
+        ("%s didn\u2019t wake when it was last asked, so it may be off. Picking this tries again when you ask, "
+         "then its strongest model that fits its card answers, alone." % n + tail)
+        if out["missed"] else
         ("%s is asleep. Picking this wakes it when you ask, then its strongest model "
          "that fits its card answers, alone." % n + tail)
         if out["asleep"] else
@@ -30128,7 +30135,10 @@ def server_mode_state(e, mode: str, speeds=None) -> dict:
     if st["ok"] and not seats:
         out.update(ok=False, why="%s lists no models for general questions." % n)
     k = len(seats)
-    if out["asleep"]:
+    if out["missed"]:
+        note = ("%s didn\u2019t wake when it was last asked, so it may be off. It tries again when you ask; "
+                "%s then runs on it alone." % (n, mode))
+    elif out["asleep"]:
         note = "%s is asleep. It wakes when you ask; %s then runs on it alone." % (n, mode)
     elif not out["ok"]:
         note = "When %s answers, %s runs on its models alone." % (n, mode)
@@ -30783,12 +30793,23 @@ def _srv_check(e, limit=None) -> dict:
         else:
             raise _srv_fail(e, st, js)
     except ServerError as se:
-        seen["err"], seen["kind"] = str(se), se.kind
-        seen["reachable"] = se.kind not in ("offline", "tls", "crypto")
+        prev = _srv_seen.get(e["id"]) or {}
+        if seen["auth"] and se.kind == "offline":
+            # SIGNED IN, THEN SLOW (server-1): the signed whoami proved it is up and paired; the check's deadline or a
+            # dropped line after it (a chat's 5 s check over a slow network is four round trips) is not a sleeping
+            # server, which would be woken and waited for. What it didn't list this time is the last check's.
+            for k in ("models", "gpu"):
+                if not seen.get(k) and prev.get(k):
+                    seen[k] = prev[k]
+        else:
+            seen["err"], seen["kind"] = str(se), se.kind
+            seen["reachable"] = se.kind not in ("offline", "tls", "crypto")
     prev = _srv_seen.get(e["id"]) or {}
     for k in ("skew", "caps", "gen_at"):
         if k in prev:
             seen[k] = prev[k]
+    if not seen["reachable"] and prev.get("wake_miss"):
+        seen["wake_miss"] = prev["wake_miss"]       # calls with no answer, until it answers (server-1)
     _srv_seen[e["id"]] = seen
     return seen
 
@@ -30836,7 +30857,9 @@ def _srv_public(e) -> dict:
                                                   "kind")},
                            # the wake relay's last answer (6b431)
                            relay_ok=(_srv_relay_state.get(e["id"]) or {}).get("ok"),
-                           relay_err=(_srv_relay_state.get(e["id"]) or {}).get("err") or ""),
+                           relay_err=(_srv_relay_state.get(e["id"]) or {}).get("err") or "",
+                           # (server-1) a wake under way (seconds since the call), and calls in a row with no answer
+                           waking=_srv_waking(e), wake_miss=int(s.get("wake_miss") or 0)),
             # the wake relay (6b431): the address, and only whether a token is
             # kept; the token itself never leaves servers.json
             "relay": {"url": (e.get("relay") or {}).get("url") or "",
@@ -31681,10 +31704,34 @@ def _srv_sleeps(e) -> bool:
     return bool((e.get("sleep") or {}).get("enabled"))
 
 
+def _srv_wake_gap(e) -> float:
+    """The gap after a call before the modes call e again (server-1): SRV_WAKE_GAP_S, doubled for each call in a row that
+    got no answer (a server that is off, or whose wake doesn't reach it), up to SRV_WAKE_GAP_MAX_S, so a question doesn't
+    wait ten seconds every five minutes for a server that never comes. One answer puts it back to five minutes."""
+    miss = int((_srv_seen.get(e["id"]) or {}).get("wake_miss") or 0)
+    return min(SRV_WAKE_GAP_MAX_S, SRV_WAKE_GAP_S * 2 ** max(0, min(miss, 8) - 1))
+
+
 def _srv_wake_due(e) -> bool:
-    """Whether a wake call would go out now (not within SRV_WAKE_GAP_S of the last)."""
+    """Whether a wake call would go out now (not within _srv_wake_gap of the last)."""
     last = _srv_wake_at.get(e["id"])
-    return _srv_wakeable(e) and not (last is not None and 0 <= _srv_wake_clock() - last < SRV_WAKE_GAP_S)
+    return _srv_wakeable(e) and not (last is not None and 0 <= _srv_wake_clock() - last < _srv_wake_gap(e))
+
+
+def _srv_waking(e):
+    """Whole seconds since a wake-up call went out to e while it may still be coming up (SRV_WAKE_FOLLOW_S) and no check
+    has found it signed in since; else None (server-1). The page follows such a wake with the wake's own line, whoever
+    sent it (a mode's ten seconds, "<name> Only"'s minute, a picture), and notices by itself when it answers."""
+    last = _srv_wake_at.get(e["id"])
+    if last is None:
+        return None
+    w = _srv_wake_clock() - last
+    if not 0 <= w < SRV_WAKE_FOLLOW_S:
+        return None
+    s = _srv_seen.get(e["id"]) or {}
+    if s.get("auth") and float(s.get("at") or 0) >= time.time() - w:
+        return None
+    return int(w)
 
 
 # ---- the wake relay (6b431)
@@ -31986,6 +32033,8 @@ def _srv_standin_check(e) -> dict:
         seen["err"], seen["kind"] = "%s didn\u2019t answer." % e["name"], "offline"
     elif ph == "connecting":
         seen["err"], seen["kind"] = "%s is starting." % e["name"], "busy"
+    if ph == "off" and (_srv_seen.get(e["id"]) or {}).get("wake_miss"):
+        seen["wake_miss"] = _srv_seen[e["id"]]["wake_miss"]
     _srv_seen[e["id"]] = seen
     return seen
 
@@ -32035,7 +32084,8 @@ def server_wake(e, progress=None, alive=None, wait_s=None, skip=None, rewait=Fal
     t0 = _srv_wake_clock()
     with _srv_lock:          # two questions at once send one wake-up call, not two
         last = _srv_wake_at.get(e["id"])
-        in_gap = last is not None and 0 <= t0 - last < SRV_WAKE_GAP_S
+        # a pick of e alone keeps the five minutes; the rest back off from a server that didn't wake (server-1)
+        in_gap = last is not None and 0 <= t0 - last < (SRV_WAKE_GAP_S if only else _srv_wake_gap(e))
         if in_gap and not rewait:
             return ""
         if not in_gap:
@@ -32084,6 +32134,9 @@ def server_wake(e, progress=None, alive=None, wait_s=None, skip=None, rewait=Fal
         except ServerError:
             pass
         waited = _srv_wake_clock() - t0
+        if not in_gap and waited >= (wait_s or SRV_WAKE_WAIT_S):   # (server-1) a call with no answer: counted until a check finds it up
+            _ss = _srv_seen.setdefault(e["id"], {})
+            _ss["wake_miss"] = int(_ss.get("wake_miss") or 0) + 1
         if waited >= (wait_s or SRV_WAKE_WAIT_S):
             return "tried"
         if progress is not None:
@@ -66176,6 +66229,7 @@ async function send(){
   let rateInfo=null,genT0=0,genCut=-1,lastChunkT=0;
   const seenStatus=[];
   let srvWho="";         // the server that answered, if one did (6b334)
+  let srvWakeSeen=0;     // this answer's wake: 1 its list read, 2 its bars kicked (server-1: once each, not at every chunk)
   let offer=null;        // the way on when a server pick couldn't answer (6b570)
   let robCut=null,robFix=null;   // the answer was cut off; a damaged model (6b627)
   let cutInfo=null,saveInfo=null;   // a cut answer; a save that failed or a low disk (6b620)
@@ -66447,8 +66501,12 @@ async function send(){
         PLACEHINT:j=>{try{placeHint=JSON.parse(j);}catch(e){}},
         PLACES2:j=>{try{places=JSON.parse(j);}catch(e){}},
         STEP:j=>{try{const sd=JSON.parse(j);addStep(sd);if(globalThis.hzReady)hzTele("step",sd);
-                 // the server answered the wake: its bars are read now (6b461)
-                 if(sd&&sd.id==="wake"&&sd.s==="done"&&/^Woke /.test(sd.l||""))
+                 // (server-1) the frames are re-read whole on every chunk, so each of these runs once an answer: the
+                 // list is read (local, no network) a moment after the call went out, so the card, the dot and the menu
+                 // follow the wake past this answer's own wait (status.waking, wkAdopt) ...
+                 if(sd&&sd.id==="wake"&&!(srvWakeSeen&1)){srvWakeSeen|=1;setTimeout(()=>loadServers(false),1500);}
+                 // ... and the server answered the wake: its bars are read now (6b461)
+                 if(sd&&sd.id==="wake"&&sd.s==="done"&&/^Woke /.test(sd.l||"")&&!(srvWakeSeen&2)&&(srvWakeSeen|=2))
                    srvUseKick();}catch(e){}},
         // the Remote agent live approval card (6b249)
         APPROVE:j=>{
@@ -70987,9 +71045,12 @@ function srvWakeBtn(s){
   return '<button class="about-btn slim" data-a="waketest">Wake server</button>';
 }
 function srvWakeNote(s){
-  if(!srvLan||!s.wakeable)return "";
-  return (s.lan_blocked?'<div class="srv-hint srv-amber">'+esc(SRV_LAN_LINE)+' <button class="about-btn slim" data-a="lansettings">Open settings</button></div>':"");
+  // (server-1) the last wake-up call got no answer: said under the card's Asleep, on any computer
+  const miss=typeof srvMissed==="function"&&srvMissed(s)?'<div class="srv-hint">'+esc(SRV_MISS_LINE)+'</div>':"";
+  if(!srvLan||!s.wakeable)return miss;
+  return (s.lan_blocked?'<div class="srv-hint srv-amber">'+esc(SRV_LAN_LINE)+' <button class="about-btn slim" data-a="lansettings">Open settings</button></div>':"")+miss;
 }
+var SRV_MISS_LINE="It didn’t answer the last wake-up call, so it may be off. Wake tries again.";
 // the wake relay (6b431): Advanced, collapsed and off until set up. Written for the owner's own
 // network; the words are neutral and the token field is write-only (a saved one only says so)
 const SRV_RELAY_HINT="Wake relay. A service on your network that wakes the server when you\u2019re away.";
@@ -71104,6 +71165,7 @@ async function loadServers(refresh){
     srvLoaded=true;
     if(refresh)srvAt=Date.now();
   }catch(e){return;}
+  if(typeof wkAdopt==="function")wkAdopt(srvList);   // a wake a question sent is followed here too (server-1)
   srvModesRefresh();
   paintServers();
   paintEngMenuServers();
@@ -71498,7 +71560,7 @@ function srvMenuRows(){
     return '<div class="engrow srvmenu'+(here?" on":"")+'" data-sv="'+esc(s.id)+'">'
       +'<span class="eico">\ud83d\udda5\ufe0f</span>'
       +'<span class="enm">'+esc(s.name)+'</span>'
-      +'<span class="edsc">'+esc(srvAsleep(s)?"Asleep. Wakes when you ask."
+      +'<span class="edsc">'+esc(srvAsleep(s)?(srvMissed(s)?"Didn’t wake. It may be off.":"Asleep. Wakes when you ask.")
         :ms.length?"":(s.status||{}).err?"Not answering"
         :"No models")+'</span>'
       +'<span class="echev">\u203a</span></div>';
@@ -71516,7 +71578,7 @@ function srvSubRows(s){
   const t="srv:"+s.id,ok=srvPickable(s),ms=s.models||[];
   const why=(s.status||{}).err||!(s.only||{}).ok&&ms.length?"not answering":ms.length?"":"no models listed";
   const wk=typeof wkOf==="function"?wkOf(s.id):null;
-  return (wk&&wk.state==="run"?'<div class="engnote">'+esc(wk.word.toLowerCase())+'</div>':srvAsleep(s)?'<div class="engnote">asleep · wakes when you ask</div>':"")
+  return (wk&&wk.state==="run"?'<div class="engnote">'+esc(wk.word.toLowerCase())+'</div>':srvMissed(s)?'<div class="engnote">'+"didn’t wake · may be off"+'</div>':srvAsleep(s)?'<div class="engnote">asleep · wakes when you ask</div>':"")
     +srvSubModes().map(([k,n,ic])=>modeRow(t+":"+k,ic,n,ok?(SRV_MODE_DESC[k]||""):(why||"not answering"),
       !ok,"srvmode","",tier===t+":"+k)).join("");
 }
@@ -71551,6 +71613,8 @@ function isSrvMode(t){return typeof t==="string"&&t.indexOf("srv:")===0;}
 // seen offline (the server's `only.asleep`), keeps its modes pickable: a chat
 // wakes it. Greyed only when it is unpaired, gone, or neither answering nor wakeable
 function srvAsleep(s){return !!(s&&s.paired&&s.only&&s.only.asleep);}
+// (server-1) asleep, but the last wake-up call got no answer: it may be off. Said, not hidden; still pickable
+function srvMissed(s){return srvAsleep(s)&&!!(s.only.missed||(s.status&&s.status.wake_miss));}
 function srvPickable(s){return !!(s&&s.paired&&s.only&&(s.only.ok||s.only.asleep));}
 // FAST, THINKING AND PRO ON ONE SERVER ALONE (6b426, per Patrick: "under the
 // option that only runs all the server models, that allows you to select
@@ -71576,7 +71640,7 @@ function srvTierPopHtml(name,info){
   return "<b>"+esc(info.title||((info.server||"Your server")+" Only"))+"</b>"
     +(info.available===false
         ?'<div class="mline">'+esc(info.why||"not answering")+'</div>'
-        :info.asleep?'<div class="mline">asleep \u00b7 wakes when you ask</div>'
+        :info.asleep?'<div class="mline">'+(info.missed?"didn\u2019t wake \u00b7 may be off":"asleep \u00b7 wakes when you ask")+'</div>'
         :mode?(info.models||[]).map(m=>'<div class="mline">'+esc(m)
           +' <i>your server</i></div>').join("")
         :'<div class="mline">'+esc(info.model||"")+'</div>')
@@ -71980,7 +72044,7 @@ function srvMetersRefresh(){
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){clearTimeout(srvUseT);srvUseT=0;}
-  else srvMetersRefresh();
+  else{srvMetersRefresh();if(typeof srvFreshen==="function")srvFreshen(SRV_FRESH_MS);}
 });
 function pickServerModel(label){
   tier="";advOn=false;councilManual=false;
@@ -71999,6 +72063,18 @@ function pickServerModel(label){
     if(e.key==="Tab"){e.preventDefault();$("#srvall-close").focus();}});
 })();
 loadServers(false).then(()=>{if(srvList.some(s=>s.paired))loadServers(true);});
+// THE LIST STAYS TRUE (server-1, per Patrick: "the back end, as far as connecting to the server and stuff, working and
+// tightened up"): the servers were checked when the window opened and then only when a menu or Settings asked, so a server
+// that slept or woke meanwhile was shown as it had been hours before. Now: when the window comes back (shown, or focused)
+// and the last check is over a minute old, and every five minutes while it is showing. A hidden window asks nothing, a wake
+// being followed is already looking, and a check never wakes a server or keeps it awake (the kit counts only real work).
+var SRV_FRESH_MS=60000,SRV_FRESH_EVERY_MS=300000;
+function srvFreshen(age){
+  if(document.hidden||!srvList.some(s=>s.paired)||Date.now()-srvAt<age)return false;
+  if(typeof srvWake!=="undefined"&&Object.keys(srvWake).some(k=>srvWake[k].state==="run"))return false;
+  srvAt=Date.now();loadServers(true);return true;}
+addEventListener("focus",()=>srvFreshen(SRV_FRESH_MS));
+setInterval(()=>srvFreshen(SRV_FRESH_EVERY_MS),30000);
 $("#ck-save").addEventListener("click",async()=>{
   const note=$("#ck-note"),key=$("#ck-key").value.trim();
   if(!key){note.textContent="Paste a key first.";return;}
@@ -75936,7 +76012,7 @@ function hzMachines(){
   srvs.forEach(s=>{const g=s.gpu||{},ok=!!(s.only&&s.only.ok),asleep=typeof srvAsleep==="function"&&srvAsleep(s);
     const wk=typeof wkOf==="function"?wkOf(s.id):null,wkr=!!wk&&wk.state==="run"&&!ok;   // waking (6b710): the wake line's own word
     out.push({id:s.id,v:hzVendor(g.vendor)||"srv",name:s.name,hw:[g.name||"",g.vram_bytes?Math.round(g.vram_bytes/1073741824)+" GB":""].filter(Boolean).join(", "),
-      st:hzS.gen&&hzS.srvWorking===s.name?"Thinking":wkr?wk.word:ok?"Ready":asleep?"Asleep":"Offline",working:!!(hzS.gen&&hzS.srvWorking===s.name),asleep:!ok,waking:wkr});});
+      st:hzS.gen&&hzS.srvWorking===s.name?"Thinking":wkr?wk.word:ok?"Ready":asleep?(srvMissed(s)?"Didn’t wake":"Asleep"):"Offline",working:!!(hzS.gen&&hzS.srvWorking===s.name),asleep:!ok,waking:wkr});});
   return out.map(m=>({...m,label:{mlx:"MLX",nvidia:"NVIDIA",amd:"AMD",intel:"Intel"}[m.v]||m.name,esc:esc_}));
 }
 function hzMachinesPaint(){
@@ -78601,6 +78677,17 @@ async function wkLoop(id,w){
       if(w.ph>=4){wkReady(id,w);return;}
     }else if(r&&r.kind==="gone"){delete srvWake[id];wkChanged(true);return;}
     await new Promise(z=>setTimeout(z,r&&r.ok?120:900));}}
+// A WAKE THE PAGE DIDN'T SEND (server-1): a question that woke the server (a mode's ten seconds, "<name> Only"'s minute, a
+// picture) made the call itself, and the server kept coming up after that answer stopped waiting. The list says so
+// (status.waking: seconds since the call); the card, the dot and the mode menu follow it with the same line, from the
+// call's own start, until it answers (then the list is read again) or the time is up. No signal goes out from here.
+function wkAdopt(list){
+  (list||[]).forEach(s=>{
+    const sec=s&&s.paired&&s.status?s.status.waking:null;if(typeof sec!=="number"||sec<0)return;
+    const t0=Date.now()-sec*1000,cur=srvWake[s.id];
+    if(cur&&(cur.state==="run"||cur.t0>=t0-3000))return;    // followed already, or this same call ended here
+    const w=srvWake[s.id]={t0:t0,ph:1,state:"run",why:"",sawOff:false,mAt:0,seq:++wkSeq};
+    wkChanged(true);wkLoop(s.id,w);});}
 // ==== wake-js (6b710): end ====
 </script>
 </body>
