@@ -591,7 +591,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
 }
 
 // THE EARTH'S MAPS (NASA, public domain; LICENSES/NASA.txt): from SKY_EARTH_DIR, else the app's Resources/earth. Each is decoded once
-// at start into RGBA8 with its mip chain (a box filter) so the planet does not shimmer when it shrinks to orbit. Nothing is fetched.
+// at start into RGBA8 with its mip chain (made by the GPU) so the planet does not shimmer when it shrinks to orbit. Nothing is fetched.
 - (id<MTLTexture>)mipTextureFromFile:(NSString*)path {
   NSData* d = [NSData dataWithContentsOfFile:path];
   if (!d) return nil;
@@ -606,25 +606,15 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   CGContextRef cx = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast);
   CGContextDrawImage(cx, CGRectMake(0, 0, w, h), img);
   CGContextRelease(cx); CGColorSpaceRelease(cs); CGImageRelease(img);
-  int levels = 1;
-  for (size_t m = std::max(w, h); m > 1; m >>= 1) levels++;
   MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
-  td.mipmapLevelCount = levels;
   id<MTLTexture> t = [_dev newTextureWithDescriptor:td];
-  std::vector<uint8_t> cur = px, nxt;
-  size_t cw = w, ch = h;
-  for (int l = 0; l < levels; l++) {
-    [t replaceRegion:MTLRegionMake2D(0, 0, cw, ch) mipmapLevel:l withBytes:cur.data() bytesPerRow:cw * 4];
-    size_t nw = std::max<size_t>(1, cw / 2), nh = std::max<size_t>(1, ch / 2);
-    nxt.assign(nw * nh * 4, 0);
-    for (size_t y = 0; y < nh; y++)
-      for (size_t x = 0; x < nw; x++)
-        for (int c = 0; c < 4; c++) {
-          size_t x0 = std::min(cw - 1, x * 2), y0 = std::min(ch - 1, y * 2), x1 = std::min(cw - 1, x0 + 1), y1 = std::min(ch - 1, y0 + 1);
-          nxt[(y * nw + x) * 4 + c] = (uint8_t)((cur[(y0 * cw + x0) * 4 + c] + cur[(y0 * cw + x1) * 4 + c] + cur[(y1 * cw + x0) * 4 + c] + cur[(y1 * cw + x1) * 4 + c] + 2) / 4);
-        }
-    cur.swap(nxt); cw = nw; ch = nh;
-  }
+  [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:px.data() bytesPerRow:w * 4];
+  id<MTLCommandBuffer> cb = [_q commandBuffer];   // the mip chain on the GPU (a box filter): 8K maps start in well under a second
+  id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
+  [be generateMipmapsForTexture:t];
+  [be endEncoding];
+  [cb commit];
+  [cb waitUntilCompleted];
   return t;
 }
 - (void)loadEarth {

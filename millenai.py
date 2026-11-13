@@ -74534,13 +74534,13 @@ function hzSkyBoot(){
     +"float le=dot(earth,vec3(.2126,.7152,.0722)),cw=clamp((max(earth.g,earth.b)-earth.r)/(le+.01),0.,1.);earth=mix(earth,vec3(le),blim*cw);"
     +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);"   // by day at Ultra the footage leans warm and comes up (6b730, film.w: up to +60 %): the reference's apricot light
 
-    +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb);"
+    +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb*(1.-orb.x*(1.-orb.y)));"
     +"if(wr>.001){vec3 wc=mix(vec3(.98,.99,1.),mix(vec3(.56,.72,1.),vec3(.65,.55,1.),uv.x),smoothstep(.2*ww,1.4*ww,abs(dw)));col=screen(col,wc*wr*.6);}"
     +"if(vg>.001){vec2 e=(uv-.5)*2.;float ed=smoothstep(.78,1.,max(abs(e.x),abs(e.y)));col=screen(col,spec(atan(e.y,e.x)*.159+time*.03)*ed*vg);}"
     // THE ORBITAL SUNRISE, the WebGL fallback (6b731, per Patrick: the Earth from orbit, the sun cresting the limb). The same sphere, limb,
     // terminator and sun as the native sky's (cpp/src/mac/sky_msl.hpp earthLayer), without the NASA maps (they ship with the shell): the
     // land is a few sines, the cities a sparse speckle on it, one pass, no mip lookups. The native sky draws the real maps.
-    +"if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.95*e);vec2 C=vec2(mix(1.05*CS.x,.6*CS.x,e),mix(1.3*CS.y,.5*CS.y+R*.6,e));"
+    +"if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);vec2 C=vec2(mix(1.05*CS.x,.6*CS.x,e),mix(1.3*CS.y,.5*CS.y+R*.6,e));"
     +"vec2 dd=pc-C;float rr=length(dd)/R;vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));vec3 ac=vec3(0.);"
     +"if(rr<1.){vec3 n=vec3(dd/R,sqrt(max(0.,1.-rr*rr)));float ct=cos(orb2.y),st2=sin(orb2.y),cp=cos(orb.w),sp=sin(orb.w);vec3 p3=vec3(n.x,ct*n.y-st2*n.z,st2*n.y+ct*n.z);p3=vec3(cp*p3.x+sp*p3.z,p3.y,-sp*p3.x+cp*p3.z);"
     +"vec2 tu=vec2(atan(p3.x,p3.z)/6.2831853+.5,.5+asin(clamp(p3.y,-1.,1.))/3.1415927);float dl=dot(n,S),lit=smoothstep(-.04,.3,dl);"
@@ -74549,9 +74549,9 @@ function hzSkyBoot(){
     +"vec3 surf=dayc*lit+night+vec3(.004,.006,.012)+vec3(.01,.016,.03)*(1.-lit);surf+=vec3(.3,.55,1.)*pow(1.-n.z,3.2)*(.18+1.1*smoothstep(-.4,.5,dl))*orb2.x;"
     +"col=mix(col,surf,smoothstep(0.,1.6/R,1.-rr)*orb.x);}"
     +"float tpx=(rr-1.)*R;float sunk=smoothstep(-.5,.6,dot(normalize(dd+vec2(1e-4)),normalize(S.xy))+.3*S.z);"
-    +"ac+=vec3(.28,.52,1.)*exp(-max(tpx,0.)/(10.+.012*R))*smoothstep(-3.,0.,tpx)*(.1+.9*sunk)*orb2.x*.75;"
+    +"ac+=vec3(.28,.52,1.)*exp(-max(tpx,0.)/(10.+.012*R))*smoothstep(-3.,0.,tpx)*(.1+.9*sunk)*orb2.x*.75;vec2 dn=normalize(dd+vec2(1e-4));float ag=atan(dn.y,dn.x);float nsd=smoothstep(.97,.6,dot(dn,normalize(S.xy)))*smoothstep(0.,-.5,dn.y);float rys=(.35+.65*pow(.5+.5*sin(ag*170.+time*.30+4.*sin(ag*23.-time*.17)),2.))*(.55+.45*sin(ag*41.-time*.21+1.7));float bnd=exp(-sq((tpx-26.)/18.))*smoothstep(-2.,4.,tpx)+.45*exp(-sq((tpx-56.)/26.))*smoothstep(12.,30.,tpx);ac+=mix(vec3(.22,1.,.55),vec3(.62,.42,1.),smoothstep(8.,52.,tpx))*bnd*nsd*rys*1.5*(1.-orb.y);"
     +"vec2 Sp=C+normalize(S.xy)*R,ds=pc-Sp;float di=length(ds),an=atan(ds.y,ds.x),cc=smoothstep(0.,1.,cr);"
-    +"float core=exp(-di*di/20.5)*1.3+.35/(1.+sq(di/16.));float spk=pow(abs(cos(3.*an+.26)),48.)*exp(-di/(22.+62.*cc));float stk=exp(-abs(ds.y)/2.4)*exp(-abs(ds.x)/(40.+150.*cc))*.55;"
+    +"float core=exp(-di*di/20.5)*1.3+.35/(1.+sq(di/16.));float spk=0.;for(int k=0;k<3;k++){float cs=cos(an-(.35+float(k)*1.0471976));spk+=(k==0?1.:k==1?.34:.5)*pow(abs(cs),170.)*(1.+.3*cs);}spk*=exp(-di/(24.+70.*cc));float stk=exp(-abs(ds.y)/4.5)*exp(-abs(ds.x)/(50.+170.*cc))*.36;"
     +"ac+=(vec3(1.,.93,.8)*(core+spk*.9)+vec3(.72,.84,1.)*stk)*cc*(1.-.5*smoothstep(0.,1.,-S.z));col+=ac*orb.x;}"
     // THE HAZE (6b730): the drone climbing out of mist. At the start of the pull-back the picture is soft (contrast down
     // about a fifth, a slow uneven veil lifting the blacks by at most 13/255, more at the foot, silver at night and
@@ -74957,11 +74957,11 @@ function hzSkyBoot(){
   // pins the centre, aurlow=1 holds the reach low, aurspeed=N runs the aurora's clocks N times faster (S.aurProfile reads it back).
   const arnd=hzRng((Math.random()*4294967296)>>>0);
   const AURSPD=Math.max(1,+(hzS.debug&&hzS.debug.aurspeed)||1);
-  const AW={sgN:12+arnd()*14,sgU:-1,sgX:.5,sga:0,wt0:0,ft:0,fa:0,p1:arnd()*6.2832,p2:arnd()*6.2832,p3:arnd()*6.2832,rf:0,rt:0,rT:0,rD:20,rch:0,hb:1,hbT:0,cx:.5,w:.3,wf:.3,wt:.3,wT:0,wD:40,tph:0,tT:30,tam:0,lt:0,spl:0,splT:-1,nextSplit:120+arnd()*120};
+  const AW={sgN:12+arnd()*14,sgU:-1,sgX:.5,sga:0,wt0:0,ft:0,fa:0,p1:arnd()*6.2832,p2:arnd()*6.2832,p3:arnd()*6.2832,rf:0,rt:0,rT:0,rD:20,rch:0,hb:1,hbT:0,cx:.5,w:.46,wf:.46,wt:.46,wT:0,wD:40,tph:0,tT:30,tam:0,lt:0,spl:0,splT:-1,nextSplit:120+arnd()*120};
   let aurPx=null,aurFlo=.2,aurFloAt=0,aurGr=[0,0,0,0];
   function aurWander(dt){const still=hzS.reduced||skyMode==="calm",k=skyMode==="bal"?1/1.6:1,A=skyMode==="bal"?.5:1;
     if(!still&&fxLive()){const d=dt*k*AURSPD;AW.wt0+=d;AW.ft+=dt*AURSPD;
-      AW.wT+=d;if(AW.wT>=AW.wD){AW.wf=AW.wt;AW.wt=.22+arnd()*.16;AW.wD=30+arnd()*30;AW.wT=0;}
+      AW.wT+=d;if(AW.wT>=AW.wD){AW.wf=AW.wt;AW.wt=.38+arnd()*.2;AW.wD=30+arnd()*30;AW.wT=0;}
       AW.tph+=d*2*Math.PI/AW.tT;if(AW.tph>2*Math.PI){AW.tph-=2*Math.PI;AW.tT=20+arnd()*20;}
       AW.lt+=d*.05;AW.hbT+=d;AW.rT+=d;if(AW.rT>=AW.rD){AW.rf=AW.rt;AW.rt=arnd()<.45?.35+arnd()*.65:0;AW.rD=30+arnd()*30;AW.rT=0;}
       AW.nextSplit-=d;if(AW.nextSplit<=0&&AW.splT<0){AW.splT=0;AW.nextSplit=120+arnd()*120;}
@@ -74973,7 +74973,7 @@ function hzSkyBoot(){
     if(still)AW.sga=0;
     const wt=AW.wt0,raw=.5+.11*Math.sin(2*Math.PI*wt/140+AW.p1)+.07*Math.sin(2*Math.PI*wt/210+AW.p2)+.03*Math.sin(2*Math.PI*wt/85+AW.p3),pin=hzS.debug&&hzS.debug.aur!=null?+hzS.debug.aur:-1;
     AW.fa=still?0:skyMode==="bal"?.6:1;
-    AW.cx=pin>=0&&pin<=1?pin:still?.5:.5+(raw-.5)*A+AW.fa*.015*Math.sin(2*Math.PI*AW.ft/25);AW.w=still?.3:.3+((AW.wf+(AW.wt-AW.wf)*ss5(Math.min(1,AW.wT/AW.wD)))-.3)*A;AW.tam=still?0:.45*A;
+    AW.cx=pin>=0&&pin<=1?pin:still?.5:.5+(raw-.5)*A+AW.fa*.015*Math.sin(2*Math.PI*AW.ft/25);AW.w=still?.46:.46+((AW.wf+(AW.wt-AW.wf)*ss5(Math.min(1,AW.wT/AW.wD)))-.46)*A;AW.tam=still?0:.45*A;
     AW.rch=hzS.debug&&hzS.debug.aurlow==="1"?1:still?0:(AW.rf+(AW.rt-AW.rf)*ss5(Math.min(1,AW.rT/AW.rD)))*A;AW.hb=still?1:1+.12*A*Math.sin(AW.hbT*2*Math.PI/26);
     const aw=$("#hz-aurw");if(aw){const px=Math.round((AW.cx-.5)*innerWidth);if(px!==aurPx){aurPx=px;aw.style.transform="translateX("+px+"px)";}}}   // the canvas curtains follow, upright
   // the curtain read back (for checks: its centre of mass and a 32-bin profile across the width), the preview's aur()

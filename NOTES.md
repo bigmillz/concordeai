@@ -23694,3 +23694,14 @@ mean and p95 stays under 4.3 ms, inside the 6 ms budget. Pins: "6b731 the orbita
 the sun and cities are SDR. The headline's dark shadow behind the greeting: not added (the greeting's glow system is pinned in many checks). The page's real arrival (UI over the native Earth) was not captured in
 the C++ shell: the shell was not built or run (no window); the native frames are the sky layer alone. The close-up is soft at x7 (3600 px lights map). The fallback's land is
 a few sines, not a map. GAUNTLET_TODO
+
+**6b731 follow-up (the same day).** (1) Close-up: the maps are now the 5400x2700 Blue Marble (unmodified, 2.3 MB) and the Black Marble 3 km file (13500x6750) resampled to 8192x4096 JPEG (3.4 MB): 5.7 MB
+of files, not 30-60 MB, because the GPU holds them at RGBA8 with mips (8192x4096 is 179 MB; the full 13500 file would be 485 MB) and past 8K the file size buys nothing the screen can show. The mip chain is made on the GPU at start
+(`generateMipmapsForTexture`), the level comes from the sphere's geometry (`lraw`), the close zoom is x3.7 not x7 (`exp(1.3 e)`), the lights get sub-texel grain (the streets' scatter) when magnified and a wide-mip bloom at the closest
+zoom, so the close-up reads as a lens and not pixels. No anisotropic sampler: the level is chosen explicitly, so a hardware anisotropic filter cannot apply; the clamp `max(n.z, .3)` keeps the limb from smearing. Not an ISS photograph (3 km/pixel source),
+but crisp. (2) The real aurora: while the Earth is up the sky's own curtain fades out (x (1 - amount (1 - closeness)), GLSL and MSL), and a green-to-violet band of upright rays stands on the polar limb (`earthLayer`, also in
+the fallback); at the rest framing the visible limb is mostly sunward so it shows only toward the top right. (3) The starburst: three lines of unequal weight (one pair dominant, slightly lopsided, pow 170), a softer streak.
+(4) The northern lights widened (Balanced and Full, the page's own aurora): the curtain's half-width wanders .38-.58 of the window (was .22-.38), Balanced half the swing, so it spans ~90-100 % of the width with the brightest part still at the centre
+(the existing falloff and the greeting's dimming band untouched; the AUR shader is unchanged, so no new Metal work and parity holds). Not done: more folds (the two overlapping lobes are the old ones).
+(5) Dynamic backgrounds checked: rest stills at night / dawn / day / dusk, Balanced and Full, sky-metal vs ultra-film (`rest-4hours-*-before-after.png`): the clip for each hour still plays (city, SF fog, coral reef, Bay Bridge),
+the grade follows the hour, the mean differs by .5-3 of 255 (the wider curtain and random stars). Nothing in the film code runs below Ultra. Not built: the day variant (procedural turquoise shallows with sun glitter), asked for after the Earth; the WebGL fallback and native have no water yet. GAUNTLET_TODO

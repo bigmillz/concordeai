@@ -46463,7 +46463,7 @@ def _b3_sky(js, css, pg):
             # three in ten back to the centre; its width .22-.38; folds; the wavy edge; a split every 2-4 min; Balanced
             # 1.6 x slower and half; Calm and reduced motion still and centred; never into the composer or over the greeting
             and "raw=.5+.11*Math.sin(2*Math.PI*wt/140+AW.p1)+.07*Math.sin(2*Math.PI*wt/210+AW.p2)+.03*Math.sin(2*Math.PI*wt/85+AW.p3)" in sky   # (6b621) centred: three slow sines
-            and "AW.legD" not in sky and "AW.wt=.22+arnd()*.16;" in sky and "AW.nextSplit=120+arnd()*120;" in sky
+            and "AW.legD" not in sky and "AW.wt=.38+arnd()*.2;" in sky and "AW.nextSplit=120+arnd()*120;" in sky
             and 'const still=hzS.reduced||skyMode==="calm",k=skyMode==="bal"?1/1.6:1,A=skyMode==="bal"?.5:1;' in sky
             and '"float wav=wam*(.07*sin(x*4.2+lt*1.2+fk*1.7)+.03*sin(x*7.3-lt*.35+fk));"' in sky
             and '"float body=smoothstep(-(.014+.085*rays),0.,d)*smoothstep(flo-.01,flo+.03,p.y)' in sky
@@ -53941,14 +53941,14 @@ def _u731_earth(js, msl, host, lic):
     except ValueError:
         return False
     return ("static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight) {" in msl
-            and "float R = Rf * exp(1.95 * e);" in msl and "float Rf = .75 * CS.x;" in msl                              # seven times the orbit's radius up close
+            and "float R = Rf * exp(1.3 * e);" in msl and "float Rf = .75 * CS.x;" in msl                              # seven times the orbit's radius up close
             and "float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));" in msl                                 # the sun behind the limb, then cresting it
-            and "tDay.sample(SKE, tuv, level(lod))" in msl and "tNight.sample(SKE, tuv, level(lod))" in msl and "float lod = max(0., log2(4096." in msl   # the maps, mip chosen by geometry (no seam)
-            and "float spike = pow(abs(cos(3. * a + .26)), 48.)" in msl and "float streak = exp(-abs(ds.y) / 2.4)" in msl and "float c = smth(0., 1., crest);" in msl   # the starburst and the level streak, ramped
+            and "tDay.sample(SKE, tuv, level(lodD))" in msl and "tNight.sample(SKE, tuv, level(lod))" in msl and "float lod = max(0., lraw);" in msl   # the maps, mip chosen by geometry (no seam)
+            and "spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);" in msl and "float streak = exp(-abs(ds.y) / 4.5)" in msl and "float c = smth(0., 1., crest);" in msl   # the starburst and the level streak, ramped
             and "if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight);" in msl
             and "texture2d<float> tDay [[texture(8)]], texture2d<float> tNight [[texture(9)]]" in msl
             and 'bluemarble_2004_08.jpg' in host and 'blackmarble_2016.jpg' in host and "getenv(\"SKY_EARTH_DIR\")" in host and "[en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];" in host
-            and "if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.95*e);" in sky                # the same sphere in the fallback, no maps
+            and "if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.3*e);" in sky                # the same sphere in the fallback, no maps
             and "vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));" in sky and "texture2D(day" not in sky
             and "FS.oa=ae;FS.oe=p;FS.ocr=pbAt?ss5(cu):1;" in sky and "gl.uniform4f(pS.U.orb,fm.oa,fm.oe,fm.ocr,fm.oph);" in sky   # amount = Ultra's own ease: none in Calm or reduced motion
             and "cu=Math.max(0,Math.min(1,(msA-(FILM.IN+FILM.HOLD+FILM.OUT*.5))/(FILM.OUT*.5+500)))" in sky                    # the crest over the pull's second half and half a second more

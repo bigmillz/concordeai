@@ -207,7 +207,7 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   float2 CS = u.res / u.dscale;
   float e = u.orb.y, crest = u.orb.z;
   float Rf = .75 * CS.x;
-  float R = Rf * exp(1.95 * e);                              // close: seven times the orbit's radius
+  float R = Rf * exp(1.3 * e);                               // close: 3.7 times the orbit's radius (the maps are 8K: past that they would be squares)
   // the centre: at orbit down and right of the frame (the planet fills the lower right, its limb arcing across); up close the frame is
   // well inside the disc, a little above the surface
   float2 C = float2(mix(1.05 * CS.x, .60 * CS.x, e), mix(1.30 * CS.y, .5 * CS.y + R * .6, e));
@@ -225,12 +225,22 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
     float2 tuv = float2(atan2(p.x, p.z) / 6.2831853 + .5, .5 + asin(clamp(p.y, -1., 1.)) / 3.1415927);
     // the mip level from the geometry, not from derivatives (a derivative jumps across the map's wrap and drew a seam): one pixel is
     // 1/(R n.z) radians of the sphere, the map is 4096 texels round
-    float lod = max(0., log2(4096. / (6.2831853 * R * max(n.z, .08))) + .3);
+    float lraw = log2(float(tNight.get_width()) / (6.2831853 * R * max(n.z, .3)));   // negative: a texel covers more than a pixel (magnified)
+    float lod = max(0., lraw);
+    float lodD = max(0., lod + log2(float(tDay.get_width()) / float(tNight.get_width())));
     float dl = dot(n, S);
-    float3 dayc = pow(tDay.sample(SKE, tuv, level(lod)).rgb, float3(1.1)) * 1.15;
+    float3 dayc = pow(tDay.sample(SKE, tuv, level(lodD)).rgb, float3(1.1)) * 1.15;
     float3 nc = tNight.sample(SKE, tuv, level(lod)).rgb;
+    // up close the lights are magnified past their texels: break the squares with sub-texel grain (the streets' own scatter) and let them
+    // bloom like a lens (a wide mip added back, strongest at the closest zoom)
+    float mag = clamp(-lraw, 0., 3.) / 3.;
+    float2 tg = tuv * float2(tNight.get_width(), tNight.get_height()) * 3.;
+    float2 tf = fract(tg), ti = floor(tg);
+    float gn = mix(mix(hash(ti), hash(ti + float2(1., 0.)), smth(0., 1., tf.x)), mix(hash(ti + float2(0., 1.)), hash(ti + float2(1., 1.)), smth(0., 1., tf.x)), smth(0., 1., tf.y));
+    nc *= mix(1., .45 + 1.1 * gn, mag);
+    float3 nbloom = pow(tNight.sample(SKE, tuv, level(lod + 3.)).rgb, float3(.9)) * smth(.25, 1., e);
     float lit = smth(-.04, .30, dl);
-    float3 night = pow(nc, float3(.8)) * float3(1.45, 1.05, .62) * (1. - smth(-.02, .22, dl));   // the cities: warm, only in the dark
+    float3 night = (pow(nc, float3(.8)) * 1. + nbloom * .6) * float3(1.45, 1.05, .62) * (1. - smth(-.02, .22, dl));   // the cities: warm, only in the dark
     float3 dark = float3(.004, .006, .012) + float3(.01, .016, .03) * (1. - lit);                  // the unlit sea and land, faintly blue
     float3 surf = dayc * lit * (1. + .5 * smth(0., .14, dl) * (1. - smth(.14, .4, dl)) * float3(.5, .2, -.1)) + night + dark;
     // the ocean's glint near the sun: only where the day map is blue
@@ -250,14 +260,30 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   float sun = smth(-.5, .6, dot(normalize(d + float2(1e-4)), normalize(S.xy)) + .3 * S.z);
   float gl = exp(-max(tpx, 0.) / (10. + .012 * R)) * smth(-3., 0., tpx);
   add += float3(.28, .52, 1.) * gl * (.10 + .9 * sun) * u.orb2.x * .75;
-  // the sun on the limb: a core, a glow, a six-point starburst and a level streak; it rises over 1 s, never a flash
+  // THE REAL AURORA: a thin band hugging the polar limb on the night side, green at the foot to violet higher, rays that drift (a slow
+  // sway); it lives only while the Earth is up and the camera is at orbit (the sky's own curtain fades out as the planet comes up)
+  {
+    float2 dn = normalize(d + float2(1e-4));
+    float ang = atan2(dn.y, dn.x);
+    float nside = smth(.97, .6, dot(dn, normalize(S.xy))) * smth(.0, -.5, dn.y);
+    float ry = (.35 + .65 * pow(.5 + .5 * sin(ang * 170. + u.time * .30 + 4. * sin(ang * 23. - u.time * .17)), 2.)) * (.55 + .45 * sin(ang * 41. - u.time * .21 + 1.7));   // upright rays tens of pixels apart, a slow sway
+    float bandp = exp(-sq((tpx - 26.) / 18.)) * smth(-2., 4., tpx) + .45 * exp(-sq((tpx - 56.) / 26.)) * smth(12., 30., tpx);   // rays stand on the limb and thin as they climb
+    float3 ac = mix(float3(.22, 1., .55), float3(.62, .42, 1.), smth(8., 52., tpx));
+    add += ac * bandp * nside * ry * 1.5 * (1. - u.orb.y);
+  }
+  // the sun on the limb: a core, a glow, a thin two-spike lens flare and a soft level streak; it rises over 1 s, never a flash
   float2 Sp = C + normalize(S.xy) * R;
   float2 ds = pc - Sp;
   float dist = length(ds), a = atan2(ds.y, ds.x);
   float c = smth(0., 1., crest);
   float core = exp(-dist * dist / (2. * 3.2 * 3.2)) * 1.3 + .35 / (1. + (dist / 16.) * (dist / 16.));
-  float spike = pow(abs(cos(3. * a + .26)), 48.) * exp(-dist / (22. + 62. * c));
-  float streak = exp(-abs(ds.y) / 2.4) * exp(-abs(ds.x) / (40. + 150. * c)) * .55;
+  float spike = 0.;   // six spikes, thin, three lines of unequal weight (one pair dominant) and slightly lopsided, as a real lens draws them
+  for (int k = 0; k < 3; k++) {
+    float cs = cos(a - (.35 + float(k) * 1.0471976));
+    spike += (k == 0 ? 1. : k == 1 ? .34 : .5) * pow(abs(cs), 170.) * (1. + .3 * cs);
+  }
+  spike *= exp(-dist / (24. + 70. * c));
+  float streak = exp(-abs(ds.y) / 4.5) * exp(-abs(ds.x) / (50. + 170. * c)) * .36;
   add += (float3(1., .93, .80) * (core + spike * .9) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z));
   return col + add * k;
 }
@@ -346,7 +372,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b730)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
-  float3 aur = GLT(tAur, uA).rgb;
+  float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y));   // the sky's own curtain gives way to the Earth's real aurora (6b731)
   float3 col = screenB(screenB(screenB(sky * (1. - u.gx.z * wf * u.fw * ef), earth), moonL), aur);
   if (wr > .001) {
     float3 wc = mix(float3(.98, .99, 1.), mix(float3(.56, .72, 1.), float3(.65, .55, 1.), uv.x), smth(.2 * u.ww, 1.4 * u.ww, abs(dw)));
