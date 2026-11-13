@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
         return 0;
       }
       if (argc >= 6 && std::string(argv[5]) == "--video" && argc >= 7) {   // play a clip offscreen, then draw
-        [sky playClip:[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[6]]] cookies:nil];
+        [sky playClip:[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[6]]] cookies:nil rate:1];
         NSData* last = nil;
         for (int i = 0; i < 80; i++) {
           [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];

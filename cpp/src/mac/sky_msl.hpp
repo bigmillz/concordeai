@@ -316,6 +316,35 @@ fragment float4 blur_fs(VOut in [[stage_in]], constant BlurU& u [[buffer(0)]], t
   c += (GLT(tSrc, (uv + u.stp * 4.)) + GLT(tSrc, (uv - u.stp * 4.))) * .1353;
   return c / 4.898;
 }
+
+// ------------------------------------------------- the particles (HZ_PFX)
+// a star: a tiny core and a soft halo with four arms falling off; a line: a soft hairline. Vertices come
+// expanded from the page's own star()/line() calls (nine floats each), as the page's GPU path had them.
+struct PV { float x, y, r, g, b, a, lx, ly, k; };
+struct PfxU { float2 res; float2 pad; };
+struct PfxOut { float4 pos [[position]]; float4 c; float3 l; };
+vertex PfxOut pfx_vs(uint vid [[vertex_id]], device const PV* v [[buffer(0)]], constant PfxU& u [[buffer(1)]]) {
+  PV p = v[vid];
+  PfxOut o;
+  float2 z = float2(p.x, p.y) / u.res * 2. - 1.;
+  o.pos = float4(z.x, -z.y, 0., 1.);
+  o.c = float4(p.r, p.g, p.b, p.a);
+  o.l = float3(p.lx, p.ly, p.k);
+  return o;
+}
+fragment float4 pfx_fs(PfxOut in [[stage_in]]) {
+  float a;
+  if (in.l.z < .5) {
+    a = smth(1., .15, abs(in.l.y));
+  } else {
+    float2 q = in.l.xy;
+    a = exp(-dot(q, q) * 90.) * 1.3 + exp(-dot(q, q) * 9.) * .16 +
+        (exp(-abs(q.x) * 26.) * exp(-abs(q.y) * 3.) + exp(-abs(q.y) * 26.) * exp(-abs(q.x) * 3.)) * .7;
+    a *= smth(1., .8, max(abs(q.x), abs(q.y)));
+  }
+  a *= in.c.a;
+  return float4(in.c.rgb * a, a);
+}
 )MSL";
 
 }  // namespace concorde::mac

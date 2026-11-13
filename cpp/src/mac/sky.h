@@ -25,13 +25,16 @@ NS_ASSUME_NONNULL_BEGIN
 // Run through occlusion (the headless harness only: its window is invisible)
 @property(nonatomic) BOOL ignoreOcclusion;
 // the page's state, as the bridge's `sky` op sends it (phase 4)
+// one frame of the page's state, the bridge's `sky` op (applyPacket in sky.mm says what is in it)
+- (void)applyPacket:(NSDictionary*)p;
 - (void)applyState:(NSDictionary*)st;
 // THE FOOTAGE (phase 3): the page picks the clip (hour, history, seam rules) and says so; this plays it with
 // AVPlayerItemVideoOutput into the shader's `vid` texture, so the hour's grade still applies (an AVPlayerLayer
 // cannot be graded). cookies: the launch key's, for the loopback server's /static/ clips. onEnded fires when a
 // clip finishes (the page then picks the next); nil url stops the footage.
-- (void)playClip:(nullable NSURL*)url cookies:(nullable NSArray<NSHTTPCookie*>*)cookies;
+- (void)playClip:(nullable NSURL*)url cookies:(nullable NSArray<NSHTTPCookie*>*)cookies rate:(float)rate;
 @property(nonatomic, copy, nullable) void (^onEnded)(void);
+@property(nonatomic, copy, nullable) void (^onReady)(void);   // the first frame of a clip is decoded
 @property(nonatomic, readonly) BOOL footageReady;   // a frame has been decoded
 - (void)start;
 - (void)stop;

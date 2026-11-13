@@ -150,6 +150,19 @@ static void fill(void* base, const Fld (&tab)[N], NSDictionary* d) {
   }
 }
 
+static ShowU lerpS(const ShowU& a, const ShowU& b, float k) {
+  ShowU o;
+  const float* x = (const float*)&a; const float* y = (const float*)&b; float* r = (float*)&o;
+  for (size_t i = 0; i < sizeof(ShowU) / 4; i++) r[i] = x[i] + (y[i] - x[i]) * k;
+  return o;
+}
+static AurU lerpA(const AurU& a, const AurU& b, float k) {
+  AurU o;
+  const float* x = (const float*)&a; const float* y = (const float*)&b; float* r = (float*)&o;
+  for (size_t i = 0; i < sizeof(AurU) / 4; i++) r[i] = x[i] + (y[i] - x[i]) * k;
+  return o;
+}
+
 @interface CCSky () {
   id<MTLDevice> _dev;
   id<MTLCommandQueue> _q;
@@ -177,6 +190,16 @@ static void fill(void* base, const Fld (&tab)[N], NSDictionary* d) {
   std::atomic<bool> _ready;
   double _restartAt;               // the loop seam: the held frame dissolves into the new start over 1.4 s
   bool _hold;
+  id<MTLRenderPipelineState> _pPfx;
+  std::vector<float> _pv;              // the particle vertices (nine floats each), from the latest packet
+  // packet interpolation: what was on screen at the packet's arrival eases to the packet over about one packet interval
+  ShowU _fromShow, _toShow;
+  AurU _fromAur, _toAur;
+  double _pktAt, _pktDur;
+  bool _havePkt;
+  simd_float2 _css;
+  float _clipRate;
+  bool _readyFired;
   double _dtOverride, _lastTs;
   int _stillFrames;
   id<MTLTexture> _tBlack, _tClear, _tAur, _tStars;
@@ -230,7 +253,21 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _pAur = pipe(@"aur_fs", MTLPixelFormatRGBA8Unorm);
     _pFeed = pipe(@"feed_fs", MTLPixelFormatRGBA8Unorm);
     _pBlur = pipe(@"blur_fs", MTLPixelFormatRGBA8Unorm);
-    if (!_pPattern || !_pShow || !_pAur || !_pFeed || !_pBlur) return nil;
+    {
+      MTLRenderPipelineDescriptor* d = [MTLRenderPipelineDescriptor new];
+      d.vertexFunction = [lib newFunctionWithName:@"pfx_vs"];
+      d.fragmentFunction = [lib newFunctionWithName:@"pfx_fs"];
+      d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+      d.colorAttachments[0].blendingEnabled = YES;       // additive (the sky's: ONE, ONE)
+      d.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorOne;
+      d.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOne;
+      d.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorOne;
+      d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOne;
+      NSError* pe = nil;
+      _pPfx = [_dev newRenderPipelineStateWithDescriptor:d error:&pe];
+      if (!_pPfx && error) *error = [NSString stringWithFormat:@"pipeline pfx: %@", pe.localizedDescription];
+    }
+    if (!_pPfx || !_pPattern || !_pShow || !_pAur || !_pFeed || !_pBlur) return nil;
     _tBlack = solid(_dev, 0, 0, 0, 255);   // the footage, the trails, the held frame: none yet (phase 5)
     _tClear = solid(_dev, 0, 0, 0, 0);
     _tStars = _tClear;                     // the real stars: sent by the page (phase 3)
@@ -372,7 +409,8 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
 
 - (BOOL)footageReady { return _ready; }
 
-- (void)playClip:(NSURL*)url cookies:(NSArray<NSHTTPCookie*>*)cookies {
+- (void)playClip:(NSURL*)url cookies:(NSArray<NSHTTPCookie*>*)cookies rate:(float)rate {
+  _clipRate = rate > 0 ? rate : 1;
   dispatch_async(dispatch_get_main_queue(), ^{
     if (self->_player) {
       [NSNotificationCenter.defaultCenter removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification object:self->_player.currentItem];
@@ -393,8 +431,16 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     self->_ready = false;
     if (self->_hold) self->_restartAt = now_s();   // dissolve from the held last frame
     [NSNotificationCenter.defaultCenter addObserverForName:AVPlayerItemDidPlayToEndTimeNotification object:it queue:nil
-                                                usingBlock:^(NSNotification*) { if (self.onEnded) self.onEnded(); }];
+                                                usingBlock:^(NSNotification*) {
+                                                  // the loop: the held last frame dissolves into the new start (the page's seam)
+                                                  if (self->_hold) self->_restartAt = now_s();
+                                                  [self->_player seekToTime:kCMTimeZero toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+                                                  self->_player.rate = self->_clipRate;
+                                                  if (self.onEnded) self.onEnded();
+                                                }];
+    self->_readyFired = false;
     [self->_player play];
+    self->_player.rate = self->_clipRate;   // the clip's own rate, as the page's playbackRate
   });
 }
 
@@ -415,6 +461,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _cvTex[_cvIdx] = ct;
     _tVid = CVMetalTextureGetTexture(ct);
     _ready = true;
+    if (!_readyFired) { _readyFired = true; if (self.onReady) self.onReady(); }
     // through the clip's last second the newest frame is kept (the seam's held frame)
     AVPlayerItem* it = _player.currentItem;
     double dur = CMTimeGetSeconds(it.duration), cur = CMTimeGetSeconds(t);
@@ -433,6 +480,107 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     }
   }
   CVPixelBufferRelease(pb);
+}
+
+static NSData* b64(NSString* s) { return s.length ? [[NSData alloc] initWithBase64EncodedString:s options:0] : nil; }
+
+// the star signs, the field, the wave and the rest, as the page's star()/line() calls, expanded to vertices here
+static void expandParticles(std::vector<float>& out, const float* st, size_t nst, const float* ln, size_t nln) {
+  out.clear();
+  auto v = [&](float x, float y, float r, float g, float b, float a, float lx, float ly, float k) {
+    if (out.size() >= 9600 * 9) return;
+    out.insert(out.end(), {x, y, r, g, b, a, lx, ly, k});
+  };
+  static const float P[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+  for (size_t i = 0; i + 8 <= nst; i += 8) {
+    float x = st[i], y = st[i + 1], s = st[i + 2], a = st[i + 6], rot = st[i + 7];
+    float c = cosf(rot) * s, si = sinf(rot) * s;
+    for (auto& p : P) v(x + p[0] * c - p[1] * si, y + p[0] * si + p[1] * c, st[i + 3], st[i + 4], st[i + 5], a, p[0], p[1], 1);
+  }
+  for (size_t i = 0; i + 10 <= nln; i += 10) {
+    float x0 = ln[i], y0 = ln[i + 1], x1 = ln[i + 2], y1 = ln[i + 3], wd = ln[i + 4], a0 = ln[i + 8], a1 = ln[i + 9];
+    float dx = x1 - x0, dy = y1 - y0, L = hypotf(dx, dy);
+    if (L == 0) L = 1;
+    float h = wd / 2 + 1, nx = -dy / L * h, ny = dx / L * h;
+    float Q[6][4] = {{x0 + nx, y0 + ny, a0, 1}, {x0 - nx, y0 - ny, a0, -1}, {x1 - nx, y1 - ny, a1, -1},
+                     {x0 + nx, y0 + ny, a0, 1}, {x1 - nx, y1 - ny, a1, -1}, {x1 + nx, y1 + ny, a1, 1}};
+    for (auto& q : Q) v(q[0], q[1], ln[i + 5], ln[i + 6], ln[i + 7], q[2], 0, q[3] * h / (wd / 2 + .5), 0);
+  }
+}
+
+// ONE FRAME OF THE PAGE'S STATE (the bridge's `sky` op, at the page's rate): the shaders' uniforms by name, the
+// flags for the trail and bloom passes, the particles as packed float32 (base64), the real stars as a PNG.
+- (void)applyPacket:(NSDictionary*)p {
+  if (![p isKindOfClass:NSDictionary.class]) return;
+  ShowU ns;
+  AurU na;
+  {
+    std::lock_guard<std::mutex> g(_stMu);
+    ns = _show;   // fields the packet leaves out stay as they were
+    na = _aur;
+  }
+  fill(&ns, SHOW_F, p[@"show"]);
+  fill(&na, AUR_F, p[@"aur"]);
+  NSData* sd = b64(p[@"st"]);
+  NSData* ld = b64(p[@"ln"]);
+  std::vector<float> pv;
+  expandParticles(pv, (const float*)sd.bytes, sd.length / 4, (const float*)ld.bytes, ld.length / 4);
+  id<MTLTexture> stars = nil;
+  if ([p[@"stars"] isKindOfClass:NSString.class]) {   // a data: URL of a PNG, when the catalogue's stars changed
+    NSString* u = p[@"stars"];
+    NSRange r = [u rangeOfString:@"base64,"];
+    NSData* png = r.location == NSNotFound ? nil : b64([u substringFromIndex:NSMaxRange(r)]);
+    if (png) stars = [self textureFromData:png];
+  }
+  double now = now_s();
+  std::lock_guard<std::mutex> g(_stMu);
+  if (_havePkt) {
+    double dtp = now - _pktAt;
+    if (dtp > .004 && dtp < .25) _pktDur = _pktDur * .8 + dtp * .2;
+    // from what is on screen now, so a late or early packet never jumps
+    float k = (float)std::min(1.0, (now - _pktAt) / std::max(.008, _pktDur));
+    _fromShow = lerpS(_fromShow, _toShow, k);
+    _fromAur = lerpA(_fromAur, _toAur, k);
+  } else {
+    _fromShow = ns;
+    _fromAur = na;
+    _pktDur = 1.0 / 60;
+  }
+  _toShow = ns;
+  _toAur = na;
+  _pktAt = now;
+  _havePkt = true;
+  _pv = std::move(pv);
+  if (stars) _tStars = stars;
+  if ([p[@"feed"] isKindOfClass:NSNumber.class]) _feedOn = [p[@"feed"] boolValue];
+  if ([p[@"blur"] isKindOfClass:NSNumber.class]) _blurOn = [p[@"blur"] boolValue];
+  if ([p[@"scale"] isKindOfClass:NSNumber.class]) {
+    float sc = [p[@"scale"] floatValue];
+    if (sc > .25f && sc <= 2.f && fabsf(sc - _renderScale) > .01f) dispatch_async(dispatch_get_main_queue(), ^{ [self setRenderScale:sc]; });
+  }
+  if ([p[@"css"] isKindOfClass:NSArray.class] && [p[@"css"] count] == 2) _css = {[p[@"css"][0] floatValue], [p[@"css"][1] floatValue]};
+  _scene = @"sky";
+}
+
+- (id<MTLTexture>)textureFromData:(NSData*)d {
+  CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)d, nullptr);
+  if (!src) return nil;
+  CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, nullptr);
+  CFRelease(src);
+  if (!img) return nil;
+  size_t w = CGImageGetWidth(img), h = CGImageGetHeight(img);
+  std::vector<uint8_t> px(w * h * 4);
+  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef cx = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast);
+  CGContextClearRect(cx, CGRectMake(0, 0, w, h));
+  CGContextDrawImage(cx, CGRectMake(0, 0, w, h), img);
+  CGContextRelease(cx);
+  CGColorSpaceRelease(cs);
+  CGImageRelease(img);
+  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:NO];
+  id<MTLTexture> t = [_dev newTextureWithDescriptor:td];
+  [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:px.data() bytesPerRow:w * 4];
+  return t;
 }
 
 - (void)start {
@@ -570,10 +718,17 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   }
   ShowU su;
   AurU au;
+  std::vector<float> pvLocal;
   {
     std::lock_guard<std::mutex> g(_stMu);
     su = _show;
     au = _aur;
+    if (_havePkt) {   // the page's packets: ease from what was on screen to the newest, over a packet interval
+      float k = (float)std::min(1.0, std::max(0.0, (now_s() - _pktAt) / std::max(.008, _pktDur)));
+      su = lerpS(_fromShow, _toShow, k);
+      au = lerpA(_fromAur, _toAur, k);
+      pvLocal = _pv;
+    }
     if (_rates) {
       if (_packetAt < 0) _packetAt = ts;
       float dt = (float)std::min(ts - _packetAt, 10.0 * 60);
@@ -685,6 +840,13 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   id<MTLTexture> texs[8] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars};
   for (int i = 0; i < 8; i++) [en setFragmentTexture:texs[i] atIndex:i];
   [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+  if (!pvLocal.empty() && _css.x > 0) {   // the particles, additive, over the sky
+    [en setRenderPipelineState:_pPfx];
+    [en setVertexBuffer:[_dev newBufferWithBytes:pvLocal.data() length:pvLocal.size() * 4 options:MTLResourceStorageModeShared] offset:0 atIndex:0];   // up to 9600 vertices: past setVertexBytes's 4 KB
+    float res[4] = {_css.x, _css.y, 0, 0};
+    [en setVertexBytes:res length:sizeof res atIndex:1];
+    [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:pvLocal.size() / 9];
+  }
   [en endEncoding];
   if (_feedOn) std::swap(_tA, _tB);   // the newest trail becomes the next frame's prev
 }
