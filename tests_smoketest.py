@@ -46287,7 +46287,7 @@ def _liv553(css, js):
             # the shooting stars (6b555, the sky's): beside the column every 6-10 s in Full (10-16 s in Balanced), the band's
             # own above the box every 12-18 s (25-35 s); the friend page's streak: 1.1 px, its tail over the last 42 %,
             # 120-260 px at 18-32 deg in 500 ms; only with Ultra lifting the sky (never Calm or reduced motion) and the page live
-            and "if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot){nextShoot=nowT+(skyMode===\"full\"?6000+Math.random()*4000:10000+Math.random()*6000);" in js   # the home's (6b580)
+            and "if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot){nextShoot=nowT+(skyMode===\"full\"?30000+Math.random()*20000:45000+Math.random()*20000);" in js   # the home's (6b580)
             and 'f.nextBand=nowT+(skyMode==="full"?12000+Math.random()*6000:25000+Math.random()*10000);' in js
             and "ang=(18+Math.random()*14)*Math.PI/180" in js and "L=Math.min(260,120+Math.random()*140,r[1]-r[0]-10)" in js and "shoot={x0,y0,dx,dy,t0:nowT,d:500};" in js
             and "if(shoot&&!streak(shoot,nowT,.42,4.5,1))shoot=null;" in js and "pfx.line(m.x0+m.dx*(e-tl),m.y0+m.dy*(e-tl),hx,hy,1.1,[.86,.91,1],0,.9*a);" in js
@@ -46480,12 +46480,12 @@ def _b3_sky(js, css, pg):
             and 'lvm=skyMode==="full"?1:.5+.5*slamE(nowT);' in sky   # (6b677) Balanced's matrix at full through the slam, half at rest
             # the star signs: every 20-30 s (the first 9-15 s after arriving), 4-6 stars joined by their minimum spanning
             # tree, 420 ms a line, held 2 s, dissolving over 1.2 s; lines and points, no art
-            and "nextSign=nowT+9000+Math.random()*5000;" in sky and "nextSign=n+1500+Math.random()*300;sign=null;hzS.signForce=2;" in sky and "nextShower=n+1300;" in sky   # (6b621) every 14-20 s, one drawing in on landing, a shower at 1.3 s
+            and "nextSign=nowT+9000+Math.random()*5000;" in sky and "nextSign=n+1500+Math.random()*300;sign=null;hzS.signForce=2;" in sky and "nextShower=n+45000;" in sky   # (6b621) every 14-20 s, one drawing in on landing, a shower at 1.3 s
             and "const P=pts.slice(0,4+Math.floor(Math.random()*3)),inT=[0],edges=[];" in sky and "per=.42,draw=sign.edges.length*per,hold=2,fade=1.2;" in sky
             # meteor showers: every 60-90 s in Full (110-130 s in Balanced), 3-5 from one radiant
             and 'nextShower=nowT+(skyMode==="full"?60000+Math.random()*30000:110000+Math.random()*20000);' in sky and "n=landing?5+Math.floor(Math.random()*4):3+Math.floor(Math.random()*3);landing=false;" in sky
             # all of it paused while the page is hidden or a minute unfocused
-            and "const fxLive=()=>!document.hidden&&!hzS.blurred;" in sky and "if(on&&fxLive()&&!sign&&nowT>nextSign)" in sky)
+            and "const fxLive=()=>!document.hidden&&!hzS.blurred;" in sky and "if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign)" in sky)
 check("6b555 the sky: the near-black ground with the hour in the footage's grade (eased, never a step), three layers of stars with cores and halos, the vignette, the toe and the dither, the slow drift, the real stars kept, moonlight with no disc; the aurora level and sliding only, wandering 10-25 %, its wavy edge kept off the composer and the greeting, Balanced slower and half, Calm still; the dot matrix's linear sweeps; the star signs and the showers on their clocks; paused with the page; the mutants are caught",
       _b3_sky(_hz_js, _hz_css, page)
       and not _b3_sky(_hz_js.replace("const HZ_SKYCOL=[[0,3,3,5,4,4,6,7,7,10],[24,3,3,5,4,4,6,7,7,10]];", "const HZ_SKYCOL=[[0,3,4,10,6,11,28,16,34,79],[24,3,4,10,6,11,28,16,34,79]];"), _hz_css, page)   # the navy sky back
@@ -46496,7 +46496,7 @@ check("6b555 the sky: the near-black ground with the hour in the footage's grade
       and not _b3_sky(_hz_js, _hz_css.replace("margin-left:-900px;transform:none;", "margin-left:-900px;transform:rotate(-3deg);"), page)        # a tilted curtain
       and not _b3_sky(_hz_js.replace("exp(-sq((dot(cc,mw0.xy)-mw0.z)/52.))", "exp(-sq((length(cc-mw0.xy)-mw0.z)/52.))"), _hz_css, page)   # a radial sweep (a ring)
       and not _b3_sky(_hz_js.replace("nextSign=nowT+9000+Math.random()*5000;", "nextSign=nowT+2000+Math.random()*1000;"), _hz_css, page)      # star signs every 2 s
-      and not _b3_sky(_hz_js.replace("if(on&&fxLive()&&!sign&&nowT>nextSign)", "if(on&&!sign&&nowT>nextSign)"), _hz_css, page), "")            # star signs while hidden
+      and not _b3_sky(_hz_js.replace("if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign)", "if(on&&!sign&&nowT>nextSign)"), _hz_css, page), "")            # star signs while hidden
 # ONCE PER ARRIVAL, WITH ITS HANG: hzIgnite and hzUltraFire run in node over a sequence: an arrival fires once, 200 ms
 # after the held breath (6b677; was 140); a return within 3 s is quiet (6b677; was 1.5); leaving inside the 200 ms fires
 # nothing; Calm never fires
@@ -49114,7 +49114,7 @@ def _u621_work(css, js, pg):
             and "workF=home()?1:Math.max(0,workF-dt/.9);if(!workF){cons=null;shoot=null;shower.length=0;rain.length=0;sign=null;wave.length=0;}" in sky
             and "if(!home()){cons=null;" not in sky
             and "*ultraE*amp*(m.band?1:workF)" in sky and "const fa=(age<draw+hold?1:1-(age-draw-hold)/fade)*workF" in sky
-            and "if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot)" in sky and "if(on&&fxLive()&&!sign&&nowT>nextSign)" in sky)   # none born in a conversation
+            and "if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot)" in sky and "if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign)" in sky)   # none born in a conversation
 check("6b621 the working views' sky: in a conversation, Code and Funnels the sky at 30 % (60 % at Ultra) over 1.2 s on #0e0e10, the footage at 12 %, the reading band (.93, feathered 160 px, a gradient, fitted to the column), and what is showing fades over .9 s, never cut; the mutants are caught",
       _u621_work(_hz_css, _hz_js, page)
       and not _u621_work(_hz_css.replace("rgba(14,14,16,.93) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px))", "rgba(14,14,16,.6) calc(var(--hz-bcx,50vw) - var(--hz-bhw,344px))"), _hz_js, page)   # a see-through band
@@ -53687,7 +53687,7 @@ def _u677_effort_run(js):
         return {"err": "a function is missing"}
     src = fns + r"""
 const L={};const localStorage={getItem:k=>k in L?L[k]:null,setItem:(k,v)=>{L[k]=String(v);}};
-const HZ_EMAX=4;let hzS={effort:null},paints=0;function hzEffortPaint(){paints++;}
+const HZ_EMAX=4;let hzS={effort:null},paints=0,HZ_DEV=false;function hzEffortPaint(){paints++;}const SS={};const sessionStorage={getItem:k=>k in SS?SS[k]:null,setItem:(k,v)=>{SS[k]=String(v);}};
 const out=[];
 out.push(hzEffort());                                   // nothing kept: Medium
 hzEffortSet(2);out.push(L["millen.effort"]);            // High is kept
@@ -53696,6 +53696,9 @@ hzS={effort:null};out.push(hzEffort());                 // a launch: back to Hig
 L["millen.effort"]="4";hzS={effort:null};out.push(hzEffort());   // an Ultra an older build kept: Medium
 L["millen.effort"]="3";hzS={effort:null};hzEffortSet(4);hzEffortFresh();out.push(hzEffort(),L["millen.effort"]);   // a new chat from Ultra: Extra
 hzEffortSet(0);hzEffortFresh();out.push(hzEffort(),L["millen.effort"]);   // a new chat below Ultra keeps its level
+HZ_DEV=true;hzS={effort:null};out.push(hzEffort());   // a dev copy opens at Ultra
+hzEffortSet(3);hzS={effort:null};out.push(hzEffort());   // and a reload keeps the level it had
+HZ_DEV=false;
 process.stdout.write(JSON.stringify(out));
 """
     try:
@@ -53707,13 +53710,14 @@ def _u677_effort(js, src_all):
         fresh = _jsfn(src_all, "function chatFresh(){")
     except ValueError:
         return False
-    return (_u677_effort_run(js) == [1, "2", "2", 4, 2, 1, 3, "3", 0, "0"]
+    return (_u677_effort_run(js) == [1, "2", "2", 4, 2, 1, 3, "3", 0, "0", 4, 3]
             and 'if(typeof hzEffortFresh==="function")hzEffortFresh();' in fresh
             and fresh.index("resetHero();renderChats();") < fresh.index("hzEffortFresh();"))
 _u677_e = _u677_effort_run(_hz_js)
 check("6b677 Ultra is not sticky: Low to Extra kept as the last pick, Ultra never kept; a launch starts at the last level below Ultra (Medium if none, an older build's kept Ultra read as none); a new chat comes down from Ultra to the kept level and keeps a lower level as it is",
       _u677_effort(_hz_js, _MILLENAI_SRC)
       and not _u677_effort(_hz_js.replace('if(i<HZ_EMAX)try{localStorage.setItem("millen.effort",String(i));}', 'try{localStorage.setItem("millen.effort",String(i));}'), _MILLENAI_SRC)   # Ultra kept (the old sticky Ultra)
+      and not _u677_effort(_hz_js.replace("return HZ_EMAX;}   // a dev copy opens at Ultra", "return 1;}   // a dev copy opens at Ultra"), _MILLENAI_SRC)   # a dev copy that opens at High (the native window)
       and not _u677_effort(_hz_js.replace("/^[0-3]$/.test(s))v=+s;", "/^[0-4]$/.test(s))v=+s;"), _MILLENAI_SRC)                      # an old kept Ultra honoured
       and not _u677_effort(_hz_js.replace("hzS.effort=hzEffortKept();hzEffortPaint();}", "hzS.effort=1;hzEffortPaint();}"), _MILLENAI_SRC)   # a new chat to Medium, not the kept level
       and not _u677_effort(_hz_js.replace("function hzEffortFresh(){if(!hzS||hzEffort()!==HZ_EMAX)return;", "function hzEffortFresh(){if(!hzS||hzEffort()===HZ_EMAX)return;"), _MILLENAI_SRC)   # a new chat keeps Ultra
@@ -54094,6 +54098,10 @@ check("6b731 follow-up 14: night Ultra is clean sky and a real northern light (a
       and "cloudLayer" not in _u696_m and "hzMotes(true)" not in _MILLENAI_SRC.replace("function hzMotes(on)", ""), "")
 check("6b731 follow-up 14: the aurora's rich and cool uniforms are really set (a mid-line // comment had swallowed them, leaving Ultra's aurora silver)",
       'gl.uniform1f(pA.U.c4,skyMode==="full"?.38*c2E:0);gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));' in _MILLENAI_SRC, "")
+check("6b731 follow-up 15: a dev copy opens at Ultra and the scene keys and reload keep the level (sessionStorage, not the kept localStorage level); no constellation lines or star signs at Ultra; meteors rare (a shooting star every 30-50 s, no landing shower)",
+      all(x in _MILLENAI_SRC for x in ("{if(ultraWant&&home()&&false)cons=buildCons(skyClock);}", "if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign)", "nextShoot=n+20000+Math.random()*10000;", "nextShower=n+45000;landing=false;",
+            'sessionStorage.setItem("millen.devlevel",String(hzEffort()))', 'if(HZ_DEV){try{const d=sessionStorage.getItem("millen.devlevel");'))
+      and 'localStorage.setItem("millen.effort","2")' not in _MILLENAI_SRC.split("const HZ_DEV=__HZ_DEV__")[1].split("addEventListener")[0], "")
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====

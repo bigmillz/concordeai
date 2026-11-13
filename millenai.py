@@ -74150,12 +74150,12 @@ const HZ_PLACE=__HZ_PLACE__,HZ_DEBUG=__HZ_DEBUG__,HZ_SEEN=__HZ_SEEN__;
 const HZ_DEV=__HZ_DEV__;
 if(HZ_DEV){try{
   const p2=n=>String(n).padStart(2,"0"),d0=new Date(),today=d0.getFullYear()+"-"+p2(d0.getMonth()+1)+"-"+p2(d0.getDate());
-  const devUltra=()=>{localStorage.setItem("millen.fxlevel","full");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","2");};
+  const devUltra=()=>{localStorage.setItem("millen.fxlevel","full");localStorage.setItem("millen.seen_opening","1");};
   if(localStorage.getItem("millen.devboot")!==HZ_DEV){devUltra();localStorage.setItem("millen.devboot",HZ_DEV);}   // each new dev copy starts at Full and Ultra, whatever an older run left in this origin
   const HZ_DEVKEYS={Digit1:"11:30:00,clip=89",Digit2:"11:30:00,clip=90",Digit3:"23:30:00,clip=17"};
   addEventListener("keydown",e=>{if(!(e.ctrlKey&&e.altKey))return;
-    if(HZ_DEVKEYS[e.code]){e.preventDefault();devUltra();location.href="/?hz=time="+today+"T"+HZ_DEVKEYS[e.code];}
-    else if(e.code==="KeyR"){e.preventDefault();location.reload();}});
+    if(HZ_DEVKEYS[e.code]){e.preventDefault();try{sessionStorage.setItem("millen.devlevel",String(hzEffort()));}catch(x){}location.href="/?hz=time="+today+"T"+HZ_DEVKEYS[e.code];}
+    else if(e.code==="KeyR"){e.preventDefault();try{sessionStorage.setItem("millen.devlevel",String(hzEffort()));}catch(x){}location.reload();}});
 }catch(e){}}
 // every Apple aerial the app knows, with the hours it suits and its blend (sky_hz_clips, 6b534)
 const HZ_CLIPS=__SKY_HZ__;
@@ -74919,7 +74919,7 @@ function hzSkyBoot(){
     while(inT.length<P.length){let best=null;for(const i of inT)for(let j=0;j<P.length;j++){if(inT.includes(j))continue;const dd=Math.hypot(P[i].sx-P[j].sx,P[i].sy-P[j].sy);if(!best||dd<best[2])best=[i,j,dd];}inT.push(best[1]);edges.push([best[0],best[1]]);}
     if(Math.random()<.35&&P.length>4){const b2=P.length-1;if(!edges.some(e=>(e[0]===0&&e[1]===b2)||(e[0]===b2&&e[1]===0)))edges.push([0,b2]);}
     return {P,edges,t0:performance.now(),drift:Math.random()<.35};}
-  function drawSign(nowT,t,on){if(on&&fxLive()&&!sign&&nowT>nextSign){sign=buildSign(t);nextSign=nowT+9000+Math.random()*5000;}
+  function drawSign(nowT,t,on){if(on&&fxLive()&&hzS.effI!==4&&!sign&&nowT>nextSign){sign=buildSign(t);nextSign=nowT+9000+Math.random()*5000;}
     if(!sign)return;const age=(nowT-sign.t0)/1000,per=.42,draw=sign.edges.length*per,hold=2,fade=1.2;
     if(age>draw+hold+fade){sign=null;return;}
     const fa=(age<draw+hold?1:1-(age-draw-hold)/fade)*workF,dy=sign.drift&&age>draw+hold?-(age-draw-hold)*9:0,P=sign.P.map(p=>{const v=toScreen(p.qx,p.qy,t);return [v[0],v[1]+dy];}),lit=new Set([sign.edges[0][0]]);
@@ -74977,7 +74977,7 @@ function hzSkyBoot(){
         const [x0,y0]=P[i],[x1,y1]=P[j];pfx.line(x0,y0,x0+(x1-x0)*e,y0+(y1-y0)*e,.8,ICE,.3*fade*ultraE*workF,.42*fade*ultraE*workF);}
       lit.forEach(i=>pfx.star(P[i][0],P[i][1],5.5,WHITE,.5*fade*ultraE*workF,0));}}
     // SHOOTING STARS: one every 6-10 s in Full (10-16 s in Balanced), 500 ms, in the upper sky beside the column, never over it
-    if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot){nextShoot=nowT+(skyMode==="full"?6000+Math.random()*4000:10000+Math.random()*6000);
+    if(hmOn&&ultraE>.9&&fxLive()&&nowT>nextShoot&&!shoot){nextShoot=nowT+(skyMode==="full"?30000+Math.random()*20000:45000+Math.random()*20000);
       const ex=rects(),col=column(),s_=side(),sl=s_?s_.right+20:20;
       const regs=col?[[sl,col.left-24],[col.right+24,innerWidth-20]].filter(r=>r[1]-r[0]>=120):[];
       if(regs.length){const r=regs[Math.floor(Math.random()*regs.length)],L=Math.min(260,120+Math.random()*140,r[1]-r[0]-10),ang=(18+Math.random()*14)*Math.PI/180,dir=Math.random()<.5?1:-1;
@@ -75143,9 +75143,9 @@ function hzSkyBoot(){
     else{if(chand&&!chandOff)chandOff=n;if(pbAt&&!pbOff)pbOff=n;if(uTwAt||uTwFrom){uTwFrom=uTwDeg(n);uTwTo=0;uTwAt=n;}}
     if(on&&lift()&&!smash){if(!field)setTimeout(()=>{if(ultraWant&&!field)field=buildField(false);},16);}
     else if(on&&lift()){surgeAt=n;slamAt=n;twDir=Math.random()<.5?-1:1;uTwFrom=uTwDeg(n);uTwTo=UTW_DEG;uTwAt=n;
-      nextShoot=n+700+Math.random()*500;nextRain=n+300;cons=null;field=buildField(true);nextSign=n+1500+Math.random()*300;sign=null;hzS.signForce=2;wave=[];setTimeout(()=>{if(ultraWant&&lift())wave=buildWave(n);},16);nextShower=n+1300;landing=true;   // (6b621) a shooting star in the hang (was 4-7 s), a star sign and a bigger shower in the landing
+      nextShoot=n+20000+Math.random()*10000;nextRain=n+300;cons=null;field=buildField(true);nextSign=n+1500+Math.random()*300;sign=null;hzS.signForce=2;wave=[];setTimeout(()=>{if(ultraWant&&lift())wave=buildWave(n);},16);nextShower=n+45000;landing=false;   // (6b621) a shooting star in the hang (was 4-7 s), a star sign and a bigger shower in the landing
       if(x!=null){MX.arr=n;MX.kx=x;MX.top=y;MX.up=n+360;waveX=x;waveY=y;waveR=y;waveAt=n;}   // the matrix lights in one sweep out from the knob's x; the hang's wave rolls up to the greeting
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ultraWant&&home())cons=buildCons(skyClock);}));}
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ultraWant&&home()&&false)cons=buildCons(skyClock);}));}
     apply();if(skyMode==="calm"||hzS.reduced)S.once();};
   S.state=function(){return {mode:skyMode,ultraE:+ultraE.toFixed(3),neon:+neon.toFixed(3),field:field?field.P.length:0,glints:field?field.P.filter(p=>p.big).length:0,sign:sign?sign.edges.length:0,cons:cons?cons.edges.length:0,chand:chand?chand.P.length:0,
     shoot:!!shoot,shower:shower.length,rain:rain.length,aur:{cx:+AW.cx.toFixed(3),w:+AW.w.toFixed(3),spl:+AW.spl.toFixed(3),rch:+AW.rch.toFixed(3)},breath:breath(performance.now()),hmix:+hmix.toFixed(3),held,fw:+fw.toFixed(3),calm:+calm.toFixed(3),
@@ -75792,12 +75792,14 @@ const HZ_EFFORT=["Low","Medium","High","Extra","Ultra"],HZ_EFFORT_KEY=["low","me
 function hzEffortKept(){let v=1;try{const s=localStorage.getItem("millen.effort");if(s!==null&&/^[0-3]$/.test(s))v=+s;}catch(e){}return v;}
 function hzEffort(){
   if(hzS&&hzS.effort!=null)return hzS.effort;
+  if(HZ_DEV){try{const d=sessionStorage.getItem("millen.devlevel");if(d!==null&&/^[0-4]$/.test(d))return +d;}catch(e){}return HZ_EMAX;}   // a dev copy opens at Ultra, and a reload (Ctrl+Opt+1/2/3/R) keeps the level it had (6b731 follow-up 15)
   return hzEffortKept();
 }
 function hzEffortWire(){return HZ_EFFORT_KEY[hzEffort()];}    // what a question carries
 function hzEffortSet(i){
   i=Math.max(0,Math.min(HZ_EMAX,Math.round(+i||0)));hzS.effort=i;
   if(i<HZ_EMAX)try{localStorage.setItem("millen.effort",String(i));}catch(e){}   // Ultra is never kept (6b677)
+  if(HZ_DEV)try{sessionStorage.setItem("millen.devlevel",String(i));}catch(e){}
   hzEffortPaint();
 }
 // a new chat comes down from Ultra to the kept level (6b677); below Ultra it keeps the level it has
