@@ -74540,12 +74540,12 @@ function hzSkyBoot(){
     // THE ORBITAL SUNRISE, the WebGL fallback (6b731, per Patrick: the Earth from orbit, the sun cresting the limb). The same sphere, limb,
     // terminator and sun as the native sky's (cpp/src/mac/sky_msl.hpp earthLayer), without the NASA maps (they ship with the shell): the
     // land is a few sines, the cities a sparse speckle on it, one pass, no mip lookups. The native sky draws the real maps.
-    +"if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.95*e);vec2 C=vec2(mix(1.05*CS.x,.6*CS.x,e),mix(1.3*CS.y,.5*CS.y+R*.97,e));"
+    +"if(orb.x>.001){vec2 CS=res/dscale;float e=orb.y,cr=orb.z,R=.75*CS.x*exp(1.95*e);vec2 C=vec2(mix(1.05*CS.x,.6*CS.x,e),mix(1.3*CS.y,.5*CS.y+R*.6,e));"
     +"vec2 dd=pc-C;float rr=length(dd)/R;vec3 S=normalize(vec3(-.77,-.64,-.92+.4*cr));vec3 ac=vec3(0.);"
     +"if(rr<1.){vec3 n=vec3(dd/R,sqrt(max(0.,1.-rr*rr)));float ct=cos(orb2.y),st2=sin(orb2.y),cp=cos(orb.w),sp=sin(orb.w);vec3 p3=vec3(n.x,ct*n.y-st2*n.z,st2*n.y+ct*n.z);p3=vec3(cp*p3.x+sp*p3.z,p3.y,-sp*p3.x+cp*p3.z);"
     +"vec2 tu=vec2(atan(p3.x,p3.z)/6.2831853+.5,.5+asin(clamp(p3.y,-1.,1.))/3.1415927);float dl=dot(n,S),lit=smoothstep(-.04,.3,dl);"
     +"float land=smoothstep(.1,.45,.5+.3*sin(tu.x*17.+2.*sin(tu.y*9.))+.25*sin(tu.y*23.+tu.x*5.)*sin(tu.x*31.));"
-    +"vec3 dayc=mix(vec3(.03,.12,.30),vec3(.20,.30,.16),land);vec3 night=vec3(1.45,1.05,.62)*step(.93,hash(floor(tu*vec2(260.,130.))))*land*(1.-smoothstep(-.02,.22,dl))*.9;"
+    +"vec3 dayc=mix(vec3(.03,.12,.30),vec3(.20,.30,.16),land);vec3 night=vec3(1.45,1.05,.62)*step(.975,hash(floor(tu*vec2(1100.,550.))))*land*(1.-smoothstep(-.02,.22,dl))*1.3;"
     +"vec3 surf=dayc*lit+night+vec3(.004,.006,.012)+vec3(.01,.016,.03)*(1.-lit);surf+=vec3(.3,.55,1.)*pow(1.-n.z,3.2)*(.18+1.1*smoothstep(-.4,.5,dl))*orb2.x;"
     +"col=mix(col,surf,smoothstep(0.,1.6/R,1.-rr)*orb.x);}"
     +"float tpx=(rr-1.)*R;float sunk=smoothstep(-.5,.6,dot(normalize(dd+vec2(1e-4)),normalize(S.xy))+.3*S.z);"

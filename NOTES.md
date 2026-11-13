@@ -23662,3 +23662,35 @@ above). Depth of field in the pull-back (needs a blurred copy of the composite).
 interpolates and extrapolates the clocks). A pull-back longer than 4 s and a larger "far more stars" were left: past the taste rules ("cut a layer and perfect the rest"). Day
 footage stays moody (the app's grade composites over near-black and text readability wins); the warm lift is 60 %, not more. The Metal side is verified offscreen only (no window,
 no ConcordeAI build): flicker, EDR and the real window are untested. GAUNTLET_TODO
+
+## 6b731 — ultra-film: the orbital sunrise, the Earth from orbit as Ultra's hero (7.0 beta 5+, per Patrick: a film still, Earth at night, city lights, a blue limb, the sun cresting with a starburst)
+
+Branch `ultra-film`, after 6b730 (same branch). Patrick: "push the Ultra VFX even harder… just the aesthetic to it"; he approved downloading NASA's public-domain Earth maps.
+**The Earth (native Metal sky, `earthLayer` in `cpp/src/mac/sky_msl.hpp`).** A lit sphere inside the show shader, drawn over the sky and under the haze and the dot
+matrix: day side NASA Blue Marble, night side NASA Black Marble (warm city lights, only in the dark), a terminator blended between them (a sunset warmth band), a thin
+Rayleigh-ish limb (Fresnel on the disc, a ~10 px exponential glow above it, bluest toward the sun), an ocean glint (pow 420, only where the day map is blue) and a
+procedural thin cloud haze (no public cloud layer was reachable: see Textures). The sun sits on the limb at the upper left of the visible arc: a core, a glow, a six-point
+starburst (spikes 22 + 62 c px) and a level anamorphic streak (40 + 150 c px, cool), all ramped by the crest c (smootherstep) so it never flashes; the sun begins
+behind the limb (S.z -.92) and crests to -.52. Composition: at orbit the planet's centre is down and right of the frame (1.05 W, 1.30 H, radius .75 W), so it fills
+the lower right with its limb arcing across; up close the frame sits on the surface (radius x7, centre .6 R below the frame's middle), looking down on the night side's
+lights. The mip level comes from the geometry (log2(4096 / (2 pi R n.z))), not from derivatives (a derivative jumped across the map's wrap and drew a seam); the mip chain
+is built once at start on the CPU. Maps are decoded at start from `SKY_EARTH_DIR` or the app's Resources/earth; nothing is fetched at run time.
+**The choreography.** One pull-back, now 4.6 s out (5.15 s with the push in and the beat of stillness; the bars slim at 5.4 s). The Earth's closeness is the pull's own state, so it
+backs out from just above the surface to orbit; the sun cresting runs over the pull's second half and half a second more (`FS.ocr`), then it hangs and settles to a slow
+turn (.004 rad/s) at rest; the longitude follows the hour (1.9 + (hr - 12)/24 x 2 pi, approximate). Amount = Ultra's own ease (`ae`): Calm and reduced motion none.
+Uniforms `orb`, `orb2` (ShowU 480 bytes). Nothing below Ultra changes: parity with SKY_PARITY=1 at orb 0 is still max 1/255 on bal, ultra, film, rest.
+**The WebGL fallback.** The same sphere, limb, terminator, sun, starburst and streak in the page's SHOW (one pass, no textures: land is a few sines, cities a sparse
+speckle on it); it holds the page's 60 fps by construction (no extra passes). Stills: `orbital-webgl-fallback-rest.png`, `-mid.png`.
+**Textures (approved download, 2026-11-13).** `cpp/resources/earth/bluemarble_2004_08.jpg` (4096x2048, 630 KB) and `blackmarble_2016.jpg` (3600x1800, 780 KB): 1.4 MB, not the
+30-60 MB asked for (it is the sharpness limit: close-up at x7 zoom is soft; larger NASA files exist, 21600x10800 and 13500x6750, not fetched). Sources, credit and licence are in
+`LICENSES/NASA.txt`: Blue Marble NG (topography + bathymetry, Aug 2004) from assets.science.nasa.gov/.../bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg?w=4096;
+Black Marble 2016 from assets.science.nasa.gov/.../imagerecords/144000/144898/BlackMarble_2016_01deg.jpg; NASA imagery is public domain. The old eoimages.gsfc.nasa.gov host
+reset the connection from this machine; NASA's pages now point at assets.science.nasa.gov. No clouds layer found (the Visible Earth cloud_combined file moved): procedural haze.
+**Proof.** Native frames of the whole arrival (the sky layer only, no UI, the page's own curves, 20 fps, `sky_spike --still` per frame): `orbital-sunrise-native.mp4`,
+`orbital-sunrise-native-contact.png`, `orbital-native-rest.png`. GPU cost (`sky_spike`, 1800x1120, M4 Pro, 120 Hz, the gauntlet running so noisy): the film scene 1.7 ms mean / 3.9 p95 /
+5.2 p99; Earth close 1.9 / 3.9 / 5.3; Earth mid-pull 1.9 / 3.6 / 5.4; Earth at rest 1.7 / 3.6 / 5.0 (late ticks 0, 1 and 9 in the three runs: load); so the Earth costs about 0.2 ms
+mean and p95 stays under 4.3 ms, inside the 6 ms budget. Pins: "6b731 the orbital sunrise" (the sphere, the sun, the mip, the maps, the fallback, the licence, 6 mutants).
+**Not done / judged.** EDR (rgba16Float, `wantsExtendedDynamicRangeContent`, extended sRGB): not built (no XDR display to judge on and every pipeline and the drawable change format);
+the sun and cities are SDR. The headline's dark shadow behind the greeting: not added (the greeting's glow system is pinned in many checks). The page's real arrival (UI over the native Earth) was not captured in
+the C++ shell: the shell was not built or run (no window); the native frames are the sky layer alone. The close-up is soft at x7 (3600 px lights map). The fallback's land is
+a few sines, not a map. GAUNTLET_TODO

@@ -210,7 +210,7 @@ static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, textur
   float R = Rf * exp(1.95 * e);                              // close: seven times the orbit's radius
   // the centre: at orbit down and right of the frame (the planet fills the lower right, its limb arcing across); up close the frame is
   // well inside the disc, a little above the surface
-  float2 C = float2(mix(1.05 * CS.x, .60 * CS.x, e), mix(1.30 * CS.y, .5 * CS.y + R * .97, e));
+  float2 C = float2(mix(1.05 * CS.x, .60 * CS.x, e), mix(1.30 * CS.y, .5 * CS.y + R * .6, e));
   float2 d = pc - C;
   float rr = length(d) / R;
   float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));   // the sun: behind the limb at the start, cresting it
