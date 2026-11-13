@@ -57478,12 +57478,13 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 @media (prefers-reduced-motion:reduce){.hz .hz-lb{display:none!important}}
 /* ---- the film bars (6b730): end */
 /* THE SCRIM OVER BRIGHT FOOTAGE (6b731, per Patrick: the chat list washed out over the shallows and the surf): at day Ultra over a shipped clip (html.hz-fday) a soft dark
-   patch sits behind the home chat list (a 66 % near-black fill with a 26 px feather, fading in over .9 s after the footage arrives) and the greeting's shadow deepens, so
-   every word reaches AA contrast on the brightest frame (NOTES 6b731 has the numbers: 6.0:1 at worst). Behind the text only: the rows are above it (isolation). */
+   patch sits behind the home chat list (a 70 % near-black fill under the rows whose edges dissolve (two linear mask gradients, no card edge), and the rows' ink lifted to white .94, fading in over .9 s after the footage arrives) and the greeting's shadow deepens, so
+   every word reaches AA contrast on the brightest frame (NOTES 6b731 has the measured numbers). Behind the text only: the rows are above it (isolation). */
 .hz #hz-history{position:relative;isolation:isolate}
-.hz #hz-history::before{content:"";position:absolute;inset:-14px -36px -16px;z-index:-1;pointer-events:none;border-radius:20px;background:rgba(3,9,13,.66);box-shadow:0 0 34px 26px rgba(3,9,13,.66);opacity:0;transition:opacity .9s var(--hz-ease-in-out) .6s}
+.hz #hz-history::before{content:"";position:absolute;inset:-62px -92px -66px;z-index:-1;pointer-events:none;background:rgba(3,9,13,.7);-webkit-mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent),linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent),linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);mask-composite:intersect;opacity:0;transition:opacity .9s var(--hz-ease-in-out) .6s}
 .hz.hz-fday #hz-history::before{opacity:1}
-.hz.hz-fday .hz-row .w{color:rgba(255,255,255,.8)}
+.hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}
+.hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}
 .hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 4px 30px rgba(0,0,6,.85)) drop-shadow(0 0 3px rgba(0,0,6,.6))}
 @media (prefers-reduced-motion:reduce){.hz #hz-history::before{display:none}}
 .hz.hz-calm #hz-history::before{display:none}
