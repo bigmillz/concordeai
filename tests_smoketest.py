@@ -37328,7 +37328,7 @@ def _mc_server(src):
     # the prefs key: this profile's, on this computer; a value it can't be is ignored
     cn = {}
     exec(src[src.index("def comps_ok(v) -> bool:"):src.index("# KEY-2: every value a synced key may hold.")], cn)
-    got["comps is this profile's, checked"] = ('"cloud_balance", "comps", "dict_lang"))' in src and cn["comps_ok"]({"Thinking": "gemini", "srv:a1b2c3d4:max": "Desk · q"})
+    got["comps is this profile's, checked"] = ('"cloud_balance", "comps", "dict_lang", "dict_clean"))' in src and cn["comps_ok"]({"Thinking": "gemini", "srv:a1b2c3d4:max": "Desk · q"})
                                               and not cn["comps_ok"]({"Thinking": 3}) and not cn["comps_ok"](["x"]) and not cn["comps_ok"]({"": "x"})
                                               and not cn["comps_ok"]({"k%d" % i: "x" for i in range(65)})
                                               and '                k == "comps" and not comps_ok(v)) or (\n' in src)   # fx_level (6b621) and dict_lang (6b641) follow
@@ -37662,7 +37662,7 @@ _MC_MUT = [
      '           "comp": cloud_comp_choices(plan)}'),
     ("a server's mode offered the cloud with cloud power off", "    if cloud_allowed():\n        rows += _comp_cloud_cands(compositor_ladder(), CLOUD_STRENGTH)",
      "    if True:\n        rows += _comp_cloud_cands(compositor_ladder(), CLOUD_STRENGTH)"),
-    ("comps not this profile's", '    "cloud_balance", "comps", "dict_lang"))', '    "cloud_balance", "dict_lang"))'),   # 6b641 added dict_lang
+    ("comps not this profile's", '    "cloud_balance", "comps", "dict_lang", "dict_clean"))', '    "cloud_balance", "dict_lang", "dict_clean"))'),   # 6b641 added dict_lang, 6b700 dict_clean
     ("comps unchecked", "    return (isinstance(v, dict) and len(v) <= 64\n", "    return True or (isinstance(v, dict) and len(v) <= 64\n"),
     # a server's Max
     ("a server's Max not parsed", '_SRV_ONLY_RX = re.compile(r"srv:([0-9a-f]{8})(?::(fast|think|pro|max))?")', '_SRV_ONLY_RX = re.compile(r"srv:([0-9a-f]{8})(?::(fast|think|pro))?")'),
@@ -43913,7 +43913,7 @@ _lsu, _lsn = _ls_unkept(_MILLENAI_SRC)
 _lsu_m, _ = _ls_unkept(_MILLENAI_SRC.replace('"millen.recentsDays","millen.foldPinned",', '"millen.foldPinned",', 1))
 # (6b764) a key written with a suffix, "millen.wake."+id (6b710's wake times), is a prefix entry in KEEP_LS
 # ("millen.wake."), and the sweep keeps by lsKept, which reads an entry ending in "." as a prefix: run in node
-_lsu_m2, _ = _ls_unkept(_MILLENAI_SRC.replace('\n  "millen.wake."];', '];', 1))
+_lsu_m2, _ = _ls_unkept(_MILLENAI_SRC.replace('\n  "millen.wake.",\n', '\n', 1))   # (beta-8) millen.devboot follows it now
 _lsk_seg = _MILLENAI_SRC[_MILLENAI_SRC.index("const KEEP_LS=["):_MILLENAI_SRC.index("let P={};", _MILLENAI_SRC.index("const KEEP_LS=["))]
 try:
     _lsk = _node_json(_lsk_seg + 'process.stdout.write(JSON.stringify(["millen.wake.a1b2c3d4","millen.recentsDays",'
@@ -45857,7 +45857,7 @@ def _c542_sky(js, css):
             and 'const br=breath(nowT);if(!still)skyClock+=dt*br[1]*(home()?1:HZ_CONV_STARS.clock);const t=skyClock,m=S.vmap(t);' in js          # the clock held: dust, grain and shafts still (6b580: half speed behind a conversation)
             and 'const ke=still?1:1-Math.exp(-dt/EASE_S);' in js                                            # Calm's one frame lands at its level, no ease
             and 'if(skyMode!=="full"&&!lift())S.boost=0;else S.boost+=(S.boostTo-S.boost)*(1-Math.pow(.97,dt*60));' in js
-            and 'S.setNeon=function(){const m=eff();neonTo=m==="full"?S.lvl+(busyOn?.28:0):m==="bal"?.1:0;};' in js   # Calm no neon; Balanced one soft curtain, never lifted by the work
+            and 'S.setNeon=function(){const m=eff();neonTo=m==="full"?(S.lvl+(busyOn?.28:0))*(skyMode==="full"?1.08:1):m==="bal"?.1:0;};' in js   # Calm no neon; Balanced one soft curtain, never lifted by the work
             and 'S.once=function(){if(S.raf||!hzS.mediaOn)return;S.last=0;S.still();};' in js
             and 'if(S){if(on&&!S.raf&&!hzS.reduced&&!calm)S.raf=requestAnimationFrame(S.frame);' in js      # no loop in Calm
             and 'if(calm&&on)S.once();}' in js and 'if(hzS.sky&&hzFxLevel()==="calm")hzS.sky.once();' in js
@@ -45868,7 +45868,7 @@ def _c542_sky(js, css):
             and 'const feedOn=(calm<.999||warm||skyMode==="bal")&&!still;' in js
             and 'if((calm<.999||warm)&&!still){     // the trails\' bloom and streaks: Full\'s (and Ultra\'s) alone' in js
             and 'calmTo=m==="full"?0:1;fwTo=m==="full"?1:m==="bal"?.85:.6;twTo=m==="bal"||lift()?1:0;spdTo=m==="bal"?.012:.035;c2To=m==="full"?1:0;' in js
-            and 'auT+=dt*spd*(1+2.2*surge)*br[1]*(still?0:1);' in js
+            and 'auT+=dt*spd*(1+2.2*surge)*br[1]*(still?0:1)*(1-.3*ultraE*(1-FS.dm));' in js   # night Ultra's aurora slower (6b731 follow-up 13)
             and 'S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)*(1-Math.exp(-dn/.36));' in js   # by time since 6b553; 12 % in a working view (6b621)
             and '"float twk=1.-tw*.35*(.5+.5*sin(time*(1.2+2.5*hash(c+5.3))+hash(c+7.9)*6.283));"' in js and '+floor(fract(time*7.)*64.)*vec2(5.588238,5.588238)' in js
             and ".hz.hz-bal #hz-aurw{opacity:.3;--hz-t-drift:72s}" in css
@@ -45910,7 +45910,7 @@ def _c542_gated(js, css, pg):
             and ".hz:not(.hz-full) .msg.ai .who b.shim,.hz:not(.hz-full) .msg.ai .who b.shim.soft{background:none;color:#e2e7f5;animation:none}" in css
             and ".hz:not(.hz-full) .msg.ai.live .who .st{display:none}" in css
             and ".hz #hz-machines .hz-rig{display:none}" in css and ".hz.hz-full .hz-mdot{display:none}" not in css   # 6b580: the chips folded into the dot's card at every level
-            and '<div class="hz-mdot\'+(working?" working":"")+(awake?"":" asleep")+\'" role="listitem" tabindex="0" aria-label="\'' in js
+            and '<div class="hz-mdot\'+(working?" working":"")+(waking?" waking":"")+(awake?"":" asleep")+\'" role="listitem" tabindex="0" aria-label="\'' in js   # 6b710 put the waking class in
             # the opening in Calm: a fade, first launch only, then the home
             and 'if(hzFxLevel()==="calm"){\n    root.classList.add("hz-calmopen");' in js and 'at(1900,()=>root.classList.add("hz-markout"));' in js
             and 'at(3000,()=>hzIntroEnd(false));' in js and ".hz.hz-calmopen #hz-intro-mark{transition:opacity 1s var(--hz-ease-out)}" in css
@@ -46672,7 +46672,15 @@ def _sl549_aurora(js):
     palette and fringe, the canvas curtains, the wash's blooms) is a blue-to-violet hue (200 to 285 deg) or near-white
     (chroma under .2): no rose, gold, mint or teal"""
     pals = re.findall(r'vec3 pal\(float t\)\{vec3 a=vec3\(([^)]*)\),b=vec3\(([^)]*)\),c=vec3\(([^)]*)\),d=vec3\(([^)]*)\);', js)   # the neon's curtain and the greeting's trace
-    fr = re.search(r'vec3 c=mix\(vec3\(([^)]*)\),mix\(vec3\(([^)]*)\),vec3\(([^)]*)\),\.6\*min\(cool,1\.\)\),smoothstep\(0\.,\.3,d\)\);c=mix\(c,pal\(', js)   # (6b621) the edge-to-tip pair (the tips deeper violet at Ultra), then the palette's touch
+    fr = re.search(r'vec3 c=mix\(vec3\(([^)]*)\),mix\(vec3\(([^)]*)\),vec3\(([^)]*)\),\.6\*min\(cool,1\.\)\),smoothstep\(0\.,\.3,d\)\);'
+                   r'float cg=min\(cool,1\.\);c=mix\(c,mix\(vec3\(([^)]*)\),mix\(vec3\(([^)]*)\),vec3\(([^)]*)\),smoothstep\(\.12,\.5,d\)\),smoothstep\(0\.,\.2,d\)\),cg\);c=mix\(c,pal\(', js)   # (6b621) the edge-to-tip pair (the tips deeper violet at Ultra), then the palette's touch
+    # (6b731 follow-up 14, Pat's decision: night Ultra is the wide GREEN aurora) Ultra alone, by `cool` (which is Ultra's own
+    # ease, ultraE), mixes in a real northern light: a green core, teal, a faint violet at the tips. Everywhere else stays blue-violet.
+    if not fr or "gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));" not in js:
+        return False
+    _ug = [_sl549_hue(tuple(float(v) for v in fr.group(i_).split(","))) for i_ in (4, 5, 6)]
+    if not (100 <= _ug[0][0] < 170 and 170 <= _ug[1][0] < 200 and 200 <= _ug[2][0] <= 285):
+        return False
     cur = re.findall(r'hzDrawAuroraLayer\(\w+,\{w:\d+,h:\d+,rgb:"(\d+),(\d+),(\d+)"', js)
     wash = re.findall(r'bloom\([.\d]+,[.\d]+,[.\d]+,[.\d]+,"(\d+),(\d+),(\d+)",', js)
     if len(pals) != 2 or not fr or len(cur) != 3 or len(wash) != 2:   # 6b631: the demo's two silver blooms (were four blue-violet)
@@ -46722,7 +46730,7 @@ def _sl549_field(css, js, pg):
                and all(inside(p, cb) and clear(p, r["cc"]) for p in r["chat"]))
     return (home_ok and chat_ok and r["none"] is None                                           # no room: no field
             and '<div id="hz-scrim"></div>\n  </div>' in pg and 'id="hz-ufield"' not in pg         # no DOM field: the sky draws it, behind everything
-            and "drawChand(nowT,t);drawField(nowT,on,dt);drawSign(nowT,t,hmOn);" in js   # 6b580: the star signs are the home's
+            and "PC.on=true;drawChand(nowT,t);PC.on=false;drawField(nowT,on,dt);PC.on=true;drawSign(nowT,t,hmOn);" in js   # 6b580: the star signs are the home's; 6b730: the field the box's own, the rest follow the pull-back's camera
             and "#hz-fxgl{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:40}" in css   # the burst's canvas never takes a pointer
             and ".hz.hz-calm #hz-fxgl,.hz .novideo #hz-fxgl{display:none}" in css
             and "const n=Math.round((full?90:45)*(home?1:.5)),P=[];let glints=home?(full?8:4):0;" in js
@@ -52106,7 +52114,7 @@ check("6b627 the page: the send key is Stop only in the chat that is answering (
 _R627_PM = [
     ("the key stops any chat's answer again", ["sendstop"], [['sendBtn.addEventListener("click",()=>{ robStopHere()?', 'sendBtn.addEventListener("click",()=>{ generating?']], "sendstop"),
     ("the key not repainted on New chat", ["sendstop"], [["  robKeySync();                     // the key is Send here", "  void 0;                     // the key is Send here"]], "sendstop"),
-    ("a cut answer landing as a whole one", ["cut"], [['  if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut");', "  void 0;"]], "cut"),
+    ("a cut answer landing as a whole one", ["cut"], [['  if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut",cutInfo.stall==="stuck"?"stuck":"");', "  void 0;"]], "cut"),   # 6b720's watchdog says which cut
     ("a reopened cut answer saying nothing", ["cut"], [['m.cut&&!m.stopped)trustLine(div,"cut");', 'm.cut&&!m.stopped&&0)trustLine(div,"cut");']], "reopen"),
     ("no Download again", ["fix"], [["  if(fix)robFixPaint(div,fix,answered);", "  void 0;"]], "fix"),
     ("the loading step not said", ["load"], [['  if(s&&s.id==="load")return {text:', '  if(0)return {text:']], "load"),
@@ -52868,9 +52876,9 @@ check("trust: a cut answer is saved with cut: true and the run's engines with it
       and _t620_tm != _t620_src and not (_t620_ctm["turn_record"]("a\x00CUT:{}\x00") or {}).get("cut")
       # (beta 4) the saved turn's tags carry 6b627's REPAIR between CUT and SAVE
       and all(("|%s|" % k_) in ("|" + _t620_ct["_TURN_TAGS"] + "|") for k_ in ("CUT", "SAVE", "REPAIR")) and "|OFFER|CUT|SAVE\";" in page
-      and 'if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut");' in page
+      and 'if(cutInfo&&full&&!wasAborted&&!isErr)trustLine(aiDiv,"cut",cutInfo.stall==="stuck"?"stuck":"");' in page   # 6b720: the watchdog's stuck cut has its own line
       and 'if(role!=="user"&&m.role&&m.cut&&!m.stopped)trustLine(div,"cut");' in page
-      and 'const t=kind==="cut"?"The connection dropped."' in page
+      and 'const t=kind==="cut"?(gb==="stuck"?"Nothing new for 10 minutes, so it was stopped.":"The connection dropped.")' in page
       and 'data-trust-go="cont">Continue</button><button type="button" class="trust-go" data-trust-go="again">Try again</button>' in page
       and '.msg.ai:not(:last-child)>.trustline[data-trust="cut"] .trust-go{display:none}' in page
       and "if not _gone and _model_said[0] and stream_was_cut():" in _t620_src,
@@ -53481,13 +53489,13 @@ def _l631_blue_ok(o, pg):
     return (abs(o.get("n2", 0) - .9) < 1e-9 and abs(o.get("n23", 0) - .9) < 1e-9 and abs(o.get("d12", 0) - .3) < 1e-9
             and .3 < o.get("dawn", 0) < .9 and .3 < o.get("dusk", 0) < .9 and len(hs) == 96 and max(steps) <= .12   # eased, never a step
             and '+"float le=dot(earth,vec3(.2126,.7152,.0722)),cw=clamp((max(earth.g,earth.b)-earth.r)/(le+.01),0.,1.);earth=mix(earth,vec3(le),blim*cw);"' in pg
-            and pg.index("earth=mix(earth,vec3(le),blim*cw);") < pg.index('"vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL)')   # on the footage, before it meets the sky
-            and "gl.uniform1f(pS.U.blim,hzBlueLim(hr));" in pg and "hiT,hmix,lim,starsOn,dbl,blim;" in pg)   # 6b621's double-star uniform sits before it
+            and pg.index("earth=mix(earth,vec3(le),blim*cw);") < pg.index('vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL)')   # on the footage, before it meets the sky (6b730: the line opens with the pull-back's camera now)
+            and "gl.uniform1f(pS.U.blim,hzBlueLim(hr)*(1-FS.hero*FS.dm*(still?0:ultraE)));" in pg and "hiT,hmix,lim,starsOn,dbl,blim;" in pg)   # 6b621's double-star uniform sits before it
 _l631_bo = _l631_blue(page)
 _l631_bm = [(d_, _l631_blue_ok(_l631_blue(page.replace(a_, b_, 1)), page.replace(a_, b_, 1)) if a_ in page else "anchor missing") for d_, a_, b_ in [
     ("no fold by day either", "return .3+.6*e;}", "return .6*e;}"),
     ("a step at dawn", "h<7.5?1-(h-5.5)/2:", "h<7.5?0:"),
-    ("the shader never told", "gl.uniform1f(pS.U.blim,hzBlueLim(hr));", ""),
+    ("the shader never told", "gl.uniform1f(pS.U.blim,hzBlueLim(hr)*(1-FS.hero*FS.dm*(still?0:ultraE)));", ""),   # 6b731: eased off at day Ultra over the shipped clips
     ("the fold gone from the shader", "earth=mix(earth,vec3(le),blim*cw);", "")]]
 check("6b631 never navy: the footage's cool cast folds toward its own grey by the hour (.9 at night, .3 by day, eased across dawn and dusk), applied to the footage alone in the sky's shader every frame; four mutants caught",
       _l631_blue_ok(_l631_bo, page) and all(r_ is False for _, r_ in _l631_bm), "%r" % ([_l631_bo.get("err"), {k: _l631_bo.get(k) for k in ("n2", "d12", "dawn", "dusk")}] + _l631_bm,))

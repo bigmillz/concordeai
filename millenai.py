@@ -121,6 +121,9 @@ MACHINE_STATE = frozenset((
     "_dict_sessions", "_whisper_warmed", "_DEVID_SIGNED",   # (6b761) the running bundle's Developer ID answer, read once
     # (6b693) the dictation refiner's weights: loaded or not, loading, when last used (a flag and a clock, nothing personal)
     "_refine",
+    # (6b700) Parakeet's live reader and the cleanup model: loaded or not, loading, when last used, the one open
+    # session; and the first-use download's state for Settings' grey line (machine facts, nothing personal)
+    "_pk", "_clean", "_dict_dl",
     # (6b528) the page's usage tap and the role of the call on this thread:
     # a callback and a word, nothing personal; (6b539) the janitor's last
     # swap reading, a machine fact
@@ -14995,6 +14998,9 @@ MACHINE_IO = frozenset((
     "_main_reload",
     # the hardware benchmark's history, benchmarks.jsonl (6b331)
     "_bench_save",
+    # 6b700: the dictation models' first-use fetch: a resumable partial and the blob it becomes in the
+    # Hugging Face cache, the pip run's temp folder, a killed hub attempt's carcass (machine paths only)
+    "_dict_dl_resume", "_dict_dl_fetch", "_dict_dl_run",
 ))
 
 # ==== know: begin ====
@@ -20818,9 +20824,9 @@ def _pk_warm():
                 for _n in (8000, 24000, 48000):      # the kernels for the shapes a reading takes
                     _pk_read(m, np.zeros(_n, np.float32))
                 _pk["model"] = m
-            t = threading.Timer(DICT_PK_IDLE_S + 5, _pk_release)
-            t.daemon = True
-            t.start()
+            # a daemon timer through ctx_timer, the only way this file starts one
+            # (the profile rules, 6b329; as 6b764 did for _refine_arm)
+            ctx_timer(DICT_PK_IDLE_S + 5, _pk_release).start()
         except Exception:
             pass
         _pk["loading"] = False
@@ -21245,9 +21251,7 @@ def _clean_warm():
             c = DictCleaner(_clean_repo()).load()
             c.generate("um so uh hello there")     # the first call compiles its kernels
             _clean["obj"] = c
-            t = threading.Timer(DICT_CLEAN_IDLE_S + 5, _clean_release)
-            t.daemon = True
-            t.start()
+            ctx_timer(DICT_CLEAN_IDLE_S + 5, _clean_release).start()   # through ctx_timer (6b764's rule)
         except Exception:
             pass
         _clean["loading"] = False
@@ -21440,7 +21444,7 @@ def _dict_dl_run(want_clean=True, pip=None, fetch=None, free=None, have_pk=None,
                 while not stop.wait(1.5):
                     have = sum(_dir_bytes_real(_hf_model_dir(x)) for x in repos)
                     st["pct"] = min(99, int(have * 100 / total))
-            w = threading.Thread(target=watch, daemon=True)
+            w = ctx_thread(target=watch, daemon=True, bind=False)   # machine work (the download's progress)
             w.start()
             try:
                 for _p in glob.glob(os.path.join(_hf_model_dir(r), "blobs", "*.incomplete")):
@@ -58455,11 +58459,12 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 /* ---- the film bars (6b730): end */
 /* THE LIST IN THE COMPOSER'S MATERIAL OVER BRIGHT FOOTAGE (6b731, per Patrick: the scrim read as a dirty smudge): at day Ultra over a shipped clip (html.hz-fday) the home chat list sits in a card
    of the composer's own family (its near-black surface, a blur of what is behind it, the hairline, the 14 px corners, its soft drop shadow), so the two read as one design; the rows' ink is white .94
-   (the day column .86). It comes in with the footage (.9 s after .6 s). Calm and reduced motion: none (no hz-fday). */
-.hz #hz-history{border:var(--chat-hw,1px) solid transparent;border-radius:14px;box-sizing:border-box;transition:background-color .9s var(--hz-ease-in-out) .6s,border-color .9s var(--hz-ease-in-out) .6s,box-shadow .9s var(--hz-ease-in-out) .6s}
-.hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
+   (the day column .86). It comes in with the footage (.9 s after .6 s). Calm and reduced motion: none (no hz-fday).
+   (beta-8) The hairline is the card's alone: off it the list has no border, so its rows stay the composer's width (beta 4's pin). */
+.hz #hz-history{border:0 solid transparent;border-radius:14px;box-sizing:border-box;transition:background-color .9s var(--hz-ease-in-out) .6s,border-color .9s var(--hz-ease-in-out) .6s,box-shadow .9s var(--hz-ease-in-out) .6s}
+.hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);border-width:var(--chat-hw,1px);padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
 /* the same card at night, subtler (6b731 follow-up 13): Ultra with no footage under it, the list on the sky in the composer's material at less tint and blur */
-.hz.hz-film:not(.hz-fday) #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 58%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.1);backdrop-filter:blur(16px) saturate(1.1);border-color:var(--chat-line);padding:2px 14px}
+.hz.hz-film:not(.hz-fday) #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 58%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.1);backdrop-filter:blur(16px) saturate(1.1);border-color:var(--chat-line);border-width:var(--chat-hw,1px);padding:2px 14px}
 .hz.hz-fday .hz-row:first-child{border-top-color:transparent}.hz.hz-fday .hz-row:last-child{border-bottom-color:transparent}
 .hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}
 .hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}
@@ -62169,7 +62174,9 @@ const KEEP_LS=["millen.model","millen.council","millen.video","millen.perf",
   "millen.hz_greet_last",   // the headline shown last, so the next visit picks another (beta 4)
   // a server's last five wake times (6b710), one key a server (millen.wake.<id>): kept by its prefix, so
   // "usually about N s" outlives a relaunch (6b764: the sweep took them at every launch)
-  "millen.wake."];
+  "millen.wake.",
+  // a dev copy's own run id (6b731 follow-up 13): kept, so a reload of the same copy doesn't reset Effects to Full (beta-8)
+  "millen.devboot"];
 // an entry that ends in "." keeps every key under it
 function lsKept(k){return KEEP_LS.some(x=>x===k||x.endsWith(".")&&k.startsWith(x));}
 let P={};                        // the person's settings, as prefs.json holds them
@@ -75537,7 +75544,7 @@ const HZ_PLACE=__HZ_PLACE__,HZ_DEBUG=__HZ_DEBUG__,HZ_SEEN=__HZ_SEEN__;
 const HZ_DEV=__HZ_DEV__;
 if(HZ_DEV){try{
   const p2=n=>String(n).padStart(2,"0"),d0=new Date(),today=d0.getFullYear()+"-"+p2(d0.getMonth()+1)+"-"+p2(d0.getDate());
-  const devUltra=()=>{localStorage.setItem("millen.fxlevel","full");localStorage.setItem("millen.seen_opening","1");};
+  const devUltra=()=>{localStorage.setItem("millen.fxlevel","full");};   // (beta-8) no millen.seen_opening: nothing reads it (the opening's seen flag is the seen_opening pref, HZ_SEEN), and storeBoot swept it
   if(localStorage.getItem("millen.devboot")!==HZ_DEV){devUltra();localStorage.setItem("millen.devboot",HZ_DEV);}   // each new dev copy starts at Full and Ultra, whatever an older run left in this origin
   const HZ_DEVKEYS={Digit1:"11:30:00,clip=89",Digit2:"11:30:00,clip=90",Digit3:"23:30:00,clip=17"};
   addEventListener("keydown",e=>{if(!(e.ctrlKey&&e.altKey))return;
