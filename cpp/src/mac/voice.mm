@@ -16,11 +16,16 @@
 //     {ev:"listening",u,ms,engine,locale}  {ev:"level",u,rms} (~20 Hz, capture only)
 //     {ev:"partial",u,text} (the WHOLE utterance so far)  {ev:"final",u,text}
 //     {ev:"err",u,code,msg}  {ev:"done",u}
-//     {ev:"refined",u,text,ms}  (6b693) whisper's text for the whole utterance,
+//     {ev:"refined",u,text,ms,cleaned}  (6b693; cleaned 6b700: the server's cleanup pass changed it) whisper's text for the whole utterance,
 //       only when it came back inside kRefineBudgetMs of the stop and is not
 //       empty; the page swaps it in where Apple's words are still on screen
 //     and, in a probe build reading CONCORDE_VOICE_FILE, {ev:"eof",u,ms}
 //   ms is milliseconds since the start op arrived.
+//   Parakeet (6b700): when the server has NVIDIA Parakeet (an optional package and
+//   its weights) the captured 16 kHz PCM is posted to its loopback door every ~100 ms
+//   and the reply's whole-utterance text becomes the partial events; Apple's partials
+//   are held back while it answers, and come back on their own if it stops answering.
+//   Apple's final, and whisper's refinement after the stop, are unchanged.
 // The handler that calls -handle:reply: is the window's `concorde` handler,
 // which answers only the main frame on the app's own origin (app.mm ownFrame).
 //
@@ -94,6 +99,7 @@ bool no_speech(NSError* e) {
 struct Utt {
   concorde::voice::Segments seg;
   std::string sent;  // the last text sent, so a repeat isn't
+  bool pk = false;   // Parakeet is answering for this utterance: Apple's partials are held back (6b700)
   double t0 = 0, tCap = 0, tLevel = 0, tPartial = 0, tStop = 0;
   std::string locale;
   bool ended = false;
@@ -122,12 +128,23 @@ struct Utt {
   // the fallback
   SFSpeechRecognizer* _sfRec;
   NSString* _sfFor;  // the lang _sfRec was resolved for
+  // Parakeet's live words (6b700); all of it on _pkQ
+  dispatch_queue_t _pkQ;
+  std::atomic<bool> _pkReady;  // the server said its Parakeet is loaded
+  dispatch_source_t _pkTimer;
+  NSString* _pkSid;
+  long _pkU;
+  NSInteger _pkSent;
+  BOOL _pkInflight, _pkStarting;
+  int _pkFails;
 }
 
 - (instancetype)initWithWeb:(WKWebView*)web {
   if (!(self = [super init])) return nil;
   _web = web;
   _live = 0;
+  _pkQ = dispatch_queue_create("concorde.voice.parakeet", DISPATCH_QUEUE_SERIAL);
+  _pkReady = false;
   _fileStop = false;
   NSString* force = nil;
 #ifdef CONCORDE_PROBE
@@ -284,7 +301,8 @@ struct Utt {
           if (timing_on())
             fprintf(stderr, "[shell-timing] voice: refine %.1f s of audio, whisper %ld ms, stop->refined %ld ms\n", secs,
                     (long)[j[@"ms"] longValue], (long)lround(ms));
-          [s emit:@{@"ev" : @"refined", @"u" : @(u), @"text" : text, @"ms" : @(lround(ms))}];
+          BOOL cleaned = [j[@"cleaned"] isKindOfClass:NSNumber.class] && [j[@"cleaned"] boolValue];   // 6b700: the ums are out
+          [s emit:@{@"ev" : @"refined", @"u" : @(u), @"text" : text, @"ms" : @(lround(ms)), @"cleaned" : @(cleaned)}];
         }];
   [t resume];
   // NSURLSession's timeout is per idle interval; the budget is total
@@ -292,9 +310,133 @@ struct Utt {
                  dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ [t cancel]; });
 }
 
+// ---- Parakeet's live words (6b700). The server's door answers {ok,ready} to a warm; with it, each
+// start opens a session, the PCM is pumped every ~100 ms (one request in flight, the rest waits and
+// goes with the next), and each reply's partial is the utterance so far. Two failures in a row, or
+// a refusal, and Apple's partials are the words again. Nothing leaves the computer.
+- (void)warmLive {
+  NSMutableURLRequest* r = [self localPost:@"/api/dictate/live/warm" body:nil];
+  if (!r) return;
+  r.timeoutInterval = 10;
+  __weak CCVoice* me = self;
+  [[[self localSession] dataTaskWithRequest:r
+                          completionHandler:^(NSData* d, NSURLResponse*, NSError* e) {
+                            NSDictionary* j = (!e && d) ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+                            BOOL ok = [j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue] && [j[@"ready"] boolValue];
+                            CCVoice* s = me;
+                            if (s) s->_pkReady = ok;
+                          }] resume];
+}
+
+- (void)pkBegin:(long)u {
+  if (!_pkReady.load() || !_sa) return;
+  dispatch_async(_pkQ, ^{
+    if (self->_pkTimer) return;  // one at a time: the previous stop/cancel clears it
+    NSMutableURLRequest* r = [self localPost:@"/api/dictate/live/start" body:nil];
+    if (!r) return;
+    r.timeoutInterval = 1.0;
+    self->_pkU = u;
+    self->_pkSid = nil;
+    self->_pkSent = 0;
+    self->_pkInflight = NO;
+    self->_pkStarting = YES;
+    self->_pkFails = 0;
+    self->_pkTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, self->_pkQ);
+    dispatch_source_set_timer(self->_pkTimer, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), 100 * NSEC_PER_MSEC,
+                              10 * NSEC_PER_MSEC);
+    __weak CCVoice* me = self;
+    dispatch_source_set_event_handler(self->_pkTimer, ^{ [me pkPump:u]; });
+    dispatch_resume(self->_pkTimer);
+    [[[self localSession] dataTaskWithRequest:r
+                            completionHandler:^(NSData* d, NSURLResponse*, NSError* e) {
+                              CCVoice* s = me;
+                              if (!s) return;
+                              dispatch_async(s->_pkQ, ^{
+                                NSDictionary* j = (!e && d) ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+                                NSString* sid = ([j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue]) ? j[@"sid"] : nil;
+                                s->_pkStarting = NO;
+                                if ([sid isKindOfClass:NSString.class] && s->_pkU == u) s->_pkSid = sid;
+                                else [s pkDrop:u tell:NO apple:YES];
+                              });
+                            }] resume];
+  });
+}
+
+// on _pkQ
+- (void)pkPump:(long)u {
+  if (_pkU != u || !_pkSid || _pkInflight || !_sa) return;
+  NSData* d = [_sa peekPCMFrom:_pkSent];
+  if (d.length < 1280) return;  // under 40 ms: next tick
+  _pkSent += d.length;
+  _pkInflight = YES;
+  NSString* path = [@"/api/dictate/live/audio?sid=" stringByAppendingString:_pkSid];
+  NSMutableURLRequest* r = [self localPost:path body:d];
+  if (!r) { _pkInflight = NO; return; }
+  r.timeoutInterval = 1.0;
+  __weak CCVoice* me = self;
+  [[[self localSession]
+      dataTaskWithRequest:r
+        completionHandler:^(NSData* b, NSURLResponse*, NSError* e) {
+          CCVoice* s = me;
+          if (!s) return;
+          dispatch_async(s->_pkQ, ^{
+            if (s->_pkU != u) return;
+            s->_pkInflight = NO;
+            NSDictionary* j = (!e && b) ? [NSJSONSerialization JSONObjectWithData:b options:0 error:nil] : nil;
+            BOOL ok = [j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue];
+            if (!ok) {
+              if (++s->_pkFails >= 2 || (j && ![j[@"ok"] boolValue])) [s pkDrop:u tell:YES apple:YES];  // Apple's words again
+              return;
+            }
+            s->_pkFails = 0;
+            NSString* t = [j[@"partial"] isKindOfClass:NSString.class] ? j[@"partial"] : @"";
+            if (t.length) [s pkText:t u:u];
+          });
+        }] resume];
+}
+
+// the partial from Parakeet, as the utterance so far (any queue)
+- (void)pkText:(NSString*)t u:(long)u {
+  std::string text = t.UTF8String ?: "";
+  {
+    std::lock_guard<std::mutex> g(_m);
+    auto it = _utts.find(u);
+    if (it == _utts.end() || it->second.ended) return;
+    it->second.pk = true;
+    if (text == it->second.sent) return;
+    it->second.sent = text;
+    if (!it->second.tPartial) it->second.tPartial = now_ms();
+  }
+  [self emit:@{@"ev" : @"partial", @"u" : @(u), @"text" : t}];
+}
+
+// on _pkQ: the session over (stop, cancel, or it failed); tell the server
+- (void)pkDrop:(long)u tell:(BOOL)tell apple:(BOOL)apple {
+  if (_pkU != u) return;
+  NSString* sid = _pkSid;
+  _pkSid = nil;
+  _pkU = 0;
+  _pkStarting = NO;
+  if (_pkTimer) { dispatch_source_cancel(_pkTimer); _pkTimer = nil; }
+  {
+    std::lock_guard<std::mutex> g(_m);
+    auto it = _utts.find(u);
+    if (apple && it != _utts.end()) it->second.pk = false;   // it failed: Apple's partials flow again
+  }
+  if (sid && tell) {
+    NSMutableURLRequest* r = [self localPost:[@"/api/dictate/live/cancel?sid=" stringByAppendingString:sid] body:nil];
+    if (r) { r.timeoutInterval = 2; [[[self localSession] dataTaskWithRequest:r] resume]; }
+  }
+}
+
+- (void)pkEnd:(long)u {
+  dispatch_async(_pkQ, ^{ [self pkDrop:u tell:YES apple:NO]; });   // the stop: Parakeet's last words stand until Apple's final
+}
+
 - (void)warm:(NSString*)lang reply:(void (^)(id))reply {
   if (!_audio) _audio = [AVAudioEngine new];  // the object only: no input node, no microphone
   if ([_engine isEqualToString:@"analyzer"]) [self warmRefine];
+  if ([_engine isEqualToString:@"analyzer"]) [self warmLive];
   if ([_engine isEqualToString:@"analyzer"]) {
     NSString* eng = _engine;
     [_sa warmWithLang:lang
@@ -465,6 +607,7 @@ struct Utt {
     locale = [r.locale.localeIdentifier stringByReplacingOccurrencesOfString:@"_" withString:@"-"];
   }
   _live = u;
+  [self pkBegin:u];
   if (file) {
     _fileStop = false;
     if (_fileThread.joinable()) _fileThread.join();
@@ -569,6 +712,7 @@ struct Utt {
     if (it == _utts.end() || it->second.ended) return;
     it->second.seg.result(fin, text.UTF8String ?: "");
     whole = it->second.seg.whole();
+    if (it->second.pk) return;   // Parakeet is answering: its words stand (6b700)
     if (whole == it->second.sent) return;
     it->second.sent = whole;
     if (!it->second.tPartial && !whole.empty()) it->second.tPartial = now_ms();
@@ -635,6 +779,7 @@ struct Utt {
     req = it->second.sfReq;
     locale = @(it->second.locale.c_str());
   }
+  [self pkEnd:u];
   if (_sa) {
     [_sa finish];
     // the audio is whole now: whisper starts at once, beside Apple's own final
@@ -656,6 +801,7 @@ struct Utt {
     _utts.erase(u);
   }
   if (_sa && live) [_sa cancel];
+  [self pkEnd:u];
   [task cancel];
 }
 

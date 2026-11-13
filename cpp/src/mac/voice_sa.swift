@@ -153,6 +153,13 @@ public final class CCSAEngine: NSObject {
     u?.finish()
   }
 
+  /// The live utterance's 16 kHz Int16 audio from byte `n` on, not cleared (NOTES 6b700:
+  /// the shell posts it as it comes to the server's Parakeet for faster live words).
+  @objc public func peekPCM(from n: Int) -> Data {
+    guard #available(macOS 26, *) else { return Data() }
+    return (q.sync { live } as? Utterance)?.peekPCM(from: n) ?? Data()
+  }
+
   private var lastU: AnyObject?
   /// The finished utterance's audio as 16 kHz mono Int16 little-endian PCM
   /// (what whisper wants), once finish() has been called; cleared by the
@@ -251,6 +258,8 @@ final class Utterance {
   private var pcm = Data()
 
   func takePCM() -> Data { lock.lock(); defer { lock.unlock() }; let d = pcm; pcm = Data(); return d }
+  /// The audio kept so far from byte `n` on (not cleared): the live words' pump (NOTES 6b700).
+  func peekPCM(from n: Int) -> Data { lock.lock(); defer { lock.unlock() }; return n < pcm.count ? Data(pcm[n...]) : Data() }
 
   private func keep(_ b: AVAudioPCMBuffer) {
     if pcmConv == nil { pcmConv = AVAudioConverter(from: input, to: pcmFmt) }

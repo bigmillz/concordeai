@@ -28341,7 +28341,7 @@ check("mic warm pref: an account's choice sits in its own local.json and never r
       _mw_acct())
 _MW_PROF = _prof_sect("profile")
 _mw_mut = [
-    ("class", "local", '"lend", "lend_pick", "studio_opts.*.neg", "mic_warm",\n    "cloud_balance", "comps", "dict_lang"))', '"lend", "lend_pick", "studio_opts.*.neg",\n    "cloud_balance", "comps", "dict_lang"))'),
+    ("class", "local", '"lend", "lend_pick", "studio_opts.*.neg", "mic_warm",\n    "cloud_balance", "comps", "dict_lang", "dict_clean"))', '"lend", "lend_pick", "studio_opts.*.neg",\n    "cloud_balance", "comps", "dict_lang", "dict_clean"))'),
     ("bool", "bool", "                k in LOCAL_BOOL and not isinstance(v, bool)) or (", "                False) or ("),
 ]
 _mw_bad = []
@@ -28477,7 +28477,7 @@ check("mic warm pref (node): each mutation (stay in browser storage, default on,
       not _mw_bad2, "%r" % _mw_bad2)
 _mw_src_ok = ("micWarmPaint();\n  prefsReady=true;" in _MILLENAI_SRC
               and "function micWarmPaint(){" in _MILLENAI_SRC
-              and 'LOCAL_BOOL = ("mic_warm",)' in _MILLENAI_SRC
+              and 'LOCAL_BOOL = ("mic_warm", "dict_clean")' in _MILLENAI_SRC
               and "prefSet({mic_warm:on});" in _MILLENAI_SRC
               and 'localStorage.setItem("millen.micwarm"' not in _MILLENAI_SRC)
 check("mic warm pref: applyPrefs paints the switch from the saved value; no write to browser storage remains",
@@ -29218,7 +29218,7 @@ else:
 
 # ---- the language as a setting, and the start route reading it
 check("dictation polished: the dictation language is a setting of this profile, validated (a malformed one is ignored), "
-      "and Settings shows it", '"cloud_balance", "comps", "dict_lang"))' in _MILLENAI_SRC
+      "and Settings shows it", '"cloud_balance", "comps", "dict_lang", "dict_clean"))' in _MILLENAI_SRC
       and 'k == "dict_lang" and not dict_lang_ok(v)):' in _MILLENAI_SRC
       and '<select id="dict-lang"><option value="">Same as this computer</option>' in page
       and 'prefSet({dict_lang:sel.value});' in page, "")
@@ -29244,6 +29244,8 @@ print("== dictation refined (6b693): whisper reads the whole utterance at the st
 # spelling pass), the live route on the dev copy's fake engine, the page's rules in node on 6b345's
 # stubs, and the shell's source rules; each with mutants.
 _RF_SRV_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_VOCAB = ("):_MILLENAI_SRC.index("def _dict_oneshot(audio)")]
+# 6b700: the cleanup region and its glue, which _dict_refine calls (the fake generates in place of a model)
+_RF_CLEAN_SRC = ("DICT_VOCAB = ()\n" + _MILLENAI_SRC[_MILLENAI_SRC.index("# @dictclean-begin"):_MILLENAI_SRC.index("# @dictate-end")])
 
 
 def _rf_srv(src=None, **over):
@@ -29265,6 +29267,7 @@ def _rf_srv(src=None, **over):
     ns["_transcribe_audio"] = _tr
     ns["np"] = _np
     ns.update(over)
+    exec(_RF_CLEAN_SRC, ns)      # 6b700: the cleanup pass the refinement calls
     exec(src or _RF_SRV_SRC, ns)
     return ns, log
 
@@ -29302,7 +29305,7 @@ def _rf_srv_run(src=None):
         n2, _l2 = _rf_srv(src, _whisper_weights=lambda: False)
         r["noweights"] = n2["_dict_refine"](pcm, "") == {"ok": False, "why": "no-whisper"}
         n3, _l3 = _rf_srv(src, TEST_HOOKS=frozenset({"dict-fake"}))
-        r["fake"] = n3["_dict_refine"](pcm, "")["text"] == "refined by the fake"
+        r["fake"] = n3["_dict_refine"](pcm, "")["text"] == "Refined by the fake." and n3["_dict_refine"](pcm, "", False)["text"] == "Um, refined by the the fake."
         fx = ns["dict_vocab_fix"]
         r["fix"] = (fx("open concorde ai now") == "open ConcordeAI now" and fx("Concorde-AI") == "ConcordeAI"
                     and fx("run gpt oss and OLLAMA") == "run GPT-OSS and Ollama" and fx("it is ultra fast") == "it is ultra fast"
@@ -29336,7 +29339,7 @@ _RF_SMUT = [
     ("wav", 'if body[:4] == b"RIFF":', 'if False:'),
     ("fix", '    for rx, w in _VOCAB_FIX:\n        text = rx.sub(w, text)\n', ''),
     ("idle", '    if time.time() - _refine["last"] < DICT_REFINE_IDLE_S or not _refine["loaded"]:\n        return\n', ''),
-    ("text", '"ms": int((time.time() - t0) * 1000), "secs": round(secs, 2)}', '"ms": int((time.time() - t0) * 1000), "secs": 0}'),
+    ("text", '"ms": int((time.time() - t0) * 1000), "secs": round(secs, 2),\n            "cleaned"', '"ms": int((time.time() - t0) * 1000), "secs": 0,\n            "cleaned"'),
 ]
 _rf_bad = []
 for _nm, _a, _b in _RF_SMUT:
@@ -29355,7 +29358,7 @@ _rf_s2, _, _rf_b2 = req("/api/dictate/refine?warm=1", "POST", b"", headers=_rf_h
 _rf_s3, _, _ = req("/api/dictate/refine?lang=en-US", "POST", b"\x01\x00" * 16000, headers=_rf_h, token=False)
 _rf_s4, _, _ = req("/api/dictate/refine", "POST", b"\x01\x00" * 100, headers={"Content-Type": "application/x-www-form-urlencoded"})
 check("dictation refined: POST /api/dictate/refine answers {ok, text} on the test engine, ?warm=1 answers ready; no token is refused; "
-      "a form content type is refused", _rf_s == 200 and _rf_j.get("ok") is True and _rf_j.get("text") == "refined by the fake"
+      "a form content type is refused", _rf_s == 200 and _rf_j.get("ok") is True and _rf_j.get("text") == "Refined by the fake."
       and _rf_s2 == 200 and json.loads(_rf_b2).get("ok") is True and _rf_s3 == 403 and _rf_s4 == 403, "%r %r %r %r" % (_rf_s, _rf_j, _rf_s3, _rf_s4))
 
 # ---- the vocabulary: one list, the server's (whisper's prompt) and the shell's (Apple's contextualStrings)
@@ -29522,13 +29525,13 @@ check("dictation refined (page): it works whichever lands first; a voice chat ho
       "the equal words and pairs the changed ones; the composer's box doesn't ease under dictation; a new dictation drops the old (node)",
       _rfp("early", "voice", "diff", "instant", "fresh"), "%r" % _RF_PG)
 _RF_PMUT = [
-    ("skip", '  if(input.value!==l.value||!dictRefineOk(l.apple,r.text)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),
-    ("skip", '  return r>0&&r*10>=a*7;', '  return r>0;'),
+    ("skip", '  if(input.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),
+    ("skip", '  return r>0&&(cleaned?r*2>=a:r*10>=a*7);', '  return r>0;'),
     ("skip", '  if(!r||r.u!==ev.u)return;\n  r.done=true;', '  if(!r)return;\n  r.done=true;'),
     ("early", '  if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();\n}', '}'),
     ("caret", '  const val=l.pre+r.text+l.suf,pos=(l.pre+r.text).length;', '  const val=r.text,pos=r.text.length;'),
     ("voice", '  if(voiceChat&&text)text=await dictRefineWait(text);', ''),
-    ("voice", '  const pick=()=>dictRefineOk(apple,r.text)?r.text:apple;', '  const pick=()=>r.text||apple;'),
+    ("voice", '  const pick=()=>dictRefineOk(apple,r.text,r.cleaned)?r.text:apple;', '  const pick=()=>r.text||apple;'),
     ("diff", '    if(i<n&&j<m&&a[i]===b[j]){flush();ops.push({eq:a[i]});i++;j++;}', '    if(false){}'),
     ("instant", '  input.style.transition=final?"":"none";', ''),
     ("fresh", 'dictStarting=true;dictPend=false;dictLast=null;', 'dictStarting=true;dictPend=false;'),
@@ -29552,6 +29555,639 @@ check("dictation refined (page): the crossfade moves only the changed words (a g
       and 'input.addEventListener("input",end)' in _MILLENAI_SRC
       and "requestAnimationFrame" not in _MILLENAI_SRC[_MILLENAI_SRC.index("function dictShow"):_MILLENAI_SRC.index("function dictDrop")], "")
 # ==== 6b693 dictation refined: end ====
+
+# ==== 6b700 dictation maximum: begin ====
+print("== dictation maximum (6b700): Parakeet's streaming words, and the cleanup pass ==")
+# 6b700, per Patrick: "we're definitely going for maximum". (1) NVIDIA Parakeet TDT 0.6B v3 (MLX, optional) as the
+# live-words engine when it is installed, Apple's partials the automatic fallback; (2) a Wispr-style cleanup pass
+# by a small local model after the stop (ums, repeats, false starts out; punctuation mended), on unless turned off.
+# Here: the cleanup's rules (what reaches the model, what it may hand back, what is never touched) on a stand-in
+# model, the route's pass on the dev copy's test engine, the setting, the Parakeet session and its routes, the
+# shell's pump; each with mutants.
+_DC_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("# @dictclean-begin"):_MILLENAI_SRC.index("# @dictclean-end")]
+
+
+def _dc_ns(src=None, gen=None):
+    ns = {"re": re, "threading": __import__("threading")}
+    exec(src or _DC_SRC, ns)
+    return ns
+
+
+def _dc_run(src=None):
+    r = {}
+    try:
+        ns = _dc_ns(src)
+        need, ok, mask, unmask, txt = ns["dict_clean_needed"], ns["dict_clean_ok"], ns["dict_clean_mask"], ns["dict_clean_unmask"], ns["dict_clean_text"]
+        # what reaches the model: a filler, a repeat, a missing capital or closing mark; clean text and code blocks do not
+        r["need"] = (need("um so we should go") and need("we should go") and need("We should go") and need("I I think so.")
+                     and need("We went to the the store.") and need("It was, like, big.") and need("Hmm, I mean it."))
+        r["noneed"] = (not need("Hey, tell me it's the new version of ConcordeAI.") and not need("") and not need("   ")
+                       and not need("Use ```py\nx=1\n``` um now") and not need("12 apples.") and not need("x" * 1600))
+        # markers: URLs, `code`, identifiers, paths, e-mails and the app's own words come back exactly; a lost or doubled marker is refused
+        m, sp = mask("go to https://a.io/x?y=1 and `ls -la` then get_user_id() on Ollama via /usr/bin/env", ("Ollama",))
+        r["mask"] = (len(sp) == 5 and "https://a.io/x?y=1" in sp and "`ls -la`" in sp and "get_user_id()" in sp and "Ollama" in sp
+                     and "/usr/bin/env" in sp and unmask(m, sp) == "go to https://a.io/x?y=1 and `ls -la` then get_user_id() on Ollama via /usr/bin/env"
+                     and "https" not in m)
+        r["unmask"] = unmask("a [[1]] b", ["x", "y"]) is None and unmask("a [[1]] [[1]]", ["x", "y"]) is None and unmask("a [[1]] [[2]] [[3]]", ["x", "y"]) is None
+        # what the model may hand back: the input's words in the input's order, minus some; nothing added, moved or turned into others
+        r["ok"] = (ok("um so we should ship it", "So we should ship it.") and ok("a a b", "A b.") and ok("I mean it's fine", "It's fine.")
+                   and not ok("we should ship", "We should not ship.") and not ok("a b c", "c b a") and not ok("it is fine", "It's fine.")
+                   and not ok("one two three four five six seven", "One.") and not ok("a b", "") and not ok("a b", "a b c"))
+        # the whole rule on a stand-in model
+        calls = []
+
+        def good(masked):
+            calls.append(masked)
+            return "Go to [[1]] and check it."
+        r["clean"] = (txt("go to https://a.io um and check it", good) == "Go to https://a.io and check it." and len(calls) == 1)
+        r["skip"] = txt("Already fine.", good) == "Already fine." and len(calls) == 1 and txt("```x``` um", good) == "```x``` um" and len(calls) == 1
+        # (a refusal gives back the text as the rule alone left it: the ums out, nothing else)
+        r["added"] = txt("um we ship friday", lambda m: "We will ship on Friday.") == "we ship friday"
+        r["lostlink"] = txt("go to https://a.io um now", lambda m: "Go to now.") == "go to https://a.io now"
+        r["same"] = txt("um we ship", lambda m: "um we ship") == "we ship"        # it may not put back what the rule took out
+
+        def boom(m):
+            raise RuntimeError("no model")
+        r["raises"] = txt("um we ship", boom) == "we ship"
+        r["answer"] = txt("what is the capital of France", lambda m: "Paris.") == "what is the capital of France"
+        r["ratio"] = not ok("um uh uh um um hmm yes", "Yes.") and ok("um uh um yes now please", "Yes now please.")
+        r["allfill"] = not ok("um um um", "Um, um.") and not ok("um uh hmm", "Um.")
+        r["multi"] = txt("write a poem", lambda m: "Write a poem.\nSure, here it is:") in ("Write a poem.", "write a poem")
+        # by rule, with no model at all: the ums (and the commas round them) and fillers the speaker set off with commas; never an empty text
+        pre = ns["dict_clean_pre"]
+        r["pre"] = (pre("Um, so I was thinking, uh, we should go.") == "So I was thinking we should go."
+                    and pre("So, like, the build is, like, really slow today, you know?") == "So the build is really slow today?"
+                    and pre("I mean, I think it's fine.") == "I think it's fine." and pre("I mean it.") == "I mean it."
+                    and pre("It looks like rain.") == "It looks like rain." and pre("Uh-huh, right.") == "Uh-huh, right."
+                    and pre("um") == "um" and pre("Hmm. Well, I think so.") == "Well, I think so.")
+        r["cold"] = (txt("Um, so we should, uh, go.", None) == "So we should go." and txt("Already fine.", None) == "Already fine."
+                     and txt("um", None) == "um")
+        r["fallback"] = txt("Um, so we ship friday", lambda m: "So we will ship on Friday.") == "So we ship friday"
+        # what it may drop: fillers and repeats; other words only after a spoken correction; never a number
+        r["drop"] = (not ok("I need the red one", "I need one") and ok("go to the no wait go to the shop", "Go to the shop.")
+                     and not ok("meet at six thirty uh sorry seven thirty", "Meet at seven thirty.")
+                     and not ok("it costs twenty four", "It costs 24.") and not ok("I need the red one today", "I need today."))
+        r["markup"] = (txt("run npm install uh and then run build", lambda m: "Run `npm install` and then run build.") == "Run npm install and then run build.")
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_DC = _dc_run()
+_dc_ok = lambda *ns_: all(_DC.get(n_) is True for n_ in ns_)
+check("dictation cleanup: only text with a filler, a repeat, a missing capital or a missing closing mark reaches the model; clean text, empty "
+      "text and a code block never do", _dc_ok("need", "noneed"), "%r" % _DC)
+check("dictation cleanup: URLs, `code`, identifiers, paths, e-mails and the app's own words are swapped for markers and come back exactly; "
+      "a lost, doubled or invented marker is refused", _dc_ok("mask", "unmask"), "%r" % _DC)
+check("dictation cleanup: the ums and the commas round them, and a filler the speaker set off with commas, come out by rule alone (with no model, "
+      "cold or absent, that much is still done); 'I mean it' and 'looks like rain' are left; a text is never emptied; the model's own markup is taken off",
+      _dc_ok("pre", "cold", "fallback", "markup"), "%r" % _DC)
+check("dictation cleanup: what the model may drop is fillers and repeats, and other words only after a spoken correction ('no wait', 'sorry'); "
+      "a number is never dropped or respelled (a model picking 'six thirty' or 'seven thirty' may pick wrong)", _dc_ok("drop"), "%r" % _DC)
+check("dictation cleanup: the answer is taken only if it is the input's words in the input's order, minus some (nothing added, moved, "
+      "reworded or under 35%); a model that adds words, drops a link, answers the question, raises or changes nothing leaves the text as it came",
+      _dc_ok("ok", "ratio", "allfill", "clean", "skip", "added", "lostlink", "same", "raises", "answer", "multi") and _DC.get("err") is None, "%r" % _DC)
+_DC_MUT = [
+    ("need", '    if _CLEAN_FILLER.search(t) or _CLEAN_REPEAT.search(t) or _CLEAN_REPEAT2.search(t):\n        return True\n', '    if False:\n        return True\n'),
+    ("noneed", '    if not t or len(t) > 1500 or _CLEAN_SKIP.search(t):\n        return False\n', '    if not t:\n        return False\n'),
+    ("mask", '|https?://\\S+|', '|'),
+    ("unmask", '    if sorted(found, key=int) != [str(i + 1) for i in range(len(spans))]:\n        return None\n', ''),
+    ("ratio", '    if not b or len(b) > len(a) or len(b) < DICT_CLEAN_MIN_RATIO * len(a) or all(w in _CLEAN_FILL_W for w in b):\n', '    if not b or all(w in _CLEAN_FILL_W for w in b):\n'),
+    ("allfill", ' or all(w in _CLEAN_FILL_W for w in b):\n        return False', ':\n        return False'),
+    ("ok", '        if i == len(a):\n            return False\n', '        if i == len(a):\n            return True\n'),
+    ("added", '    if out is None or out == base or not dict_clean_ok(src, out) or not dict_clean_ok(base, out):', '    if out is None or out == base:'),
+    ("same", '    if out is None or out == base or not dict_clean_ok(src, out) or not dict_clean_ok(base, out):', '    if out is None or out == base or not dict_clean_ok(src, out):'),
+    ("raises", '    except Exception:\n        return base if base != src else text\n    raw =', '    except ZeroDivisionError:\n        return base if base != src else text\n    raw ='),
+    ("skip", '    if not dict_clean_needed(src):\n        return text\n', ''),
+    ("pre", '    out = " ".join(_CLEAN_SETOFF.sub("", _CLEAN_UM.sub("", text)).split())', '    out = " ".join(_CLEAN_UM.sub("", text).split())'),
+    ("pre", '    return out or text\n', '    return out\n'),
+    ("cold", '    if generate is None:\n        return base if base != src else text\n', '    if generate is None:\n        return text\n'),
+    ("fallback", '        return base if base != src else text      # (the second check: it may not put back what the rule took out)\n    return out', '        return text\n    return out'),
+    ("drop", '    return rest == 0 or (rest <= 6 and bool(_CLEAN_MARK.search(src)))', '    return True'),
+    ("drop", '    if any(_CLEAN_NUM.match(w) and cb.get(w, 0) != n for w, n in ca.items()):\n        return False\n', ''),
+    ("markup", '        if ch in out and ch not in src:\n            out = out.replace(ch, "")\n    return out', '        pass\n    return out'),
+]
+_dc_bad = []
+for _nm, _a, _b in _DC_MUT:
+    if _DC_SRC.count(_a) != 1:
+        _dc_bad.append("anchor %r x%d" % (_a[:40], _DC_SRC.count(_a)))
+        continue
+    if _dc_run(_DC_SRC.replace(_a, _b)).get(_nm) is True:
+        _dc_bad.append("%s survived" % _nm)
+check("dictation cleanup: every mutation of the cleanup's rules is caught (%d mutants)" % len(_DC_MUT), not _dc_bad and _DC.get("err") is None, "%r %r" % (_dc_bad, _DC))
+
+# ---- the model: small, local, in this process, its prompt kept; the pass is quiet on its own, off unless the models are here
+_dc_glue = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_CLEAN_IDLE_S = 600"):_MILLENAI_SRC.index("# @dictate-end")]
+check("dictation cleanup: one small MLX model loaded in this process (never downloaded here, let go after ten idle minutes), its fixed prompt "
+      "run through once and kept, a cold model answers unchanged and starts loading",
+      "from mlx_lm import load" in _DC_SRC and "make_prompt_cache" in _DC_SRC and "trim_prompt_cache" in _DC_SRC
+      and "snapshot_download" not in _dc_glue and "urlopen" not in _dc_glue and "DICT_CLEAN_IDLE_S = 600" in _dc_glue
+      and "_clean_warm()\n        gen = c.generate if c is not None else None" in _dc_glue, "")
+
+# ---- the route and the setting, live, on the dev copy's test engine
+_dc_h = {"Content-Type": "application/octet-stream"}
+_dc_j1 = json.loads(req("/api/dictate/refine?lang=en-US", "POST", b"\x01\x00" * 16000, headers=_dc_h)[2] or b"{}")
+_dc_s2 = req("/api/prefs", "POST", {"dict_clean": False})[0]
+_dc_j2 = json.loads(req("/api/dictate/refine?lang=en-US", "POST", b"\x01\x00" * 16000, headers=_dc_h)[2] or b"{}")
+_dc_s3 = req("/api/prefs", "POST", {"dict_clean": "yes"})
+_dc_s4 = req("/api/prefs", "POST", {"dict_clean": True})[0]
+_dc_j3 = json.loads(req("/api/dictate/refine?lang=en-US", "POST", b"\x01\x00" * 16000, headers=_dc_h)[2] or b"{}")
+check("dictation cleanup: the refinement's text comes back cleaned ('cleaned': true) by default; with the setting off it is whisper's text as it was; "
+      "the setting is a real boolean only; on again, cleaned again",
+      _dc_j1.get("text") == "Refined by the fake." and _dc_j1.get("cleaned") is True
+      and _dc_s2 == 200 and _dc_j2.get("text") == "Um, refined by the the fake." and _dc_j2.get("cleaned") is False
+      and "dict_clean" in (json.loads(_dc_s3[2] or b"{}").get("ignored") or []) and _dc_s4 == 200
+      and _dc_j3.get("cleaned") is True, "%r %r %r %r" % (_dc_j1, _dc_j2, _dc_s3[2][:120], _dc_j3))
+_dc_pf = json.loads(req("/api/prefs")[2])
+check("dictation cleanup: the setting 'dict_clean' is this profile's own on this computer, a boolean, and the page shows 'Clean up dictation' "
+      "in Settings > General > Microphone, on unless it was turned off", _dc_pf.get("dict_clean") is True
+      and 'dict_clean"))' in _MILLENAI_SRC and 'LOCAL_BOOL = ("mic_warm", "dict_clean")' in _MILLENAI_SRC
+      and "<span>Clean up dictation</span>" in _MILLENAI_SRC and 'id="dictclean-toggle"' in _MILLENAI_SRC
+      and "return !(typeof P===\"object\"&&P&&P.dict_clean===false);" in _MILLENAI_SRC
+      and 'sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")],"Microphone","sx-g-mic")' in _MILLENAI_SRC, "%r" % _dc_pf.get("dict_clean"))
+
+# ---- Parakeet's live words: the session on a stand-in model (what it reads, from where, when it does not), the routes on the test engine
+_PK_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_PK_REPO = "):_MILLENAI_SRC.index("# @dictclean-begin")]
+
+
+def _pk_ns(src=None, ready=True, **over):
+    import threading as _t
+    import numpy as _np
+    log = {"reads": [], "warm": 0}
+    ns = {"re": re, "time": time, "threading": _t, "secrets": __import__("secrets"), "np": _np, "TEST_HOOKS": frozenset(),
+          "IS_ARM": True, "glob": __import__("glob"), "os": os, "_snap_dir": lambda r: "", "_hf_model_dir": lambda r: "",
+          "ctx_thread": lambda target, **kw: type("T", (), {"start": lambda s: log.__setitem__("warm", log["warm"] + 1)})(),
+          "dict_vocab_fix": lambda t: t, "_pcm16_to_f32": lambda b: _np.frombuffer(bytes(b)[:len(b) // 2 * 2], _np.int16).astype(_np.float32) / 32768.0}
+    ns.update(over)
+    exec(src or _PK_SRC, ns)
+    ns["_pk_ready"] = (lambda: ready)
+    ns["_pk_read"] = lambda m, samples: (log["reads"].append(len(samples)) or "words %d" % len(samples))
+    return ns, log
+
+
+def _pk_run(src=None):
+    r = {}
+    try:
+        import numpy as _np
+        import threading as _t
+        ns, log = _pk_ns(src)
+        quiet = lambda s_: (_np.ones(int(16000 * s_), _np.int16) * 20).tobytes()      # 0.0006: a quiet room
+        loud = lambda s_: (_np.ones(int(16000 * s_), _np.int16) * 3000).tobytes()     # 0.09: speech
+        ns["_pk"]["model"] = object()
+        s0 = ns["_pk_start"]()
+        r["start"] = s0 is not None and ns["_pk"]["sess"] is s0 and ns["_pk_get"](s0.sid) is s0 and ns["_pk_get"]("nope") is None
+        s0.feed(quiet(0.6))
+        r["gate"] = s0.text == "" and log["reads"] == [] and s0.onset is None        # silence is never read: the model hears "Yeah." on it
+        s0.feed(loud(0.2))
+        r["onset"] = s0.onset == 9600 - 1920 and log["reads"] == [(16000 * 8 // 10) - (9600 - 1920)] and s0.text.startswith("words")   # 120 ms before the first loud frame
+        n0 = len(log["reads"])
+        s0.feed(b"\x01\x00" * 100)
+        r["minnew"] = len(log["reads"]) == n0                                          # under 40 ms new: not read again
+        l0 = len(s0.pcm)
+        s0.feed(b"\x01")
+        o1 = len(s0.pcm) == l0 and s0.tail == b"\x01"
+        s0.feed(b"\x02")
+        r["odd"] = o1 and len(s0.pcm) == l0 + 2 and s0.tail == b""                      # a half sample waits for its other half
+        r["secs"] = abs(s0.secs - len(s0.pcm) / 32000.0) < 1e-9
+        # a busy GPU: the post still answers (with the text it had), well inside the shell's one-second wait
+        res_ = []
+        ns["_pk_lock"].acquire()
+        t0 = time.time()
+        old = s0.text
+        th_ = _t.Thread(target=lambda: res_.append(s0.feed(loud(0.2))), daemon=True)
+        th_.start()
+        th_.join(1.5)
+        dt = time.time() - t0
+        stuck = th_.is_alive()
+        ns["_pk_lock"].release()
+        th_.join(1.0)
+        r["busy"] = (not stuck) and res_ == [True] and s0.text == old and dt < 0.8
+        # past the cap: False, so the shell lets Apple's partials come back
+        s1 = ns["_PkSession"]()
+        s1.pcm = bytearray(ns["DICT_PK_MAX_S"] * 32000)
+        r["cap"] = s1.feed(loud(0.1)) is False
+        # a second start closes the first; the end gives the text and clears it
+        s2 = ns["_pk_start"]()
+        r["one"] = s0.ended is True and ns["_pk"]["sess"] is s2 and s2.sid != s0.sid
+        s2.feed(loud(0.3))
+        txt_ = ns["_pk_end"](s2.sid)
+        r["end"] = txt_.startswith("words") and ns["_pk"]["sess"] is None and ns["_pk_end"](s2.sid) is None and s2.ended is True
+        # cold: no session, a warm starts; not here at all: none, no warm
+        ns["_pk"]["model"] = None
+        r["cold"] = ns["_pk_start"]() is None and log["warm"] == 1
+        n2, l2 = _pk_ns(src, ready=False)
+        n2["_pk"]["model"] = object()
+        r["none"] = n2["_pk_start"]() is None and l2["warm"] == 0 and n2["_pk"]["sess"] is None
+        # idle: the model goes after DICT_PK_IDLE_S unless a session is open
+        n3, _l3 = _pk_ns(src)
+        n3["_pk"]["model"] = object()
+        n3["_pk"]["last"] = time.time()
+        n3["_pk_release"]()
+        kept = n3["_pk"]["model"] is not None
+        n3["_pk"]["last"] = time.time() - n3["DICT_PK_IDLE_S"] - 1
+        n3["_pk"]["sess"] = object()
+        n3["_pk_release"]()
+        kept2 = n3["_pk"]["model"] is not None
+        n3["_pk"]["sess"] = None
+        n3["_pk_release"]()
+        r["idle"] = kept and kept2 and n3["_pk"]["model"] is None
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_PK = _pk_run()
+_pk_ok = lambda *ns_: all(_PK.get(n_) is True for n_ in ns_)
+check("dictation Parakeet: a live session reads nothing until a frame passes the level (silence made the model say 'Yeah.'), then reads from 120 ms "
+      "before it, whole, at each post of 40 ms or more; a busy GPU still answers at once; past the cap it says no so Apple's partials return",
+      _pk_ok("start", "gate", "onset", "minnew", "odd", "secs", "busy", "cap") and _PK.get("err") is None, "%r" % _PK)
+check("dictation Parakeet: one session at a time (a new start closes the old), the end gives its text and clears it; a cold model answers none and starts "
+      "loading; with no package or weights nothing starts; the model is let go after ten idle minutes, never under a session",
+      _pk_ok("one", "end", "cold", "none", "idle"), "%r" % _PK)
+_PK_MUT = [
+    ("gate", '            if self.onset is not None:\n                self.text = dict_vocab_fix(_pk_read(m, samples[self.onset:]))', '            self.onset = self.onset or 0\n            self.text = dict_vocab_fix(_pk_read(m, samples[self.onset:]))'),
+    ("onset", 'self.onset = max(0, (self.scanned + k) * 320 - 1920)', 'self.onset = (self.scanned + k) * 320'),
+    ("minnew", 'len(self.pcm) - self.read_to < DICT_PK_MIN_NEW', 'False'),
+    ("busy", '        if not _pk_lock.acquire(timeout=0.3):\n            return True', '        _pk_lock.acquire()\n        if False:\n            return True'),
+    ("cap", '        if self.ended or self.secs >= DICT_PK_MAX_S:\n            return False', '        if self.ended:\n            return False'),
+    ("one", '    old, _pk["sess"] = _pk["sess"], None\n    if old is not None:\n        old.close()\n', ''),
+    ("end", '    text = s.text\n    _pk["sess"] = None\n    s.close()\n    return text', '    return s.text'),
+    ("cold", '    if "dict-fake" not in TEST_HOOKS and _pk["model"] is None:\n        _pk_warm()\n        return None\n', ''),
+    ("none", '    if not _pk_ready():\n        return None\n    if "dict-fake"', '    if "dict-fake"'),
+    ("idle", ' or _pk["model"] is None or _pk["sess"] is not None:\n        return\n', ' or _pk["model"] is None:\n        return\n'),
+    ("odd", '        b = self.tail + bytes(b)\n        n = len(b) // 2 * 2\n        self.tail, b = b[n:], b[:n]\n', '        b = bytes(b)\n'),
+]
+_pk_bad = []
+for _nm, _a, _b in _PK_MUT:
+    if _PK_SRC.count(_a) != 1:
+        _pk_bad.append("anchor %r x%d" % (_a[:40], _PK_SRC.count(_a)))
+        continue
+    _res = _pk_run(_PK_SRC.replace(_a, _b))
+    if _res.get(_nm) is True and "err" not in _res:
+        _pk_bad.append("%s survived" % _nm)
+check("dictation Parakeet: every mutation of the session's rules is caught (%d mutants)" % len(_PK_MUT), not _pk_bad and _PK.get("err") is None, "%r %r" % (_pk_bad, _PK))
+
+# ---- the routes, live on the dev copy's test engine (the door is the app's own: key, token, loopback)
+_pk_h = {"Content-Type": "application/octet-stream"}
+_pk_w = json.loads(req("/api/dictate/live/warm", "POST", b"", headers=_pk_h)[2] or b"{}")
+_pk_s = json.loads(req("/api/dictate/live/start", "POST", b"", headers=_pk_h)[2] or b"{}")
+_pk_sid = _pk_s.get("sid", "x")
+_pk_a = json.loads(req("/api/dictate/live/audio?sid=" + _pk_sid, "POST", b"\x01\x00" * 3200, headers=_pk_h)[2] or b"{}")
+_pk_e = json.loads(req("/api/dictate/live/end?sid=" + _pk_sid, "POST", b"", headers=_pk_h)[2] or b"{}")
+_pk_x = req("/api/dictate/live/audio?sid=" + _pk_sid, "POST", b"\x01\x00" * 10, headers=_pk_h)
+_pk_n = req("/api/dictate/live/start", "POST", b"", headers=_pk_h, token=False)[0]
+check("dictation Parakeet: /api/dictate/live warm, start, audio (the reply carries the utterance so far), end and cancel answer on the test engine; "
+      "an ended session is a 404; no token is refused",
+      _pk_w.get("ok") is True and _pk_w.get("ready") is True and _pk_s.get("ok") is True and _pk_a.get("ok") is True
+      and _pk_a.get("partial") == "heard 0.2 seconds" and _pk_e.get("ok") is True and _pk_e.get("text") == "heard 0.2 seconds"
+      and _pk_x[0] == 404 and _pk_n == 403, "%r %r %r %r %r %r" % (_pk_w, _pk_s, _pk_a, _pk_e, _pk_x[0], _pk_n))
+check("dictation Parakeet: it is optional and local: the package is imported inside functions only (the app starts without it), nothing is downloaded or "
+      "opened to the network in the dictation region, and the model is a Hugging Face cache read like whisper's",
+      "\nimport parakeet_mlx" not in _MILLENAI_SRC and "snapshot_download" not in _PK_SRC and "urlopen" not in _PK_SRC
+      and "_pk_import().from_pretrained" in _PK_SRC and "import librosa" not in _PK_SRC and "\nimport librosa" not in _MILLENAI_SRC, "")
+
+# ---- the shell: the pump posts the captured PCM to the loopback door only, holds Apple's partials back while Parakeet answers, gives them back on failure
+_PK_VM = open("cpp/src/mac/voice.mm", encoding="utf-8").read()
+_PK_SA = open("cpp/src/mac/voice_sa.swift", encoding="utf-8").read()
+_pk_sh = {
+    "peek": "func peekPCM(from n: Int) -> Data" in _PK_SA and "@objc public func peekPCM(from n: Int) -> Data" in _PK_SA
+            and "- (NSData*)peekPCMFrom:(NSInteger)n;" in open("cpp/src/mac/voice_sa.h", encoding="utf-8").read(),
+    "door": '@"/api/dictate/live/start"' in _PK_VM and '@"/api/dictate/live/audio?sid="' in _PK_VM and '@"/api/dictate/live/cancel?sid="' in _PK_VM
+            and '@"/api/dictate/live/warm"' in _PK_VM,
+    "pump": "[_sa peekPCMFrom:_pkSent]" in _PK_VM and "d.length < 1280" in _PK_VM and "100 * NSEC_PER_MSEC" in _PK_VM and "_pkInflight = YES;" in _PK_VM,
+    "hold": "if (it->second.pk) return;" in _PK_VM and "it->second.pk = true;" in _PK_VM,
+    "fail": "++s->_pkFails >= 2" in _PK_VM and "it->second.pk = false;" in _PK_VM,
+    "stop": "[self pkEnd:u];\n  if (_sa) {\n    [_sa finish];" in _PK_VM and "[self pkBegin:u];" in _PK_VM,
+    "warm": "[self warmLive];" in _PK_VM and "_pkReady = ok;" in _PK_VM,
+    "nonet": not re.search(r"https?://(?!127\.0\.0\.1)", _PK_SA + _PK_VM.replace("https://", "")),
+}
+check("dictation Parakeet (shell): the capture's 16 kHz PCM is posted every 100 ms (one request in flight) to the server's own loopback door only; Apple's partials "
+      "are held back while Parakeet answers and return after two failures or a refusal; the stop ends the session before Apple's final; no other address",
+      all(_pk_sh.values()), "%r" % _pk_sh)
+_pk_shm = [("pump", _PK_VM, "d.length < 1280", "d.length < 0"), ("hold", _PK_VM, "    if (it->second.pk) return;   // Parakeet is answering: its words stand (6b700)\n", ""),
+           ("fail", _PK_VM, "++s->_pkFails >= 2", "++s->_pkFails >= 2000"), ("stop", _PK_VM, "  [self pkEnd:u];\n  if (_sa) {\n    [_sa finish];", "  if (_sa) {\n    [_sa finish];"),
+           ("warm", _PK_VM, "[self warmLive];", ""), ("peek", _PK_SA, "func peekPCM(from n: Int) -> Data { lock.lock()", "func peekPCM(from n: Int) -> Data { ")]
+_pk_shbad = [n_ for n_, src_, a_, b_ in _pk_shm if src_.count(a_) != 1]
+check("dictation Parakeet (shell): the pump's pieces each exist exactly once to be mutated (%d)" % len(_pk_shm), not _pk_shbad, "%r" % _pk_shbad)
+
+# ---- the page: a cleaned text needs half of Apple's words, not 70% (it has lost its ums), in node on the page's own function
+_PK_JS = ("const o={};" + _MILLENAI_SRC[_MILLENAI_SRC.index("function dictWords(t)"):_MILLENAI_SRC.index("function dictRefinedEv")]
+          + "o.a=dictRefineOk('um so uh we should like go there now ok','So we should go there now.',true);"
+            "o.b=dictRefineOk('um so uh we should like go there now ok','So we should go there now.',false);"
+            "o.c=dictRefineOk('one two three four five six seven eight','One.',true);o.d=dictRefineOk('a b c','',true);"
+            "o.e=dictRefineOk('one two three','One two three.',false);process.stdout.write(JSON.stringify(o));")
+try:
+    _pk_pg = _node_json(_PK_JS, "dictclean694.js")
+except Exception as _e:
+    _pk_pg = {"err": str(_e)}
+check("dictation cleanup (page): a cleaned text is taken at half of Apple's words (the ums are gone), an uncleaned one needs 70%, an empty or tiny one never; "
+      "the shell's refined event carries 'cleaned'",
+      _pk_pg.get("a") is True and _pk_pg.get("b") is False and _pk_pg.get("c") is False and _pk_pg.get("d") is False and _pk_pg.get("e") is True
+      and "r.cleaned=ev.cleaned===true;" in _MILLENAI_SRC and '@"cleaned" : @(cleaned)' in open("cpp/src/mac/voice.mm", encoding="utf-8").read(), "%r" % _pk_pg)
+
+# ---- first use (6b700 addendum): the faster models are fetched quietly on the first dictation; Settings has one grey line; nothing else changes
+# Pat: "ship it, downloaded on first use... Apple's live words work until it's ready... progress only as a small line under Microphone in Settings,
+# never a dialog... vendor a small numpy mel filterbank and drop librosa... resumable download, a disk-space check first, a clean fallback."
+_MEL_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("def _pk_mel("):_MILLENAI_SRC.index("def _pk_ready()")]
+_DL_A = _MILLENAI_SRC.index("DICT_DL_PINS = r")
+_DL_E = _MILLENAI_SRC.index("\n\n\n", _MILLENAI_SRC.index("def _dict_dl_ensure("))
+_DL_SRC = _MILLENAI_SRC[_DL_A:_DL_E] + "\n"
+
+
+def _mel_run(src=None):
+    r = {}
+    try:
+        import numpy as _np
+        import types as _ty
+        import importlib as _il
+        ns = {"sys": sys}
+        exec(src or _MEL_SRC, ns)
+        w = ns["_pk_mel"](sr=16000, n_fft=512, n_mels=128, fmin=0, fmax=8000.0, norm="slaney")
+        # the numbers librosa 1.0.1 gives for the same call (checked to 4e-9 on 2026-11-13)
+        r["mel"] = (w.shape == (128, 257) and w.dtype == _np.float32 and abs(float(w.sum()) - 4.0904875) < 1e-3
+                    and int(w[7].argmax()) == 6 and float(w.min()) >= 0 and abs(float(w[127].max()) - 0.0054) < 0.002)
+        # a stand-in parakeet_mlx that, like the real one, imports librosa and uses filters.mel later: it works, and nothing else sees a librosa
+        d = tempfile.mkdtemp(prefix="pkmel-")
+        os.makedirs(os.path.join(d, "fakepk700"))
+        open(os.path.join(d, "fakepk700", "__init__.py"), "w").write("import librosa\ndef mel():\n    return librosa.filters.mel(sr=16000, n_fft=512, n_mels=8, fmin=0, fmax=8000.0, norm='slaney')\n")
+        sys.path.insert(0, d)
+        src2 = (src or _MEL_SRC).replace('importlib.import_module("parakeet_mlx")', 'importlib.import_module("fakepk700")')
+        ns2 = {"sys": sys}
+        exec(src2, ns2)
+        sys.modules.pop("librosa", None)
+        m = ns2["_pk_import"]()
+        r["shim"] = (m.mel().shape == (8, 257) and "librosa" not in sys.modules and "librosa.filters" not in sys.modules)
+        # a real librosa is left alone
+        sys.modules.pop("fakepk700", None)
+        sys.modules["librosa"] = _ty.ModuleType("librosa")
+        sys.modules["librosa"].filters = _ty.SimpleNamespace(mel=lambda **k: _np.zeros((3, 3)))
+        m2 = ns2["_pk_import"]()
+        r["real"] = sys.modules.get("librosa") is not None and m2.mel().shape == (3, 3)
+        sys.modules.pop("librosa", None)
+        sys.modules.pop("fakepk700", None)
+        sys.path.remove(d)
+        shutil.rmtree(d, ignore_errors=True)
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_MEL = _mel_run()
+_mel_ok = lambda *ns_: all(_MEL.get(n_) is True for n_ in ns_)
+check("dictation first use: librosa is not needed: a numpy mel filterbank (Slaney) gives librosa's numbers; parakeet_mlx imports and works with a stand-in for it "
+      "that is taken out of sys.modules again (transformers asks find_spec('librosa')); a real librosa is left alone",
+      _mel_ok("mel", "shim", "real") and _MEL.get("err") is None, "%r" % _MEL)
+_MEL_MUT = [("mel", '        w *= (2.0 / (mf[2:n_mels + 2] - mf[:n_mels]))[:, None]\n', ''),
+            ("mel", 'np.where(m >= 15.0, 1000.0', 'np.where(m >= 30.0, 1000.0'),
+            ("shim", '    finally:\n        sys.modules.pop("librosa", None)\n        sys.modules.pop("librosa.filters", None)', '    finally:\n        pass'),
+            ("real", '        importlib.import_module("librosa")\n        return importlib.import_module("parakeet_mlx")\n    except ImportError:\n        pass', '        pass\n    except ImportError:\n        pass')]
+_mel_bad = []
+for _nm, _a, _b in _MEL_MUT:
+    if _MEL_SRC.count(_a) != 1:
+        _mel_bad.append("anchor %r x%d" % (_a[:40], _MEL_SRC.count(_a)))
+        continue
+    if _mel_run(_MEL_SRC.replace(_a, _b)).get(_nm) is True:
+        _mel_bad.append("%s survived" % _nm)
+check("dictation first use: every mutation of the mel filterbank and the import shim is caught (%d mutants)" % len(_MEL_MUT), not _mel_bad and _MEL.get("err") is None, "%r %r" % (_mel_bad, _MEL))
+
+
+def _dl_ns(src=None, **over):
+    import threading as _t
+    import types as _ty
+    log = {"pip": [], "fetch": [], "warm": 0, "threads": 0}
+    st = {"free": 50 * 10 ** 9}
+    ns = {"os": os, "sys": sys, "time": time, "threading": _t, "tempfile": tempfile, "shutil": shutil, "glob": __import__("glob"),
+          "IS_MAC": True, "IS_ARM": True, "TEST_HOOKS": frozenset(), "DICT_PK_REPO": "r/pk", "DICT_CLEAN_MODELS": ("r/clean", "r/other"),
+          "_pk_ready": lambda: False, "_clean_ready": lambda: False, "_pk_import": None,
+          "_pk_weights_missing": lambda: True, "_dir_bytes_real": lambda p: 0, "_hf_model_dir": lambda r: os.path.join(tempfile.gettempdir(), "nohf-" + r.replace("/", "-")),
+          "_crypto_install_blocker": lambda: "", "_crypto_install": {"state": "idle"}, "_mlx_engine": {"state": "idle"},
+          "_pk_warm": lambda: log.__setitem__("warm", log["warm"] + 1), "_clean_warm": lambda: log.__setitem__("warm", log["warm"] + 10),
+          "_mlx_engine_pip": lambda a, r: (True, ""), "ctx_thread": lambda target, **kw: _ty.SimpleNamespace(start=lambda: log.__setitem__("threads", log["threads"] + 1)),
+          "_snap_dir": lambda r: ""}
+    def _imp():
+        if not any(a == "install" for a, _ in log["pip"]):
+            raise ImportError("no parakeet_mlx")
+        return object()
+    ns["_pk_import"] = _imp
+    ns.update(over)
+    ns["__log"] = log
+    ns["__st"] = st
+    exec(src or _DL_SRC.replace("DICT_DL_SIZES = {DICT_PK_REPO: 2_509_044_141, DICT_CLEAN_MODELS[0]: 880_172_064}", "DICT_DL_SIZES = {DICT_PK_REPO: 2_509_044_141, DICT_CLEAN_MODELS[0]: 880_172_064}"), ns)
+    return ns, log, st
+
+
+def _dl_run(src=None):
+    r = {}
+    try:
+        def pip_ok(log):
+            return lambda args, reqs: (log["pip"].append((args[0], reqs)) or (True, ""))
+        # 1. nothing here, room: wheels (download first, then install from that folder), then the weights of both repos in order
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        d = ns["_dict_dl"]
+        r["all"] = ([a for a, _ in log["pip"]] == ["download", "install"] and log["fetch"] == ["r/pk", "r/clean"] and d["state"] == "done" and d["pct"] == 100
+                    and "--hash=sha256:" in log["pip"][0][1] and "parakeet-mlx==0.7.0" in log["pip"][0][1] and "dacite==1.9.2" in log["pip"][0][1] and "librosa" not in log["pip"][0][1])
+        # 2. cleanup switched off: only Parakeet's
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](False, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        r["noclean"] = log["fetch"] == ["r/pk"] and ns["_dict_dl"]["state"] == "done"
+        # 3. a full disk: a line, nothing asked of the network, tried again in minutes
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 3 * 10 ** 9)
+        d = ns["_dict_dl"]
+        r["disk"] = (d["state"] == "lowdisk" and "free space" in d["note"] and log["pip"] == [] and log["fetch"] == []
+                     and 200 < d["next"] - time.time() <= 320 and d["running"] is False)
+        # what is on disk already counts (a part-fetched file needs less room)
+        ns, log, st = _dl_ns(src, _dir_bytes_real=lambda p: 2_300_000_000)
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 4 * 10 ** 9)
+        r["part"] = ns["_dict_dl"]["state"] == "done"
+        # 4. pip fails: Apple's words as before, a line, no weights fetched, tried again in ten minutes
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl_run"](True, pip=lambda a, q: (log["pip"].append((a[0], q)) or (a[0] == "download", "no network")), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        d = ns["_dict_dl"]
+        r["pipfail"] = d["state"] == "failed" and "Dictation works as before" in d["note"] and log["fetch"] == [] and 500 < d["next"] - time.time() <= 620 and d["running"] is False
+        # 5. a weights fetch that raises
+        ns, log, st = _dl_ns(src)
+
+        def boom(repo):
+            raise RuntimeError("stopped")
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=boom, free=lambda p: 50 * 10 ** 9)
+        r["fetchfail"] = ns["_dict_dl"]["state"] == "failed" and ns["_dict_dl"]["running"] is False and log["warm"] == 0
+        # 6. a venv that is not this copy's own: nothing is installed
+        ns, log, st = _dl_ns(src, _crypto_install_blocker=lambda: "the venv isn't this copy's own")
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        r["ownvenv"] = ns["_dict_dl"]["state"] == "skipped" and log["pip"] == [] and log["fetch"] == []
+        # 7. the package is here (a venv that has it) and the weights are not: no pip, weights only; all here: done at once
+        ns, log, st = _dl_ns(src, _pk_import=lambda: object())
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 50 * 10 ** 9)
+        r["nopip"] = log["pip"] == [] and log["fetch"] == ["r/pk", "r/clean"]
+        ns, log, st = _dl_ns(src, _pk_ready=lambda: True, _clean_ready=lambda: True, _pk_import=lambda: object())
+        ns["_dict_dl_run"](True, pip=pip_ok(log), fetch=lambda repo: log["fetch"].append(repo), free=lambda p: 1)
+        r["here"] = ns["_dict_dl"]["state"] == "done" and log["fetch"] == [] and log["pip"] == []
+        # 8. who may start it: an Apple-silicon Mac, once, when its time has come, never while one runs
+        ns, log, st = _dl_ns(src)
+        a = ns["_dict_dl_ensure"](True)
+        r["ensure"] = a is True and log["threads"] == 1 and ns["_dict_dl"]["running"] is True and ns["_dict_dl_ensure"](True) is False and log["threads"] == 1
+        ns, log, st = _dl_ns(src, IS_ARM=False)
+        r["intel"] = ns["_dict_dl_ensure"](True) is False and log["threads"] == 0
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl"]["next"] = time.time() + 100
+        r["wait"] = ns["_dict_dl_ensure"](True) is False and log["threads"] == 0
+        ns, log, st = _dl_ns(src, TEST_HOOKS=frozenset({"dict-fake"}))
+        r["fake"] = ns["_dict_dl_ensure"](True) is False and log["threads"] == 0
+        ns, log, st = _dl_ns(src)
+        ns["_dict_dl"]["state"] = "done"
+        r["done"] = ns["_dict_dl_ensure"](True) is False
+        ns, log, st = _dl_ns(src, _pk_ready=lambda: True, _clean_ready=lambda: True)
+        r["has"] = ns["_dict_dl_ensure"](True) is False and ns["_dict_dl"]["state"] == "done" and log["threads"] == 0
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_DL = _dl_run()
+_dl_ok = lambda *ns_: all(_DL.get(n_) is True for n_ in ns_)
+check("dictation first use: on the first dictation the wheels (hash-pinned, no librosa, downloaded then installed) and both models are fetched in a thread of "
+      "their own; without the cleanup only Parakeet's; the package already here means no pip", _dl_ok("all", "noclean", "nopip", "here") and _DL.get("err") is None, "%r" % _DL)
+check("dictation first use: a full disk says so in a line and asks nothing of the network (what is on disk counts); a failed pip or fetch leaves Apple's words, says so in "
+      "one line and tries again later; a venv that isn't the app's own is left alone",
+      _dl_ok("disk", "part", "pipfail", "fetchfail", "ownvenv") and _DL.get("err") is None, "%r" % _DL)
+check("dictation first use: only an Apple-silicon Mac starts it, once, when its time has come, never on the test engine or when everything is here",
+      _dl_ok("ensure", "intel", "wait", "fake", "done", "has") and _DL.get("err") is None, "%r" % _DL)
+_DL_MUT = [
+    ("disk", '        if need and room < need * 1.25 + 1_000_000_000:', '        if False:'),
+    ("part", '        n += max(0, DICT_DL_SIZES.get(r, 0) - _dir_bytes_real(_hf_model_dir(r)))', '        n += DICT_DL_SIZES.get(r, 0)'),
+    ("all", '                ok, why = pip(["download", "--dest", d], DICT_DL_PINS)\n                if ok:\n                    ok, why = pip(["install", "--no-index", "--find-links", d], DICT_DL_PINS)', '                ok, why = pip(["install", "--no-index", "--find-links", d], DICT_DL_PINS)'),
+    ("noclean", '        if want_clean and not (_clean_ready() if have_clean is None else have_clean):', '        if not (_clean_ready() if have_clean is None else have_clean):'),
+    ("pipfail", '            if not ok:\n                raise RuntimeError(why or "pip failed")', '            if False:\n                raise RuntimeError(why or "pip failed")'),
+    ("fetchfail", '    except Exception as exc:\n        st.update(state="failed"', '    except ZeroDivisionError as exc:\n        st.update(state="failed"'),
+    ("ownvenv", '            why = _crypto_install_blocker()\n            if why:', '            why = ""\n            if why:'),
+    ("intel", '        if not (IS_MAC and IS_ARM) or "dict-fake" in TEST_HOOKS or _dict_dl["running"]:', '        if "dict-fake" in TEST_HOOKS or _dict_dl["running"]:'),
+    ("wait", '        if time.time() < _dict_dl["next"] or _dict_dl["state"] == "done":', '        if _dict_dl["state"] == "done":'),
+]
+_dl_bad = []
+_DL_FULL = _DL_SRC
+for _nm, _a, _b in _DL_MUT:
+    if _DL_FULL.count(_a) != 1:
+        _dl_bad.append("anchor %r x%d" % (_a[:40], _DL_FULL.count(_a)))
+        continue
+    if _dl_run(_DL_FULL.replace(_a, _b)).get(_nm) is True:
+        _dl_bad.append("%s survived" % _nm)
+check("dictation first use: every mutation of the fetch's rules is caught (%d mutants)" % len(_DL_MUT), not _dl_bad and _DL.get("err") is None, "%r %r" % (_dl_bad, _DL))
+
+
+# ---- the resumable download, against a local server that honours Range
+def _rs_run(src=None):
+    import hashlib
+    import http.server
+    import threading as _t
+    r = {}
+    try:
+        data = os.urandom(3_000_000)
+        sha = hashlib.sha256(data).hexdigest()
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                rg = self.headers.get("Range", "")
+                start = int(rg.split("=")[1].split("-")[0]) if rg.startswith("bytes=") else 0
+                seen.append(start)
+                self.send_response(206 if rg else 200)
+                self.send_header("Content-Length", str(len(data) - start))
+                self.end_headers()
+                self.wfile.write(data[start:])
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        _t.Thread(target=srv.serve_forever, daemon=True).start()
+        url = "http://127.0.0.1:%d/f" % srv.server_address[1]
+        d = tempfile.mkdtemp(prefix="rs-")
+        gl = {"os": os, "time": time, "threading": _t, "tempfile": tempfile, "shutil": shutil, "glob": __import__("glob"), "sys": sys,
+              "DICT_PK_REPO": "r/pk", "DICT_CLEAN_MODELS": ("r/c",), "_mlx_engine_pip": None, "IS_MAC": True, "IS_ARM": True, "TEST_HOOKS": frozenset()}
+        exec(src or _DL_SRC, gl)
+        fn = gl["_dict_dl_resume"]
+        # a part-fetched file (1.2 MB of it, from an earlier run) is continued, not started again
+        final = os.path.join(d, sha)
+        open(final + ".dictdl.partial", "wb").write(data[:1_200_000])
+        fn(url, final, len(data), sha)
+        r["resume"] = open(final, "rb").read() == data and seen == [1_200_000] and not os.path.exists(final + ".dictdl.partial")
+        # a wrong checksum is refused and the partial is thrown away
+        final2 = os.path.join(d, "bad")
+        try:
+            fn(url, final2, len(data), "0" * 64)
+            r["check"] = False
+        except RuntimeError as e_:
+            r["check"] = "check" in str(e_) and not os.path.exists(final2) and not os.path.exists(final2 + ".dictdl.partial")
+        # a partial longer than the file starts again; the carcass name is not the hub's
+        final3 = os.path.join(d, "long")
+        open(final3 + ".dictdl.partial", "wb").write(data + b"x")
+        fn(url, final3, len(data), sha)
+        r["long"] = open(final3, "rb").read() == data and ".incomplete" not in _DL_SRC.split("def _dict_dl_resume")[1].split("def _dict_dl_fetch")[0].replace('*.incomplete', '')
+        srv.shutdown()
+        shutil.rmtree(d, ignore_errors=True)
+    except Exception as _e:
+        r["err"] = repr(_e)
+    return r
+
+
+_RS = _rs_run()
+check("dictation first use: the weights download resumes (a part-fetched file is continued from its last byte by HTTP Range, kept between runs under a name the app's "
+      "carcass sweep does not take), is checked against the hub's sha256 and only then moved to the cache's name",
+      _RS.get("resume") is True and _RS.get("check") is True and _RS.get("long") is True and _RS.get("err") is None, "%r" % _RS)
+_RS_MUT = [("resume", '"Range": "bytes=%d-" % have', '"Range": "bytes=0-"'), ("check", '    if h.hexdigest() != sha:\n        os.remove(part)\n        raise RuntimeError("download failed its check")\n', ''),
+           ("long", '            if have > size:\n                os.remove(part)\n                have = 0\n', '')]
+_rs_bad = []
+for _nm, _a, _b in _RS_MUT:
+    if _DL_SRC.count(_a) != 1:
+        _rs_bad.append("anchor %r x%d" % (_a[:40], _DL_SRC.count(_a)))
+        continue
+    if _rs_run(_DL_SRC.replace(_a, _b)).get(_nm) is True:
+        _rs_bad.append("%s survived" % _nm)
+check("dictation first use: every mutation of the resume is caught (%d mutants)" % len(_RS_MUT), not _rs_bad and _RS.get("err") is None, "%r %r" % (_rs_bad, _RS))
+
+# ---- the route Settings reads, and the one line (node)
+_dl_g = json.loads(req("/api/dictate/models")[2] or b"{}")
+_dl_n = req("/api/dictate/models", token=False)[0]
+check("dictation first use: GET /api/dictate/models answers {state, pct, note, parakeet, cleaner} (idle on the test engine); no token is refused",
+      _dl_g.get("state") == "idle" and _dl_g.get("pct") == 0 and _dl_g.get("note") == "" and _dl_g.get("parakeet") is True and "cleaner" in _dl_g and _dl_n == 403, "%r %r" % (_dl_g, _dl_n))
+_DL_JS = ("const o={};const els={};const $=(s)=>els[s]||(els[s]={hidden:true,textContent:''});" + _MILLENAI_SRC[_MILLENAI_SRC.index("function dictDlLine(s){"):_MILLENAI_SRC.index("function dictDlPoll(){")]
+          + "const run=(s)=>{dictDlLine(s);const n=$('#dictdl-note');return [n.hidden,n.textContent];};"
+            "o.dl=JSON.stringify(run({state:'downloading',pct:41}));o.ins=JSON.stringify(run({state:'installing',pct:0}));"
+            "o.hi=JSON.stringify(run({state:'downloading',pct:250}));o.fail=JSON.stringify(run({state:'failed',note:'Could not get it.'}));"
+            "o.disk=JSON.stringify(run({state:'lowdisk',note:'Not enough free space.'}));o.done=JSON.stringify(run({state:'done',pct:100}));"
+            "o.idle=JSON.stringify(run({state:'idle'}));o.skip=JSON.stringify(run({state:'skipped',note:'x'}));o.none=JSON.stringify(run(null));"
+            "process.stdout.write(JSON.stringify(o));")
+try:
+    _dl_pg = _node_json(_DL_JS, "dictdl700.js")
+except Exception as _e:
+    _dl_pg = {"err": str(_e)}
+check("dictation first use (page): Settings' one grey line says 'Getting the faster dictation model… 41%' while it goes (no percent before the weights start, never over 99), "
+      "says why in the server's own words when it failed or the disk is full, and is hidden otherwise (idle, done, skipped, nothing)",
+      _dl_pg.get("dl") == '[false,"Getting the faster dictation model\N{HORIZONTAL ELLIPSIS} 41%"]' and _dl_pg.get("ins") == '[false,"Getting the faster dictation model\N{HORIZONTAL ELLIPSIS}"]'
+      and _dl_pg.get("hi") == '[false,"Getting the faster dictation model\N{HORIZONTAL ELLIPSIS} 99%"]' and _dl_pg.get("fail") == '[false,"Could not get it."]'
+      and _dl_pg.get("disk") == '[false,"Not enough free space."]' and all(_dl_pg.get(k) == '[true,""]' for k in ("done", "idle", "skip", "none")), "%r" % _dl_pg)
+check("dictation first use (page): the line sits under the Microphone group, is polled only while Settings is open, and the page has no dialog for it; the first "
+      "dictation (the refine post) is what starts the fetch, a warm never does",
+      'id="dictdl-note" class="sx-sub2" hidden' in _MILLENAI_SRC and 'gm.after(dn)' in _MILLENAI_SRC and "setInterval(dictDlPoll,3000);" in _MILLENAI_SRC
+      and "getComputedStyle(v).display===\"none\"" in _MILLENAI_SRC
+      and '                if not urllib.parse.parse_qs(_q).get("warm", [""])[0]:\n                    _dict_dl_ensure(_clean_on)' in _MILLENAI_SRC
+      and "_dict_dl_ensure" not in _MILLENAI_SRC[_MILLENAI_SRC.index('if _act == "warm":'):_MILLENAI_SRC.index('if _act == "start":')], "")
+_DLP_MUT = [("dl", '"Getting the faster dictation model\\u2026 "+Math.max(0,Math.min(99,s.pct|0))+"%"', '"Getting the faster dictation model\\u2026 "+(s.pct|0)+"%"'),
+            ("fail", '(s.state==="failed"||s.state==="lowdisk")', '(s.state==="failed")'), ("idle", 'n.textContent=t;n.hidden=!t;', 'n.textContent=t;n.hidden=false;')]
+_dlp_bad = []
+for _nm, _a, _b in _DLP_MUT:
+    if _DL_JS.count(_a) != 1:
+        _dlp_bad.append("anchor %r x%d" % (_a[:40], _DL_JS.count(_a)))
+        continue
+    try:
+        _r = _node_json(_DL_JS.replace(_a, _b), "dictdl700m.js")
+    except Exception:
+        _r = {}
+    if _r == _dl_pg:
+        _dlp_bad.append("%s survived" % _nm)
+check("dictation first use (page): every mutation of the line's rules changes what it shows (%d mutants)" % len(_DLP_MUT), not _dlp_bad, "%r" % _dlp_bad)
+# ==== 6b700 dictation maximum: end ====
 
 
 
@@ -48801,7 +49437,7 @@ def _px_set_ok(r, phone=False):
             and (s_.get("focus") or "").startswith("button.snav|General")
             and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-look"] and (r.get("arrow") or [""])[0].startswith("button.snav|Appearance")
             and s_.get("rows") == ["General", "Appearance", "Models", "You", "About"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]
-            and s_.get("genCtl") == 5 and s_.get("adv") == [True]   # (beta 4) + the Dictation language menu (6b641) in the Microphone group
+            and s_.get("genCtl") == 6 and s_.get("adv") == [True]   # (beta 4) + the Dictation language menu (6b641) + Clean up dictation (6b700), both in the Microphone group
             and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes,micwarm-toggle", "look-row,fx-level-row", "sx-aboutline,about-site,set-spec"]
             and bool(re.match(r"ConcordeAI \d.* \(build \d+\)", (s_.get("about") or [""])[0])) and (s_.get("about") or ["", ""])[1] == "none"
             and _px_tight_ok(r.get("tight") or {}, phone)
