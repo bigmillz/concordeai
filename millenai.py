@@ -74532,7 +74532,7 @@ function hzSkyBoot(){
     // NEVER NAVY (6b631, per Patrick: "less blue ... night leans neutral ink/silver"): the footage's cool cast (blue or
     // teal over red: the sea clips under a night sky read as a navy wash) folds toward its own grey by blim (hzBlueLim)
     +"float le=dot(earth,vec3(.2126,.7152,.0722)),cw=clamp((max(earth.g,earth.b)-earth.r)/(le+.01),0.,1.);earth=mix(earth,vec3(le),blim*cw);"
-    +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z);"   // by day the footage leans warm (6b696): the reference's apricot light
+    +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);"   // by day at Ultra the footage leans warm and comes up (6b696, film.w: up to +60 %): the reference's apricot light
 
     +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb);"
     +"if(wr>.001){vec3 wc=mix(vec3(.98,.99,1.),mix(vec3(.56,.72,1.),vec3(.65,.55,1.),uv.x),smoothstep(.2*ww,1.4*ww,abs(dw)));col=screen(col,wc*wr*.6);}"
@@ -74688,7 +74688,7 @@ function hzSkyBoot(){
   let antD=.16,slamAt=0;
   // ---- THE FILM MOMENT (6b696, per Patrick, two stills from a drone film: "the prettiest thing on Earth"; "this pull
   // effect where it just backs off is just magical"). THE PULL-BACK is Ultra's arrival: the camera is close at the
-  // click and backs off. 0-300 ms it pushes in on the smootherstep (the held beat: nothing jumps), then 3.5 s back out on
+  // click and backs off. 0-300 ms it pushes in on the smootherstep (the held beat: nothing jumps), holds a beat of stillness (250 ms, the stars' release lands in it), then 3.5 s back out on
   // the smootherstep (so it leaves slowly, the hang at the end): the near stars scale 1.20 > 1, the middle ones 1.13, the
   // far ones 1.07, the aurora 1.09, the footage 1.05 (depth, not a flat zoom), the whole sky rises 2.8 % of the height
   // (the near layer most) and rolls at most 0.6 deg, both settling to 0, while a haze lifts (hazeAt: in over 520 ms,
@@ -74696,22 +74696,22 @@ function hzSkyBoot(){
   // 2.4 % over 75 s at most, about .5 % per 10 s at its fastest, a slow pan), fine film grain, a soft vignette, and by
   // day a warm grade. Full everything; Balanced the whole arrival and half the rest; Calm and reduced motion none.
   // Uniforms only (pcam, pcm2, film, pan): the page draws the same on the GPU canvas and in the native sky.
-  const FILM={IN:300,OUT:3500,Z:[.20,.13,.07,.05,.09],ROLL:.0105,RISE:.028,KB:.024,KBT:150};
+  const FILM={IN:300,HOLD:250,OUT:3500,Z:[.20,.13,.07,.05,.09],ROLL:.0105,RISE:.028,KB:.024,KBT:150};
   let pbAt=0,pbOff=0,pbSign=1,kbT=0;const PC={on:false,z:1,roll:0,rise:0};
   const dayK=h=>{const u=Math.max(0,Math.min(1,h<12.25?(h-6)/2.5:(19-h)/2.5));return u*u*(3-2*u);};
-  const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.OUT?1-ss5((ms-FILM.IN)/FILM.OUT):0;
-  const hazeAt=ms=>ms<=0?0:Math.min(ss5(ms/520),1-ss5((ms-520)/3000));
-  const FS={zN:1,zM:1,zF:1,zV:1,zA:1,roll:0,rise:0,haze:0,grain:0,vig:0,warm:0,px:0,py:0,p:0};
+  const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-ss5((ms-FILM.IN-FILM.HOLD)/FILM.OUT):0;
+  const hazeAt=ms=>ms<=0?0:Math.max(0,Math.min(ss5(Math.min(1,ms/520)),1-ss5(Math.min(1,(ms-520)/3000))));
+  const FS={zN:1,zM:1,zF:1,zV:1,zA:1,roll:0,rise:0,haze:0,grain:0,vig:0,warm:0,gain:0,px:0,py:0,p:0};
   function filmState(nowT,dt,still,hr){
     let p=0,hz=0;
     if(pbAt){const ms=nowT-pbAt;let a=still?0:1;if(pbOff){const f=(nowT-pbOff)/400;a*=f>=1?0:1-ss5(f);}
-      if(ms>FILM.IN+FILM.OUT+50||a===0){pbAt=0;pbOff=0;}else{p=pullAt(ms)*a;hz=hazeAt(ms)*a;}}
+      if(ms>FILM.IN+FILM.HOLD+FILM.OUT+50||a===0){pbAt=0;pbOff=0;}else{p=pullAt(ms)*a;hz=hazeAt(ms)*a;}}
     const ae=still?0:ultraE,K=skyMode==="full"?1:.5,hm=home()?1:.6;
     if(ae>.002&&fxLive())kbT+=dt;
     const kz=1+FILM.KB*(.5-.5*Math.cos(2*Math.PI*kbT/FILM.KBT))*K*ae,Z=FILM.Z;
     FS.p=p;FS.zN=1+Z[0]*p;FS.zM=1+Z[1]*p;FS.zF=1+Z[2]*p;FS.zV=(1+Z[3]*p)*kz;FS.zA=(1+Z[4]*p)*(1+(kz-1)*.5);
     FS.roll=pbSign*FILM.ROLL*p;FS.rise=FILM.RISE*innerHeight*p;FS.haze=hz;
-    FS.grain=(skyMode==="full"?.045:.027)*ae*hm;FS.vig=(skyMode==="full"?.2:.12)*ae;FS.warm=dayK(hr)*Math.max(ae,hz);
+    FS.grain=(skyMode==="full"?.045:.027)*ae*hm;FS.vig=(skyMode==="full"?.2:.12)*ae;FS.warm=dayK(hr)*Math.max(ae,hz);FS.gain=.6*dayK(hr)*ae;
     FS.px=9*Math.sin(2*Math.PI*kbT/200)*K*ae;FS.py=5*Math.sin(2*Math.PI*kbT/260+1)*K*ae;
     PC.z=FS.zN;PC.roll=FS.roll;PC.rise=FS.rise;return FS;}
   // the near camera on the CPU: camFwd puts a point of the unzoomed sky where the viewer sees it (the shader's camP,
@@ -75043,7 +75043,7 @@ function hzSkyBoot(){
     {const e=still?1:1-Math.exp(-dt/2);for(let i=0;i<4;i++)for(let j=0;j<3;j++)gp[i][j]+=(GP[i][j]-gp[i][j])*e;}   // the grade eases toward the hour's palette, never a step
     const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=(.86-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
     gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
-    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,0);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);   // the film moment (6b696)
+    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);   // the film moment (6b696)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)
     skyFx(nowT,t,dt);PC.on=false;
     if(warm&&pfx){pfx.clear();pfx.star(-60,-60,1,[0,0,0],.01,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);pfx.draw(innerWidth,innerHeight,true);}   // the stars' program draws once on the first frame, so the first Ultra never stalls

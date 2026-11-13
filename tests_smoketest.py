@@ -46453,11 +46453,11 @@ def _b3_sky(js, css, pg):
             # the beauty pass: three depths, a core and a halo, the vignette, the toe, the dither, the slow drift
             and '"float st=starLayer(q,46.,.84,.8,cq)+starLayer(qm+31.,19.,.93,.55,cq+31.)*.5+starLayer(qf+57.,12.,.955,.42,cq+57.)*.3;"' in sky
             and "(exp(-d2/(sz*sz))+.14*exp(-d2/(sz*sz*10.)))" in sky
-            and '"vec2 d=(uv-vec2(.5,.48))*vec2(.9,1.15);col*=clamp(1.-dot(d,d)*1.25,.16,1.);"' in sky
+            and '"vec2 d=(uv-vec2(.5,.48))*vec2(.9,1.15);col*=clamp(1.-dot(d,d)*1.25,.16,1.);col*=1.-film.y*smoothstep(.28,.95,length(d));"' in sky
             and '"col*=1.-.3*exp(-dot(col,vec3(.3,.59,.11))*28.);"' in sky and "col+=g*.012;" in sky
             and "camX=still?0:4*Math.sin(t*2*Math.PI/97);camY=still?0:3*Math.sin(t*2*Math.PI/131+1.3);" in sky
             and "*.9*br[0]);" in sky                                                                        # a touch darker
-            and '"vec4 rs=texture2D(stars,vec2(uv.x,1.-uv.y));' in sky                                      # the real stars kept
+            and '"vec2 uM=(pM-cam)/(res/dscale);vec4 rs=texture2D(stars,vec2(uM.x,1.-uM.y));' in sky                                      # the real stars kept
             and '"vec4 moonRamp(float r){return vec4(mix(vec3(.965,.95,.92),vec3(.84,.85,.87),smoothstep(0.,.9,r)),.22*exp(-r*r*5.5));}"' in sky   # moonlight, no disc
             # the aurora: level (no turn, no slant: the CSS curtains only slide), wandering 10-25 % on 60-120 s legs,
             # three in ten back to the centre; its width .22-.38; folds; the wavy edge; a split every 2-4 min; Balanced
@@ -46509,7 +46509,7 @@ function setTimeout(f,ms){Q.push([NOW+ms,f]);return Q.length;} function clearTim
 function run(to){Q.sort((a,b)=>a[0]-b[0]);while(Q.length&&Q[0][0]<=to){const [t,f]=Q.shift();NOW=t;f();Q.sort((a,b)=>a[0]-b[0]);}NOW=to;}
 const document={documentElement:{classList:{add:c=>{cls.add(c);if(c==="hz-ignite")fires++;},remove:(...c)=>c.forEach(x=>cls.delete(x)),contains:c=>cls.has(c)},offsetWidth:1},hidden:false};
 const hzS={effI:1,effDrag:null,sky:{anticipate(){ant++;}}};
-const $=()=>null;function hzUltraFx(){return !calm;}function hzMotionOK(){return true;}function hzUltraAngle(){}function hzBurstBoot(){return null;}function hzFxLevel(){return calm?"calm":"full";}
+const $=()=>null;function hzUltraFx(){return !calm;}function hzMotionOK(){return true;}function hzUltraAngle(){}function hzFilm(){}function hzBurstBoot(){return null;}function hzFxLevel(){return calm?"calm":"full";}
 function hzSkyUltra(on,smash){if(on&&!smash)quiet++;}
 const arrive=t=>{run(t);hzS.effI=4;hzIgnite();},leave=t=>{run(t);hzS.effI=1;hzUltraOut();};
 const out=[];
@@ -53727,12 +53727,6 @@ def _u677_slam(js, css):
         sky = _jsfn(js, "function hzSkyBoot(){"); fire = _jsfn(js, "function hzUltraFire(){"); ign = _jsfn(js, "function hzIgnite(){")
     except ValueError:
         return False
-    kf = lambda n: re.search(r"@keyframes %s\{(.*?)\}\}" % n, a, re.S)
-    d, df = kf("hzSlamDepth"), kf("hzSlamDepthFull")
-    if not d or not df:
-        return False
-    sc = lambda m: [float(x) for x in re.findall(r"scale:([.\d]+)", m.group(1))]
-    props = lambda m: {p_.strip() for p_ in re.findall(r"[{;]\s*([a-z-]+)\s*:", "{" + m.group(1))}
     return (# the arrival at full strength in Balanced: no Balanced-only lighter rule in the arrival, the kick in both
             ".hz-bal" not in a and ".hz.hz-ignite:not(.hz-calm) #composer{animation:hzUKick" in a
             and "const HZ_SLAM_K=[1,1.35];" in js and "b.burst(ax,ky,HZ_SLAM_K[full?1:0]);" in fire
@@ -53746,26 +53740,20 @@ def _u677_slam(js, css):
             # the held beat: the scene dims (.16, Full .2) in 150 ms and holds to the release at 200 ms; never a step up
             and "hzS.fireT=setTimeout(hzUltraFire,200);" in ign and 'antD=skyMode==="full"?.2:.16;' in sky
             and "1-antD+antD*ease(2000,3200,ms)" in sky
-            # the depth: 1 > .996 > 1.016 (Full 1.02) > 1 over 2.8 s, scale alone (the compositor's), never in Calm,
-            # reduced motion or with the effects off; started in the held breath, never restarted mid-swell
-            and sc(d) == [1, .996, 1.016, 1] and sc(df) == [1, .996, 1.02, 1] and max(sc(df)) <= 1.025
-            and props(d) <= {"scale", "animation-timing-function"} and props(df) <= {"scale", "animation-timing-function"}
-            and ".hz.hz-slam:not(.hz-calm) #hz-gl{animation:hzSlamDepth 2.8s both}" in a and ".hz.hz-full.hz-slam #hz-gl{animation-name:hzSlamDepthFull}" in a and "#hz-sky{animation" not in a
-            and ".hz .novideo #hz-gl{animation:none!important}" in a and "@media (prefers-reduced-motion:reduce){.hz #hz-gl{animation:none!important}}" in a
-            and 'if(!root.classList.contains("hz-slam")){root.classList.add("hz-slam");' in ign
-            and ign.index("if(!hzUltraFx()){") < ign.index('root.classList.add("hz-slam")')
+            # the depth (6b696: the sky's pull-back, in its shader; the CSS swell of #hz-gl and its hz-slam class are gone, one
+            # arrival not two): the click starts the camera, the shader reads it
+            and "hzSlamDepth" not in a and "hz-slam" not in a and "hz-slam" not in ign and "#hz-sky{animation" not in a
+            and "pbAt=antAt;" in sky and "hzFilm();" in ign
             and _arr553_colours_ok(a) and _arr553_shapes_ok(a) and _arr553_motion_ok(a))
-check("6b677 the slam: the arrival at full strength in Balanced (the edge, the kick, every star of the burst, the matrix's wave, the greeting's rim light, the aurora's surge) and more in Full (a third more burst, 600 stars, the surge x1.3, a longer edge, a 1.018 kick); a deeper held beat (the scene dims .16/.2 and holds to 200 ms); the sky's depth swell 1 > .996 > 1.016/1.02 > 1 in scale alone; none of it in Calm, reduced motion or with the effects off; still ice, violet and white, no circles",
+check("6b677 the slam: the arrival at full strength in Balanced (the edge, the kick, every star of the burst, the matrix's wave, the greeting's rim light, the aurora's surge) and more in Full (a third more burst, 600 stars, the surge x1.3, a longer edge, a 1.018 kick); a deeper held beat (the scene dims .16/.2 and holds to 200 ms); the depth is the sky's pull-back now (6b696; the CSS swell is gone: one arrival); none of it in Calm, reduced motion or with the effects off; still ice, violet and white, no circles",
       _u677_slam(_hz_js, _hz_css)
       and not _u677_slam(_hz_js.replace("const HZ_SLAM_K=[1,1.35];", "const HZ_SLAM_K=[.5,1];"), _hz_css)                                     # Balanced's burst at half again
       and not _u677_slam(_hz_js.replace('slm_=skyMode==="full"?1.3:1;', 'slm_=skyMode==="full"?1:.5;'), _hz_css)                           # Balanced's surge at half
       and not _u677_slam(_hz_js.replace("MX.up=n+360;", 'MX.up=skyMode==="full"?n+360:0;'), _hz_css)                                     # no matrix wave in Balanced
       and not _u677_slam(_hz_js, _hz_css.replace(".hz.hz-ignite:not(.hz-calm) #composer{animation:hzUKick", ".hz.hz-full.hz-ignite #composer{animation:hzUKick"))   # no kick in Balanced
-      and not _u677_slam(_hz_js, _hz_css.replace("28%{scale:1.02;", "28%{scale:1.06;"))                                                     # a lurch, not a breath
-      and not _u677_slam(_hz_js, _hz_css.replace("7%{scale:.996;animation-timing-function:cubic-bezier(.16,1,.3,1)}28%{scale:1.016;", "7%{scale:.996;filter:brightness(1.4);animation-timing-function:cubic-bezier(.16,1,.3,1)}28%{scale:1.016;"))   # a flash in the swell
-      and not _u677_slam(_hz_js, _hz_css.replace(".hz.hz-slam:not(.hz-calm) #hz-gl{", ".hz.hz-slam #hz-gl{"))                         # the swell in Calm
-      and not _u677_slam(_hz_js, _hz_css.replace(".hz.hz-slam:not(.hz-calm) #hz-gl{animation:hzSlamDepth 2.8s both}", ".hz.hz-slam:not(.hz-calm) #hz-sky{animation:hzSlamDepth 2.8s both}"))   # the whole sky swelling (re-layers the footage: a 40 ms click in WKWebView)
-      and not _u677_slam(_hz_js.replace('if(!root.classList.contains("hz-slam")){root.classList.add("hz-slam");', '{root.classList.add("hz-slam");'), _hz_css)   # restarted mid-swell
+      and not _u677_slam(_hz_js.replace("pbAt=antAt;", ""), _hz_css)                                                                        # the click not starting the pull-back
+      and not _u677_slam(_hz_js.replace("  hzFilm();\n  hzS.fireT=setTimeout(hzUltraFire,200);", "  hzS.fireT=setTimeout(hzUltraFire,200);"), _hz_css)   # no bars with the arrival
+      and not _u677_slam(_hz_js, _hz_css.replace("/* ---- the arrival (6b553): end */", ".hz.hz-slam #hz-gl{animation:hzSlamDepth 2.8s both}\n/* ---- the arrival (6b553): end */"))                                              # the old swell stacked on the pull-back
       and not _u677_slam(_hz_js.replace("hzS.fireT=setTimeout(hzUltraFire,200);", "hzS.fireT=setTimeout(hzUltraFire,140);"), _hz_css), "")   # the short beat
 def _u677_gate_run(js):
     gate = _jsfn(js, "function hzUltraGate(now,last,dragFired,dragging){")
@@ -53782,6 +53770,152 @@ check("6b677 the slam replays on every return to Ultra, at most once per 3 s (a 
       and not _u677_gate(_hz_js.replace("now-last<3000", "now-last<1500"))      # the old 1.5 s: spammy
       and not _u677_gate(_hz_js.replace("now-last<3000", "now-last<9000")), "")  # never replays
 # ==== 6b677 ultra slam: end ====
+
+# ==== 6b696 ultra-film: begin ====
+print("== the Ultra film moment (6b696): the pull-back, the haze, the bars, the rest, the Metal mirror ==")
+# Patrick (2026-11-13, two stills from a drone film): "the prettiest thing on Earth"; "this pull effect where it just backs off
+# is just magical". Pinned: the pull-back's curve and ranges run in node with mutants, the shader's lines (camera, haze,
+# grain, vignette, warm grade), the bars (css + the gating run in node), the levels (Calm and reduced motion none, Balanced
+# the whole arrival and half the rest), and the Metal port's names and constants (what the page sends the shell must exist there).
+def _u696_curve(js):
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+        ss5 = re.search(r"const ss5=[^\n]*?,ease=", sky); film = re.search(r"const FILM=\{[^\n]*\};", sky)
+        pull = re.search(r"const pullAt=[^\n]*;", sky); haze = re.search(r"const hazeAt=[^\n]*;", sky)
+        s5 = re.search(r"const ss5=(u=>u\*u\*u\*\(u\*\(u\*6-15\)\+10\)),", sky)
+        if not (film and pull and haze and s5):
+            return False
+        src = "const ss5=" + s5.group(1) + ";\n" + film.group(0) + "\n" + pull.group(0) + "\n" + haze.group(0) + r"""
+const P=[],Hh=[];for(let ms=0;ms<=4300;ms+=10){P.push(pullAt(ms));Hh.push(hazeAt(ms));}
+const up=P.slice(0,31),down=P.slice(55,405);
+const mono=(a,s)=>a.every((v,i)=>i===0||(s>0?v>=a[i-1]-1e-9:v<=a[i-1]+1e-9));
+const tail=pullAt(4050-500)-pullAt(4050);   // the hang: the last half second moves little
+process.stdout.write(JSON.stringify({p0:pullAt(0),pin:pullAt(FILM.IN),pend:pullAt(FILM.IN+FILM.HOLD+FILM.OUT),max:Math.max(...P),up:mono(up,1),down:mono(down,-1),
+  tail:+tail.toFixed(3),h520:+hazeAt(520).toFixed(3),hmax:Math.max(...Hh),hend:+hazeAt(4050).toFixed(3),Z:FILM.Z,roll:FILM.ROLL,rise:FILM.RISE,IN:FILM.IN,OUT:FILM.OUT,kb:FILM.KB,
+  P55:P[55],hrise:Math.max(...Hh.slice(1).map((v,i)=>v-Hh[i]))}));"""
+        r = _node_json(src, "u696curve.js")
+    except Exception:
+        return False
+    Z = r.get("Z", [0])
+    return (r["p0"] == 0 and abs(r["pin"] - 1) < 1e-9 and r["pend"] == 0 and r["max"] <= 1.0000001 and r["up"] and r["down"]
+            and 3000 <= r["OUT"] <= 4000 and 200 <= r["IN"] <= 400        # about 3.5 s back out; a quick, smooth push in (never a cut)
+            and r["tail"] < .06 and r["P55"] == 1                                             # the hang at the end
+            and Z[0] <= .2 and Z[0] > Z[1] > Z[2] > Z[3] and Z[3] > 0 and Z[4] < Z[0]   # near stars most, footage least: depth, not a flat zoom
+            and r["roll"] <= .0105 + 1e-9 and r["rise"] <= .03 and r["kb"] <= .025
+            and r["h520"] == 1 and r["hmax"] <= 1 and r["hend"] == 0 and r["hrise"] < .04)   # the haze up over 520 ms, never a step, gone by 3.8 s
+def _u696_shader(js):
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    return ('uniform vec4 pcam,pcm2,film,pan;' in sky
+            and 'vec2 camP(vec2 p,float z,float k){vec2 C=res/dscale*.5;vec2 d=p-C-vec2(0.,pcm2.y*k);float cr=cos(pcm2.x),sr=sin(pcm2.x);d=vec2(cr*d.x+sr*d.y,-sr*d.x+cr*d.y);return C+d/z;}' in sky
+            and "vec2 pN=camP(pc,pcam.x,1.),pM=camP(pc,pcam.y,.7),pF=camP(pc,pcam.z,.45);" in sky      # three star depths
+            and "vec2 pV=camP(pc,pcam.w,.3)+pan.xy" in sky and "texture2D(trail,uV)" in sky and "texture2D(vid,V(uV))" in sky   # the footage the shallowest
+            and "vec2 pA=camP(pc,pcm2.w,.5);" in sky and "texture2D(aur,uA)" in sky
+            and "col=col*(1.-.2*hz)+hc*(.03+.022*ms)*hz*(.4+.6*s);" in sky                              # the haze: contrast down a fifth, a lift of at most 13/255
+            and "*(1.-.6*pcm2.z)" in sky                                                                 # the stars dim in the haze, then come up
+            and "col*=1.-film.y*smoothstep(.28,.95,length(d));" in sky
+            and "if(film.x>.0005){" in sky and "mod(floor(time*24.),64.)" in sky and "(.35+.65*smoothstep(.02,.35,lc))" in sky   # grain: 24 patterns a second, mids
+            and "earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);" in sky                        # the warm grade by day
+            and "gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);" in sky and "gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);" in sky
+            # the levels: Calm and reduced motion none (still: no pull, no rest), Balanced the whole arrival and half the rest
+            and "let a=still?0:1;" in sky and "const ae=still?0:ultraE,K=skyMode===\"full\"?1:.5" in sky
+            and 'FS.grain=(skyMode==="full"?.045:.027)*ae*hm;FS.vig=(skyMode==="full"?.2:.12)*ae;' in sky
+            and "const FILM={IN:300,HOLD:250,OUT:3500,Z:[.20,.13,.07,.05,.09],ROLL:.0105,RISE:.028,KB:.024,KBT:150};" in sky
+            and "pbAt=antAt;pbOff=0;" in sky and "if(pbAt&&!pbOff)pbOff=n;" in sky                       # leaving Ultra eases the pull out
+            and "PC.on=true;drawChand(nowT,t);PC.on=false;drawField(nowT,on,dt);PC.on=true;drawSign(nowT,t,hmOn);" in sky   # the particles ride the camera, the box's field does not
+            and "const cs=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(([x,y])=>{const u=camInv(x,y);return toSky(u[0],u[1],t);});" in sky)
+_u696_c = _u696_curve(_hz_js)
+check("6b696 the pull-back: a smooth push in over 300 ms, then 3.5 s back out on the smootherstep (the hang at the end), near stars 1.20 > middle 1.13 > far 1.07 > footage 1.05 (depth, not a flat zoom), at most 0.6 deg of roll and a 2.8 % rise settling to 0, the haze in over 520 ms and gone by 3.8 s; the mutants are caught",
+      _u696_c
+      and not _u696_curve(_hz_js.replace("IN:300,", "IN:30,"))                                           # a cut, not a push
+      and not _u696_curve(_hz_js.replace("OUT:3500,", "OUT:1200,"))                                       # a snap back
+      and not _u696_curve(_hz_js.replace("Z:[.20,.13,.07,.05,.09]", "Z:[.35,.13,.07,.05,.09]"))          # a lurch
+      and not _u696_curve(_hz_js.replace("Z:[.20,.13,.07,.05,.09]", "Z:[.05,.13,.07,.20,.09]"))          # flat: the footage moves most
+      and not _u696_curve(_hz_js.replace("ROLL:.0105", "ROLL:.04"))                                         # a tilt
+      and not _u696_curve(_hz_js.replace("const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-ss5((ms-FILM.IN-FILM.HOLD)/FILM.OUT):0;", "const pullAt=ms=>ms<=0?0:ms<FILM.IN?ms/FILM.IN:ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-(ms-FILM.IN-FILM.HOLD)/FILM.OUT:0;"))   # linear: no hang
+      and not _u696_curve(_hz_js.replace("const hazeAt=ms=>ms<=0?0:Math.max(0,Math.min(ss5(Math.min(1,ms/520)),1-ss5(Math.min(1,(ms-520)/3000))));", "const hazeAt=ms=>ms<=0?0:ms<60?1:Math.max(0,1-(ms-60)/3000);")),   # the haze stepping in
+      json.dumps(_u696_c))
+check("6b696 the shader: the camera (three star depths, the aurora, the footage with its own pan), the haze (contrast down a fifth, a lift of at most 13/255, stars dim in it), the vignette, 24 Hz grain heavier in the mids, the warm grade by day, the uniforms the page sets; the levels (Calm and reduced motion none, Balanced the whole arrival and half the rest); the mutants are caught",
+      _u696_shader(_hz_js)
+      and not _u696_shader(_hz_js.replace("hc*(.03+.022*ms)*hz", "hc*(.2+.1*ms)*hz"))                       # a veil that flashes up
+      and not _u696_shader(_hz_js.replace("vec2 pM=camP(pc,pcam.y,.7)", "vec2 pM=camP(pc,pcam.x,1.)").replace("pM=camP(pc,pcam.y,.7)", "pM=camP(pc,pcam.x,1.)"))   # one depth
+      and not _u696_shader(_hz_js.replace("mod(floor(time*24.),64.)", "mod(floor(time*7.),64.)"))                                    # a different grain rate
+      and not _u696_shader(_hz_js.replace('FS.grain=(skyMode==="full"?.045:.027)*ae*hm;', 'FS.grain=.045*ae*hm;'))                  # Balanced's rest as heavy as Full's
+      and not _u696_shader(_hz_js.replace("const ae=still?0:ultraE,", "const ae=ultraE,"))                                             # grain in Calm
+      and not _u696_shader(_hz_js.replace("let a=still?0:1;", "let a=1;"))                                                              # the pull in Calm
+      and not _u696_shader(_hz_js.replace("PC.on=true;drawChand(nowT,t);PC.on=false;drawField(nowT,on,dt);PC.on=true;", "PC.on=true;drawChand(nowT,t);drawField(nowT,on,dt);")), "")   # the field leaving its box
+def _u696_bars_run(js):
+    fns = "".join(_jsfn(js, h) for h in ("function hzFilmEls(){", "function hzFilm(){"))
+    src = r"""
+let NOW=0,reduced=false,fx="full",hero=true,nov=false;
+const performance={now:()=>NOW};const cls=new Set();
+const document={documentElement:{classList:{contains:c=>c==="hz"||cls.has(c),toggle:(c,on)=>{on?cls.add(c):cls.delete(c);}}},getElementById:()=>({}) };
+const $=s=>s==="#hero"?(hero?{}:null):s==="#hz-motes"?{after(){}}:null;
+const hzS={effI:4,ultraAt:1000,get reduced(){return reduced;}};function hzFxLevel(){return fx;}
+let noVideo=false;
+const st=()=>[cls.has("hz-film"),cls.has("hz-film-slim")];
+const out=[];
+NOW=1500;hzFilm();out.push(st());                       // Ultra on the home: bars, full
+hero=false;NOW=3000;hzFilm();out.push(st());           // a conversation inside the arrival: still full
+NOW=4900;hzFilm();out.push(st());                       // settled: the hairline
+hero=true;hzFilm();out.push(st());                      // back on the home: full again
+fx="calm";hzFilm();out.push(st());                       // Calm: none
+fx="balanced";hzFilm();out.push(st());                   // Balanced: bars too
+reduced=true;hzFilm();out.push(st());                    // reduced motion: none
+reduced=false;noVideo=true;hzFilm();out.push(st());      // Visual effects off: none
+noVideo=false;hzS.effI=3;hzFilm();out.push(st());        // below Ultra: none
+process.stdout.write(JSON.stringify(out));"""
+    try:
+        return _node_json(fns + src, "u696bars.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+def _u696_bars(js, css):
+    try:
+        a = re.sub(r"/\*.*?\*/", "", css[css.index("/* ---- THE FILM BARS (6b696"):css.index("/* ---- the film bars (6b696): end */")], flags=re.S)
+    except ValueError:
+        return False
+    return (_u696_bars_run(js) == [[True, False], [True, False], [True, True], [True, False], [False, False], [True, False], [False, False], [False, False], [False, False]]
+            and "height:min(22vh,max(0px,calc((100vh - 100vw / 2.39) / 2)))" in a and "z-index:0;pointer-events:none;background:#000" in a
+            and ".hz.hz-film .hz-lb{transform:none;transition:transform 1.1s cubic-bezier(.16,1,.3,1)}" in a
+            and "translateY(calc(-100% + 1.5px))" in a and "translateY(calc(100% - 1.5px))" in a
+            and ".hz.hz-calm .hz-lb,.hz .novideo .hz-lb{display:none!important}" in a and "@media (prefers-reduced-motion:reduce){.hz .hz-lb{display:none!important}}" in a
+            and not re.search(r"(?<![-\w])(top|bottom|height|width|margin[-a-z]*|padding[-a-z]*)\s*:[^;}]*\d+(px|%)?[^;}]*;[^}]*transition", a.split(".hz.hz-film .hz-lb{")[1]) and "transition:height" not in a and "transition:top" not in a
+            and "animation" not in a and "cubic-bezier(.34,1.56" not in a)                              # transform and opacity only, no bounce
+check("6b696 the film bars: 2.39:1, soft black, over the sky and under every piece of the page, a long ease-out in and out (no bounce, transform only), kept on the home, a 1.5 px hairline in a conversation once the arrival settles, none in Calm, with reduced motion, with effects off or below Ultra (run in node); the mutants are caught",
+      _u696_bars(_hz_js, _hz_css)
+      and not _u696_bars(_hz_js.replace("&&!$(\"#hero\")&&performance.now()-(hzS.ultraAt||0)>3800", "&&performance.now()-(hzS.ultraAt||0)>3800"), _hz_css)   # slim on the home too
+      and not _u696_bars(_hz_js.replace("&&hzFxLevel()!==\"calm\"&&!hzS.reduced", "&&!hzS.reduced"), _hz_css)                                       # bars in Calm
+      and not _u696_bars(_hz_js.replace("&&!hzS.reduced&&!(typeof noVideo", "&&!(typeof noVideo"), _hz_css)                                              # bars with reduced motion
+      and not _u696_bars(_hz_js, _hz_css.replace("cubic-bezier(.16,1,.3,1)}\n.hz.hz-film .hz-lb::after", "cubic-bezier(.34,1.56,.64,1)}\n.hz.hz-film .hz-lb::after"))   # a bounce
+      and not _u696_bars(_hz_js, _hz_css.replace("height:min(22vh,max(0px,calc((100vh - 100vw / 2.39) / 2)))", "height:calc((100vh - 100vw / 2.39) / 2)"))                  # no cap: a phone's half screen
+      and not _u696_bars(_hz_js, _hz_css.replace("z-index:0;pointer-events:none;background:#000", "z-index:30;pointer-events:none;background:#000")), "")                # over the header
+def _u696_msl(js, msl, host):
+    try:
+        sky = _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return False
+    names = "pcam,pcm2,film,pan".split(",")
+    return ("uniform vec4 pcam,pcm2,film,pan;" in sky
+            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 432," in host
+            and all("SF(ShowU, %s, 4)" % n_ in host for n_ in names)
+            and "static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {" in msl
+            and "float2 pN = camP(u, pc, u.pcam.x, 1.), pM = camP(u, pc, u.pcam.y, .7), pF = camP(u, pc, u.pcam.z, .45);" in msl
+            and "float2 pV = camP(u, pc, u.pcam.w, .3) + u.pan.xy;" in msl and "float2 pA = camP(u, pc, u.pcam.w" not in msl and "camP(u, pc, u.pcm2.w, .5)" in msl
+            and "col = col * (1. - .2 * hz) + hc * (.03 + .022 * ms) * hz * (.4 + .6 * s);" in msl
+            and "col *= 1. - u.film.y * smth(.28, .95, length(d));" in msl and "fmod(floor(u.time * 24.), 64.)" in msl
+            and "earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);" in msl
+            and "_show.pcam = {1, 1, 1, 1};" in host)                                                   # the rest of the shell's defaults: the camera at rest
+_u696_m = open("cpp/src/mac/sky_msl.hpp").read(); _u696_h = open("cpp/src/mac/sky.mm").read()
+check("6b696 the Metal mirror: the page's four new uniforms exist in the MSL struct, the host's struct, its name table and its defaults (the camera at rest), the size assert moved, and the camera, haze, vignette, grain and warm grade lines match the GLSL's (the pixel proof: cpp/spikes/sky make_ref.py / cmp.py, max 1/255); the mutants are caught",
+      _u696_msl(_hz_js, _u696_m, _u696_h)
+      and not _u696_msl(_hz_js, _u696_m.replace("float4 pcam, pcm2, film, pan;", "float4 pcam, pcm2, film;"), _u696_h)                           # a uniform left out
+      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("SF(ShowU, pan, 4)", "SF(ShowU, mon, 1)"))                                              # a name the host never fills
+      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 432,", "static_assert(sizeof(ShowU) == 368,"))         # a stale size
+      and not _u696_msl(_hz_js, _u696_m.replace("* hz * (.4 + .6 * s)", "* hz * (.8 + .6 * s)"), _u696_h)                                          # a haze the GLSL lacks
+      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("_show.pcam = {1, 1, 1, 1};", "")), "")                                                 # a camera that is zero until the page speaks
+# ==== 6b696 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
 print("== tight-1 (6b690): the answer in Source Serif 4 (bundled-ready), Settings chunkier but tight, the small things ==")

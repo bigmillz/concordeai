@@ -260,7 +260,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // NEVER NAVY: the footage's cool cast folds toward its own grey by blim
   float le = dot(earth, float3(.2126, .7152, .0722)), cw = clamp((max(earth.g, earth.b) - earth.r) / (le + .01), 0., 1.);
   earth = mix(earth, float3(le), u.blim * cw);
-  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z);   // by day the footage leans warm (6b696)
+  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b696)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
   float3 aur = GLT(tAur, uA).rgb;
