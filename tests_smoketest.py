@@ -48471,7 +48471,7 @@ def _u621_conv_ok(r):
     c, st = r.get("conv") or {}, r.get("rest") or {}
     box, fs = c.get("box") or [0, 0, 1, 1], c.get("fspan") or [0, 9e9]
     w = box[2] - box[0]
-    return (st.get("motes", 0) > 0 and st.get("field") == 196 and st.get("lit") is True and st.get("after") == "none"
+    return (st.get("motes", 0) == 0 and st.get("field") == 196   # no motes at Ultra (6b731 follow-up 14: they read as specks; were > 0) and st.get("lit") is True and st.get("after") == "none"
             and c.get("work") is True and abs(c.get("scrim", 0) - .18) < .02 and c.get("scrimBg") == "rgb(14, 14, 16)"   # 6b665: the sky behind the conversation (was .4)
             and abs(c.get("band", 0) - .55) < .02 and "rgba(14, 14, 16, 0.93)" in (c.get("bandImg") or "") and abs((c.get("bcx") or 0) - (c.get("colCx") or 1e9)) <= 2
             and c.get("sign") == 0 and c.get("shoot") is False and c.get("shower") == 0 and c.get("cons") == 0
@@ -48479,7 +48479,7 @@ def _u621_conv_ok(r):
             and (c.get("sw") or [0, 1])[0] == (c.get("sw") or [0, 1])[1]
             and len(r.get("homeSw") or []) == 2 and len(r.get("convSw") or []) == 2 and all(a == b for a, b in (r.get("homeSw") or []) + (r.get("convSw") or [])))   # no sideways scroll at 760 or 1440 (390's home is 19 px wide at every level before 6b621 too)
 _u621_l = _u621_live()
-check("6b621 live (headless Chromium, the copy's page, Full at 1440): the curtain read back over 8 minutes of aurora time centred (centre of mass within 4 % of the middle) in one hump; the arrival's held breath, the release and the line of light from +400 ms; the motes; a conversation at Ultra: the sky at 60 % on #0e0e10, the band fitted to the column, the field short-lived and centred, no star signs, shooting stars, showers or constellations; nothing scrolls sideways at 1440 or 760; no page error",
+check("6b621 live (headless Chromium, the copy's page, Full at 1440): the curtain read back over 8 minutes of aurora time centred (centre of mass within 4 % of the middle) in one hump; the arrival's held breath, the release and the line of light from +400 ms; no motes (6b731); a conversation at Ultra: the sky at 60 % on #0e0e10, the band fitted to the column, the field short-lived and centred, no star signs, shooting stars, showers or constellations; nothing scrolls sideways at 1440 or 760; no page error",
       _u621_aur_ok(_u621_l) and _u621_arr_ok(_u621_l) and _u621_conv_ok(_u621_l) and not _u621_l.get("errs"), json.dumps(_u621_l)[:1500])
 check("6b621 live, the landing pushed (per Patrick: \"More twist ... More stars, more pretty, more fantastic\"): in the swell the curtains fold deeper (x1.3 at least) and twist (a lean of about 24 deg, changing sign along them, and a phase push), stars are born in the hang (six or more), a meteor shower crosses, and resting Ultra keeps a gentle twist (about 6 deg) and the deeper star layer (30)",
       _u621_push_ok(_u621_l), json.dumps({k: _u621_l.get(k) for k in ("restSk",)})[:600] + json.dumps([s_.get("sk") for s_ in (_u621_l.get("arr") or [])])[:900])

@@ -24300,3 +24300,36 @@ Thinking, Pro, Max, Settings has none of the removed controls, a prefs.json tier
 mode Max, the same nine seats as Max. The four profile lints (exec'd from the gauntlet) pass: container 48, write 152, ctx-arg 134,
 callers 27. Every literal the gauntlet holds was checked against the new source; the edited checks (spine, 6b570 byline, 6b526
 aliases, 6b544 names) were run from the gauntlet's own code against the served page and pass.
+
+## 6b766 — beta-8: beta-7 + ultra-film + voice-3 + trim-1, and what the merges broke
+
+Built on beta-7 (feda026) as three merge commits: ultra-film (766df8b; it carries sky-metal's 6b695), voice-3 (85ee9ef), trim-1
+(e4a80e8, 6b765). Git's conflicts were only NOTES.md and the gauntlet's tail (every branch appended there); each kept both sides in
+branch order. millenai.py merged without a conflict, so the work was in what the merged code does:
+- **voice-3 against the profile rules (6b329).** Its two idle-release timers (Parakeet, the cleanup model) were raw `threading.Timer`s and
+  the download's progress watcher a raw `threading.Thread`, the same red 6b764 fixed for `_refine_arm`: they start through `ctx_timer`
+  and `ctx_thread(bind=False)` now. `_pk`, `_clean`, `_dict_dl` are MACHINE_STATE and `_dict_dl_resume/_fetch/_run` MACHINE_IO (they
+  write only the Hugging Face cache and temp folders). The four profile lints pass.
+- **ultra-film's dev window in every dev copy.** Follow-ups 11-16 keyed the watched window (open at Full and Ultra, the arrival at
+  boot, the scene keys) on any dev copy, and every gauntlet copy is one: their headless checks opened at Full/Ultra whatever they set,
+  and the boot arrival made the checked one quiet (6b621's landing, 6b628's Effects level). `HZ_DEV` is set only in a dev copy with a
+  window (`not NOWINDOW`); the watched window (a windowed dev copy, 9895) keeps all of it.
+- **storeBoot and ultra-film's keys.** `millen.devboot` is on KEEP_LS (swept at every launch, it reset Effects to Full on each reload);
+  `millen.seen_opening` is no longer written (nothing reads it; the opening's flag is the seen_opening pref).
+- **The home list's border.** ultra-film gave `#hz-history` a transparent 1 px border at every level for the glass card's fade, which
+  made the rows 2 px narrower than the composer (beta 4's width pin). The hairline is the Ultra card's alone now.
+
+Pins re-anchored to the merged code, none loosened (17): comps' PROFILE_LOCAL line +dict_clean (check and mutant); setNeon and the
+aurora clock (6b731); the machines' dot with 6b710's waking class; the star field's camera line (6b730); the cut line and the watchdog's
+wording (6b720: check, mutant, text); 6b631's sky line and the blim uniform (check and mutant); storeBoot's wake mutant; the follow-up 11
+pin on the HZ_DEV condition; 6b552's aurora palette (blue-violet everywhere, and Ultra's green northern light gated by `cool`, Pat's
+decision); 6b621's rest at Ultra has no motes (follow-up 14); 6b624's sidebar rows 12 px (6b760's scale, a stale beta-7 pin).
+Sweep: every string constant in the gauntlet was checked against the merged source, the served page and the C++ files, and against
+each parent's source; nothing a parent had and the merge lost is left, apart from runtime strings and mutants' replacements.
+
+Checked (no full gauntlet): a dev copy on 9965 serves the page with no unreplaced token and both script blocks pass `node --check`; the
+Python compiles; the gauntlet's own code, exec'd against that copy: page integrity, the profile section, the dictation sections
+(55/55), the Horizon range through sky-metal's block (fluid-1/stream-1 and other copy-starting blocks skipped). Left red, also red on
+beta-7 itself in the same harness (a beta-7 copy on 9964): 6b580 live and its mutants, 6b623 live. The C++ window builds (cpp/,
+Release, Ninja, no warnings), ctest 2/2, and `sky_spike --still` draws the ultra, day_full, day_sky, film and bal scenes (the MSL
+compiles at run time); not signed or notarized. No globe, no Earth slots, no NASA maps anywhere.
