@@ -92,7 +92,7 @@ struct ShowU {
   simd_float4 pcam, pcm2, film, pan;   // the film moment (6b696)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
-      hiT, hmix, lim, starsOn, dbl, blim, nx;
+      hiT, hmix, lim, starsOn, dbl, blim, nx, nxm, nxp1, nxp2;
 };
 struct AurU {
   simd_float4 grt;
@@ -107,7 +107,7 @@ struct BlurU {
   simd_float2 stp, pad;
 };
 static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
-static_assert(sizeof(ShowU) == 432, "ShowU must match sky_msl.hpp");
+static_assert(sizeof(ShowU) == 448, "ShowU must match sky_msl.hpp");
 static_assert(sizeof(AurU) == 112, "AurU must match sky_msl.hpp");
 
 struct Fld {
@@ -759,7 +759,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
-    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f;}   // native only (6b696): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 31.f; su.nxm = msk;}   // native only (6b696): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
     if (_rates) {
       if (_packetAt < 0) _packetAt = ts;
       float dt = (float)std::min(ts - _packetAt, 10.0 * 60);

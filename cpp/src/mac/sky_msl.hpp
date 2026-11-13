@@ -47,7 +47,7 @@ struct ShowU {
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim,
-      nx;   // native only (6b696): how far the Metal sky goes beyond the page's GLSL at Ultra; the host sets it, the page never does
+      nx, nxm, nxp1, nxp2;   // native only (6b696): how far the Metal sky goes beyond the page's GLSL at Ultra (nx), and which extras (nxm, a bit mask: 1 halo, 2 flare, 4 tone, 8 shafts, 16 deep stars); the host sets them, the page never does
 };
 
 struct AurU {
@@ -175,7 +175,7 @@ static inline float starLayer(constant ShowU& u, float2 p, float cell, float kee
   float sx = exp(-abs(across) * 1.7) * exp(-abs(along) / 3.2), sy = exp(-abs(along) * 1.7) * exp(-abs(across) / 3.2);
   // NATIVE ONLY (nx, 6b696): the brightest stars bloom wider, a soft halo that lives under the core (restraint: the top fifth of the
   // layer's stars only, a tenth of the core's light)
-  core += u.nx * .10 * smth(.9, 1., h) * exp(-d2 / (sz * sz * 70.)) * twk;
+  core += (int(u.nxm) & 1) * u.nx * .10 * smth(.9, 1., h) * exp(-d2 / (sz * sz * 70.)) * twk;
   return core + gb * (sx + sy) * .55;
 }
 // NATIVE ONLY: an anamorphic flare on the very brightest highlight (one star in forty): a long, thin horizontal streak, cool, that
@@ -187,7 +187,7 @@ static inline float flareLayer(constant ShowU& u, float2 p, float cell, float2 c
   float2 o = (float2(hash(c + 1.7), hash(c + 3.1)) * .8 + .1) * cell;
   float2 rel = rot(-(u.time * .002618 + u.twist), f - o);   // the field turns; the streak stays level on the screen
   float tw = .55 + .45 * sin(u.time * (.9 + 1.3 * hash(c + 2.2)) + hash(c + 4.4) * 6.283);
-  return u.nx * smth(.975, .995, h) * tw * exp(-abs(rel.x) / (cell * .55)) * exp(-rel.y * rel.y / 1.6) * .32;
+  return ((int(u.nxm) & 2) ? u.nx : 0.) * smth(.975, .995, h) * tw * exp(-abs(rel.x) / (cell * .55)) * exp(-rel.y * rel.y / 1.6) * .32;
 }
 // THE CAMERA (6b696): where a screen point sits in the layer behind it; see camP in millenai.py's SHOW
 static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
@@ -243,6 +243,8 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float2 qm = rot(am, q0m), qf = rot(af, q0f);
   float st = starLayer(u, q, 46., .84, .8, cq) + starLayer(u, qm + 31., 19., .93, .55, cq + 31.) * .5 +
              starLayer(u, qf + 57., 12., .955, .42, cq + 57.) * .3;
+  // NATIVE ONLY: a fourth, deepest layer, dense and tiny, on the far camera's own slower turn (true depth: it moves least)
+  if (u.nx > 0. && (int(u.nxm) & 16)) st += starLayer(u, rot(af * .6, q0f) + 83., 7., .965, .34, cq + 83.) * .2 * u.nx;
   float warmStar = step(.985, hash(floor(q / 46.) + 9.));
   float3 flareC = u.nx > 0. ? float3(.55, .72, 1.) * flareLayer(u, q, 46., cq) * smth(.98, .4, s) * u.starB * (1. - .6 * u.pcm2.z) : float3(0.);
   sky += mix(float3(.92, .94, 1.), float3(1., .98, .95), warmStar) * st * smth(.98, .4, s) * u.starB * (1. + 2.5 * wr) * (1. - .6 * u.pcm2.z);
@@ -291,6 +293,20 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     col = screenB(col, spec(atan2(e.y, e.x) * .159 + u.time * .03) * ed * u.vg);
   }
   col += flareC;
+  // NATIVE ONLY: volumetric light shafts: the moon's light marched through the haze (ten steps toward it, a slow drifting density),
+  // warm at the source, strongest while the pull-back's haze is up, a hint at rest; never over a flash (it follows the haze)
+  if (u.nx > 0. && (int(u.nxm) & 8)) {
+    float2 pd = u.mpos - pc;
+    float dl = length(pd);
+    float acc = 0.;
+    for (int i = 1; i <= 10; i++) {
+      float2 sp = pc + pd * (float(i) / 11.);
+      float dn = .5 + .5 * sin(sp.x * .006 + u.time * .02) * sin(sp.y * .009 - u.time * .015 + sp.x * .002);
+      acc += dn * (1. - float(i) / 11.);
+    }
+    float sh = acc / 10. * exp(-dl / (u.mrad * 1.2)) * u.moon * (.05 + .22 * u.pcm2.z) * u.nx;
+    col = screenB(col, float3(1., .86, .66) * sh);
+  }
   // THE HAZE (6b696): the drone climbing out of mist (see the page's SHOW)
   if (u.pcm2.z > .001) {
     float hz = u.pcm2.z;
@@ -321,7 +337,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float g = fract(52.9829189 * fract(dot(floor(uv * u.res) + floor(fract(u.time * 7.) * 64.) * float2(5.588238, 5.588238), float2(.06711056, .00583715)))) - .5;
   col += g * .012;
   // NATIVE ONLY: one warm key against cool shadow (a split tone: the shadows lean cool, the lights lean warm, at most 5 %)
-  if (u.nx > 0.) {
+  if (u.nx > 0. && (int(u.nxm) & 4)) {
     float lk = lum(col);
     col *= mix(float3(.97, .99, 1.04), float3(1.04, 1., .95), smth(.05, .6, lk)) * u.nx + (1. - u.nx);
   }

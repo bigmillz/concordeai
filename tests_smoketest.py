@@ -53898,7 +53898,7 @@ def _u696_msl(js, msl, host):
         return False
     names = "pcam,pcm2,film,pan".split(",")
     return ("uniform vec4 pcam,pcm2,film,pan;" in sky
-            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 432," in host
+            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 448," in host
             and all("SF(ShowU, %s, 4)" % n_ in host for n_ in names)
             and "static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {" in msl
             and "float2 pN = camP(u, pc, u.pcam.x, 1.), pM = camP(u, pc, u.pcam.y, .7), pF = camP(u, pc, u.pcam.z, .45);" in msl
@@ -53912,7 +53912,7 @@ check("6b696 the Metal mirror: the page's four new uniforms exist in the MSL str
       _u696_msl(_hz_js, _u696_m, _u696_h)
       and not _u696_msl(_hz_js, _u696_m.replace("float4 pcam, pcm2, film, pan;", "float4 pcam, pcm2, film;"), _u696_h)                           # a uniform left out
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("SF(ShowU, pan, 4)", "SF(ShowU, mon, 1)"))                                              # a name the host never fills
-      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 432,", "static_assert(sizeof(ShowU) == 368,"))         # a stale size
+      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 448,", "static_assert(sizeof(ShowU) == 368,"))         # a stale size
       and not _u696_msl(_hz_js, _u696_m.replace("* hz * (.4 + .6 * s)", "* hz * (.8 + .6 * s)"), _u696_h)                                          # a haze the GLSL lacks
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("_show.pcam = {1, 1, 1, 1};", "")), "")                                                 # a camera that is zero until the page speaks
 def _u696_native(js, msl, host):
@@ -53923,9 +53923,9 @@ def _u696_native(js, msl, host):
     except ValueError:
         return False
     return (re.search(r"\bnx\b", sky) is None and "float nx" not in msl.split("struct AurU")[1]
-            and "nx;   // native only (6b696)" in msl and "su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f;" in host and 'getenv("SKY_PARITY")' in host
+            and "nx, nxm, nxp1, nxp2;   // native only (6b696)" in msl and "su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f;" in host and 'getenv("SKY_PARITY")' in host
             and "static inline float flareLayer(constant ShowU& u" in msl and "if (h < .975) return 0.;" in msl             # the flare: the brightest one star in forty only
-            and "core += u.nx * .10 * smth(.9, 1., h)" in msl                                                             # a tenth of a core's light as halo
+            and "core += (int(u.nxm) & 1) * u.nx * .10 * smth(.9, 1., h)" in msl                                                             # a tenth of a core's light as halo
             and "col *= mix(float3(.97, .99, 1.04), float3(1.04, 1., .95), smth(.05, .6, lk)) * u.nx + (1. - u.nx);" in msl)   # at most 5 % split tone
 check("6b696 the native Ultra's extras (Metal only): a wider halo on the brightest fifth of the near stars, a level cool anamorphic flare on one star in forty, a split tone (shadows cool, lights warm, at most 5 %), all behind one host-set field the page never sends and off under SKY_PARITY=1; the mutants are caught",
       _u696_native(_hz_js, _u696_m, _u696_h)
