@@ -23784,3 +23784,10 @@ Per Patrick: the scrim picture was not at his bar. Code and CSS, rendered once o
 
 Measured (WKWebView, 1440x900, ink vs brighter 10 % of the background): shallows list 5.2 / 7.1 / 4.8:1, greeting 2.5:1 by that metric (its tight shadow is not counted); surf list 7.1 / 7.8 / 12.5:1, greeting 1.9:1 by that metric. Frames: scratchpad/uf/proof-scrim/rest-*-glass.jpg.
 Unverified: the Metal parity run (SKY_PARITY=1) after the MSL edit, waiting on gauntlet Z.
+
+### 6b731 follow-up 10 (ultra-film): Pat's four last notes on the day rest frame (code only, not yet rendered)
+
+1. **Layout differing between clips.** Measured on the frames of follow-up 9 (stable over the last 15 frames, so not a transition): the composer sits at y 414 on shallows and 559 on surf, the greeting about 70 px lower, the list the same 145 px lower, all at 1440x900 with 3 rows and the same classes. Nothing in the page's CSS or JS depends on the clip for layout (the home is `#chat-scroll` flexing above `#composer-wrap`), so something under the list differs by 145 px; the cause is not found. `uf-tools/wkf` now writes a `layout` entry (rects of #main's children, #chat-scroll, #hero, #composer-wrap and its children, the list, the row count) into film-full.json; the next capture of both clips shows which box differs. Needs the rebuild of wkf.
+2. **List card tint.** From the composer's own token: `color-mix(var(--chat-surface) 72%, #262d4a)` at 80 %, so the card leans navy like the composer's Ultra glow instead of grey-brown. Rows stay white .94 / .86; re-measure.
+3. **Chrome over foam.** At `hz-fday`: a soft gradient (.5 to .26 to 0, 112 px) behind `#hz-top` only, plus a tight drop shadow on the gear, hamburger and wordmark, the icons at .94. Re-measure the three at 3:1 on both clips.
+4. **Greeting shadow.** Layered and warm (brown, not blue-black grey): 1 px, 9 px and a hairline, all tight. Whether this clears the foam smudge needs the render; if the layout shift is real, fixing it may move the greeting off the brightest foam.

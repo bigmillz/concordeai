@@ -57478,11 +57478,15 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
    of the composer's own family (its near-black surface, a blur of what is behind it, the hairline, the 14 px corners, its soft drop shadow), so the two read as one design; the rows' ink is white .94
    (the day column .86). It comes in with the footage (.9 s after .6 s). Calm and reduced motion: none (no hz-fday). */
 .hz #hz-history{border:var(--chat-hw,1px) solid transparent;border-radius:14px;box-sizing:border-box;transition:background-color .9s var(--hz-ease-in-out) .6s,border-color .9s var(--hz-ease-in-out) .6s,box-shadow .9s var(--hz-ease-in-out) .6s}
-.hz.hz-fday #hz-history{background:rgba(21,21,23,.74);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
+.hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
 .hz.hz-fday .hz-row:first-child{border-top-color:transparent}.hz.hz-fday .hz-row:last-child{border-bottom-color:transparent}
 .hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}
 .hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}
-.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 2px 12px rgba(0,0,6,.7)) drop-shadow(0 0 2px rgba(0,0,6,.75))}
+.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5)) drop-shadow(0 0 1.5px rgba(30,18,8,.6))}
+/* THE TOP BAR OVER BRIGHT FOOTAGE (6b731 follow-up 10, per Patrick: the gear all but vanished on surf): at day Ultra a very soft gradient only behind the bar, and a tight shadow on the glyphs */
+.hz.hz-fday #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}
+.hz.hz-fday #hz-top .hz-ib,.hz.hz-fday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7)) drop-shadow(0 0 5px rgba(2,10,16,.4))}
+.hz.hz-fday #hz-top .hz-ib{color:rgba(255,255,255,.94)}
 /* THE GREETING OVER THE PLANET AND THE WATER (6b731, per Patrick: the bold headline over a bright Earth, as in his still): at Ultra with the film on, a soft dark shadow
    behind the letters (a wide 28 px falloff and a tight 2 px one) so they read over the sun and the shallows; the glow system is left alone, the shadow is the element's own
    filter. Calm, reduced motion and below Ultra: none (hz-film is absent). */

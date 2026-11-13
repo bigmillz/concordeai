@@ -54075,19 +54075,24 @@ check("6b731 the day journey: one camera from orbit through three cloud sheets t
 def _u736_scrim(js, css):
     # THE LIST IN THE COMPOSER'S MATERIAL OVER BRIGHT FOOTAGE (6b731 follow-up 9): a frosted-glass card, no scrim shape
     return ('root.classList.toggle("hz-fday",fday);' in js and 'const fday=ult&&!!hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above");' in js
-            and ".hz.hz-fday #hz-history{background:rgba(21,21,23,.74);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);" in css
+            and ".hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);" in css
             and ".hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}" in css and ".hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}" in css
             and "::before{background:rgba(3,9,13" not in css and "-webkit-mask-composite:source-in" not in css.split("THE LIST IN THE COMPOSER")[1].split("*/")[1][:900]
             and '.hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}' in css and '.hz.hz-film.hz-film-open .hz-lb.b{transform:translateY(100%)}' in css
             and 'root.classList.toggle("hz-film-open",fday&&performance.now()-(hzS.ultraAt||0)>5800);' in js
-            and "hz-lb.t::after" not in css and "hz-lb::after" not in css)                       # glass, bars retract, no feathered bar edge
+            and "hz-lb.t::after" not in css and "hz-lb::after" not in css
+            and ".hz.hz-fday #hz-top::before{content:\"\";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}" in css
+            and ".hz.hz-fday #hz-top .hz-ib,.hz.hz-fday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7))" in css
+            and "#hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5))" in css)                       # glass, bars retract, no feathered bar edge
 check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glass card in the composer's material (blur, a slight dark tint, a hairline, no scrim shape), the film bars retract once the journey settles (no feathered edge), the greeting's shadow tight; the mutants are caught",
       _u736_scrim(_hz_js, _hz_css)
       and not _u736_scrim(_hz_js, _hz_css.replace("backdrop-filter:blur(24px) saturate(1.15);border-color", "border-color"))                                  # glass with no blur
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}", ""))                                          # ink not lifted
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}", ""))                            # bars that never retract
       and not _u736_scrim(_hz_js.replace('(hzS.clip.t==="Turquoise shallows from above"||', '(true||'), _hz_css)                                     # glass on every footage
-      and not _u736_scrim(_hz_js.replace("&&performance.now()-(hzS.ultraAt||0)>5800", ""), _hz_css), "")                                           # bars gone before the journey lands
+      and not _u736_scrim(_hz_js.replace("&&performance.now()-(hzS.ultraAt||0)>5800", ""), _hz_css)
+      and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday #hz-top::before{content", ".hz #hz-top::before{content"))                                 # a top gradient on every sky
+      and not _u736_scrim(_hz_js, _hz_css.replace("drop-shadow(0 1px 1px rgba(46,28,14,.55)) ", "")), "")                                           # bars gone before the journey lands
 # ==== 6b730 ultra-film: end ====
 
 # ==== 6b690 tight-1: begin ====
