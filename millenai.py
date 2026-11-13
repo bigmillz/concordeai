@@ -57422,7 +57422,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
    little further and fade. 0-220 ms THE KICK: the composer presses out and back, 1 > 1.012 > 1 (Full 1.018), no wobble.
    THE SLAM (6b677, per Patrick: "make ultra slam super hard"): Balanced plays all of it at full strength (the edge, the
    kick, every star); Full a little more. THE DEPTH (6b677's swell of the canvas, 1 > .996 > 1.02 > 1) is the PULL-BACK
-   now (6b696): the sky's own shader (camP) backs the camera off, with depth and haze, instead of a CSS scale of the canvas
+   now (6b730): the sky's own shader (camP) backs the camera off, with depth and haze, instead of a CSS scale of the canvas
    (which the native sky, a Metal layer under the page, never showed). One arrival, not two.
    Calm, reduced motion, effects off: none of it. */
 .hz #composer>.hz-uedge{position:absolute;top:-1.5px;left:var(--hz-r-composer);right:var(--hz-r-composer);height:2px;pointer-events:none;z-index:2;opacity:0;
@@ -57438,7 +57438,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz .novideo #composer>.hz-uedge{display:none}
 @media (prefers-reduced-motion:reduce){.hz #composer>.hz-uedge{display:none!important}.hz #composer{animation:none!important}}
 /* ---- the arrival (6b553): end */
-/* ---- THE FILM BARS (6b696, per Patrick, two letterboxed stills: 2.39:1). At Ultra two soft black bars glide in from the top
+/* ---- THE FILM BARS (6b730, per Patrick, two letterboxed stills: 2.39:1). At Ultra two soft black bars glide in from the top
    and the bottom to a 2.39:1 frame (1.1 s, a long ease-out, no bounce) and stay on the home; in a conversation they slim to
    a 1.5 px hairline once the arrival has settled (3.8 s), so no reading space is lost; leaving Ultra they glide out (.9 s).
    They sit over the sky and its motes and under every piece of the page (the header, the greeting, the composer, the
@@ -57458,7 +57458,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz.hz-film.hz-film-slim .hz-lb::after{opacity:0}
 .hz.hz-calm .hz-lb,.hz .novideo .hz-lb{display:none!important}
 @media (prefers-reduced-motion:reduce){.hz .hz-lb{display:none!important}}
-/* ---- the film bars (6b696): end */
+/* ---- the film bars (6b730): end */
 /* ---- THE LIVING ULTRA (6b553, per Patrick: "Give Ultra a little more effect"): the steady state after the arrival,
    Balanced and Full, tasteful; ice, violet and white; no circles or ovals; nothing new loops on text; transform and
    opacity only; everything pauses with the page (hz-pause: hidden, or a minute unfocused).
@@ -74354,7 +74354,7 @@ const HZ_PFX_FS="precision mediump float;varying vec4 vc;varying vec3 vl;void ma
   +"if(vl.z<.5){a=smoothstep(1.,.15,abs(vl.y));}"
   +"else{vec2 q=vl.xy;a=exp(-dot(q,q)*90.)*1.3+exp(-dot(q,q)*9.)*.16+(exp(-abs(q.x)*26.)*exp(-abs(q.y)*3.)+exp(-abs(q.y)*26.)*exp(-abs(q.x)*3.))*.7;a*=smoothstep(1.,.8,max(abs(q.x),abs(q.y)));}"
   +"a*=vc.a;gl_FragColor=vec4(vc.rgb*a,a);}";
-// THE PARTICLES RIDE THE CAMERA (6b696): while the arrival's pull-back runs, the sky's particles (the landing's stars, the
+// THE PARTICLES RIDE THE CAMERA (6b730): while the arrival's pull-back runs, the sky's particles (the landing's stars, the
 // star signs, the constellation, the shooting stars, the chandelier) are placed as the near stars are (the shader's camP
 // run forward: scaled about the window's centre, rolled, raised) and drawn that much larger, so they move with the near
 // layer and more than the footage. PC.on is false for the field above the box, which belongs to the box.
@@ -74495,7 +74495,7 @@ function hzSkyBoot(){
     +"vec3 gmap(float l){return l<.5?mix(gS,gM,smoothstep(0.,.5,l)):mix(gM,gH,smoothstep(.5,1.,l));}"
     +"vec3 gradeF(vec3 c){float l=L(c);return mix(gmap(l)*smoothstep(0.,.18,l),c,gx.x);}"
     +"vec3 gradeL(vec3 c){float l=L(c);vec3 m=gmap(min(1.,.35+l));return mix(m*(l/max(L(m),.02)),c,gx.x);}"
-    // THE CAMERA (6b696, per Patrick: "the pull effect where it just backs off is just magical"): where a screen point
+    // THE CAMERA (6b730, per Patrick: "the pull effect where it just backs off is just magical"): where a screen point
     // sits in the layer behind it. The camera is close (z > 1), a hair low (the rise, css px) and a touch rolled
     // (pcm2.x rad) at the start of Ultra's arrival and backs off to z = 1; k is the layer's share of the rise, so the
     // near stars move most and the footage least (depth, not a flat zoom). z = 1, no roll, no rise: the point itself.
@@ -74532,12 +74532,12 @@ function hzSkyBoot(){
     // NEVER NAVY (6b631, per Patrick: "less blue ... night leans neutral ink/silver"): the footage's cool cast (blue or
     // teal over red: the sea clips under a night sky read as a navy wash) folds toward its own grey by blim (hzBlueLim)
     +"float le=dot(earth,vec3(.2126,.7152,.0722)),cw=clamp((max(earth.g,earth.b)-earth.r)/(le+.01),0.,1.);earth=mix(earth,vec3(le),blim*cw);"
-    +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);"   // by day at Ultra the footage leans warm and comes up (6b696, film.w: up to +60 %): the reference's apricot light
+    +"earth*=mix(vec3(1.),vec3(1.1,1.,.84),film.z)*(1.+film.w);"   // by day at Ultra the footage leans warm and comes up (6b730, film.w: up to +60 %): the reference's apricot light
 
     +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb);"
     +"if(wr>.001){vec3 wc=mix(vec3(.98,.99,1.),mix(vec3(.56,.72,1.),vec3(.65,.55,1.),uv.x),smoothstep(.2*ww,1.4*ww,abs(dw)));col=screen(col,wc*wr*.6);}"
     +"if(vg>.001){vec2 e=(uv-.5)*2.;float ed=smoothstep(.78,1.,max(abs(e.x),abs(e.y)));col=screen(col,spec(atan(e.y,e.x)*.159+time*.03)*ed*vg);}"
-    // THE HAZE (6b696): the drone climbing out of mist. At the start of the pull-back the picture is soft (contrast down
+    // THE HAZE (6b730): the drone climbing out of mist. At the start of the pull-back the picture is soft (contrast down
     // about a fifth, a slow uneven veil lifting the blacks by at most 13/255, more at the foot, silver at night and
     // apricot by day, a little bloom from the trails' blur) and it clears to crisp as the camera backs off. It rises over
     // 520 ms and lifts over 3 s: never a flash.
@@ -74556,7 +74556,7 @@ function hzSkyBoot(){
     +"vec2 d=(uv-vec2(.5,.48))*vec2(.9,1.15);col*=clamp(1.-dot(d,d)*1.25,.16,1.);col*=1.-film.y*smoothstep(.28,.95,length(d));"
     +"col*=1.-.3*exp(-dot(col,vec3(.3,.59,.11))*28.);"
     +"float g=fract(52.9829189*fract(dot(floor(uv*res)+floor(fract(time*7.)*64.)*vec2(5.588238,5.588238),vec2(.06711056,.00583715))))-.5;col+=g*.012;"
-    // FILM GRAIN (6b696): at Ultra at rest, fine and soft (about 1.35 css px cells), a new pattern 24 times a second, heavier in
+    // FILM GRAIN (6b730): at Ultra at rest, fine and soft (about 1.35 css px cells), a new pattern 24 times a second, heavier in
     // the mids than in the blacks or the whites; it lives under the page, never on text
     +"if(film.x>.0005){vec2 gp=floor(uv*res/(1.35*dscale)+.37);float fk=mod(floor(time*24.),64.);float gn=fract(52.9829189*fract(dot(mod(gp+fk*vec2(5.588238),256.),vec2(.06711056,.00583715))))-.5;"
     +"float lc=L(col);col+=gn*film.x*(.35+.65*smoothstep(.02,.35,lc))*(1.-.5*smoothstep(.6,1.,lc));}"
@@ -74686,7 +74686,7 @@ function hzSkyBoot(){
   // over 2000-3200 ms (never a step up); the sky's clock slows to a tenth for the beat and eases back by 560 ms
   const ss5=u=>u*u*u*(u*(u*6-15)+10),ease=(a,b,x)=>ss5(Math.max(0,Math.min(1,(x-a)/(b-a))));
   let antD=.16,slamAt=0;
-  // ---- THE FILM MOMENT (6b696, per Patrick, two stills from a drone film: "the prettiest thing on Earth"; "this pull
+  // ---- THE FILM MOMENT (6b730, per Patrick, two stills from a drone film: "the prettiest thing on Earth"; "this pull
   // effect where it just backs off is just magical"). THE PULL-BACK is Ultra's arrival: the camera is close at the
   // click and backs off. 0-300 ms it pushes in on the smootherstep (the held beat: nothing jumps), holds a beat of stillness (250 ms, the stars' release lands in it), then 3.5 s back out on
   // the smootherstep (so it leaves slowly, the hang at the end): the near stars scale 1.20 > 1, the middle ones 1.13, the
@@ -74888,7 +74888,7 @@ function hzSkyBoot(){
     pfx.line(m.x0+m.dx*(e-tl),m.y0+m.dy*(e-tl),hx,hy,1.1,[.86,.91,1],0,.9*a);pfx.star(hx,hy,head,WHITE,a,0);return true;}
   function skyFx(nowT,t,dt){if(!pfx)return;pfx.clear();const on=lift(),hmOn=on&&home();   // the star signs, constellations and shooting stars are the home's (6b580)
     workF=home()?1:Math.max(0,workF-dt/.9);if(!workF){cons=null;shoot=null;shower.length=0;rain.length=0;sign=null;wave.length=0;}   // a conversation: what is showing fades over .9 s, never a cut (6b621)
-    PC.on=true;drawChand(nowT,t);PC.on=false;drawField(nowT,on,dt);PC.on=true;drawSign(nowT,t,hmOn);   // the field is the box's own (6b696): the rest follow the camera
+    PC.on=true;drawChand(nowT,t);PC.on=false;drawField(nowT,on,dt);PC.on=true;drawSign(nowT,t,hmOn);   // the field is the box's own (6b730): the rest follow the camera
     drawWave(nowT,t);   // the stars' landing and the stars it leaves (6b621)
     if(ultraE<.002&&!ultraWant){cons=null;shoot=null;rain.length=0;shower.length=0;wave.length=0;}
     else{
@@ -75043,7 +75043,7 @@ function hzSkyBoot(){
     {const e=still?1:1-Math.exp(-dt/2);for(let i=0;i<4;i++)for(let j=0;j<3;j++)gp[i][j]+=(GP[i][j]-gp[i][j])*e;}   // the grade eases toward the hour's palette, never a step
     const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=(.86-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
     gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
-    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);   // the film moment (6b696)
+    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,0,0);   // the film moment (6b730)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)
     skyFx(nowT,t,dt);PC.on=false;
     if(warm&&pfx){pfx.clear();pfx.star(-60,-60,1,[0,0,0],.01,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);pfx.draw(innerWidth,innerHeight,true);}   // the stars' program draws once on the first frame, so the first Ultra never stalls
@@ -75056,7 +75056,7 @@ function hzSkyBoot(){
   S.once=function(){if(S.raf||!hzS.mediaOn)return;S.last=0;S.still();};
   // ULTRA's sky (6b555): on (x, y: the knob's x and the composer's top; smash: an arrival, false: back quietly within
   // 1.5 s or a page opening at Ultra) or off (the power-down: everything fades with ultraE in about 900 ms)
-  S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;}};   // the click starts the pull-back (6b696)   // before the sky is told Ultra is on
+  S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;}};   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
   S.hangs=function(){return chand&&chand.now&&!chandOff?chand.now.map((p,i)=>[p[0],p[1],chand.P[i].x]):[];};
   S.ultra=function(on,x,y,smash){ultraWant=on;const n=performance.now();
     if(on){if(!chand||chandOff){chandOff=0;chand=null;setTimeout(()=>{if(ultraWant&&!chand&&lift())chand=buildChand();},16);}}   // built a frame later: the arrival's own frame stays light
@@ -75075,7 +75075,7 @@ function hzSkyBoot(){
   mode(lvKey());c2E=c2To;spd=spdTo;calm=calmTo;fw=fwTo;tw=twTo;neonBase=neonTo;   // the first level is not eased in
   S.level(hzModeIndex(typeof tier==="string"?tier:""),hzEffort());
   if(hzS.effI===4)S.ultra(true,null,null,false);   // a page that opens at Ultra simply rests there
-  if(!hzS.filmI)hzS.filmI=setInterval(hzFilm,400);   // the film bars follow the home / conversation change and the slim timer (6b696)
+  if(!hzS.filmI)hzS.filmI=setInterval(hzFilm,400);   // the film bars follow the home / conversation change and the slim timer (6b730)
   if(!hzS.rimI)hzS.rimI=setInterval(hzRimGlide,16000);   // Ultra at rest: the greeting's rim glide (Full)
 }
 // THE BURST (6b555, the preview's): as Ultra arrives, three waves of four-point stars leave the knob on a small GPU
@@ -75761,7 +75761,7 @@ function hzEffortPaint(){
   if(i===4&&was!=null&&was!==4)hzIgnite();else if(was===4&&i!==4)hzUltraOut();else if(i===4&&was==null)hzSkyUltra(true,false);   // opening at Ultra: it rests there (6b555)
   if(i===4&&was!==4)hzMotes(true);else if(was===4&&i!==4)hzMotes(false);   // the motes round the composer (6b621)
   if(hzS.sky)hzS.sky.level(hzModeIndex(typeof tier==="string"?tier:""),i);
-  hzFilm();   // the bars (6b696)
+  hzFilm();   // the bars (6b730)
   hzSlFeel(sl,u);   // the spring, the pull and the sky following the hand (6b621)
 }
 // ULTRA (6b544): the one moment the effects perform; the css under ULTRA does the drawing, these
@@ -75820,7 +75820,7 @@ function hzIgnite(){
   clearTimeout(hzS.igniteT);clearTimeout(hzS.fireT);root.classList.remove("hz-ultra-out","hz-ignite");hzUltraAngle();
   if(hzS.sky&&hzS.sky.anticipate)hzS.sky.anticipate();         // the held breath
   root.classList.add("hz-ant");setTimeout(()=>root.classList.remove("hz-ant"),300);   // the knob settles a hair (.97) while the sky holds its breath (6b621)
-  // THE SLAM'S DEPTH is the sky's PULL-BACK now (6b696): S.anticipate starts the camera (close, then backing off over
+  // THE SLAM'S DEPTH is the sky's PULL-BACK now (6b730): S.anticipate starts the camera (close, then backing off over
   // 3.5 s, with the haze lifting), in the sky's own shader; and the film bars glide in (hzFilm)
   hzFilm();
   hzS.fireT=setTimeout(hzUltraFire,200);                       // the held beat: 200 ms (6b677; was 140)
@@ -75926,7 +75926,7 @@ function hzGpuBadge(){if($("#hz-gpub"))return;const b=document.createElement("di
   let last=0,lt=performance.now();setInterval(()=>{const S=hzS.sky,n=S?S.draws||0:0,t=performance.now();b.textContent=S?"GPU sky on \u00b7 "+Math.round((n-last)*1000/(t-lt))+" fps \u00b7 "+(S.renderer||"?"):"GPU sky off: "+(hzS.gpuErr||"not started");last=n;lt=t;},1000);}
 // the knob's centre line (the track's middle), where the burst leaves it on the home (6b621)
 function hzKnobY(c){const tr=$("#hz-effort .hz-sl-track"),r=tr?tr.getBoundingClientRect():null;return r&&r.height?r.top+r.height/2:c.top;}
-// THE FILM BARS (6b696): html.hz-film while Ultra is chosen and effects are on (Balanced or Full, motion allowed, Visual
+// THE FILM BARS (6b730): html.hz-film while Ultra is chosen and effects are on (Balanced or Full, motion allowed, Visual
 // effects on); html.hz-film-slim once it is a conversation and the arrival (3.8 s) has settled. Idempotent; run by
 // hzEffortPaint, hzIgnite and a 400 ms beat (the home <> conversation change, a level change, the slim timer).
 function hzFilmEls(){

@@ -89,7 +89,7 @@ struct Series {
 struct ShowU {
   simd_float4 vmap, mrect, mw0, mw1, marr;
   simd_float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
-  simd_float4 pcam, pcm2, film, pan;   // the film moment (6b696)
+  simd_float4 pcam, pcm2, film, pan;   // the film moment (6b730)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim, nx, nxm, nxp1, nxp2;
@@ -313,7 +313,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.dbl = .65f;
   _show.expo = .83f;
   _show.blim = .9f;
-  _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b696)
+  _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b730)
   _show.pcm2 = {0, 0, 0, 1};
   _aur.asp = 1.6f;
   _aur.neon = .1f;
@@ -759,7 +759,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
-    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 31.f; su.nxm = msk;}   // native only (6b696): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 31.f; su.nxm = msk;}   // native only (6b730): the Metal sky's extras at Ultra; SKY_PARITY=1 turns them off for the pixel proof
     if (_rates) {
       if (_packetAt < 0) _packetAt = ts;
       float dt = (float)std::min(ts - _packetAt, 10.0 * 60);

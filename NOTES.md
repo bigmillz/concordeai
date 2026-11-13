@@ -23615,3 +23615,50 @@ What the numbers say:
 - Proof (tools in cpp/spikes/sky/: proxy.py, inject.js, page_ref.py): the REAL page in Chrome with a pass-through GL recorder; one frame's pixels and uniforms captured together, native still rendered from the same uniforms, compared: Balanced home, Full home, Balanced chat, Full chat (the hero removed: the page's non-home branch, not a real conversation), Balanced and Full 1.2 s into the Ultra arrival with the page's own particles (2800 and 4140 vertices): every one mean |diff| 0.000, max 1/255. No footage in these (a dev copy has no clip cache), so the footage is proven by the FEED/BLUR comparison and the offscreen decode, not by a page-level still.
 - Measured in the harness (display awake, gauntlet running, 900x560 window): 120 Hz ticks, 1199 in 10 s, none late; CPU encode 2.3 ms mean; GPU 1.9 ms (Balanced) and 2.1 ms (Ultra) in the window, 0.55 ms in a continuous offscreen loop at 1600x1000 (the GPU clocks down at low load, so per-frame time reads higher). Battery and thermal not measured.
 - Not verified: the native sky inside the real app (no ConcordeAI build, no window, the gauntlet was running); page transparency over other opaque layers in the real page; Retina scaling and the 1.5 Full scale in a real window; the CVDisplayLink path; the Windows/Tauri path is untouched.
+
+## 6b730 — ultra-film: Ultra as a film moment, the drone pull-back (7.0 beta 5+, per Patrick: "the prettiest thing on Earth"; "this pull effect where it just backs off is just magical")
+
+Branch `ultra-film` from `sky-metal` (92a2e62). Patrick sent two stills from a drone film (letterboxed 2.39:1 aerials, warm haze) as the bar. Later in the
+same session he pushed: native Ultra as the flagship ("dead sexy", "push the VFX harder"); see Native extras and Not done.
+
+**The pull-back (the hero; replaces 6b677's CSS swell, one arrival).** `S.anticipate` (the click) starts `pbAt`; `filmState` turns it into uniforms every frame.
+Push in 0-300 ms (smootherstep), hold 250 ms (a beat of stillness; the stars' release lands in it), 3.5 s back out on the smootherstep (so it leaves slowly,
+the hang), 4.05 s all told. Near stars 1.20 > 1, middle 1.13, far 1.07, aurora 1.09, footage 1.05 (depth, not a flat zoom); the whole sky rises 2.8 % of the
+height (near layer most, `camP`'s k: 1 / .7 / .45 / .5 / .3) and rolls at most 0.6 deg (random sign per arrival), both settling to 0. THE HAZE: contrast down a
+fifth, an uneven slow veil lifting the blacks by at most 13/255 (silver at night, apricot by day), a little bloom from the trails' blur, the stars dimmed
+60 % in it and coming up as it clears; in over 520 ms, out over 3 s, clamped (the first cut had a negative tail: stars +7 % for 300 ms; caught by the node
+run). The particles (landing stars, star signs, constellation, shooting stars, chandelier) ride the near stars' camera (`hzPfxCam`: scale about the centre, roll,
+rise, drawn that much larger); the box's own field and the dot matrix do not. The CPU star map (`nearStars`) goes through `camInv`/`camFwd` so constellations
+land on the shader's stars. Removed: `hzSlamDepth`, `.hz-slam`. Leaving Ultra eases the pull out over 400 ms (`pbOff`).
+**The rest (Ultra only).** Footage drift (Ken Burns: up to +2.4 % over 75 s, about .5 % per 10 s at its fastest, plus a 9 / 5 px pan, Balanced half), fine film
+grain (24 patterns a second, 1.35 css px cells, heavier in the mids, IGN with `mod 256` and a +.37 cell offset so GLSL and MSL floor the same pixels; Full .045,
+Balanced .027, 60 % in a conversation), a soft vignette (.20 / .12), and by day the footage's own colour kept (.86) lifted up to 60 % with a warm tint. At night the
+starry sky and aurora stay. Calm and reduced motion: none (`still` zeroes the pull and the rest). Nothing changes below Ultra (the camera is the identity there;
+the shader at its rest values matches sky-metal to 1/255).
+**The bars.** Two `i.hz-lb` after `#hz-motes`, z 0: over the sky and its motes, under the header, greeting, composer and sidebar (they are positioned later).
+2.39:1 (`min(22vh, max(0, (100vh - 100vw/2.39)/2))`), solid black with an 18 px feather, `translateY` only (1.1 s `cubic-bezier(.16,1,.3,1)` in, .9 s out, no bounce);
+on the home they stay; in a conversation they slim to a 1.5 px hairline once the arrival has settled (3.8 s); Calm, reduced motion, Visual effects off, below
+Ultra: none (`hzFilm`, run by `hzEffortPaint`, `hzIgnite` and a 400 ms beat).
+**The Metal mirror.** Four vec4 uniforms (`pcam`, `pcm2`, `film`, `pan`), `camP`, the haze, vignette, grain and warm lines are in `sky_msl.hpp`; `ShowU` is 448
+bytes (host mirror + name table + defaults: the camera at rest). Proof (cpp/spikes/sky: gen_scenes.py now writes film and rest scenes, make_ref.py, cmp.py; the
+host with `SKY_PARITY=1`): bal, ultra, film, rest, ultra_foot, film_foot all mean |d| 0.000, max 1/255 (ultra_pfx max 35 at the same few particle pixels as sky-metal).
+**Native extras (Metal only; `nx`, set by the host from the matrix's level, 0 under `SKY_PARITY=1`, never sent by the page; mask `SKY_NX_MASK` bits 1 halo,
+2 flare, 4 tone, 8 shafts, 16 deep stars).** A wider halo on the brightest fifth of the near stars; a level, cool anamorphic flare on one star in forty; one warm
+key against cool shadow (split tone, at most 5 %); volumetric light shafts (ten steps of the moon's light through a drifting density, strongest while the haze is
+up); a fourth, deepest star layer on the far camera's slower turn. Cost measured with `sky_spike` (1800x1120, M4 Pro, 120 Hz, no late ticks, the film scene, the
+gauntlet running so noisy): GPU mean / p95 / p99 ms, parity 1.7 / 3.6 / 4.0, all extras 1.7 / 3.3 / 4.0; single extras within +-0.5 ms mean of the noise floor
+(halo 1.2, flare 2.0, tone 1.8, shafts 0.7, deep stars 2.0, none 0.7); well inside 6 ms p95.
+**Page timing (offscreen WKWebView, 1440x900 at 2x, night, clip 17, 5 arrivals + rest + home per row, the gauntlet running, load 4-6).** rAF delta p50 / p95: Full,
+ultra-film 17 / 18 in 4 of 5 runs, base (sky-metal) 17 / 18 in 3 of 4; each had one run hit by a load burst (ultra-film p95 28, base p95 31). Balanced: ultra-film 17 / 18
+(a second run; the first had a burst, p95 23), base 17 / 18. No regression found; a quiet-machine rerun is still owed.
+**Pins.** "6b730 the pull-back" (the curve run in node: 0 > 1 at 300 ms, hold, > 0 at 4.05 s, monotone, the hang, ranges, the haze; 7 mutants), "the shader" (the lines;
+Calm / reduced / Balanced-half; 7 mutants), "the film bars" (css + `hzFilm` in node over nine states; 7 mutants), "the Metal mirror" (names in four places, the lines, the
+size; 5 mutants), "the native extras" (4 mutants). Re-pinned at equal strength: 6b677's depth (the CSS keyframes and `hz-slam` are asserted gone, the click starts the pull-back, the bars
+come with the arrival; the old swell stacked is a mutant), 6b555's real-stars line, vignette line and footage line, the arrival's node harness (a `hzFilm` stub). Run standalone
+(14 of 14 with the 6b553 / 6b555 / 6b677 / 6b621 checks); the gauntlet itself not run.
+**Not done / judged and left out.** EDR highlights (rgba16Float target, `wantsExtendedDynamicRangeContent`, extended sRGB, a headroom ramp over 300+ ms): needs every pipeline,
+the trail textures and the drawable moved to float16 and a look on a real XDR display; none was available offscreen, so not built (the shell has the GPU headroom: see the cost
+above). Depth of field in the pull-back (needs a blurred copy of the composite). A truly 120 Hz particle simulation (the page still places particles at 60 Hz; the shell
+interpolates and extrapolates the clocks). A pull-back longer than 4 s and a larger "far more stars" were left: past the taste rules ("cut a layer and perfect the rest"). Day
+footage stays moody (the app's grade composites over near-black and text readability wins); the warm lift is 60 %, not more. The Metal side is verified offscreen only (no window,
+no ConcordeAI build): flicker, EDR and the real window are untested. GAUNTLET_TODO

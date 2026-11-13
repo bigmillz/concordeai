@@ -43,11 +43,11 @@ fragment float4 pattern_fs(VOut in [[stage_in]], constant PatternU& u [[buffer(0
 struct ShowU {
   float4 vmap, mrect, mw0, mw1, marr;
   float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
-  float4 pcam, pcm2, film, pan;   // the film moment (6b696): the camera, the haze and roll, the rest's grain, the footage's pan
+  float4 pcam, pcm2, film, pan;   // the film moment (6b730): the camera, the haze and roll, the rest's grain, the footage's pan
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim,
-      nx, nxm, nxp1, nxp2;   // native only (6b696): how far the Metal sky goes beyond the page's GLSL at Ultra (nx), and which extras (nxm, a bit mask: 1 halo, 2 flare, 4 tone, 8 shafts, 16 deep stars); the host sets them, the page never does
+      nx, nxm, nxp1, nxp2;   // native only (6b730): how far the Metal sky goes beyond the page's GLSL at Ultra (nx), and which extras (nxm, a bit mask: 1 halo, 2 flare, 4 tone, 8 shafts, 16 deep stars); the host sets them, the page never does
 };
 
 struct AurU {
@@ -173,7 +173,7 @@ static inline float starLayer(constant ShowU& u, float2 p, float cell, float kee
   float core = ((h - keep) / (1. - keep)) * (exp(-d2 / (sz * sz)) + .14 * exp(-d2 / (sz * sz * 10.))) * twk / sqrt(st);
   float gb = (u.glint + .16) * smth(.955, .99, h) * (.55 + .45 * sin(u.time * (.9 + 1.3 * hash(c + 2.2)) + hash(c + 4.4) * 6.283));
   float sx = exp(-abs(across) * 1.7) * exp(-abs(along) / 3.2), sy = exp(-abs(along) * 1.7) * exp(-abs(across) / 3.2);
-  // NATIVE ONLY (nx, 6b696): the brightest stars bloom wider, a soft halo that lives under the core (restraint: the top fifth of the
+  // NATIVE ONLY (nx, 6b730): the brightest stars bloom wider, a soft halo that lives under the core (restraint: the top fifth of the
   // layer's stars only, a tenth of the core's light)
   core += (int(u.nxm) & 1) * u.nx * .10 * smth(.9, 1., h) * exp(-d2 / (sz * sz * 70.)) * twk;
   return core + gb * (sx + sy) * .55;
@@ -189,7 +189,7 @@ static inline float flareLayer(constant ShowU& u, float2 p, float cell, float2 c
   float tw = .55 + .45 * sin(u.time * (.9 + 1.3 * hash(c + 2.2)) + hash(c + 4.4) * 6.283);
   return ((int(u.nxm) & 2) ? u.nx : 0.) * smth(.975, .995, h) * tw * exp(-abs(rel.x) / (cell * .55)) * exp(-rel.y * rel.y / 1.6) * .32;
 }
-// THE CAMERA (6b696): where a screen point sits in the layer behind it; see camP in millenai.py's SHOW
+// THE CAMERA (6b730): where a screen point sits in the layer behind it; see camP in millenai.py's SHOW
 static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
   float2 C = u.res / u.dscale * .5;
   float2 d = p - C - float2(0., u.pcm2.y * k);
@@ -278,7 +278,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // NEVER NAVY: the footage's cool cast folds toward its own grey by blim
   float le = dot(earth, float3(.2126, .7152, .0722)), cw = clamp((max(earth.g, earth.b) - earth.r) / (le + .01), 0., 1.);
   earth = mix(earth, float3(le), u.blim * cw);
-  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b696)
+  earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);   // by day the footage leans warm (6b730)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
   float3 aur = GLT(tAur, uA).rgb;
@@ -307,7 +307,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float sh = acc / 10. * exp(-dl / (u.mrad * 1.2)) * u.moon * (.05 + .22 * u.pcm2.z) * u.nx;
     col = screenB(col, float3(1., .86, .66) * sh);
   }
-  // THE HAZE (6b696): the drone climbing out of mist (see the page's SHOW)
+  // THE HAZE (6b730): the drone climbing out of mist (see the page's SHOW)
   if (u.pcm2.z > .001) {
     float hz = u.pcm2.z;
     float3 hc = mix(float3(.50, .58, .76), float3(1., .80, .58), u.film.z);
@@ -341,7 +341,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float lk = lum(col);
     col *= mix(float3(.97, .99, 1.04), float3(1.04, 1., .95), smth(.05, .6, lk)) * u.nx + (1. - u.nx);
   }
-  // FILM GRAIN (6b696): fine and soft, 24 patterns a second, heavier in the mids; under the page, never on text
+  // FILM GRAIN (6b730): fine and soft, 24 patterns a second, heavier in the mids; under the page, never on text
   if (u.film.x > .0005) {
     float2 gp = floor(uv * u.res / (1.35 * u.dscale) + .37);
     float fk = fmod(floor(u.time * 24.), 64.);

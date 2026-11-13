@@ -19,7 +19,7 @@ def ultra():
     a.update(neon=1.084,c2=1,rich=.55,cool=1,tam=.6075,tws=.098,hb=1.3,fa=1,wam=1,rch=.3,spl=0,time=57.3,ft=480,lt=6.1)
     return dict(scene="sky",show=s,aur=a)
 def film():
-    # 6b696: the pull-back at its start (close, rolled, raised, hazy) and the resting film (grain, vignette, warm, pan), by day
+    # 6b730: the pull-back at its start (close, rolled, raised, hazy) and the resting film (grain, vignette, warm, pan), by day
     s,a=base();sc=ultra()["show"];a=ultra()["aur"]
     sc.update(pcam=[1.2,1.13,1.07,1.05],pcm2=[.0105,25,.8,1.09],film=[.045,.2,.7,0],pan=[9,4.4,0,0],gM=[150/255,178/255,206/255],gx=[.86,1.28,0],blim=.3)
     return dict(scene="sky",show=sc,aur=a)
