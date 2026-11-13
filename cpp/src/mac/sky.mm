@@ -89,6 +89,7 @@ struct Series {
 struct ShowU {
   simd_float4 vmap, mrect, mw0, mw1, marr;
   simd_float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
+  simd_float4 orb, orb2;   // the orbital sunrise
   simd_float4 pcam, pcm2, film, pan;   // the film moment (6b730)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
@@ -107,7 +108,7 @@ struct BlurU {
   simd_float2 stp, pad;
 };
 static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
-static_assert(sizeof(ShowU) == 448, "ShowU must match sky_msl.hpp");
+static_assert(sizeof(ShowU) == 480, "ShowU must match sky_msl.hpp");
 static_assert(sizeof(AurU) == 112, "AurU must match sky_msl.hpp");
 
 struct Fld {
@@ -119,7 +120,7 @@ struct Fld {
 static const Fld SHOW_F[] = {
     SF(ShowU, vmap, 4), SF(ShowU, mrect, 4), SF(ShowU, mw0, 4), SF(ShowU, mw1, 4), SF(ShowU, marr, 4),
     SF(ShowU, skyTop, 3), SF(ShowU, skyMid, 3), SF(ShowU, skyLow, 3), SF(ShowU, gS, 3), SF(ShowU, gM, 3),
-    SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, pcam, 4), SF(ShowU, pcm2, 4), SF(ShowU, film, 4),
+    SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, orb, 4), SF(ShowU, orb2, 4), SF(ShowU, pcam, 4), SF(ShowU, pcm2, 4), SF(ShowU, film, 4),
     SF(ShowU, pan, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
     SF(ShowU, mpos, 2), SF(ShowU, ctw, 2), SF(ShowU, cam, 2), SF(ShowU, mup, 2),
     SF(ShowU, mon, 1), SF(ShowU, time, 1), SF(ShowU, boost, 1), SF(ShowU, expo, 1), SF(ShowU, moon, 1),
@@ -207,7 +208,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   bool _readyFired;
   double _dtOverride, _lastTs;
   int _stillFrames;
-  id<MTLTexture> _tBlack, _tClear, _tAur, _tStars;
+  id<MTLTexture> _tBlack, _tClear, _tAur, _tStars, _tDay, _tNight;   // the Earth's two maps (NASA, public domain)
   ShowU _show;
   AurU _aur;
   NSDictionary* _rates;        // per second, added past the packet to the clock fields ("show.time", "aur.ft", ...)
@@ -276,6 +277,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     _tBlack = solid(_dev, 0, 0, 0, 255);   // the footage, the trails, the held frame: none yet (phase 5)
     _tClear = solid(_dev, 0, 0, 0, 0);
     _tStars = _tClear;                     // the real stars: sent by the page (phase 3)
+    [self loadEarth];
     _scene = @"sky";
     _renderScale = 1.0f;
     memset(&_show, 0, sizeof _show);
@@ -313,6 +315,8 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.dbl = .65f;
   _show.expo = .83f;
   _show.blim = .9f;
+  _show.orb = {0, 0, 0, 0};   // no Earth until the page asks
+  _show.orb2 = {1, .35f, 0, 0};
   _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b730)
   _show.pcm2 = {0, 0, 0, 1};
   _aur.asp = 1.6f;
@@ -584,6 +588,50 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   }
   if ([p[@"css"] isKindOfClass:NSArray.class] && [p[@"css"] count] == 2) _css = {[p[@"css"][0] floatValue], [p[@"css"][1] floatValue]};
   _scene = @"sky";
+}
+
+// THE EARTH'S MAPS (NASA, public domain; LICENSES/NASA.txt): from SKY_EARTH_DIR, else the app's Resources/earth. Each is decoded once
+// at start into RGBA8 with its mip chain (a box filter) so the planet does not shimmer when it shrinks to orbit. Nothing is fetched.
+- (id<MTLTexture>)mipTextureFromFile:(NSString*)path {
+  NSData* d = [NSData dataWithContentsOfFile:path];
+  if (!d) return nil;
+  CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)d, nullptr);
+  if (!src) return nil;
+  CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, nullptr);
+  CFRelease(src);
+  if (!img) return nil;
+  size_t w = CGImageGetWidth(img), h = CGImageGetHeight(img);
+  std::vector<uint8_t> px(w * h * 4);
+  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef cx = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(cx, CGRectMake(0, 0, w, h), img);
+  CGContextRelease(cx); CGColorSpaceRelease(cs); CGImageRelease(img);
+  int levels = 1;
+  for (size_t m = std::max(w, h); m > 1; m >>= 1) levels++;
+  MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
+  td.mipmapLevelCount = levels;
+  id<MTLTexture> t = [_dev newTextureWithDescriptor:td];
+  std::vector<uint8_t> cur = px, nxt;
+  size_t cw = w, ch = h;
+  for (int l = 0; l < levels; l++) {
+    [t replaceRegion:MTLRegionMake2D(0, 0, cw, ch) mipmapLevel:l withBytes:cur.data() bytesPerRow:cw * 4];
+    size_t nw = std::max<size_t>(1, cw / 2), nh = std::max<size_t>(1, ch / 2);
+    nxt.assign(nw * nh * 4, 0);
+    for (size_t y = 0; y < nh; y++)
+      for (size_t x = 0; x < nw; x++)
+        for (int c = 0; c < 4; c++) {
+          size_t x0 = std::min(cw - 1, x * 2), y0 = std::min(ch - 1, y * 2), x1 = std::min(cw - 1, x0 + 1), y1 = std::min(ch - 1, y0 + 1);
+          nxt[(y * nw + x) * 4 + c] = (uint8_t)((cur[(y0 * cw + x0) * 4 + c] + cur[(y0 * cw + x1) * 4 + c] + cur[(y1 * cw + x0) * 4 + c] + cur[(y1 * cw + x1) * 4 + c] + 2) / 4);
+        }
+    cur.swap(nxt); cw = nw; ch = nh;
+  }
+  return t;
+}
+- (void)loadEarth {
+  const char* e = getenv("SKY_EARTH_DIR");
+  NSString* dir = e ? [NSString stringWithUTF8String:e] : [[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"earth"];
+  _tDay = [self mipTextureFromFile:[dir stringByAppendingPathComponent:@"bluemarble_2004_08.jpg"]];
+  _tNight = [self mipTextureFromFile:[dir stringByAppendingPathComponent:@"blackmarble_2016.jpg"]];
 }
 
 - (id<MTLTexture>)textureFromData:(NSData*)d {
@@ -870,6 +918,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   [en setFragmentBytes:&su length:sizeof su atIndex:0];
   id<MTLTexture> texs[8] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars};
   for (int i = 0; i < 8; i++) [en setFragmentTexture:texs[i] atIndex:i];
+  [en setFragmentTexture:_tDay ? _tDay : _tClear atIndex:8];
+  [en setFragmentTexture:_tNight ? _tNight : _tClear atIndex:9];
   [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
   if (!pvLocal.empty() && _css.x > 0) {   // the particles, additive, over the sky
     [en setRenderPipelineState:_pPfx];

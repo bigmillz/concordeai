@@ -43,6 +43,7 @@ fragment float4 pattern_fs(VOut in [[stage_in]], constant PatternU& u [[buffer(0
 struct ShowU {
   float4 vmap, mrect, mw0, mw1, marr;
   float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
+  float4 orb, orb2;   // the orbital sunrise (the Earth): amount / closeness / the sun's crest / the turn; limb gain / tilt
   float4 pcam, pcm2, film, pan;   // the film moment (6b730): the camera, the haze and roll, the rest's grain, the footage's pan
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
@@ -197,6 +198,69 @@ static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {
   d = float2(cr * d.x + sr * d.y, -sr * d.x + cr * d.y);
   return C + d / z;
 }
+// ------------------------------------------------ THE ORBITAL SUNRISE (Earth, native)
+// A lit sphere from NASA's public-domain Blue Marble (the day side) and Black Marble (the city lights), a terminator
+// between them, a thin Rayleigh-ish limb, an ocean glint and the sun cresting the limb with a starburst and a soft
+// anamorphic streak. orb = (amount, closeness 1 > 0, the sun's crest 0 > 1, the planet's turn), orb2 = (limb gain, tilt).
+constexpr sampler SKE(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
+static inline float3 earthLayer(constant ShowU& u, float2 pc, float3 col, texture2d<float> tDay, texture2d<float> tNight) {
+  float2 CS = u.res / u.dscale;
+  float e = u.orb.y, crest = u.orb.z;
+  float Rf = .75 * CS.x;
+  float R = Rf * exp(1.95 * e);                              // close: seven times the orbit's radius
+  // the centre: at orbit down and right of the frame (the planet fills the lower right, its limb arcing across); up close the frame is
+  // well inside the disc, a little above the surface
+  float2 C = float2(mix(1.05 * CS.x, .60 * CS.x, e), mix(1.30 * CS.y, .5 * CS.y + R * .97, e));
+  float2 d = pc - C;
+  float rr = length(d) / R;
+  float3 S = normalize(float3(-.77, -.64, -.92 + .40 * crest));   // the sun: behind the limb at the start, cresting it
+  float3 add = float3(0.);
+  float k = u.orb.x;
+  float tpx = (rr - 1.) * R;                                  // px beyond the limb
+  if (rr < 1.) {
+    float3 n = float3(d.x / R, d.y / R, sqrt(max(0., 1. - rr * rr)));
+    float ct = cos(u.orb2.y), st = sin(u.orb2.y), cp = cos(u.orb.w), sp = sin(u.orb.w);
+    float3 p = float3(n.x, ct * n.y - st * n.z, st * n.y + ct * n.z);   // tilt about x
+    p = float3(cp * p.x + sp * p.z, p.y, -sp * p.x + cp * p.z);           // the turn about y
+    float2 tuv = float2(atan2(p.x, p.z) / 6.2831853 + .5, .5 + asin(clamp(p.y, -1., 1.)) / 3.1415927);
+    // the mip level from the geometry, not from derivatives (a derivative jumps across the map's wrap and drew a seam): one pixel is
+    // 1/(R n.z) radians of the sphere, the map is 4096 texels round
+    float lod = max(0., log2(4096. / (6.2831853 * R * max(n.z, .08))) + .3);
+    float dl = dot(n, S);
+    float3 dayc = pow(tDay.sample(SKE, tuv, level(lod)).rgb, float3(1.1)) * 1.15;
+    float3 nc = tNight.sample(SKE, tuv, level(lod)).rgb;
+    float lit = smth(-.04, .30, dl);
+    float3 night = pow(nc, float3(.8)) * float3(1.45, 1.05, .62) * (1. - smth(-.02, .22, dl));   // the cities: warm, only in the dark
+    float3 dark = float3(.004, .006, .012) + float3(.01, .016, .03) * (1. - lit);                  // the unlit sea and land, faintly blue
+    float3 surf = dayc * lit * (1. + .5 * smth(0., .14, dl) * (1. - smth(.14, .4, dl)) * float3(.5, .2, -.1)) + night + dark;
+    // the ocean's glint near the sun: only where the day map is blue
+    float ocean = clamp((dayc.b - dayc.r * 1.3) * 4., 0., 1.);
+    float3 hv = normalize(S + float3(0., 0., 1.));
+    surf += float3(1., .9, .75) * pow(max(dot(n, hv), 0.), 420.) * lit * ocean * 1.1 * smth(-.2, .4, crest * 2. - .6 + S.z);
+    // a thin cloud haze: soft low-frequency drift in the day light (the files carry no cloud layer)
+    float cl = smth(.52, .8, .5 + .5 * sin(tuv.x * 38. + 2. * sin(tuv.y * 21.)) * sin(tuv.y * 29. + tuv.x * 7.));
+    surf = surf * (1. - cl * .18 * lit) + float3(.9, .93, 1.) * lit * lit * cl * .2;
+    // the limb: Fresnel, bluest where the sun lights it
+    float fr = pow(1. - n.z, 3.2);
+    surf += float3(.30, .55, 1.) * fr * (.18 + 1.1 * smth(-.4, .5, dl)) * u.orb2.x;
+    float edge = smth(0., 1.6 / R, 1. - rr);                    // a soft edge, about a pixel and a half
+    col = mix(col, surf, edge * k);
+  }
+  // the atmosphere above the limb: a thin blue glow (about 14 px at orbit), brightest on the sunward side
+  float sun = smth(-.5, .6, dot(normalize(d + float2(1e-4)), normalize(S.xy)) + .3 * S.z);
+  float gl = exp(-max(tpx, 0.) / (10. + .012 * R)) * smth(-3., 0., tpx);
+  add += float3(.28, .52, 1.) * gl * (.10 + .9 * sun) * u.orb2.x * .75;
+  // the sun on the limb: a core, a glow, a six-point starburst and a level streak; it rises over 1 s, never a flash
+  float2 Sp = C + normalize(S.xy) * R;
+  float2 ds = pc - Sp;
+  float dist = length(ds), a = atan2(ds.y, ds.x);
+  float c = smth(0., 1., crest);
+  float core = exp(-dist * dist / (2. * 3.2 * 3.2)) * 1.3 + .35 / (1. + (dist / 16.) * (dist / 16.));
+  float spike = pow(abs(cos(3. * a + .26)), 48.) * exp(-dist / (22. + 62. * c));
+  float streak = exp(-abs(ds.y) / 2.4) * exp(-abs(ds.x) / (40. + 150. * c)) * .55;
+  add += (float3(1., .93, .80) * (core + spike * .9) + float3(.72, .84, 1.) * streak) * c * k * (1. - .5 * smth(0., 1., -S.z));
+  return col + add * k;
+}
 static inline float4 moonRamp(float r) {
   return float4(mix(float3(.965, .95, .92), float3(.84, .85, .87), smth(0., .9, r)), .22 * exp(-r * r * 5.5));
 }
@@ -223,7 +287,8 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
                         texture2d<float> tVid [[texture(0)]], texture2d<float> tTrail [[texture(1)]],
                         texture2d<float> tBl1 [[texture(2)]], texture2d<float> tBl2 [[texture(3)]],
                         texture2d<float> tStk [[texture(4)]], texture2d<float> tAur [[texture(5)]],
-                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]]) {
+                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]],
+                        texture2d<float> tDay [[texture(8)]], texture2d<float> tNight [[texture(9)]]) {
   float2 uv = in.uv;
   float2 pc = float2(uv.x, 1. - uv.y) * u.res / u.dscale + u.cam;
   float s = 1. - uv.y;
@@ -307,6 +372,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float sh = acc / 10. * exp(-dl / (u.mrad * 1.2)) * u.moon * (.05 + .22 * u.pcm2.z) * u.nx;
     col = screenB(col, float3(1., .86, .66) * sh);
   }
+  if (u.orb.x > .001) col = earthLayer(u, pc, col, tDay, tNight);   // the orbital sunrise: over the sky, under the haze and the matrix
   // THE HAZE (6b730): the drone climbing out of mist (see the page's SHOW)
   if (u.pcm2.z > .001) {
     float hz = u.pcm2.z;
