@@ -56400,6 +56400,165 @@ check("6b774 live: \"Tell me all about Pontevedere and Gulp Energy.\" searches t
       "%r %r" % (_s774, {k.lower(): v for k, v in _hd774.items()}.get("x-web-search")))
 # ==== 6b774 answers-2: end ====
 
+# ==== 6b781 web via the server: begin ====
+# THE SERVER SEARCHES WHEN THIS COMPUTER CAN'T (6b781): every searched server turn of Patrick's on 2026-11-14 came back
+# with 0 sources; abroad, his Mac's address may be refused by the engines while his server is at home on another. A
+# refused search (ddgs's 202/403/429 errors) or an empty one here is asked of the paired server (POST /v1/search); a
+# refusal is remembered and a server route's turn starts a window, and in either the server is asked first. In
+# process: the three search helpers and the block on stand-in engines and a stand-in signed call; each rule a mutant.
+print("== web via the server: a refused or empty search here is run by the paired server (6b781) ==")
+
+
+class _W781Refused(Exception):
+    pass
+
+
+def _w781_ns(src, mode="ok", srv=(200, None), seen=None):
+    """The 6b781 block and _ddg_text/_ddg_more/_ddg_news of src, on stand-ins: the engines here answer (mode "ok"),
+    refuse ("refused": 202 and 429, as ddgs raises them) or find nothing ("empty"); the server answers `srv`."""
+    calls = {"here": [], "srv": []}
+
+    class _DD:
+        def __init__(self, proxy=None):
+            pass
+
+        def _go(self, kind, q, backend):
+            calls["here"].append((kind, backend))
+            if mode == "refused":
+                raise _W781Refused("https://html.duckduckgo.com/html 202 Ratelimit" if backend == "duckduckgo"
+                                   else "https://search.brave.com/search 429 Too Many Requests")
+            if mode == "empty":
+                return []
+            return [{"title": "here", "href": "https://here.example/1", "body": "b"}]
+
+        def text(self, q, max_results=5, backend="auto", timelimit=None):
+            return self._go("text", q, backend)
+
+        def news(self, q, max_results=5, timelimit=None, backend="auto"):
+            return self._go("news", q, backend)
+
+    def _sj(e, method, path, obj=None, signed=True, timeout=0):
+        calls["srv"].append((e["name"], method, path, dict(obj or {})))
+        st, js = srv
+        if js is None:
+            js = {"results": [{"title": "From home", "href": "https://www.ponte-vedra.example/", "body": "PV",
+                               "date": "2026-11-12"}], "engine": "duckduckgo", "blocked": False}
+        return st, js
+    ns = {"re": re, "time": time, "json": json, "DDGS": _DD, "HAS_SEARCH": True, "IS_WIN": False,
+          "_search_proxy": lambda: None, "_SEARCH_BACKENDS": ("duckduckgo", "brave"),
+          "SEARCH_ENGINES": ("duckduckgo", "brave"), "search_engine_ok": lambda n, cat="text": True,
+          "_search_note": lambda n: None, "GROUND_PER_QUERY": 5, "FRESH_NEWS_LIMIT": "m",
+          "_src_date_text": lambda s: s, "_srv_json": _sj, "bound_ctx": lambda: None,
+          "_srv_read": lambda ctx: [{"id": "s0", "name": "Lab", "seed": "", "device_id": ""},
+                                    {"id": "s1", "name": "Ollama1", "seed": "x", "device_id": "d"}],
+          "_srv_paired": lambda e: bool(e["seed"] and e.get("device_id")),
+          "_srv_seen": seen if seen is not None else {"s1": {"reachable": True, "auth": True, "err": ""}}}
+    if "# ==== 6b781 web via the server: begin ====" in src:
+        exec(src[src.index("# ==== 6b781 web via the server: begin ===="):src.index("# ==== 6b781 web via the server: end ====")], ns)
+    for h in ("def _ddg_text(", "def _ddg_more(", "def _ddg_news("):
+        exec(_t620_def(src, h), ns)
+    return ns, calls
+
+
+def _w781_run(src):
+    r = {}
+    try:
+        ns, c = _w781_ns(src, "ok")
+        r["ok"] = (ns["_ddg_text"]("Ponte Vedra", 5), list(c["srv"]))
+        ns, c = _w781_ns(src, "refused")
+        first = ns["_ddg_text"]("Ponte Vedra Beach", 5, timelimit="y")
+        here1 = len(c["here"])
+        second = ns["_ddg_more"]("Ponte Vedra Beach", 5)
+        news = ns["_ddg_news"]("Ponte Vedra", 5)
+        r["refused"] = {"first": first, "calls": list(c["srv"]), "here1": here1, "here_after": len(c["here"]) - here1,
+                        "second": second, "news": news, "state": dict(ns.get("_web_state") or {})}
+        ns, c = _w781_ns(src, "empty")
+        r["empty"] = (ns["_ddg_text"]("Gulf Energy", 5), list(c["srv"]), (ns.get("_web_state") or {}).get("why", ""))
+        ns, c = _w781_ns(src, "empty", srv=(404, {"error": "x", "code": "not_found"}))
+        a = ns["_ddg_text"]("x", 5)
+        b = ns["_ddg_text"]("y", 5)
+        r["old_kit"] = (a, b, len(c["srv"]))
+        ns, c = _w781_ns(src, "refused", seen={"s1": {"reachable": False, "auth": True, "err": ""}})
+        r["asleep"] = (ns["_ddg_text"]("x", 5), len(c["srv"]))
+        ns, c = _w781_ns(src, "ok")
+        if "web_note_server_turn" in ns:
+            ns["web_note_server_turn"]()
+        r["turn"] = (ns["_ddg_text"]("x", 5), len(c["here"]), len(c["srv"]))
+        ns, c = _w781_ns(src, "refused", srv=(200, {"results": [], "engine": "", "blocked": True}))
+        r["both_refused"] = ns["_ddg_text"]("x", 5)
+        r["exc"] = ([ns["web_block_exc"](_W781Refused(t)) for t in ("202 Ratelimit", "429 Too Many Requests",
+                                                                    "https://x 403 Forbidden", "No results found.",
+                                                                    "timed out")]
+                    if "web_block_exc" in ns else [])
+    except Exception as e_:
+        r["err"] = repr(e_)[:300]
+    return r
+
+
+def _w781_ok(r, src):
+    if r.get("err"):
+        return {"the helpers run: " + r["err"]: False}
+    out = {}
+    out["a search that works here never asks the server"] = (
+        r["ok"][0] == [{"title": "here", "href": "https://here.example/1", "body": "b"}] and r["ok"][1] == [])
+    f = r["refused"]
+    out["refused here (202, 429): the paired server runs it, signed, with the query, the kind and the time filter, "
+        "and its rows are the sources"] = (
+        f["first"] and f["first"][0]["href"] == "https://www.ponte-vedra.example/" and f["first"][0]["source"] == "Ollama1"
+        and f["calls"][0] == ("Ollama1", "POST", "/v1/search", {"q": "Ponte Vedra Beach", "kind": "text", "max": 5,
+                                                               "timelimit": "y", "backend": ""})
+        and f["here1"] == 2)
+    out["the refusal is remembered: the next searches go to the server first and never wait on the engines here"] = (
+        f["here_after"] == 0 and f["second"] and f["calls"][1][3]["backend"] == "brave"
+        and f["news"] and f["news"][0]["date"] == "2026-11-12" and f["calls"][2][3]["kind"] == "news"
+        and f["state"].get("blocked_at", 0) > 0)
+    out["nothing found here: the server is asked, and finding what this computer couldn't marks this address refused"] = (
+        r["empty"][0] and r["empty"][0][0]["source"] == "Ollama1" and len(r["empty"][1]) == 1
+        and "found by the server" in r["empty"][2])
+    out["an older kit (404) isn't asked again for hours; a server that didn't answer its last check isn't woken for "
+        "a search"] = (r["old_kit"] == ([], [], 1) and r["asleep"] == ([], 0))
+    out["a server route's turn searches from the server first"] = (r["turn"][2] == 1 and r["turn"][1] == 0
+                                                                     and r["turn"][0][0]["source"] == "Ollama1")
+    out["the server refused too: no rows, never an error"] = r["both_refused"] == []
+    out["a refusal is told from a failure: 202, 429 and 403 are, 'no results' and a timeout aren't"] = (
+        r["exc"] == [True, True, True, False, False])
+    h = src[src.index("def do_POST(self)"):]
+    out["the handler marks a server route's turn before its search; the state is the machine's (MACHINE_STATE)"] = (
+        "            web_note_server_turn()     # (6b781)" in h
+        and h.index("web_note_server_turn()") < h.index("            _tl_search.rows = []   # keep-alive reuses threads")
+        and '    "_web_state",' in src)
+    return out
+
+
+for _n781, _o781 in _w781_ok(_w781_run(_MILLENAI_SRC), _MILLENAI_SRC).items():
+    check("6b781 web via the server — " + _n781, _o781, "%r" % (_w781_run(_MILLENAI_SRC),) if not _o781 else "")
+_C781_MUT = [
+    ("a refusal never told", '_WEB_BLOCK_RX = re.compile(r"\\b(?:202|403|429)\\b|ratelimit', '_WEB_BLOCK_RX = re.compile(r"\\b(?:999)\\b|xyzzy'),
+    ("the server never asked after here", "    if not asked:\n        got = server_search(", "    if False:\n        got = server_search("),
+    ("a refusal forgotten", '    if refused:\n        web_note_blocked("the engines refused this address")', "    if False:\n        pass"),
+    ("an older kit asked every time", '        _web_state["no_route"][e["id"]] = time.time()\n', ""),
+    ("a sleeping server asked", '        if not s.get("reachable") or not s.get("auth") or s.get("err"):\n            continue',
+     "        if False:\n            continue"),
+    ("a server's turn searched here first", "            or now - _web_state[\"srv_turn_at\"] < WEB_SRV_TURN_S)", ")"),
+    ("the handler never marks a server's turn", "            web_note_server_turn()     # (6b781)", "            pass     # (6b781)"),
+    ("news here only", '    rows = _here()[0] if _wr is None else _wr(_here, query, "news", limit, timelimit, "duckduckgo")',
+     "    rows = _here()[0]"),
+]
+_c781 = []
+for _mn, _ma, _mb in _C781_MUT:
+    _ms = _MILLENAI_SRC.replace(_ma, _mb, 1)
+    if _ms == _MILLENAI_SRC:
+        _c781.append((_mn, "anchor missing"))
+        continue
+    try:
+        _caught = not all(_w781_ok(_w781_run(_ms), _ms).values())
+    except Exception:
+        _caught = True
+    if not _caught:
+        _c781.append((_mn, "not caught"))
+check("6b781's rules each break a check when broken (%d mutants)" % len(_C781_MUT), not _c781, "%r" % _c781)
+# ==== 6b781 web via the server: end ====
+
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
 for n, o, d in RESULTS:

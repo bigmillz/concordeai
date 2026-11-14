@@ -25283,3 +25283,56 @@ the question's other words now count too). The style lint on four answers (his C
 2's and case 3's answers): beta-9's post-pass changed none; this one drops the preambles, filler endings, eight bold
 figures, the browsing and notes talk and an unbacked [1], and adds nothing. No real model was run (no chats to his
 server; a local engine on a dev copy would have shared his Mac's memory with the running app).
+
+## 6b781 — the server searches when this computer can't (app on answers-2; kit on server-2: POST /v1/search) (per the lead: "all of Pat's searched server turns on the 14th returned 0 sources")
+
+**Why.** Every searched turn of Patrick's on 2026-11-14 shows "Searched the web · 0 sources" (the weather's one source
+aside), on his server routes and on Max alike. He is abroad; the engines refused this Mac's address before (6b651:
+DuckDuckGo's 202 "anomaly" page, Brave's 429, ddgs's "No results found"). His server is at home, on another
+address. Not confirmed from here: no live search is allowed from his Mac, so the refusal itself wasn't reproduced.
+
+**The kit (branch server-2): `POST /v1/search`** (PROTOCOL.md 5, "Web search"; `lib/o1search.py`; the gateway's
+`web_search`). Signed and paired-only like every route. Body `{"q", "kind", "max", "timelimit", "backend"}` (q 1-300
+characters, text or news, 1-10 results, d/w/m/y or null, duckduckgo/brave or both; any other key a 400). The two engines
+the app names, DuckDuckGo then Brave, through `ddgs` when the server has it and through their plain HTML pages
+otherwise (stdlib, as the kit is: DuckDuckGo's html.duckduckgo.com form, its redirect links unwrapped and its ads left
+out; Brave's web results). A refusal is told from an empty answer: 202/403/429/503, or a bot page (the anomaly modal, a
+captcha, "unusual traffic") on a page that gave no results, so a result about captchas is a result. Answer
+`{"results": [{"title", "href", "body"}], "engine", "blocked"}`. At most 30 a minute from one device (429
+`rate_limited`) and 4 at once (503 `busy`); it never takes the GPU's turn and never keeps the server awake; the query
+and the results are never logged or kept (the journal gets the device, the kind, the count, the engine and whether it
+was refused). Outbound HTTPS from the gateway's user is allowed (ollama1.nft guards only this machine's own ports).
+Tests: `tests/test_search.py` (13: the body's checks, both pages read from fixtures, refusal vs empty, the fall-through,
+time filters, one engine named, the limiter) and `TestWebSearch` in `test_gateway.py` (4: signed answer, the query
+never in the journal, unsigned and bad bodies, the rate limit, a refusal said). Not deployed: the lead's server helper
+deploys after the gateway-quiet check.
+
+**The app (answers-2)** (`# ==== 6b781 web via the server ====`, after the servers section). `_ddg_text`, `_ddg_more`
+and `_ddg_news` (every web search the app makes: the grounded search, places, the plain search) now go through
+`web_rows`: this computer's engines, and the paired server (`server_search`, `POST /v1/search` through `_srv_json`, the
+signed call) when here was refused (ddgs's errors carrying 202/403/429/ratelimit/captcha/anomaly: `web_block_exc`) or
+found nothing. A refusal is remembered for 30 minutes (`WEB_BLOCK_HOLD_S`), and so is "nothing here, found by the
+server"; a turn on a server route (a server pick, or a council with a server seat) opens a 5-minute window
+(`web_note_server_turn`, in the handler before the search). In either, the server is asked first and this computer only
+if it has nothing, so a refused address costs no engine timeouts. Only a paired server that answered its last check is
+asked (a search never wakes one); one whose kit lacks the route (404) isn't asked again for 6 hours. The server's rows
+carry `source` (its name); they are sources like any other. Nothing in the answer changes: it never says it couldn't
+browse (6b774's identity and GROUND_NONE). The helpers look the block up softly, so the gauntlet's slices that exec
+them alone search here only, as before.
+
+**Checks.** A 6b781 block (in process, on stand-in engines and a stand-in signed call: a working search never asks the
+server; refused here, the server runs it with the query, kind and time filter and its rows are the sources; the refusal
+remembered, the next searches never wait on the engines here, news and the second engine through the server too;
+nothing here asks the server and marks the address; an older kit asked once in 6 hours; an unanswering server never
+asked; a server route's turn server-first; a refusing server gives no rows; 202/429/403 are refusals, "no results" and
+a timeout aren't; the handler's mark and MACHINE_STATE) and 8 mutants, each caught.
+
+**Run, and not run.** The app's 6b781 block on 9980 (with the prelude): 16/16, the mutants caught. A wider trimmed run
+(the prelude, attached files, the profiles block and its lints, 6b514, fresh-1, 6b620 in process, 6b781) reached 387
+passes with two reds in the profiles block, both ISO-7 (the "chat" late writer raised TypeError instead of
+StaleProfile, and the know index was written into A's folder after the switch) when the lead stopped every local run
+(Patrick's Mac was choking). ISO-7 passed in an earlier run of this branch with answers-2's know changes in it, and
+6b781 touches neither the chat store nor the indexer: most likely the load, **unverified**, for the integrator's
+runner. The kit's `test_search` (13) and `TestWebSearch` (4) passed; the fixtures were then renamed to made-up places
+(the kit is public: no real town near the maintainer's) and only compiled since; the kit's whole suite was stopped
+before it finished. Static: both files compile, the page script is unchanged.
