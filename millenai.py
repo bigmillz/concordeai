@@ -51718,6 +51718,51 @@ if("__WIN_WIPE__"==="1"&&hzLook==="classic"){
 </script>
 <title>MillenAI __APP_VER__</title>
 <style>
+/* ==== TOKENS (6b777, the design rules of 2026-11-14; benchmarks Claude's desktop app and Linear): the one set ====
+   Every colour, radius, size, weight and step the page uses comes from here. New and touched rules use these names only;
+   the gauntlet's token lint reports every literal outside the set (an allow-list of the older literals, ratcheting down).
+   Text: four neutral greys. Accent: one hue, day and night. Surfaces: the ground and the raised, plus one glass (and its
+   day recipe, dark ink on light glass over bright footage). Radii: 6 chips and tags, 10 controls rows bubbles and the
+   status line, 14 the composer cards menus and modals, full for toggles and the slider's thumb. Type: 12/13/15/17 and
+   the display, weights 400/560, one UI face, one reading serif, one mono. Spacing: 4 px steps. */
+:root{
+  --ink-1:#ECECEE; --ink-2:#A0A0A6; --ink-3:#76767D; --ink-4:#4E4E54;   /* primary, secondary, tertiary, disabled */
+  --accent:#8FB3F5;                                                       /* the one accent (status dots, the Ultra fill, focus) */
+  --surface-1:#0E0E10; --surface-2:#18181B;                               /* the ground; the raised (menus, popovers) */
+  --glass:linear-gradient(180deg,rgba(30,34,42,.5),rgba(14,16,22,.58)); --glass-edge:rgba(255,255,255,.12);
+  --glass-blur:blur(32px) saturate(1.8); --glass-lit:inset 0 1px 0 rgba(255,255,255,.08);
+  --glass-day:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.52)); --glass-day-edge:rgba(255,255,255,.6);
+  --day-ink-1:#0F1A1E; --day-ink-2:rgba(15,26,30,.62);                  /* ink on the day glass: 16:1 and 4.8:1 */
+  --hair:rgba(255,255,255,.08); --hair-2:rgba(255,255,255,.12); --hover:rgba(255,255,255,.06);
+  --danger:#E8415A;                                                       /* errors: red text or icon only */
+  --r-chip:6px; --r-ctl:10px; --r-card:14px; --r-full:999px;
+  --font-ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  --font-read:'Source Serif 4','Charter','Iowan Old Style',Georgia,serif;
+  --font-mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Cascadia Mono',monospace;
+  --fs-12:12px; --fs-13:13px; --fs-15:15px; --fs-17:17px; --fs-display:56px;
+  --fw-1:400; --fw-2:560;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px;
+  --col-w:640px;                                                          /* the one reading column */
+  --t-fast:120ms; --t-mid:200ms; --t-slow:320ms; --ease-out:cubic-bezier(.16,1,.3,1);
+}
+/* the older families are names for the one set now (Horizon; Classic keeps its own until it goes). A selector of higher
+   specificity than theirs, so their own later definitions resolve here. */
+html.hz:root{
+  --hz-font-ui:var(--font-ui); --hz-font-chat:var(--font-ui); --hz-font-read:var(--font-read); --hz-font-mono:var(--font-mono);
+  --sans:var(--font-ui); --mono:var(--font-mono);
+  --hz-ink:var(--ink-1); --hz-ink-read:var(--ink-1); --hz-ink-2:var(--ink-2); --hz-ink-3:var(--ink-3);
+  --chat-ink:var(--ink-1); --chat-ink-2:var(--ink-2); --chat-ink-3:var(--ink-3); --chat-ink-4:var(--ink-3);
+  --hz-accent:var(--accent); --lin-accent:var(--accent);
+  --hz-hair:var(--hair); --hz-hair-2:var(--hair-2); --chat-line:var(--hair-2); --lin-hover:var(--hover);
+  --hz-r-tag:var(--r-chip); --hz-r-chip:var(--r-chip); --hz-r-ctl:var(--r-ctl); --hz-r-sm:var(--r-ctl); --hz-r-md:var(--r-ctl);
+  --hz-r-panel:var(--r-card); --hz-r-lg:var(--r-card); --hz-r-xl:var(--r-card); --hz-r-composer:var(--r-card); --hz-r-pill:var(--r-full);
+  --radius:var(--r-ctl); --lin-r:var(--r-ctl);
+  --hz-t-micro:var(--fs-12); --hz-t-label:var(--fs-12); --hz-t-small:var(--fs-12); --hz-t-ui:var(--fs-13); --hz-t-title:var(--fs-15);
+  --hz-t-read:var(--fs-17); --hz-t-head:var(--fs-17);
+  --hz-s1:var(--sp-1); --hz-s2:var(--sp-2); --hz-s3:var(--sp-3); --hz-s4:var(--sp-4); --hz-s5:var(--sp-6); --hz-s6:var(--sp-8); --hz-s7:var(--sp-12);
+  --hz-t-fast:var(--t-fast); --hz-t-mid:var(--t-mid); --hz-t-slow:var(--t-slow); --hz-t1:var(--t-fast); --hz-t2:var(--t-mid); --hz-t3:var(--t-slow);
+}
+/* ==== TOKENS (6b777): end ==== */
 /* dropdown lists draw dark (6b317, from the Windows sweep): WebView2
    paints a <select>'s popup itself, and ours came out near-white text
    on white; the Mac's native menus never showed it */
