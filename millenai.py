@@ -61535,6 +61535,309 @@ html.hz body :is(.uedit-x,.chat-err-go,.msg.ai>.retrybtn,.offerrow button,.rob-g
 html.hz.coh body #main:where(.home):not(#_) #hero{position:relative}
 html.hz.coh body #hero #sx-lanehome:not([hidden]):not(#_){position:absolute;top:100%;left:0;right:0;margin:var(--sp-3) auto 0}
 /* ==== COHESION-1 (6b777): end ==== */
+/* ==== SETTINGS-3 (6b778, per Patrick: "Like just so much more clean, intuitive, polished… we don't have the settings right"): Settings at the app's density, on the one token set ====
+   The bar is the Claude desktop app's settings and the design rules of 2026-11-14 (rule 5, fix 10): a solid panel of its own over a full-window scrim, its
+   height fitted to the pane up to 80 % of the window; a flat rail of 32 px rows (text and a 16 px icon; "Models" a quiet header over its four, nothing
+   indented); one content column with the page title at 17/560 and the close key on the title's centre line; sections under a 13/560 heading; rows 40 px
+   apart on hairlines (no boxed cards), the label 13/400 left, its control right, a 12 px helper under the label only where needed; one control height (32:
+   buttons, menus, fields, the segmented track), one control radius (10), toggles round, one accent; destructive actions last and on their own. Tokens only
+   (6b777's set): no literal colour, size, weight or radius in this block. Horizon only (#about-veil.sx3 is set by sx3Build). */
+html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}
+html.hz #about-veil.sx3{--accent:#8FB3F5;   /* the token's own value: 6b551's Settings scope set --accent to the ink, and the Classic :root{--accent:#ececec} after the token block outranks it on the page (6b777 to reconcile) */
+  background:color-mix(in srgb,var(--surface-1) 62%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;padding:var(--sp-8);align-items:center;justify-content:center}
+html.hz #about-veil.sx3 #about-card:not(#_){width:min(calc(var(--sp-10) * 21),100%);height:auto;min-height:0;max-height:80vh;display:flex;flex-direction:row;align-items:stretch;
+  border-radius:var(--r-card);background:var(--surface-2);border:1px solid var(--hair);-webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:0 var(--sp-6) var(--sp-12) color-mix(in srgb,var(--surface-1) 70%,transparent);padding:0;overflow:hidden}
+html.hz #about-veil.sx3 #about-card:not(#_)::before,html.hz #about-veil.sx3 #about-card:not(#_)::after{content:none}
+/* the rail */
+html.hz #about-veil.sx3 #set-rail:not(#_){flex:none;width:calc(var(--sp-12) * 4);height:auto;min-height:0;margin:0;padding:var(--sp-4) var(--sp-2) var(--sp-4) var(--sp-3);
+  background:none;border:0;border-right:1px solid var(--hair);box-shadow:none;overflow-x:hidden;overflow-y:auto;display:block;-webkit-mask-image:none;mask-image:none}
+html.hz #about-veil.sx3 #set-nav:not(#_){display:flex;flex-direction:column;gap:0;margin:0;padding:0}
+html.hz #about-veil.sx3 #snav-models-kids:not(#_){display:flex;flex-direction:column;gap:0;margin:0;padding:0;border:0}
+html.hz #about-veil.sx3 #set-nav .snav:not(#_){display:flex;align-items:center;gap:var(--sp-2);width:100%;height:var(--sp-8);min-height:0;margin:0;padding:0 var(--sp-2);
+  border:0;border-radius:var(--r-ctl);background:none;box-shadow:none;color:var(--ink-2);font:var(--fw-1) var(--fs-13)/var(--sp-8) var(--font-ui);letter-spacing:0;
+  text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+html.hz #about-veil.sx3 #set-nav .snav:not(#_):hover{background:var(--hover);color:var(--ink-1)}
+html.hz #about-veil.sx3 #set-nav .snav.on:not(#_){background:var(--hair);color:var(--ink-1)}
+html.hz #about-veil.sx3 #set-nav .snav:not(#_)::before,html.hz #about-veil.sx3 #set-nav .snav:not(#_)::after{content:none}
+html.hz #about-veil.sx3 #set-nav .snav .sx-ico:not(#_){flex:none;width:var(--sp-4);height:var(--sp-4);margin:0;color:var(--ink-3);opacity:1}
+html.hz #about-veil.sx3 #set-nav .snav:is(:hover,.on) .sx-ico:not(#_){color:var(--ink-1)}
+html.hz #about-veil.sx3 #set-nav .sx3-navh{margin:0;padding:var(--sp-4) var(--sp-2) var(--sp-1);font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 #set-nav .snav.sx-gone:not(#_){display:none}
+/* the content column */
+html.hz #about-veil.sx3 #set-main:not(#_){flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;padding:0;margin:0;background:none;border:0;overflow:hidden}
+html.hz #about-veil.sx3 #about-body:not(#_){flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;padding:var(--sp-6) var(--sp-8) var(--sp-8);margin:0;scrollbar-gutter:stable}
+html.hz #about-veil.sx3 .spane:not(#_){max-width:calc(var(--sp-10) * 15);margin:0;padding:0}
+html.hz #about-veil.sx3 .spane>.set-h:not(#_),html.hz #about-veil.sx3 #p-usage>.us-head>.us-title:not(#_){margin:0 0 var(--sp-2);padding:0;padding-right:var(--sp-10);font:var(--fw-2) var(--fs-17)/var(--sp-6) var(--font-ui);letter-spacing:0;color:var(--ink-1);text-transform:none}
+html.hz #about-veil.sx3 #p-usage>.us-head:first-child:not(#_){height:var(--sp-8);min-height:0;margin:calc(var(--sp-1) * -1) 0 var(--sp-1);padding-right:var(--sp-10);gap:var(--sp-2);align-items:center}
+html.hz #about-veil.sx3 #p-usage>.us-head>.us-title:not(#_){margin:0 auto 0 0;padding:0}
+html.hz #about-veil.sx3 #p-usage>.us-head>.us-ico{display:none}
+html.hz #about-veil.sx3 #sx-x:not(#_){position:absolute;top:var(--sp-5);right:var(--sp-5);width:var(--sp-8);height:var(--sp-8);padding:var(--sp-2);margin:0;border:0;border-radius:var(--r-ctl);
+  background:none;color:var(--ink-2);box-shadow:none;z-index:2}
+html.hz #about-veil.sx3 #sx-x:not(#_):hover{background:var(--hover);color:var(--ink-1)}
+html.hz #about-veil.sx3 #sx-x svg{width:var(--sp-4);height:var(--sp-4);display:block}
+/* section headings, the pane's line, helpers */
+html.hz #about-veil.sx3 .spane>.set-h+.sx-group:not(#_){margin-top:var(--sp-3)}
+html.hz #about-veil.sx3 .sx-glab:not(#_){margin:var(--sp-6) 0 var(--sp-1);padding:0;font:var(--fw-2) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 .spane>.set-h+.sx-glab:not(#_),html.hz #about-veil.sx3 .spane>.sx-gone+.sx-glab:not(#_){margin-top:var(--sp-4)}
+html.hz #about-veil.sx3 :is(.sx3-help,.srv-about,.sx-sub2,#ck-note,#turbo-note,#know-note,#manage-note,#srv-note,#us-note,#bm-note,.kn-empty,.srv-none,#sx-news,.sx-cfull):not(#_){
+  font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);letter-spacing:0;text-transform:none;font-style:normal}
+html.hz #about-veil.sx3 .sx3-help:not(#_){display:block;margin:var(--sp-1) 0 0;white-space:normal}
+html.hz #about-veil.sx3 .srv-about:not(#_){margin:0 0 var(--sp-2);padding:0}
+html.hz #about-veil.sx3 .sx-cfull:not(#_){margin:var(--sp-2) 0 0;padding:0;max-width:none}
+html.hz #about-veil.sx3 :is(#ck-note,#turbo-note,#know-note,#manage-note,#srv-note):not(:empty):not(#_){margin:var(--sp-2) 0 0}
+html.hz #about-veil.sx3 #dictdl-note:not(#_){margin:var(--sp-2) 0 0}
+/* groups: rows on hairlines, no card */
+html.hz #about-veil.sx3 .sx-group:not(#_){margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;display:block}
+html.hz #about-veil.sx3 .sx-group:not(#_)>*{background:none;box-shadow:none}
+html.hz #about-veil.sx3 .sx-group:not(#_)>*+*:not(.sx-gone){box-shadow:inset 0 1px 0 var(--hair)}   /* a hairline that adds nothing to the row's 40 */
+html.hz #about-veil.sx3 .sx-group:not(#_)>:is([hidden],.sx-gone,:empty:not(input):not(.sx3-row)){box-shadow:none}
+/* the rows: label left, control right, a helper under the label */
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,.sx-row,label.sx-line,#len-row,.sx-srow,#nolimits-row,#giants-row):not(#_){
+  box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-10);height:auto;margin:0;
+  padding:var(--sp-1) 0;border-radius:0;background:none;box-shadow:none;border-left:0;border-right:0;border-bottom:0;cursor:default}
+html.hz #about-veil.sx3 :is(.toggle-row,label.sx-line):not(#_){cursor:pointer}
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row):not(#_):has(>.sx3-help){padding:var(--sp-2) 0}
+html.hz #about-veil.sx3 .sx-group>:is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,.sx-row,label.sx-line,#len-row):not(#_){padding-left:0;padding-right:0}
+html.hz #about-veil.sx3 :is(.toggle-row>span,#beta-row>span:not(.sl-sel),#look-row>span:not(.sl-sel),#fx-level-row>span:not(.sl-sel),#dictlang-row>span:not(.sl-sel),#dictmic-row>span:not(.sl-sel),label.sx-line>span,#len-head,.sx-srow>span:not(.sx-sleep):not(.sx-grey),#nolimits-row>span,#giants-row>span):not(#_){
+  grid-column:1;grid-row:1;min-width:0;margin:0;padding:0;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row,#len-row,.sx-srow):not(:has(>.sx3-help)):not(#_)>:first-child:not(.switch):not(input),
+html.hz #about-veil.sx3 :is(.toggle-row,label.sx-line):not(:has(>.sx3-help)):not(#_)>:is(span,#len-head){grid-row:1 / span 2}
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row):has(>.sx3-help):not(#_)>:is(span:not(.sl-sel),.ac-txt){align-self:end}
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row)>.sx3-help:not(#_){grid-column:1;grid-row:2;align-self:start}
+/* what the page hides stays hidden: the rows' own display never outranks [hidden] or the older Horizon-only removals */
+html.hz #about-veil.sx3 :is([hidden]:not(#turbo-row),.sx-gone,#fx-toggle,#up-checked:empty):not(#_):not(#__){display:none}
+html.hz #about-veil.sx3 :is(.toggle-row>.switch,label.sx-line>input,#len-slider,.sx-srow>input.sx-sw,#nolimits-row>input,#giants-row>input,#giants-row>.hint):not(#_){grid-column:2;grid-row:1 / span 2;justify-self:end;margin:0}
+html.hz #about-veil.sx3 :is(#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row)>.sl-sel:not(#_){grid-column:2;grid-row:1 / span 2;justify-self:end;margin:0;max-width:100%}
+html.hz #about-veil.sx3 .sx-row:not(#_)>.sx-rowt{grid-column:1;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:0;margin:0;padding:var(--sp-1) 0}
+html.hz #about-veil.sx3 .sx-row:not(#_)>:not(.sx-rowt){grid-column:2;grid-row:1;justify-self:end;margin:0}
+html.hz #about-veil.sx3 .sx-rowt>b:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hz #about-veil.sx3 .sx-rowt>:is(.sx3-help,#sx-news,#know-nums):not(#_){margin:var(--sp-1) 0 0}
+html.hz #about-veil.sx3 .sx-rowt>#up-reldate:not(#_){display:none}
+html.hz #about-veil.sx3 .sx-ctls:not(#_){display:flex;align-items:center;gap:var(--sp-3)}
+html.hz #about-veil.sx3 #len-head:not(#_) b{margin-left:var(--sp-1);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-2);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 #len-slider:not(#_){width:calc(var(--sp-10) * 4);accent-color:var(--accent)}
+/* controls: one height (32), one radius (10) */
+html.hz #about-veil.sx3 :is(.about-btn,.about-btn.slim,.about-btn.quiet,.bm-btn,.ctlrow>.about-btn.slim):not(#_){height:var(--sp-8);min-height:0;min-width:0;padding:0 var(--sp-3);margin:0;border:0;
+  border-radius:var(--r-ctl);background:var(--hover);color:var(--ink-1);box-shadow:none;font:var(--fw-2) var(--fs-13)/var(--sp-8) var(--font-ui);letter-spacing:0;text-transform:none;
+  white-space:nowrap;cursor:pointer;flex:none;width:auto}
+html.hz #about-veil.sx3 :is(.about-btn,.bm-btn):not(#_):hover{background:var(--hair-2);color:var(--ink-1)}
+html.hz #about-veil.sx3 :is(.about-btn,.bm-btn):not(#_):disabled{background:var(--hover);color:var(--ink-4);cursor:default}
+html.hz #about-veil.sx3 .about-btn.danger:not(#_){color:var(--danger);background:var(--hover);text-decoration:none}
+html.hz #about-veil.sx3 .about-btn.danger:not(#_):hover{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+html.hz #about-veil.sx3 .about-btn.danger:not(#_):disabled{color:var(--ink-4);background:var(--hover)}
+html.hz #about-veil.sx3 :is(input[type=text],input[type=password],input[type=search],input[type=number],input:not([type]),textarea):not(#_){height:var(--sp-8);min-height:0;margin:0;padding:0 var(--sp-3);
+  border:1px solid var(--hair-2);border-radius:var(--r-ctl);background:var(--surface-1);color:var(--ink-1);box-shadow:none;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);letter-spacing:0;outline:0}
+html.hz #about-veil.sx3 textarea:not(#_):not(#__){height:auto;min-height:calc(var(--sp-12) * 2);padding:var(--sp-2) var(--sp-3);resize:vertical}
+html.hz #about-veil.sx3 :is(input,textarea):not(#_)::placeholder{color:var(--ink-3);opacity:1}
+html.hz #about-veil.sx3 :is(input,textarea):not(#_):focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+html.hz #about-veil.sx3 .sl-menu:not(#_){height:var(--sp-8);min-height:0;padding:0 var(--sp-2) 0 var(--sp-3);gap:var(--sp-2);border:0;border-radius:var(--r-ctl);background:var(--hover);color:var(--ink-1);
+  box-shadow:none;font:var(--fw-1) var(--fs-13)/var(--sp-8) var(--font-ui);letter-spacing:0;max-width:100%}
+html.hz #about-veil.sx3 .sl-menu:not(#_):hover{background:var(--hair-2)}
+html.hz #about-veil.sx3 .sl-menu:not(#_) span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.hz #about-veil.sx3 .sl-seg:not(#_){height:var(--sp-8);padding:calc(var(--sp-1) / 2);border:0;border-radius:var(--r-ctl);background:var(--hover);box-shadow:none;gap:0}
+html.hz #about-veil.sx3 .sl-seg button:not(#_){height:calc(var(--sp-8) - var(--sp-1));min-width:0;padding:0 var(--sp-3);border:0;border-radius:var(--r-chip);background:none;color:var(--ink-2);
+  font:var(--fw-1) var(--fs-13)/1 var(--font-ui);letter-spacing:0;box-shadow:none}
+html.hz #about-veil.sx3 .sl-seg button:not(#_):is(:hover,[aria-checked="true"]){color:var(--ink-1)}
+html.hz #about-veil.sx3 .sl-hi:not(#_){top:calc(var(--sp-1) / 2);bottom:calc(var(--sp-1) / 2);left:calc(var(--sp-1) / 2);width:calc((100% - var(--sp-1)) / var(--n,3));border-radius:var(--r-chip);background:var(--hair-2);box-shadow:none}
+/* the one switch: round, the accent when on */
+html.hz #about-veil.sx3 :is(.switch,input[type=checkbox].sx-sw):not(#_){width:var(--sp-8);height:var(--sp-5);min-width:0;border-radius:var(--r-full);background:var(--hair-2);border:0;box-shadow:none;margin:0;flex:none;position:relative}
+html.hz #about-veil.sx3 :is(.switch,input[type=checkbox].sx-sw):not(#_)::after{top:calc(var(--sp-1) / 2);left:calc(var(--sp-1) / 2);width:var(--sp-4);height:var(--sp-4);border-radius:var(--r-full);background:var(--ink-1);box-shadow:none}
+html.hz #about-veil.sx3 :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked):not(#_){background:var(--accent)}
+html.hz #about-veil.sx3 :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked):not(#_)::after{left:calc(var(--sp-1) / 2);transform:translateX(var(--sp-3));background:var(--ink-1)}
+html.hz #about-veil.sx3 input[type=checkbox].sx-sw:not(#_):disabled{opacity:.4;cursor:default}
+html.hz #about-veil.sx3 label.sx-line:not(#_):has(>input:disabled){cursor:default}
+html.hz #about-veil.sx3 label.sx-line:not(#_):has(>input:disabled)>span{color:var(--ink-2)}
+/* focus: one ring, the accent */
+html.hz.hz-kb #about-veil.sx3 :is(button,a[href],select,.snav,.sx-sw,input[type=range]):not(#_):focus-visible{outline:calc(var(--sp-1) / 2) solid var(--accent);outline-offset:calc(var(--sp-1) / 4);box-shadow:none}
+html.hz.hz-kb #about-veil.sx3 #set-nav .snav:not(#_):focus-visible{outline-offset:calc(var(--sp-1) / -2)}
+html.hz.hz-kb #about-veil.sx3 .toggle-row:not(#_):focus-visible{outline:0}
+html.hz.hz-kb #about-veil.sx3 .toggle-row:not(#_):focus-visible .switch{box-shadow:0 0 0 calc(var(--sp-1) / 2) var(--surface-2),0 0 0 var(--sp-1) var(--accent)}
+/* General: the version row and What's new */
+html.hz #about-veil.sx3 #sx-whatsnew:not(#_),html.hz #about-veil.sx3 .sx-link:not(#_){height:auto;padding:0;border:0;background:none;color:var(--accent);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);cursor:pointer}
+html.hz #about-veil.sx3 .sx3-help .sx-link:not(#_){font-size:var(--fs-12);line-height:var(--sp-4)}
+html.hz #about-veil.sx3 .sx-link:not(#_):hover{text-decoration:underline}
+html.hz #about-veil.sx3 #up-notes:not(#_){margin:var(--sp-2) 0 0;padding:var(--sp-3) 0;border-top:1px solid var(--hair);background:none;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-2);max-height:none}
+/* You: Save under the fields, on the right edge */
+html.hz #about-veil.sx3 #sx-g-you .sx-field:not(#_){display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) 0;margin:0;background:none}
+html.hz #about-veil.sx3 #sx-g-you .sx-lab:not(#_){margin:0;padding:0;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 #sx-g-you .sx-field:not(#_)>:is(input,textarea){width:100%}
+html.hz #about-veil.sx3 .sx3-acts:not(#_){display:flex;justify-content:flex-end;gap:var(--sp-2);margin:var(--sp-1) 0 0}
+html.hz #about-veil.sx3 #persona-save:not(#_){margin:0}
+html.hz #about-veil.sx3 #p-persona>.sx-adv.sx-gone{display:none}
+/* Privacy and data: the Your stuff section in place, its rows, the add-folder field, erasing apart */
+html.hz #about-veil.sx3 #p-know.sx-know:not(#_){display:block;margin:0;padding:0;background:none;border:0}
+html.hz #about-veil.sx3 #know-folders:not(#_){display:block;margin:0;padding:0}
+html.hz #about-veil.sx3 #know-folders:not(#_)>*{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:var(--sp-10);margin:0;padding:var(--sp-1) 0;
+  font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);background:none;border:0;border-radius:0}
+html.hz #about-veil.sx3 #know-folders:not(#_)>*+*{box-shadow:inset 0 1px 0 var(--hair)}
+html.hz #about-veil.sx3 #know-folders .kn-empty:not(#_){color:var(--ink-2);font-size:var(--fs-13)}
+html.hz #about-veil.sx3 #know-folders .kn-path:not(#_){flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 #know-folders .kn-forget:not(#_):not(#__){flex:none;height:var(--sp-8);min-height:0;white-space:nowrap;padding:0 var(--sp-3);border:0;border-radius:var(--r-ctl);background:var(--hover);color:var(--ink-1);font:var(--fw-2) var(--fs-13)/var(--sp-8) var(--font-ui);cursor:pointer}
+html.hz #about-veil.sx3 #know-folders .kn-forget:not(#_):hover{background:var(--hair-2)}
+html.hz #about-veil.sx3 .kn-add:not(#_),html.hz #about-veil.sx3 .sx3-keyf:not(#_){display:flex;align-items:center;gap:var(--sp-2);min-height:var(--sp-10);margin:0;padding:var(--sp-1) 0}
+html.hz #about-veil.sx3 :is(.kn-add,.sx3-keyf)>input:not(#_){flex:1 1 auto;min-width:0;width:auto}
+html.hz #about-veil.sx3 #sx3-know-ix #know-nums:not(#_){display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 #sx3-know-ix #know-nums[hidden]{display:none}
+html.hz #about-veil.sx3 #sx3-know-ix #know-nums :is(span,b):not(#_){display:inline;margin:0;font:inherit}
+html.hz #about-veil.sx3 #sx3-know-ix #know-nums b:not(#_){font-weight:var(--fw-2);color:var(--ink-1)}
+html.hz #about-veil.sx3 #sx3-know-ix :is(#know-line,#know-engine):not(#_){display:block;margin:var(--sp-1) 0 0;padding:0;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);letter-spacing:0}
+html.hz #about-veil.sx3 #sx3-know-ix :is(#know-line,#know-engine):empty{display:none}
+html.hz #about-veil.sx3 #acct-card:not(#_){display:flex;align-items:center;gap:var(--sp-3);min-height:var(--sp-10);margin:0;padding:var(--sp-2) 0;background:none;border:0;border-radius:0;box-shadow:none}
+html.hz #about-veil.sx3 #acct-av:not(#_){width:var(--sp-5);height:var(--sp-5);flex:none;margin:0;padding:0;background:none;border:0;color:var(--ink-2)}
+html.hz #about-veil.sx3 #acct-av svg{width:var(--sp-5);height:var(--sp-5);display:block}
+html.hz #about-veil.sx3 #acct-kind:not(#_){display:block;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 #acct-sub:not(#_){display:block;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);margin-top:var(--sp-1)}
+html.hz #about-veil.sx3 #acct-crypto:not(#_){margin:0;padding:var(--sp-2) 0;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 #acct-window:not(#_){margin:var(--sp-2) 0}
+html.hz #about-veil.sx3 #sx3-g-acct:not(#_)>#acct-window{box-shadow:none}
+html.hz #about-veil.sx3 #imp-settings-note:not(#_){margin:0;padding:0}
+html.hz #about-veil.sx3 #imp-settings-note:not(#_):empty{display:none}
+html.hz #about-veil.sx3 #imp-settings-note .imp-srcrow:not(#_){display:flex;align-items:center;justify-content:space-between;min-height:var(--sp-10);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 #imp-settings-note .imp-link:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--danger);padding:0}
+html.hz #about-veil.sx3 #sx3-g-erase:not(#_){margin-top:0}
+html.hz #about-veil.sx3 #sx3-g-erase:not(#_)>#forget-steps{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) 0 var(--sp-1);margin:0}
+html.hz #about-veil.sx3 #sx3-g-erase:not(#_)>#forget-steps[hidden]{display:none}
+html.hz #about-veil.sx3 #forget-what:not(#_){display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4)}
+html.hz #about-veil.sx3 #forget-what .fscope:not(#_){display:flex;align-items:center;gap:var(--sp-2);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);margin:0;padding:0;background:none;border:0}
+html.hz #about-veil.sx3 #forget-what input:not(#_){accent-color:var(--accent);width:var(--sp-4);height:var(--sp-4);margin:0}
+html.hz #about-veil.sx3 #forget-note:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 #forget-go:not(#_){align-self:flex-end}
+/* Cloud: the switch, the providers, adding a key */
+html.hz #about-veil.sx3 #turbo-row[hidden]:not(#_){display:grid}
+html.hz #about-veil.sx3 #sx3-g-turbo:not(#_){margin-top:var(--sp-2)}
+html.hz #about-veil.sx3 #p-cloud:not(.sx-more) .sx-cfull:not(#_){display:none}
+html.hz #about-veil.sx3 #ck-models:not(#_){display:block;margin:0;padding:0;gap:0}
+html.hz #about-veil.sx3 #ck-models .ckm:not(#_){display:grid;grid-template-columns:var(--sp-4) minmax(0,1fr) auto auto;align-items:center;column-gap:var(--sp-3);min-height:var(--sp-10);margin:0;padding:var(--sp-1) 0;
+  font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);background:none;border-radius:0}
+html.hz #about-veil.sx3 #ck-models .ckm>span:first-child:not(#_){width:var(--sp-4);color:var(--ink-2);font-weight:var(--fw-1)}
+html.hz #about-veil.sx3 #ck-models .ckm.on>span:first-child:not(#_){color:var(--accent)}
+html.hz #about-veil.sx3 #ck-models .ckm.bad>span:first-child:not(#_){color:var(--danger)}
+html.hz #about-veil.sx3 #ck-models .sx3-ckst:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(var(--sp-10) * 5)}
+html.hz #about-veil.sx3 #ck-models .ckm.bad .sx3-ckst:not(#_){color:var(--danger)}
+html.hz #about-veil.sx3 #ck-models .ckbal:not(#_){margin:0 0 0 calc(var(--sp-4) + var(--sp-3));padding:0 0 var(--sp-2);border-top:0}
+html.hz #about-veil.sx3 #cloudkey-box:not(#_){margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+html.hz #about-veil.sx3 #cloudkey-box .sx3-row:not(#_)>:not(.sx-rowt){min-width:0}
+html.hz #about-veil.sx3 #sx3-ck-key:not(#_){grid-template-columns:auto minmax(0,1fr)}
+html.hz #about-veil.sx3 #sx3-ck-key .sx3-keyf:not(#_){justify-self:stretch;padding:0;min-height:0;max-width:calc(var(--sp-10) * 9);margin-left:auto;width:100%}
+html.hz #about-veil.sx3 #sx3-ck-prov:not(#_)>.sl-sel{grid-column:2;grid-row:1;justify-self:end}
+html.hz #about-veil.sx3 #sx3-ck-prov:not(#_)>select.sl-native{display:none}
+/* Local: the roster on hairlines, Manage */
+html.hz #about-veil.sx3 #roster:not(#_){margin:0;padding:0;background:none;border:0}
+html.hz #about-veil.sx3 #roster .ros-gh:not(#_){margin:var(--sp-6) 0 var(--sp-1);padding:0;font:var(--fw-2) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none;background:none;border:0}
+html.hz #about-veil.sx3 #roster>.ros-gh:first-child:not(#_){margin-top:var(--sp-4)}
+html.hz #about-veil.sx3 #roster .ros-row:not(#_){box-sizing:border-box;min-height:var(--sp-10);height:auto;margin:0;padding:var(--sp-1) 0;gap:var(--sp-3);background:none;border:0;border-radius:0;box-shadow:none;align-items:center}
+html.hz #about-veil.sx3 #roster .ros-row+.ros-row:not(#_){box-shadow:inset 0 1px 0 var(--hair)}
+html.hz #about-veil.sx3 #roster .ros-row .rn:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 #roster .ros-row .rg:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);font-variant-numeric:tabular-nums}
+html.hz #about-veil.sx3 #roster .ros-row .rerr:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--danger)}
+html.hz #about-veil.sx3 #roster .ros-row .rs:not(#_){font-size:0;font-weight:var(--fw-1);width:var(--sp-2);height:var(--sp-2);flex:none;border-radius:var(--r-full);background:var(--ink-4)}
+html.hz #about-veil.sx3 #roster .ros-row .rs.rok:not(#_){background:var(--accent)}
+html.hz #about-veil.sx3 #roster .ros-row :is(.rin,.rrm):not(#_){display:inline-block;height:var(--sp-8);padding:0 var(--sp-3);border-radius:var(--r-ctl);background:var(--hover);color:var(--ink-1);font:var(--fw-2) var(--fs-13)/var(--sp-8) var(--font-ui);border:0}
+html.hz #about-veil.sx3 #roster .ros-row .rrm:not(#_){color:var(--danger)}
+html.hz #about-veil.sx3 #roster .ros-row :is(.rin,.rrm):not(#_)::first-letter{text-transform:uppercase}
+html.hz #about-veil.sx3 #roster-foot:not(#_){margin:var(--sp-3) 0 0;padding:0;display:flex;justify-content:flex-end;border:0}
+html.hz #about-veil.sx3 #manage-box:not(#_){margin:var(--sp-4) 0 0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+html.hz #about-veil.sx3 #mg-stats:not(#_){display:flex;gap:var(--sp-6);margin:0 0 var(--sp-3);padding:0}
+html.hz #about-veil.sx3 #mg-stats dt:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 #mg-stats dt:not(#_)::first-letter{text-transform:uppercase}
+html.hz #about-veil.sx3 #mg-stats dd:not(#_){margin:0;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);font-variant-numeric:tabular-nums}
+html.hz #about-veil.sx3 #autoclean-bar:not(#_){display:flex;align-items:center;gap:var(--sp-3);margin:var(--sp-3) 0 0;padding:0;border-top:1px solid var(--hair);background:none}
+html.hz #about-veil.sx3 #autoclean-bar>.toggle-row:not(#_){flex:1 1 auto;min-width:0}
+html.hz #about-veil.sx3 #autoclean-toggle .ac-txt:not(#_){grid-column:1;grid-row:1;display:flex;flex-direction:column;min-width:0}
+html.hz #about-veil.sx3 #autoclean-toggle .ac-txt>span:first-child:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 #autoclean-note:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+/* Servers: each server a section on hairlines, not a card */
+html.hz #about-veil.sx3 #srv-list:not(#_){margin:var(--sp-2) 0 0;padding:0;display:block}
+html.hz #about-veil.sx3 #srv-list .srv-none:not(#_){min-height:var(--sp-10);display:flex;align-items:center;margin:0;padding:0;background:none;border:0;border-radius:0;font-size:var(--fs-13)}
+html.hz #about-veil.sx3 #srv-list .srv.sx-srv:not(#_){margin:0;padding:var(--sp-3) 0;background:none;border:0;border-top:1px solid var(--hair);border-radius:0;box-shadow:none}
+html.hz #about-veil.sx3 #srv-list .srv.sx-srv:last-child:not(#_){border-bottom:1px solid var(--hair)}
+html.hz #about-veil.sx3 .sx-srv-top:not(#_){display:flex;align-items:center;gap:var(--sp-3);min-height:var(--sp-8);margin:0;padding:0}
+html.hz #about-veil.sx3 .sx-srv-id:not(#_){flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+html.hz #about-veil.sx3 .sx-srv-id>b:not(#_){font:var(--fw-2) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hz #about-veil.sx3 .sx-srv-host:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hz #about-veil.sx3 .sx-srv-st:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);white-space:nowrap}
+html.hz #about-veil.sx3 .sx-srv.unreach .sx-srv-st:not(#_){color:var(--danger)}
+html.hz #about-veil.sx3 .sx-srv .sx-srow:not(#_){border-top:0;padding:var(--sp-1) 0}
+html.hz #about-veil.sx3 .sx-srv .sx-models:not(#_){display:block;min-height:0}
+html.hz #about-veil.sx3 .sx-chips:not(#_){display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+html.hz #about-veil.sx3 .sx-chip:not(#_){height:var(--sp-6);padding:0 var(--sp-2);border-radius:var(--r-chip);background:var(--hover);color:var(--ink-2);font:var(--fw-1) var(--fs-12)/var(--sp-6) var(--font-ui);border:0}
+html.hz #about-veil.sx3 .sx-grey:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 .sx-sleep:not(#_){grid-column:1;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);display:flex;align-items:center;gap:var(--sp-2)}
+html.hz #about-veil.sx3 .sx-sleep input[type=number]:not(#_){width:calc(var(--sp-12) + var(--sp-4));text-align:center;padding:0 var(--sp-1)}
+html.hz #about-veil.sx3 .srv-sleepask:not(#_){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);margin:var(--sp-1) 0;padding:var(--sp-2) var(--sp-3);
+  border-radius:var(--r-ctl);background:var(--hover);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 .srv-sleepask-b:not(#_){display:flex;gap:var(--sp-2)}
+html.hz #about-veil.sx3 .sx-advb:not(#_){height:var(--sp-8);margin:var(--sp-1) 0 0;padding:0;border:0;background:none;color:var(--ink-2);font:var(--fw-1) var(--fs-13)/var(--sp-8) var(--font-ui);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 .sx-advb:not(#_):hover{color:var(--ink-1)}
+html.hz #about-veil.sx3 .sx-srv-adv:not(#_){display:flex;flex-direction:column;gap:var(--sp-2);margin:var(--sp-1) 0 0;padding:0;background:none;border:0}
+html.hz #about-veil.sx3 :is(.sx-btns,.srv-tokf):not(#_){display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:0}
+html.hz #about-veil.sx3 .srv-tokf>input:not(#_){flex:1 1 calc(var(--sp-12) * 3);min-width:0}
+html.hz #about-veil.sx3 .sx-sub:not(#_){margin:var(--sp-2) 0 0;font:var(--fw-2) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 .sx-links:not(#_){display:flex;gap:var(--sp-4)}
+html.hz #about-veil.sx3 .sx-links a:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--accent);text-decoration:none}
+html.hz #about-veil.sx3 .sx-rm:not(#_){align-self:flex-start;height:var(--sp-8);padding:0;border:0;background:none;color:var(--danger);font:var(--fw-1) var(--fs-13)/var(--sp-8) var(--font-ui)}
+html.hz #about-veil.sx3 #sx-srv-pair:not(#_){margin:var(--sp-3) 0 0}
+html.hz #about-veil.sx3 #srv-add:not(#_){margin:var(--sp-3) 0 0;padding:0;background:none;border:0;border-radius:0}
+html.hz #about-veil.sx3 #srv-add .srv-h:not(#_){margin:var(--sp-3) 0 var(--sp-2);font:var(--fw-2) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 #srv-add .srv-grid:not(#_){display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin:0 0 var(--sp-2)}
+/* Usage: the four numbers in a row, the chart and the benchmark flat */
+html.hz #about-veil.sx3 #p-usage .us-grid:not(#_){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:var(--sp-3) 0 0;padding:var(--sp-3) 0;background:none;border:0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);border-radius:0;box-shadow:none}
+html.hz #about-veil.sx3 #p-usage .us-card:not(#_){margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;min-height:0}
+html.hz #about-veil.sx3 #p-usage .us-k:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);letter-spacing:0;text-transform:none;margin:0}
+html.hz #about-veil.sx3 #p-usage .us-v:not(#_){font:var(--fw-2) var(--fs-17)/var(--sp-6) var(--font-ui);color:var(--ink-1);margin:var(--sp-1) 0 0;font-variant-numeric:tabular-nums}
+html.hz #about-veil.sx3 #p-usage .us-s:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);margin:0}
+html.hz #about-veil.sx3 #p-usage .us-card.us-chart:not(#_){margin:var(--sp-4) 0 0}
+html.hz #about-veil.sx3 #p-usage #us-span:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);margin:0 0 var(--sp-2)}
+html.hz #about-veil.sx3 #p-usage .us-empty:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 #p-usage .us-leg:not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 #p-usage #bm:not(#_){margin:var(--sp-6) 0 0;padding:0;border:0;background:none}
+html.hz #about-veil.sx3 #p-usage .bm-head:not(#_){height:auto;min-height:var(--sp-8);margin:0 0 var(--sp-2);padding:0;align-items:center}
+html.hz #about-veil.sx3 #p-usage .bm-head>.us-title:not(#_){font:var(--fw-2) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none}
+html.hz #about-veil.sx3 #p-usage :is(#bm-hw,.bm-desc):not(#_){font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+/* About: one fact a row, the site under them */
+html.hz #about-veil.sx3 #p-about>#set-spec:not(#_){display:block;margin:var(--sp-2) 0 0;padding:0}
+html.hz #about-veil.sx3 #p-about>#set-spec>div:not(#_){display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);min-height:var(--sp-10);margin:0;padding:var(--sp-1) 0;background:none}
+html.hz #about-veil.sx3 #p-about>#set-spec>div.sx-gone:not(#_){display:none}
+html.hz #about-veil.sx3 #p-about>#set-spec dt:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none;margin:0}
+html.hz #about-veil.sx3 #p-about>#set-spec dd:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-2);margin:0;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0}
+html.hz #about-veil.sx3 .sx3-site:not(#_){margin:var(--sp-4) 0 0}
+html.hz #about-veil.sx3 #about-site:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--accent);text-decoration:none;margin:0;padding:0;background:none;border:0}
+html.hz #about-veil.sx3 #about-site:not(#_):hover{text-decoration:underline}
+/* the pane change: a short fade only */
+html.hz #about-veil.sx3 .spane.on:not(#_){animation-duration:var(--t-fast)}
+/* narrower windows: the panel fills more of it; at 640 it is the window, the rail kept on the left */
+@media (max-width:900px){
+  html.hz #about-veil.sx3{padding:var(--sp-6)}
+  html.hz #about-veil.sx3 #set-rail:not(#_){width:calc(var(--sp-10) * 4 + var(--sp-4))}
+  html.hz #about-veil.sx3 #about-body:not(#_){padding:var(--sp-6) var(--sp-6) var(--sp-8)}
+}
+@media (max-width:640px){
+  html.hz #about-veil.sx3{padding:0}
+  html.hz #about-veil.sx3 #about-card:not(#_){width:100%;height:100%;max-height:none;border-radius:0;border:0}
+  html.hz #about-veil.sx3 #set-rail:not(#_){width:calc(var(--sp-10) * 4);flex-direction:column;margin:0;padding:var(--sp-4) var(--sp-2) var(--sp-4) var(--sp-2)}
+  html.tl:not(.tl-fs).hz #about-veil.sx3 #set-rail:not(#_){padding-top:calc(var(--sp-12) + var(--sp-2))}   /* the panel is the window: the rail starts under the Mac's traffic lights (6b644's 88 x 56) */
+  html.hz #about-veil.sx3 #about-body:not(#_){padding:var(--sp-6) var(--sp-5) var(--sp-8)}
+  html.hz #about-veil.sx3 #srv-add .srv-grid:not(#_){grid-template-columns:1fr}
+  html.hz #about-veil.sx3 #p-usage .us-grid:not(#_){grid-template-columns:repeat(2,minmax(0,1fr));row-gap:var(--sp-3)}
+}
+@media (max-width:520px){
+  html.hz #about-veil.sx3 #about-card:not(#_){flex-direction:column}
+  html.hz #about-veil.sx3 #set-rail:not(#_){width:auto;flex:none;padding:var(--sp-2) var(--sp-12) var(--sp-2) var(--sp-3);border-right:0;border-bottom:1px solid var(--hair);overflow-x:auto;overflow-y:hidden;display:flex;flex-direction:row;scrollbar-width:none}
+  html.hz #about-veil.sx3 :is(#set-nav,#snav-models-kids):not(#_){flex-direction:row;flex:none}
+  html.hz #about-veil.sx3 #set-nav .snav:not(#_){width:auto;flex:none}
+  html.tl:not(.tl-fs).hz #about-veil.sx3 #set-rail:not(#_){padding-top:var(--sp-2);padding-left:calc(var(--sp-12) * 2)}
+  html.hz #about-veil.sx3 #set-nav .snav .sx-ico:not(#_),html.hz #about-veil.sx3 #set-nav .sx3-navh{display:none}
+  html.hz #about-veil.sx3 #about-body:not(#_){padding:var(--sp-5) var(--sp-4) var(--sp-8)}
+  html.hz #about-veil.sx3 #sx-x:not(#_){top:var(--sp-2);right:var(--sp-2)}
+  html.hz #about-veil.sx3 .spane>.set-h:not(#_),html.hz #about-veil.sx3 #p-usage>.us-head:first-child:not(#_){padding-right:0}
+}
+/* the council dialog (Advanced): its two lists say they are loading, the compositor waits for its options, no tracked caps (6b778, design rules fix 10) */
+html.hz #adv-card .adv-h{text-transform:none;letter-spacing:0;font:var(--fw-2) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #adv-card .adv-wait{margin:0;padding:var(--sp-2) 0;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #adv-card #adv-comp:empty{visibility:hidden}
+/* ==== SETTINGS-3 (6b778): end ==== */
 </style>
 </head>
 <body>
@@ -63317,6 +63620,8 @@ function advChip(){
 async function openAdv(){
   $("#adv-veil").hidden=false;
   $("#adv-note").textContent="";
+  if(!$("#adv-local").children.length)$("#adv-local").innerHTML='<p class="adv-wait">Loading…</p>';   // never a heading over nothing (6b778)
+  if(!$("#adv-cloud").children.length)$("#adv-cloud").innerHTML='<p class="adv-wait">Loading…</p>';
   const sel=adv||{local:[],cloud:[],comp:""};
   let st={},cs={};
   try{[st,cs]=await Promise.all([
@@ -72260,7 +72565,7 @@ function srvSleepHtml(s,z){
     +'<span class="srv-mins"><input type="number" min="5" max="1440" step="1" inputmode="numeric" '
     +'data-a="sleepmin" data-k="smin" value="'+esc(String(v.minutes))+'"'+dis
     +' aria-label="Minutes idle before sleep"><span>minutes</span></span></div>'
-    +'<div class="srv-hint">'+esc(v.hint)+'</div>'+(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"")+srvRelayHtml(s)+'</div>';
+    +(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"")+'<div class="srv-hint">'+esc(v.hint)+'</div>'+srvRelayHtml(s)+'</div>';
 }
 function srvCard(s){
   const st=s.status||{};
@@ -72400,6 +72705,28 @@ async function srvSleepLoadAll(){
   Object.keys(srvSleep).forEach(k=>{if(!gs.some(s=>s.id===k))delete srvSleep[k];});
   paintServers();
 }
+// SLEEP NEEDS A YES (6b778, per Patrick, relayed: his server kept being switched to sleep without his intent). Turning
+// auto sleep ON takes the person's own click on the switch (a change a script or a repaint raised is put back and
+// ignored) and then a second click on "Turn on" under a line that names the risk; until then nothing is sent. Turning it
+// off is sent at once (the safe way). srvSleepSend is the one place the setting is written from the page.
+var srvSleepAsk={};
+var SRV_SLEEP_ASK="Sleep when idle? It may not wake over Wi-Fi.";
+function srvSleepAskHtml(s){
+  if(typeof srvSleepAsk!=="object"||!srvSleepAsk||!srvSleepAsk[s.id])return "";   // read before its line has run: nothing to ask
+  return '<div class="srv-sleepask" role="group" aria-label="Turn on sleep when idle"><span>'+esc(SRV_SLEEP_ASK)+'</span>'
+    +'<span class="srv-sleepask-b"><button type="button" class="about-btn slim" data-a="sleepno">Cancel</button>'
+    +'<button type="button" class="about-btn slim" data-a="sleepyes">Turn on</button></span></div>';
+}
+async function srvSleepSend(id,body,c){
+  const z=srvSleep[id];if(!z||z.st!=="ok")return;
+  if(c)c.disabled=true;
+  let d;
+  try{d=await srvPost("sleep",body);}
+  catch(e){d={ok:false,kind:"offline",err:"Couldn\u2019t reach the app. Try again."};}
+  srvSleep[id]=srvSleepNext(z,d,true);
+  srvMsgs[id]=d.ok?"Saved.":(d.err||"");
+  paintServers();
+}
 $("#srv-list").addEventListener("change",async ev=>{
   const c=ev.target.closest('input[data-a="sleepon"],input[data-a="sleepmin"]');if(!c)return;
   const id=c.closest(".srv").dataset.id,z=srvSleep[id];
@@ -72407,11 +72734,12 @@ $("#srv-list").addEventListener("change",async ev=>{
   let body;
   // AUTO SLEEP ONLY BY HAND (6b777, Pat's server was switched to sleep twice from his computer without his meaning to): the
   // switch acts only on a real press of a switch he can see (never a dispatched or replayed change, never a Space that
-  // lands on a switch hidden with a closed Settings), and turning it on asks first, naming the risk
+  // lands on a switch hidden with a closed Settings), and turning it on asks first, naming the risk (6b778's yes below;
+  // beta-10: one ask, settings-3's, with cohesion-1's guard and the server's confirmation word)
   if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}
   if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();
     const y=document.querySelector('#srv-list .srv[data-id="'+id+'"] [data-a="sleepno"]');if(y)y.focus();return;}
-  if(c.dataset.a==="sleepon")body={id:id,enabled:false};
+  if(c.dataset.a==="sleepon"){delete srvSleepAsk[id];body={id:id,enabled:false};}
   else{
     const p=srvSleepParse(c.value);
     if(!p){c.value=z.minutes;srvMsg(id,"Whole minutes, 5 to 1440.");return;}
@@ -72419,18 +72747,14 @@ $("#srv-list").addEventListener("change",async ev=>{
     if(p.v===z.minutes){srvMsg(id,p.clamped?"Minutes go from 5 to 1440.":"");return;}
     body={id:id,minutes:p.v};
   }
-  c.disabled=true;
-  let d;
-  try{d=await srvPost("sleep",body);}
-  catch(e){d={ok:false,kind:"offline",err:"Couldn\u2019t reach the app. Try again."};}
-  srvSleep[id]=srvSleepNext(z,d,true);
-  srvMsgs[id]=d.ok?"Saved.":(d.err||"");
-  paintServers();
+  srvSleepSend(id,body,c);
 });
 $("#srv-list").addEventListener("click",async ev=>{
   const b=ev.target.closest("button[data-a]");if(!b)return;
   const card=b.closest(".srv"),id=card.dataset.id,a=b.dataset.a;
   const s=srvList.find(x=>x.id===id);if(!s)return;
+  if(a==="sleepno"){delete srvSleepAsk[id];paintServers();return;}
+  if(a==="sleepyes"){if(!srvSleepByHand(ev,b)||!srvSleepAsk[id]){delete srvSleepAsk[id];paintServers();return;}delete srvSleepAsk[id];srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},null);return;}   // the yes (6b778), by hand (6b777)
   if(a==="tok"||a==="tokcancel"){
     srvTokOpen[id]=a==="tok";paintServers();
     const f=document.querySelector('#srv-list .srv[data-id="'+id+'"] input[data-k="aid"]');
@@ -79901,6 +80225,7 @@ function sxSetSimplify(){
     b.addEventListener("click",()=>{const on=!pc.classList.contains("sx-more");pc.classList.toggle("sx-more",on);b.setAttribute("aria-expanded",on?"true":"false");});
     p.appendChild(b);td.before(p);td.classList.add("sx-cfull");}
   sxNight(v,g);
+  if(typeof sx3Build==="function")sx3Build(v,g);   // SETTINGS-3 (6b778): seven sections, a flat rail, the app's density
 }
 // FIVE PANES (6b625, per Patrick): General is the updates and the microphone (the version with What's new and Check
 // now on one row, the channel, automatic checks, keeping the microphone ready); Appearance is Look and Effects; About is
@@ -80061,7 +80386,8 @@ function sxSrvCard(s){
     if(typeof srvSleepAskHtml==="function")h+=srvSleepAskHtml(s);
     if(!z.unknown&&!z.disabled)h+='<div class="sx-srow"><span class="sx-sleep">Sleeps after <input type="number" min="5" max="1440" step="1" inputmode="numeric" '
       +'data-a="sleepmin" data-k="smin" value="'+esc(String(z.minutes))+'" aria-label="Minutes idle before sleep"> min idle</span>'
-      +'<input type="checkbox" class="sx-sw" data-a="sleepon" aria-label="Sleep when idle"'+(z.checked?" checked":"")+'></div>';
+      +'<input type="checkbox" class="sx-sw" data-a="sleepon" aria-label="Sleep when idle"'+(z.checked?" checked":"")+'></div>'
+      +(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"");
   }
   if(!s.paired||srvPairOpen[s.id])h+='<div class="srv-pair sx-srow"><input class="srv-code" data-k="code" maxlength="20" placeholder="Code from the server’s screen" '
     +'aria-label="Pairing code" autocomplete="off" spellcheck="false" autocapitalize="characters"><button class="about-btn slim" data-a="pair">Pair</button></div>';
@@ -80105,10 +80431,12 @@ function sxSrvWire(){
 // a pane asked for by name that now lives inside another (the account is You's)
 function sxSetRedirect(id){
   if(!sxSimple)return id;
+  if(typeof sx3On!=="undefined"&&sx3On&&(id==="p-account"||id==="p-know"))id="sx-p-privacy";   // the account, importing, erasing and your stuff are Privacy and data's (6b778)
   if(id==="p-account"){const a=$("#sx-adv-p-persona");const b=a&&a.previousElementSibling;if(a&&a.hidden&&b)b.click();id="p-persona";}
   else if(id==="p-know")id="p-persona";   // your chats and folders are You's (6b625, tight)
   // Your stuff, nested in You, is "on" while You is, so its own refresh and polling run exactly as before
-  const k=$("#p-know.sx-know");if(k){k.classList.toggle("on",id==="p-persona");if(id==="p-persona")setTimeout(()=>{try{knowRefresh();}catch(e){}},0);}
+  const kp=(typeof sx3On!=="undefined"&&sx3On)?"sx-p-privacy":"p-persona";   // in Privacy and data since 6b778
+  const k=$("#p-know.sx-know");if(k){k.classList.toggle("on",id===kp);if(id===kp)setTimeout(()=>{try{knowRefresh();}catch(e){}},0);}
   return id;
 }
 // ⌘, (Ctrl+, on a PC) opens Settings from the page itself: the shell's menu has the key, a page without that menu
@@ -80124,6 +80452,157 @@ function sxBoot(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sxBoot);else setTimeout(sxBoot,0);
 // ==== polish-js (6b625): end ====
+// ==== settings-3 (6b778): begin ====
+// SETTINGS-3 (6b778, per Patrick: "Like just so much more clean, intuitive, polished… we don't have the settings right"):
+// Settings to the Claude desktop app's feel and the design rules (scratchpad design-rules.md, rule 5 and fix 10). Seven
+// sections, a flat rail (text and a 16 px icon, "Models" a quiet header over its four, nothing indented, no row both a page
+// and a parent): General (updates), Appearance, Voice (the microphone and dictation, out of General), You (name, keep in mind,
+// answer length, out of Advanced), Privacy and data (your chats and folders, sharing with the cloud, the index, importing,
+// the account, and erasing last, all out of You's Advanced), Models › Local, Cloud, Servers, Usage, then About (one fact a
+// row). Every row: the label left, the control right, a short helper under the label only where it is needed. The page's
+// own nodes move (every id and handler kept), as sxSetPanes did; the look is the SETTINGS-3 css. Horizon only, once.
+var sx3On=false;
+var SX3_ICO={
+  "p-acts":'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',   // Your apps (6b779)
+  "sx-p-voice":'<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
+  "sx-p-privacy":'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'
+};
+// a row of the one kind: the label (and its helper) left, the control right
+function sx3Row(label,help,ctl,id){const r=sxRow(label,null,ctl);r.classList.add("sx3-row");if(id)r.id=id;if(help)sx3Help(r,help);return r;}
+// the helper line under a row's label (once)
+function sx3Help(row,text,id){if(!row)return null;let h=row.querySelector(":scope>.sx3-help,:scope>.sx-rowt>.sx3-help");
+  if(!h){h=document.createElement("small");h.className="sx3-help";if(id)h.id=id;const t=row.querySelector(":scope>.sx-rowt");(t||row).appendChild(h);}
+  h.textContent=text;return h;}
+// a group under a small heading (sentence case), appended to a pane
+function sx3Group(pane,label,nodes,id){nodes=nodes.filter(Boolean);if(!pane||!nodes.length)return null;
+  if(label){const l=document.createElement("p");l.className="sx-glab";l.textContent=label;pane.appendChild(l);}
+  const g=document.createElement("div");g.className="sx-group";if(id)g.id=id;nodes.forEach(n=>g.appendChild(n));pane.appendChild(g);return g;}
+function sx3Btn(text,id,cls){const b=document.createElement("button");b.type="button";b.className="about-btn slim"+(cls?" "+cls:"");if(id)b.id=id;b.textContent=text;return b;}
+// Cloud: every provider a row with its state on the right and a key to add or replace its key (6b778)
+var SX3_CKST={ok:"Connected",fail:"Key failed",no:"No key"};
+function sx3CkRows(){
+  const box=$("#ck-models");if(!box||typeof CK_PROVS==="undefined")return;
+  box.querySelectorAll(":scope>.ckm").forEach((r,i)=>{
+    if(r._sx3)return;r._sx3=true;const id=(CK_PROVS[i]||[])[0]||"";r.dataset.p=id;
+    const notes=[...r.querySelectorAll(":scope>i")],txt=notes.map(n=>n.textContent.replace(/^\s*·\s*/,"").trim()).filter(Boolean).join(" · ");
+    notes.forEach(n=>n.remove());
+    const st=r.classList.contains("rest")?txt||"Resting":r.classList.contains("on")?(txt||SX3_CKST.ok):r.classList.contains("bad")?(txt||SX3_CKST.fail):SX3_CKST.no;
+    const s=document.createElement("span");s.className="sx3-ckst";s.textContent=st;s.title=st;
+    const has=r.classList.contains("on")||r.classList.contains("rest")||r.classList.contains("bad");
+    const b=sx3Btn(has?"Replace key":"Add key","","sx3-ckkey");b.dataset.p=id;b.setAttribute("aria-label",(has?"Replace the ":"Add a ")+r.textContent.trim()+" key");
+    r.appendChild(s);r.appendChild(b);});
+}
+function sx3CkPick(id){const s=$("#ck-provider"),k=$("#ck-key");if(!s||!k)return;s.value=id;try{s.dispatchEvent(new Event("change"));}catch(e){}
+  k.focus();const r=k.getBoundingClientRect(),bd=$("#about-veil #about-body");if(bd&&bd.contains(k)&&(r.bottom>innerHeight||r.top<0))k.scrollIntoView({block:"center"});}
+// the cloud switch is always shown; with no key yet it is off and waits for one (6b778: "While on" named a switch nobody could see)
+function sx3Turbo(){const r=$("#turbo-row"),t=$("#turbo");if(!r||!t)return;const none=r.hasAttribute("hidden");
+  r.classList.toggle("sx3-nokey",none);t.disabled=none;if(none)t.checked=false;
+  const h=r.querySelector(".sx3-help");if(h)h.firstChild.textContent=none?"Add a key below first. ":"While on, prompts leave your machines. ";}
+// a switch row is a switch to the keyboard and to a screen reader: Tab reaches it, Space or Enter flips it, and it says
+// whether it is on (the rows were bare divs a mouse could click and nothing else could; 6b778)
+function sx3Switches(v){
+  v.querySelectorAll(".toggle-row").forEach(r=>{if(r._sx3k)return;r._sx3k=true;r.tabIndex=0;r.setAttribute("role","switch");
+    const f=()=>r.setAttribute("aria-checked",r.classList.contains("on")?"true":"false");f();
+    if(window.MutationObserver)new MutationObserver(f).observe(r,{attributes:true,attributeFilter:["class"]});
+    r.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();r.click();}});});
+}
+function sx3Build(v,g){
+  if(sx3On||!v||!g("#sx-p-general"))return;sx3On=true;
+  v.classList.add("sx3");document.documentElement.classList.add("sx3-set");
+  const body=g("#about-body"),nav=g("#set-nav");if(!body||!nav)return;
+  const voice=sxPane("sx-p-voice","Voice"),priv=sxPane("sx-p-privacy","Privacy and data");
+  body.appendChild(voice);body.appendChild(priv);   // in the page first, so every lookup below (scoped to the sheet) finds what moves into them
+  // ---- General: the updates alone (the microphone is Voice's)
+  const gen=g("#sx-p-general"),gm=g("#sx-g-mic");
+  if(gm){const l=gm.previousElementSibling;if(l&&l.classList.contains("sx-glab"))l.remove();}
+  const at=g("#autochk-toggle");if(at){const s=at.querySelector(":scope>span");if(s)s.textContent="Check automatically";sx3Help(at,"At launch and once a day");}
+  // ---- Voice: which microphone, the language, keeping it ready, cleaning up
+  const mw=g("#micwarm-toggle"),dc=g("#dictclean-toggle");
+  sx3Help(mw,"Open 15 seconds after you dictate");sx3Help(dc,"Takes out ums, fixes punctuation");
+  {const ml=g("#dictmic-row>span"),ll=g("#dictlang-row>span");if(ll)ll.textContent="Language";if(ml)ml.textContent="Microphone";}
+  const gv=sx3Group(voice,"",[g("#dictmic-row"),g("#dictlang-row"),mw,dc],"sx3-g-voice");
+  if(gm)gm.remove();
+  const dn=g("#dictdl-note");if(dn)voice.appendChild(dn);
+  // ---- You: the two fields and Save, then the answer length (it was under Advanced)
+  const pp=g("#p-persona"),lr=g("#len-row");
+  if(pp&&lr){const sv=g("#persona-save"),gy=g("#sx-g-you");if(sv&&gy){const a=document.createElement("div");a.className="sx3-acts";gy.after(a);a.appendChild(sv);}
+    const lh=g("#len-head"),lab=lh&&lh.firstChild;if(lab&&lab.nodeType===3)lab.textContent="Answer length ";
+    sx3Group(pp,"Answers",[lr],"sx3-g-len");}
+  // ---- Privacy and data: your chats and folders (the Your stuff section, kept whole so its own refresh finds it),
+  // sharing them with the cloud and the index, then importing, the account and erasing (last, on their own)
+  const pk=g("#p-know");
+  if(pk){priv.appendChild(pk);const gk=g("#sx-g-know"),kl=gk&&gk.previousElementSibling;
+    const lab=document.createElement("p");lab.className="sx-glab";lab.textContent="Chats and folders";if(gk)gk.before(lab);
+    const shl=g("#know-share"),shr=shl&&shl.closest("label");
+    if(gk&&shr){gk.appendChild(shr);sx3Help(shr,"Off keeps them on your machines");}
+    const rx=g("#know-reindex"),line=g("#know-line"),nums=g("#know-nums"),eng=g("#know-engine");
+    if(gk&&rx){const r=sx3Row("Index",null,rx,"sx3-know-ix");const t=r.querySelector(".sx-rowt");if(line)t.appendChild(line);   // the index's own words (the server's line), styled as a helper
+      if(nums)t.appendChild(nums);if(eng)t.appendChild(eng);
+      const kc=g("#know-chats"),kr=kc&&kc.closest("label");if(kr)sx3Help(kr,"Answers can use your past chats");rx.textContent="Read again";rx.setAttribute("aria-label","Read everything again");gk.appendChild(r);
+      const old=g("#sx-adv-p-persona .ctlrow");if(old&&!old.children.length)old.remove();}
+    const kn=g("#know-note");if(kn&&gk)gk.after(kn);}
+  {const io=g("#imp-settings-open"),note=g("#imp-settings-note"),row=g("#imp-settings-row");
+    if(io&&row){io.textContent="Import…";io.setAttribute("aria-label","Import chats from another app");
+      const r=sx3Row("Import chats","From another chat app",io,"sx3-imp");
+      const gi=sx3Group(priv,"Import",[r],"sx3-g-imp");if(note&&gi)gi.appendChild(note);row.remove();}}
+  const gac=sx3Group(priv,"Account",[g("#acct-card"),g("#acct-crypto")],"sx3-g-acct");
+  {const f=g("#about-forget"),st=g("#forget-steps");
+    if(f){f.textContent="Erase…";f.setAttribute("aria-label","Erase everything");
+      const r=sx3Row("Erase everything","This can’t be undone.",f,"sx3-erase");
+      sx3Group(priv,"Erase",[r,st],"sx3-g-erase");}}
+  // the listener the account window's button is put beside (acctWinButton inserts it after #acct-crypto): kept in the group
+  const adv=g("#p-persona>.sx-adv");if(adv){const c=adv.querySelector(".sx-advc");if(c&&![...c.children].some(n=>n.id!=="acct-window"))adv.classList.add("sx-gone");
+    const aw=g("#acct-window");if(aw&&gac)gac.appendChild(aw);}
+  // ---- Cloud: the switch first and always (no key: off, waiting for one), each provider a row with its state and a key
+  // button, then adding a key: the provider and the key on rows of their own
+  const pc=g("#p-cloud"),tr=g("#turbo-row");
+  if(pc&&tr){const cl=g("#p-cloud>.sx-cline"),sp=tr.querySelector(":scope>span");if(sp)sp.textContent="Use cloud models";
+    const t=g("#turbo");if(t)t.classList.add("sx-sw");tr.classList.add("sx-line");
+    const h=sx3Help(tr,"While on, prompts leave your machines. ");const more=g("#sx-cloud-more");if(more)h.appendChild(more);
+    const full=g("#p-cloud>.sx-cfull"),tn=g("#turbo-note");
+    const gt=sx3Group(pc,"",[tr],"sx3-g-turbo");const h1=pc.querySelector(".set-h");if(h1)h1.after(gt);
+    if(full)gt.after(full);if(tn)gt.appendChild(tn);if(cl)cl.remove();
+    sx3Turbo();if(window.MutationObserver)new MutationObserver(sx3Turbo).observe(tr,{attributes:true,attributeFilter:["hidden"]});
+    const box=g("#cloudkey-box"),ckm=g("#ck-models"),row=g("#cloudkey-row"),prov=g("#ck-provider"),key=g("#ck-key"),save=g("#ck-save"),note=g("#ck-note");
+    if(box&&ckm&&row&&prov&&key&&save){
+      const pl=document.createElement("p");pl.className="sx-glab";pl.textContent="Providers";box.before(pl);
+      box.before(ckm);ckm.classList.add("sx-group");
+      const al=document.createElement("p");al.className="sx-glab";al.textContent="Add a key";box.before(al);
+      const host=prov._sl;const r1=sx3Row("Provider",null,null,"sx3-ck-prov");r1.appendChild(prov);if(host)r1.appendChild(host);
+      const kw=document.createElement("div");kw.className="sx3-keyf";kw.appendChild(key);kw.appendChild(save);
+      const r2=sx3Row("API key",null,kw,"sx3-ck-key");box.insertBefore(r1,row);box.insertBefore(r2,row);row.classList.add("sx-gone");
+      box.classList.add("sx-group");if(note)box.appendChild(note);
+      sx3CkRows();if(window.MutationObserver)new MutationObserver(sx3CkRows).observe(ckm,{childList:true});
+      ckm.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".sx3-ckkey");if(b)sx3CkPick(b.dataset.p);});}}
+  // ---- About: one fact a row (the version with its build, the chip, the memory, the models), then the site
+  const pa=g("#p-about"),spc=g("#set-spec");
+  if(pa&&spc){const ga=g("#sx-g-about");const site=g("#about-site");
+    const L={version:"Version",chip:"Chip",memory:"Memory",models:"Models installed"};
+    spc.querySelectorAll(":scope>div").forEach(d=>{const dt=d.querySelector("dt"),k=dt&&dt.textContent.trim().toLowerCase();
+      if(k==="accel"){d.classList.add("sx-gone");return;}if(dt&&L[k])dt.textContent=L[k];d.classList.remove("sx-gone");});
+    spc.classList.remove("sx-gone");spc.classList.add("sx-group");if(ga){ga.before(spc);ga.classList.add("sx-gone");}else pa.appendChild(spc);
+    if(site){const r=document.createElement("div");r.className="sx3-site";r.appendChild(site);spc.after(r);}}
+  // ---- the panes, in the rail's order
+  const pane=id=>g("#"+id);
+  ["sx-p-general","sx-p-look","sx-p-voice","p-persona","sx-p-privacy","p-acts","p-models","p-cloud","p-servers","p-usage","p-about"].forEach(id=>{const p=id==="sx-p-voice"?voice:id==="sx-p-privacy"?priv:pane(id);if(p)body.appendChild(p);});
+  // ---- the rail: flat. General, Appearance, Voice, You, Privacy and data; "Models" a quiet header (not a page) over
+  // Local, Cloud, Servers and Usage; About last
+  const mk=(id,t)=>{const b=document.createElement("button");b.type="button";b.className="snav";b.dataset.pane=id;b.textContent=t;
+    b.addEventListener("click",()=>settingsPane(id));if(SX3_ICO[id])b.insertAdjacentHTML("afterbegin",sxSvg(SX3_ICO[id],"sx-ico"));return b;};
+  const q=p=>nav.querySelector('.snav[data-pane="'+p+'"]'),mg=g("#snav-models"),kids=g("#snav-models-kids");
+  const order=[q("sx-p-general"),q("sx-p-look"),mk("sx-p-voice","Voice"),q("p-persona"),mk("sx-p-privacy","Privacy and data"),q("p-acts")];   // Your apps (6b779) after Privacy and data (beta-10)
+  {const ya=q("p-acts");if(ya&&SX3_ICO["p-acts"]&&!ya.querySelector(".sx-ico"))ya.insertAdjacentHTML("afterbegin",sxSvg(SX3_ICO["p-acts"],"sx-ico"));
+   // its add row is a row of the one kind: the field left, Add right (6b778's rows)
+   const ar=g("#acts-addrow"),al=g("#acts-list");if(ar&&al&&!ar.classList.contains("sx3-row")){ar.classList.add("sx-row","sx3-row");al.after(ar);}}
+  order.forEach(b=>{if(b)nav.appendChild(b);});
+  const hd=document.createElement("p");hd.className="sx3-navh";hd.id="sx3-navh-models";hd.textContent="Models";hd.setAttribute("aria-hidden","true");nav.appendChild(hd);
+  if(kids){kids.hidden=false;kids.setAttribute("role","group");kids.setAttribute("aria-label","Models");nav.appendChild(kids);}
+  if(mg){mg.classList.add("sx-gone");mg.tabIndex=-1;}
+  const ab=q("p-about");if(ab)nav.appendChild(ab);
+  nav.querySelectorAll(".snav.sx-gone").forEach(b=>nav.appendChild(b));
+  sx3Switches(v);
+}
+// ==== settings-3 (6b778): end ====
 // ==== wake-js (6b710): begin ====
 // THE WAKE, FELT (6b710, per Patrick: "I want more perfect and more VFX too when it launches the server. I want
 // everything perfect."). One short line that follows what the app can know: Sending wake signal (until the packets and
@@ -80570,24 +81049,8 @@ function srvSleepByHand(ev,c){
   return !!(ev&&ev.isTrusted&&c&&c.isConnected&&!c.disabled&&c.getClientRects().length>0
     &&!c.closest("[hidden]")&&(typeof document.hasFocus!=="function"||document.hasFocus()));
 }
-function srvSleepAskHtml(s){
-  if(!srvSleepAsk[s.id])return "";
-  return '<div class="srv-ask sx-srow" role="alertdialog" aria-label="Turn on auto sleep?"><span class="srv-ask-t">Turn on auto sleep for '+esc(s.name)
-    +'? It may not wake over Wi-Fi.</span>'
-    +'<span class="srv-ask-k"><button type="button" class="about-btn slim" data-a="sleepno">Cancel</button>'
-    +'<button type="button" class="about-btn slim sx-pri" data-a="sleepyes">Turn on auto sleep</button></span></div>';
-}
-{const box=$("#srv-list");if(box)box.addEventListener("click",async ev=>{
-  const b=ev.target.closest&&ev.target.closest('button[data-a="sleepyes"],button[data-a="sleepno"]');if(!b)return;
-  ev.stopPropagation();ev.preventDefault();   // the cards' own click handler posts any other data-a as an action
-  const card=b.closest(".srv"),id=card&&card.dataset.id;if(!id)return;
-  if(b.dataset.a==="sleepno"||!srvSleepByHand(ev,b)){delete srvSleepAsk[id];paintServers();return;}
-  const z=srvSleep[id];if(!z||z.st!=="ok"){delete srvSleepAsk[id];paintServers();return;}
-  b.disabled=true;let d;
-  try{d=await srvPost("sleep",{id:id,enabled:true,confirm:"sleep-on"});}
-  catch(e){d={ok:false,kind:"offline",err:"Couldn’t reach the app. Try again."};}
-  delete srvSleepAsk[id];srvSleep[id]=srvSleepNext(z,d,true);srvMsgs[id]=d.ok?"Auto sleep is on.":(d.err||"");paintServers();
-},true);}
+// (beta-10) the ask is settings-3's (srvSleepAskHtml above, in the cards) and its yes is the cards' own click handler,
+// sent through srvSleepSend with the confirmation word: one ask, one writer
 // Settings closing takes the keys out of it (a focused switch kept them: the next Space toggled it unseen)
 {const v=$("#about-veil");if(v&&window.MutationObserver)new MutationObserver(()=>{if(v.hidden&&document.activeElement&&v.contains(document.activeElement)){
   document.activeElement.blur();Object.keys(srvSleepAsk).forEach(k=>delete srvSleepAsk[k]);}}).observe(v,{attributes:true,attributeFilter:["hidden"]});}

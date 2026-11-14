@@ -31782,9 +31782,11 @@ def _w46c_ui(src):
                      and 'srvPost("sleep",body)' in seg and 'api("/api/servers/sleep?id="+encodeURIComponent(s.id))' in seg
                      and "c.disabled=true;" in seg and 'c.dataset.a==="sleepon"' in seg
                      and "body={id:id,minutes:p.v};" in seg
-                     # (6b777) only a press by hand counts, and on asks first: off is sent from here, on only from the ask
+                     # (6b777) only a press by hand counts, and on asks first: off is sent from here, on only from the ask's yes
+                     # (6b778), through srvSleepSend, the one writer, with the server's confirmation word
                      and "if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}" in seg
-                     and 'if(c.dataset.a==="sleepon")body={id:id,enabled:false};' in seg and "body={id:id,enabled:c.checked};" not in seg
+                     and 'if(c.dataset.a==="sleepon"){delete srvSleepAsk[id];body={id:id,enabled:false};}' in seg and "body={id:id,enabled:c.checked};" not in seg
+                     and 'srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},null)' in src
                      and ".srv-sleep input:disabled{opacity:.45;cursor:default}" in src)
     out["words"] = not re.search(r"(?i)ollama1|secret|seed|console\.|\bmac\b", seg)
     return all(out.values()), [out, err]
@@ -32010,7 +32012,7 @@ _W46_MUT = [
     ("the pane not loading the setting", "loadServers(true).then(srvSleepLoadAll);", "loadServers(true);"),
     ("the card without it", "    +srvSleepHtml(s,srvSleep[s.id])", ""),
     ("a minutes box that saves nothing", 'body={id:id,minutes:p.v};', 'body={id:id};'),
-    ("the box left enabled while saving", "  c.disabled=true;\n  let d;\n  try{d=await srvPost(\"sleep\"", "  let d;\n  try{d=await srvPost(\"sleep\""),
+    ("the box left enabled while saving", "  if(c)c.disabled=true;\n  let d;\n  try{d=await srvPost(\"sleep\"", "  let d;\n  try{d=await srvPost(\"sleep\""),   # (6b778) srvSleepSend, the one writer
 ]
 _w46m = []
 for _d46, _o46, _n46 in _W46_MUT:
@@ -48259,16 +48261,16 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
     settingsPane("sx-p-general");const n=v.querySelector("#up-notes"),w=v.querySelector("#sx-whatsnew");
     if(n.hidden||!n.textContent.trim()){n.innerHTML="<p><b>What is new</b></p><p>Stand-in notes.</p>";n.hidden=false;}
     o.ver=Math.round(v.querySelector("#sx-ver-row b").getBoundingClientRect().height);o.wn=[getComputedStyle(n).display];w.click();o.wn.push(getComputedStyle(n).display,w.getAttribute("aria-expanded"));w.click();o.wn.push(getComputedStyle(n).display);
-    for(const id of ["sx-p-general","sx-p-look","p-models","p-cloud","p-servers","p-usage","p-persona","p-about"]){settingsPane(id);const p=v.querySelector("#"+id);
+    for(const id of ["sx-p-general","sx-p-look","sx-p-voice","p-models","p-cloud","p-servers","p-usage","p-persona","sx-p-privacy","p-about"]){settingsPane(id);const p=v.querySelector("#"+id);
       p.querySelectorAll(".toggle-row>span:not(.ac-txt),.ac-txt>span:first-child,#beta-row>span,#look-row>span,#fx-level-row>span,label.sx-line>span,.sx-lab,.sx-srow>span:not(.sx-sleep),.sx-glab,.ros-gh").forEach(e=>{if(e.offsetParent!==null&&e.textContent.trim().split(/ +/).length>3)o.wordy.push(id+": "+e.textContent.trim().slice(0,40));});
       p.querySelectorAll(".sx-sub2").forEach(e=>{if(e.offsetParent!==null&&e.textContent.trim().split(/ +/).length>5)o.wordy.push(id+" sub: "+e.textContent.trim().slice(0,40));});
       if(id==="p-models"){const rs=[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null);o.rd=rs.filter(e=>{const d=e.querySelector(".rd:not(.rerr)");return d&&d.offsetParent!==null;}).length;o.tips=rs.filter(e=>e.title).length;
         o.gh=[...p.querySelectorAll(".ros-gh")].filter(e=>e.offsetParent!==null).map(e=>e.textContent.trim());}
       if(id==="p-usage")o.prose=["#us-fresh","#bm-note"].map(s=>{const e=p.querySelector(s);return e?getComputedStyle(e).display:"none";}).concat([(()=>{const e=p.querySelector("#bm-desc");return e&&!e.classList.contains("sx-cost")?getComputedStyle(e).display:"none";})()]);
-      p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,#fx-level-note,#micwarm-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
+      p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,.sx3-help,#fx-level-note,#micwarm-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
       if(id==="p-models")o.rosH=Math.max(0,...[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null).map(e=>Math.round(e.getBoundingClientRect().height)));
       p.querySelectorAll(".us-card:not(.us-chart),.plan-card,.set-card,#acct-card").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopWidth!=="0px")o.cards.push(id+" boxed "+(e.id||e.className));});
-      p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="8px")o.cards.push(id+" group "+(e.id||e.className));});
+      p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&(getComputedStyle(e).borderTopLeftRadius!=="0px"||getComputedStyle(e).backgroundColor!=="rgba(0, 0, 0, 0)"))o.cards.push(id+" group "+(e.id||e.className));});   // (6b778) rows on hairlines: no group is a card (it was 8 px, 6b771)
       p.querySelectorAll(":scope>.sx-group>.toggle-row,:scope>.sx-group>#beta-row,:scope>.sx-group>#look-row,:scope>.sx-group>#fx-level-row,:scope>.sx-group>.sx-row:not(#sx-ver-row),:scope>.toggle-row,:scope>.sx-row:not(#sx-ver-row)").forEach(e=>{if(e.offsetParent!==null)o.rows.push(Math.round(e.getBoundingClientRect().height));});}
     o.pad=getComputedStyle(v.querySelector("#about-body")).paddingLeft;
     o.nrows=o.rows.length;o.rows=[...new Set(o.rows)];
@@ -48356,36 +48358,36 @@ def _px_live(width, mode="full", mutation=None):
 def _px_tight_ok(t, phone=False):   # (6b691, tight-1's chunkier Settings) rows 56 (the channel's 3-way control wraps under its label on a phone: 84, was 82 until 6b762's 40 px track), the roster's 64, the pane's padding 32 (16 on a phone)
     return (t.get("wordy") == [] and t.get("rd") == 0 and (t.get("tips") or 0) > 0 and (t.get("gh") or [""])[0] == "Installed"
             and t.get("prose") == ["none", "none", "none"] and t.get("wn") == ["none", "block", "true", "none"] and t.get("long") == [] and t.get("cards") == []
-            and sorted(t.get("rows") or []) == ([56, 84] if phone else [56]) and (t.get("nrows") or 0) >= 5 and 0 < (t.get("ver") or 0) <= 20
-            and 0 < (t.get("rosH") or 0) <= 64 and t.get("pad") == ("16px" if phone else "32px")
+            and sorted(t.get("rows") or []) in ([40, 56], [40, 56, 84]) and (t.get("nrows") or 0) >= 5 and 0 < (t.get("ver") or 0) <= 20   # (6b778) rows 40 apart, 56 with a helper (they were 56 and 84 on a phone)
+            and 0 < (t.get("rosH") or 0) <= 40 and t.get("pad") == ("16px" if phone else "32px")
             and _px_night_ok(t.get("night") or {}))
 def _px_night_ok(n):
-    return (n.get("x") is True and n.get("foot") == "none" and n.get("icons") is True and n.get("labs") == ["Updates", "Microphone"]
-            and n.get("sub") == "Updates and the microphone." and n.get("blur") is True and n.get("open") is True and n.get("behind") == "0")
+    return (n.get("x") is True and n.get("foot") == "none" and n.get("icons") is True and n.get("labs") == ["Updates"]   # (6b778) the microphone is Voice's
+            and n.get("sub") == "Updates and the microphone." and n.get("blur") is False and n.get("open") is True and n.get("behind") == "1")   # (6b778) a solid panel; the page stays under a full-window scrim
 def _px_set_ok(r, phone=False):
     s_, o_, c_ = r.get("set") or {}, r.get("open") or {}, r.get("closing") or {}
     return (not r.get("err") and not r.get("errs") and r.get("suggest") == 0
             and o_.get("veil") == "sxFade" and o_.get("card") == "sxRise"
-            and s_.get("bg") == "rgba(26, 26, 30, 0.88)" and s_.get("veil") == "rgba(0, 0, 0, 0.3)"
+            and s_.get("bg") == "rgb(24, 24, 27)" and s_.get("veil") == "color(srgb 0.054902 0.054902 0.0627451 / 0.62)"   # (6b778) the raised surface, solid, over the ground at 62 %
             and (s_.get("w") == (s_.get("sw") or [0, 0])[1] and s_.get("radius") == "0px" and s_.get("railDir") == "row" if phone
-                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "14px" and s_.get("rail") == 212 and s_.get("railDir") == "column")   # 6b768 / 6b771: the one radius (the sheet, its groups, the server cards, the cloud box and Usage's cards were 16 and 12)
+                 else s_.get("w") == 840 and 0 < (s_.get("h") or 0) <= 720 and s_.get("radius") == "14px" and s_.get("rail") == 192 and s_.get("railDir") == "column")   # (6b778) 840 wide, its pane's height up to 80 % (was 800 x 620), the card radius 14 (was 8)
             and (s_.get("lab") or [0] * 5)[4] == "none" and s_.get("caps") == []
-            and s_.get("rowH") == 40 and s_.get("rowBg") == "rgba(255, 255, 255, 0.12)" and s_.get("mono") == []
+            and s_.get("rowH") == 32 and s_.get("rowBg") == "rgba(255, 255, 255, 0.08)" and s_.get("mono") == []   # (6b778) the rail at list density (40 and .12 before)
             and (s_.get("focus") or "").startswith("button.snav|General")
             and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-look"] and (r.get("arrow") or [""])[0].startswith("button.snav|Appearance")
-            and s_.get("rows") == ["General", "Appearance", "Models", "You", "About"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]
-            and s_.get("genCtl") == 6 and s_.get("adv") == [True]   # (beta 4) + the Dictation language menu (6b641) + Clean up dictation (6b700), both in the Microphone group
-            and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes,micwarm-toggle", "look-row,fx-level-row", "sx-aboutline,about-site,set-spec"]
-            and bool(re.match(r"ConcordeAI \d.* \(build \d+\)", (s_.get("about") or [""])[0])) and (s_.get("about") or ["", ""])[1] == "none"
+            and s_.get("rows") == ["General", "Appearance", "Voice", "You", "Privacy and data", "Your apps", "About"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]   # (6b778) Models a header, not a row
+            and s_.get("genCtl") == 3 and s_.get("adv") == [True]   # (6b778) General is the updates; the microphone's four are Voice's
+            and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes", "look-row,fx-level-row", "set-spec,about-site,sx-aboutline"]
+            and bool(re.match(r"ConcordeAI \d.* \(build \d+\)", (s_.get("about") or [""])[0])) and (s_.get("about") or ["", ""])[1] == "block"   # (6b778) About one fact a row
             and _px_tight_ok(r.get("tight") or {}, phone)
-            and (s_.get("look") or {}).get("notes") == ["none", "none"] and (s_.get("look") or {}).get("knobs") == ["rgb(255, 255, 255)"] * 2
+            and (s_.get("look") or {}).get("notes") == ["none", "none"] and (s_.get("look") or {}).get("knobs") == ["rgb(236, 236, 238)"] * 2   # (6b778) the primary ink
             and len((s_.get("look") or {}).get("segs") or [0, 0]) == 1 and (s_.get("look") or {}).get("title") == "left"
             and (s_.get("look") or {}).get("chev") == "none" and (s_.get("look") or {}).get("kids") in ("flex", "contents")
-            and (r.get("you") or {}).get("head") == "You" and (r.get("you") or {}).get("fields") == ["user-name", "persona", "know-path"]
+            and (r.get("you") or {}).get("head") == "You" and (r.get("you") or {}).get("fields") == ["user-name", "persona"]   # (6b778) the folder field is Privacy and data's
             and (r.get("you") or {}).get("labels") == ["Name", "Keep in mind"]
-            and (r.get("you") or {}).get("personal") is False and (r.get("you") or {}).get("account") is True
+            and (r.get("you") or {}).get("personal") is False and (r.get("you") or {}).get("account") is False   # (6b778) the account and erasing are Privacy and data's
             and r.get("tabs") == [True] * 5
-            and c_.get("cls") == "sx-out" and c_.get("attr") is False and c_.get("logical") is True
+            and c_.get("cls") == "sx3 sx-out" and c_.get("attr") is False and c_.get("logical") is True
             and r.get("head") == {"dot": False, "gear": True, "theme": 0, "gpu": False} and r.get("comma") is True   # 6b665: no lone status dot (was True)
             and (r.get("xhit") or {}).get("hit") is True and r.get("xclose") == [True, False]
             and (r.get("closed") or [0, ""])[0] is True and ((r.get("closed") or [0, ""])[1] or "").startswith((r.get("gearId") or "#hz-settings") if (r.get("gear") or {}).get("hit") else "#hz-settings")
@@ -48422,16 +48424,16 @@ _px_mw = [
     ("the job-shaped prompt back in You", [["ps.placeholder=\"Short, direct answers\";", ""]]),
     ("the models' purposes back beside them", [[".hz #about-veil .ros-row .rd:not(.rerr){display:none}", ""]]),
     ("You's long labels back", [['nm.before(sxLabel("user-name","Name"))', 'nm.before(sxLabel("user-name","What should Concorde call you?"))']]),
-    ("rows 40 high again (tight-1's are 56; 6b691 re-pinned, the mutant moved with them)", [[".hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:56px;padding:8px 0}", ".hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:40px;padding:4px 0}"]]),
+    ("rows 48 apart (6b778's are 40; the mutant moved with them)", [["column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-10);height:auto;", "column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-12);height:auto;"]]),
     ("What's new back on General's face", [[".hz #about-veil #sx-p-general:not(.sx-notes)>#up-notes{display:none}", ""]]),
     ("Your stuff its own section again", [["gone(g('.snav[data-pane=\"p-know\"]'));", ""]]),
     ("Usage outside Models", [['if(ru){ru.classList.add("snav-kid");mk2.appendChild(ru);}', ""]]),
     ("the roster two lines a model", [[".hz #about-veil .ros-row .rg{grid-column:3;justify-self:end}", ".hz #about-veil .ros-row .rg{grid-column:2;grid-row:2}"]]),
-    ("a long helper sentence back under Cloud", [['p.textContent="While on, prompts leave your machines. ";', 'p.textContent="Optional. While on, cloud models answer and your prompts leave your machines. ";']]),
+    ("a long helper sentence back under Cloud", [['"Add a key below first. "', '"Optional. Add a key from one of the providers below to turn this on. "'], ['"While on, prompts leave your machines. ";', '"Optional. While on, cloud models answer and your prompts leave your machines. ";']]),   # (6b778) the cloud switch's helper, with a key or without
     ("the Close footer back", [[".hz #about-veil #about-foot{display:none}", ".hz #about-veil #about-foot{display:flex}"]]),
     ("no quiet x on the sheet", [["if(card)card.appendChild(x);", ""]]),
     ("General's rows not grouped", [['const g1=sxGroup([g("#sx-ver-row"),g("#beta-row"),g("#autochk-toggle")],"Updates","sx-g-updates");', "const g1=null;"]]),
-    ("the page behind left showing", [['    document.documentElement.classList.toggle("sx-setopen",!x&&sxHz());   // the page behind steps back (6b625, night edition)\n', ""]]),
+    ("the page behind hidden under the scrim (6b778: it stays, dimmed)", [["html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}", "html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:0}"]]),
     ("the GPU badge on a page with no debug spec", [["function sxBoot(){\n", "function sxBoot(){\n  setTimeout(()=>{const b=document.createElement(\"div\");b.id=\"hz-gpub\";b.textContent=\"GPU sky on \\u00b7 119 fps \\u00b7 Apple GPU\";document.body.appendChild(b);},0);\n"]]),
 ]
 _px_mr = []
@@ -53070,7 +53072,7 @@ _H644_W = "940,864,800,720,680,640"
 # (beta-9) the header's narrow reservation is 6b770's now: the brand keeps the lights' 76 px (the header 20 px each side), so
 # removing the old 96 px rule changed nothing; the mutant takes the brand's reservation away instead
 _H644_MUT = [["  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}\n", ""],
-             ["  html.tl:not(.tl-fs).hz #about-veil #set-rail{padding-left:96px}\n", ""],
+             ["  html.tl:not(.tl-fs).hz #about-veil.sx3 #set-rail:not(#_){padding-top:calc(var(--sp-12) + var(--sp-2))}   /* the panel is the window: the rail starts under the Mac's traffic lights (6b644's 88 x 56) */\n", ""],   # (6b778) Settings at 640 is the window with its rail on the left: the rail's own clearance of the lights (6b625's 96 px top row is superseded)
              ['addEventListener("resize",hzSidebarAuto);', ""], ["hzSidebarAuto();hzSkyPaint();", "hzSkyPaint();"]]
 _h644_dir = tempfile.mkdtemp(prefix="h644-", dir=_SMOKE_TMP)
 open(os.path.join(_h644_dir, "narrow.js"), "w").write(_H644_JS)
@@ -53805,7 +53807,7 @@ _T691 = [
     ".hz :is(#new-veil,#update-veil) #about-card{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:8px;width:min(400px,calc(100vw - 32px));height:auto}",
     ".hz :is(#new-veil,#update-veil) #about-card>button{margin-top:8px;order:1}",
     ".hz #adv-comp{height:36px;box-sizing:border-box}",
-    "#setup-card) [hidden]{display:none!important}",   # (beta-9) tight-2's own rule: 6b772's #dictmic-row[hidden] holds the bare text too
+    "#setup-card) [hidden]{display:none!important}",   # (6b778) the dialogs' own: 6b772's #dictmic-row[hidden] rule came first and took the mutant
     ".hz :is(#bmc-card,#srvset-card,#wiz-card) input[type=checkbox]{width:16px;height:16px;flex:none}",
     ".hz #sidebar{box-shadow:8px 0 40px rgba(0,0,0,.45),0 0 0 100vmax rgba(0,0,0,0);transition:transform .28s ease,box-shadow .28s ease}",
     ".hz body.sbopen #sidebar{box-shadow:8px 0 40px rgba(0,0,0,.45),0 0 0 100vmax rgba(0,0,0,.5)}",
@@ -55838,6 +55840,274 @@ check("6b769 follow-up: the day footage without posterizing: a sub-step of noise
       and not _m769_post(_hz_js.replace('+"earth=mix(earth,min(earth,.82+.18*(1.-exp(-max(earth-.82,0.)/.18))),orb2.x);"', '+""'), _m769_m, _m769_h)     # the highlights clipping flat again
       and not _m769_post(_hz_js, _m769_m, _m769_h.replace("kCVPixelFormatType_64RGBAHalf", "kCVPixelFormatType_32BGRA")), "")                              # 8-bit RGB before the lift
 # ==== 6b769 magic-1: end ====
+# ==== 6b778 settings-3: begin ====
+print("== Settings to the Claude app's feel, at the app's density (6b778) ==")
+# 6b778 (settings-3), per Patrick: "Like just so much more clean, intuitive, polished… we don't have the settings right." The
+# design rules of 2026-11-14 (rule 5, fix 10) on the token set (6b777): a solid panel over a full-window scrim, its height the
+# pane's up to 80 % of the window; a flat rail of 32 px rows ("Models" a quiet header, nothing indented, nothing both a page and
+# a parent); the title 17/560 with the close key on its centre line; rows 40 apart on hairlines, labels 13/400, helpers 12;
+# one control height (32) and radius (10); seven sections (General, Appearance, Voice, You, Privacy and data, Models' four,
+# About); every cloud provider a row with its state and a key button, the cloud switch always shown; a switch row a real
+# switch to the keyboard; and Servers' "Sleep when idle" only on the person's own click and a yes that names the risk.
+_S778_A = "/* ==== SETTINGS-3 (6b778"
+_S778_B = "/* ==== SETTINGS-3 (6b778): end ==== */"
+_S778_RULES = [
+    "html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}",
+    "html.hz #about-veil.sx3 #about-card:not(#_){width:min(calc(var(--sp-10) * 21),100%);height:auto;min-height:0;max-height:80vh;",
+    "border-radius:var(--r-card);background:var(--surface-2);border:1px solid var(--hair);",
+    "html.hz #about-veil.sx3 #set-nav .snav:not(#_){display:flex;align-items:center;gap:var(--sp-2);width:100%;height:var(--sp-8);min-height:0;margin:0;padding:0 var(--sp-2);",
+    "html.hz #about-veil.sx3 #snav-models-kids:not(#_){display:flex;flex-direction:column;gap:0;margin:0;padding:0;border:0}",
+    "html.hz #about-veil.sx3 #sx-x:not(#_){position:absolute;top:var(--sp-5);right:var(--sp-5);width:var(--sp-8);height:var(--sp-8);",
+    "html.hz #about-veil.sx3 #about-body:not(#_){flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;padding:var(--sp-6) var(--sp-8) var(--sp-8);",
+    "html.hz #about-veil.sx3 .spane>.set-h:not(#_),html.hz #about-veil.sx3 #p-usage>.us-head>.us-title:not(#_){margin:0 0 var(--sp-2);padding:0;padding-right:var(--sp-10);font:var(--fw-2) var(--fs-17)/var(--sp-6) var(--font-ui);",
+    "display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-10);height:auto;margin:0;",
+    "html.hz #about-veil.sx3 .sx-group:not(#_)>*+*:not(.sx-gone){box-shadow:inset 0 1px 0 var(--hair)}",
+    "html.hz #about-veil.sx3 :is(.about-btn,.about-btn.slim,.about-btn.quiet,.bm-btn,.ctlrow>.about-btn.slim):not(#_){height:var(--sp-8);",
+    "html.hz #about-veil.sx3 .sl-menu:not(#_){height:var(--sp-8);",
+    "html.hz #about-veil.sx3 .sl-seg:not(#_){height:var(--sp-8);",
+    "html.hz #about-veil.sx3 :is(.switch,input[type=checkbox].sx-sw):not(#_){width:var(--sp-8);height:var(--sp-5);min-width:0;border-radius:var(--r-full);",
+    "html.hz #about-veil.sx3 :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked):not(#_){background:var(--accent)}",
+    "html.hz #about-veil.sx3 :is([hidden]:not(#turbo-row),.sx-gone,#fx-toggle,#up-checked:empty):not(#_):not(#__){display:none}",
+    "@media (max-width:640px){\n  html.hz #about-veil.sx3{padding:0}\n  html.hz #about-veil.sx3 #about-card:not(#_){width:100%;height:100%;max-height:none;border-radius:0;border:0}",
+]
+def _s778_css(pg):
+    a_ = pg.find(_S778_A); b_ = pg.find(_S778_B)
+    return pg[a_:b_] if 0 <= a_ < b_ else ""
+def _s778_css_ok(pg):
+    c_ = _s778_css(pg)
+    if not c_:
+        return False
+    body = re.sub(r"@media \([^)]*\)", "", re.sub(r"/\*.*?\*/", "", c_, flags=re.S))
+    # tokens only: no colour literal but the token's own accent (see its comment), no px but the 1 px hairline, no font names
+    hexes = set(re.findall(r"#[0-9A-Fa-f]{3,8}\b", body))
+    pxs = set(re.findall(r"(?<![\w])(-?\d*\.?\d+)px", body))
+    return (all(r_ in c_ for r_ in _S778_RULES) and hexes <= {"#8FB3F5"} and pxs <= {"1"} and "rgba(" not in body and "rgb(" not in body
+            and not re.search(r"font:\s*\d", body) and pg.index(_S778_A) > pg.index("/* ==== LINEAR-3 (6b773): end ==== */"))
+_s778_cm = [page.replace(r_, r_.replace("var(--sp-8)", "var(--sp-10)", 1).replace("var(--sp-10);height:auto", "var(--sp-12);height:auto", 1)
+                         .replace("max-height:80vh", "max-height:none", 1).replace("var(--r-card)", "var(--r-ctl)", 1)
+                         .replace("opacity:1", "opacity:0", 1).replace("var(--accent)", "var(--ink-1)", 1)
+                         .replace("box-shadow:inset 0 1px 0 var(--hair)", "border-top:1px solid var(--hair)", 1).replace("display:none}", "display:grid}", 1)
+                         .replace("var(--sp-5);right", "var(--sp-2);right", 1).replace("gap:0;margin", "gap:0;margin-left:var(--sp-4);margin", 1)
+                         .replace("var(--fs-17)", "var(--fs-15)", 1).replace("var(--surface-2)", "var(--surface-1)", 1)
+                         .replace("padding:var(--sp-6) var(--sp-8) var(--sp-8)", "padding:var(--sp-8)", 1)
+                         .replace("height:100%;max-height:none", "height:auto;max-height:none", 1), 1) for r_ in _S778_RULES]
+_s778_cm += [page.replace(_S778_B, "html.hz #about-veil.sx3 .sx-glab{color:#ff0000}\n" + _S778_B, 1),
+             page.replace(_S778_B, "html.hz #about-veil.sx3 .sx-glab{margin-top:18px}\n" + _S778_B, 1)]
+check("6b778 the css (SETTINGS-3): a solid panel on the raised surface over a scrim that leaves the page in place, 840 wide and its pane's height up to 80 % of the window, the one card radius; a flat rail of 32 px rows, Models' four not indented; the close key on the title's line; the title 17/560; rows 40 apart on hairlines; buttons, menus and the segmented track 32; a round switch, the accent when on; what the page hides stays hidden; at 640 the panel is the window; tokens only (no colour but the accent's token value, no px but the hairline), after LINEAR-3",
+      _s778_css_ok(page), "")
+check("6b778 each of those rules changed in turn (and a literal colour or size added) is caught",
+      all(m_ != page and not _s778_css_ok(m_) for m_ in _s778_cm), "%d mutants" % len(_s778_cm))
+# the wiring: built once after the night edition, the account and your stuff are Privacy and data's, switch rows are switches,
+# the cloud switch always shown, every provider row a state and a key, About one fact a row, the council dialog says it loads
+def _s778_wire_ok(pg):
+    try:
+        b_ = _jsfn(pg, "function sx3Build(v,g){"); sw_ = _jsfn(pg, "function sx3Switches(v){"); ck_ = _jsfn(pg, "function sx3CkRows(){")
+        tb_ = _jsfn(pg, "function sx3Turbo(){"); rd_ = _jsfn(pg, "function sxSetRedirect(id){"); oa_ = _jsfn(pg, "async function openAdv(){")
+    except ValueError:
+        return False
+    return ('  sxNight(v,g);\n  if(typeof sx3Build==="function")sx3Build(v,g);' in pg
+            and 'if(typeof sx3On!=="undefined"&&sx3On&&(id==="p-account"||id==="p-know"))id="sx-p-privacy";' in rd_
+            and 'const kp=(typeof sx3On!=="undefined"&&sx3On)?"sx-p-privacy":"p-persona";' in rd_
+            and 'body.appendChild(voice);body.appendChild(priv);' in b_ and '  sx3Switches(v);\n}' in b_
+            and 'r.tabIndex=0;r.setAttribute("role","switch");' in sw_ and 'if(e.key===" "||e.key==="Enter"){e.preventDefault();r.click();}' in sw_
+            and 'r.classList.toggle("sx3-nokey",none);t.disabled=none;if(none)t.checked=false;' in tb_
+            and 'new MutationObserver(sx3Turbo).observe(tr,{attributes:true,attributeFilter:["hidden"]});' in b_
+            and 'const b=sx3Btn(has?"Replace key":"Add key","","sx3-ckkey");' in ck_ and "r.appendChild(s);r.appendChild(b);" in ck_
+            and 'if(k==="accel"){d.classList.add("sx-gone");return;}' in b_
+            and 'hd.className="sx3-navh"' in b_ and 'if(mg){mg.classList.add("sx-gone");mg.tabIndex=-1;}' in b_
+            and """if(!$("#adv-local").children.length)$("#adv-local").innerHTML='<p class="adv-wait">Loading…</p>';""" in oa_
+            and """if(!$("#adv-cloud").children.length)$("#adv-cloud").innerHTML='<p class="adv-wait">Loading…</p>';""" in oa_)
+_s778_wm = [page.replace('  sxNight(v,g);\n  if(typeof sx3Build==="function")sx3Build(v,g);', "  sxNight(v,g);", 1),
+            page.replace('r.tabIndex=0;r.setAttribute("role","switch");', 'r.setAttribute("role","switch");', 1),
+            page.replace('t.disabled=none;if(none)t.checked=false;', 't.disabled=false;', 1),
+            page.replace('if(k==="accel"){d.classList.add("sx-gone");return;}', "", 1),
+            page.replace("""if(!$("#adv-cloud").children.length)$("#adv-cloud").innerHTML='<p class="adv-wait">Loading…</p>';""", "", 1)]
+check("6b778 the wiring: built once after the night edition, the account and your stuff open Privacy and data, a switch row is a switch (Tab, Space, Enter, aria-checked), the cloud switch shown and off with no key, a state and a key button on every provider row, About without the accelerator, the council dialog's lists say they are loading",
+      _s778_wire_ok(page) and all(m_ != page and not _s778_wire_ok(m_) for m_ in _s778_wm), "")
+# THE SLEEP SWITCH (per Patrick, relayed: his server kept being switched to sleep without his intent): on only from the person's
+# own click and then a yes under a line that names the risk; a change a script or a repaint raises is put back and sends nothing
+def _s778_sleep_ok(pg):
+    try:
+        ask_ = _jsfn(pg, "function srvSleepAskHtml(s){"); snd_ = _jsfn(pg, "async function srvSleepSend(id,body,c){")
+    except ValueError:
+        return False
+    i_ = pg.find('$("#srv-list").addEventListener("change",async ev=>{\n  const c=ev.target.closest(\'input[data-a="sleepon"],input[data-a="sleepmin"]\');'); ch_ = pg[i_:pg.find("\n});\n", i_)] if i_ >= 0 else ""
+    j_ = pg.find('$("#srv-list").addEventListener("click",async ev=>{'); cl_ = pg[j_:j_ + 900] if j_ >= 0 else ""
+    return ('var SRV_SLEEP_ASK="Sleep when idle? It may not wake over Wi-Fi.";' in pg and "esc(SRV_SLEEP_ASK)" in ask_
+            and 'data-a="sleepyes">Turn on</button>' in ask_ and 'data-a="sleepno">Cancel</button>' in ask_
+            # (beta-10) one ask: 6b778's, with 6b777's guard (a real press on a switch on screen) and the server's confirmation word
+            and 'if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}' in ch_
+            and 'if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();' in ch_ and "body={id:id,enabled:false};" in ch_
+            and "enabled:true" not in ch_ and "enabled:c.checked" not in ch_
+            and 'if(a==="sleepyes"){if(!srvSleepByHand(ev,b)||!srvSleepAsk[id]){delete srvSleepAsk[id];paintServers();return;}delete srvSleepAsk[id];srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},null);return;}' in cl_
+            and 'srvPost("sleep",body)' in snd_ and pg.count('srvPost("sleep"') == 1
+            and '(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"")' in _jsfn(pg, "function srvSleepHtml(s,z){")
+            and '(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"")' in _jsfn(pg, "function sxSrvCard(s){"))
+_s778_sm = [page.replace('if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}', "", 1),
+            page.replace('if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();', 'if(false){', 1),
+            page.replace('if(a==="sleepyes"){if(!srvSleepByHand(ev,b)||!srvSleepAsk[id]){delete srvSleepAsk[id];paintServers();return;}', 'if(a==="sleepyes"){', 1),
+            page.replace('"Sleep when idle? It may not wake over Wi-Fi."', '"Sleep when idle?"', 1)]
+check("6b778 Servers' sleep switch: on only from the person's own click (a script's or a repaint's change is put back, nothing sent) and then \"Turn on\" under \"Sleep when idle? It may not wake over Wi-Fi.\" (Cancel sends nothing); off is sent at once; one writer; both cards carry the question",
+      _s778_sleep_ok(page) and all(m_ != page and not _s778_sleep_ok(m_) for m_ in _s778_sm), "")
+# live, headless Chromium (Playwright's) on the copy's own page, real key presses and clicks, stand-in servers, clouds and
+# folders in the page (nothing reaches a server or a provider): the structure, the measures and the behaviour at 1440, 760, 640
+_S778_STUB = r"""(function(){
+  const prev=window.fetch.bind(window);
+  const J=o=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"Content-Type":"application/json"}}));
+  const SRV=()=>[{id:"s-asleep",name:"testsrv",host:"testsrv.example.test",paired:true,access:true,prefer:true,wakeable:true,
+      relay:{url:"http://10.0.0.5:8080",has_token:true},status:{at:0,err:"It didn't answer.",kind:"offline"},only:{ok:false,asleep:true},models:[],gen:{}},
+    {id:"s-awake",name:"A very long named workstation in the back office of the studio",host:"workstation-in-the-back-office.example.test",paired:true,access:false,prefer:true,wakeable:false,relay:{},
+      status:{at:Math.floor(Date.now()/1000),latency_ms:18,version:"0.12.3"},only:{ok:true},models:[{name:"Gemma 4 26B"},{name:"Qwen 3.8 27B"}],gen:{}}];
+  const CLOUD={configured:true,name:"Gemini",model:"x",active:"gemini",turbo:true,bench:[],balance:{},
+    providers:{gemini:{status:"ok",note:"",cool:0,balance:""},groq:{status:"ok",note:"",cool:1800,balance:""},claude:{status:"fail",note:"The key was refused (401).",cool:0,balance:""}}};
+  const KNOW={line:"Indexed 12 files and 3 chats. Up to date.",chats:true,share:false,state:"idle",folders:["~/Documents","~/A/very/long/folder/path/that/keeps/going/on/and/on/for/a/while"],counts:{chunks:120,vecs:120},model:{ready:true}};
+  window.__sleepPosts=[];window.__sleepOn=false;
+  window.fetch=(u,o)=>{const s=String(u&&u.url||u),p=s.split("?")[0],id=(/[?&]id=([^&]+)/.exec(s)||[])[1]||"",m=((o&&o.method)||"GET").toUpperCase();
+    if(p.endsWith("/api/servers")&&m==="GET")return J({servers:SRV(),lan:true});
+    if(p.endsWith("/api/servers/sleep")&&m==="POST"){const b=JSON.parse(o.body||"{}");window.__sleepPosts.push(b);if(typeof b.enabled==="boolean")window.__sleepOn=b.enabled;
+      return J({ok:true,sleep:{enabled:window.__sleepOn,minutes:b.minutes||30,supported:true},wakeable:false});}
+    if(p.endsWith("/api/servers/sleep"))return J(id==="s-awake"?{ok:true,sleep:{enabled:window.__sleepOn,minutes:30,supported:true},wakeable:false}:{ok:false,kind:"offline"});
+    if(p.endsWith("/api/servers/models"))return J(id==="s-awake"?{ok:true,sets:{},jobs:[],running:false,vram:0,n:2,mine:""}:{ok:false,err:"x"});
+    if(/\/api\/servers\//.test(p))return J({ok:true});
+    if(p.endsWith("/api/cloud")&&m==="GET")return J(CLOUD);
+    if(p.endsWith("/api/know")&&m==="GET")return J(KNOW);
+    return prev(u,o);};})();"""
+_S778_JS = r'''
+const cfg = JSON.parse(process.env.S778);
+const { chromium } = require(cfg.pw);
+(async () => {
+  const browser = await chromium.launch({ executablePath: cfg.chromium, headless: true, args: ["--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] });
+  const res = {};
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addCookies([{ name: "millen_key_" + cfg.port, value: cfg.key, domain: "127.0.0.1", path: "/" }]);
+    await ctx.addInitScript(t => { window.pywebview = { platform: "cocoa", api: { api_token: () => Promise.resolve(t) } }; try { localStorage.setItem("millen.seen_opening", "1"); localStorage.setItem("millen.fxlevel", "calm"); } catch (e) {}
+      window.__errs = []; addEventListener("error", e => window.__errs.push(String(e.message))); }, cfg.token);
+    await ctx.addInitScript({ content: cfg.stub });
+    if (cfg.mut) await ctx.route(u => new URL(u).pathname === "/", async r => { const resp = await r.fetch(); let b = await resp.text(); for (const [a, c] of cfg.mut) b = b.split(a).join(c); await r.fulfill({ response: resp, body: b }); });
+    const page = await ctx.newPage();
+    await page.goto(cfg.base + "/?hz=time=2026-11-13T23:30:00"); await page.waitForTimeout(3500);
+    await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation-duration:0s!important}" });
+    await page.keyboard.press("Meta+Comma"); await page.waitForTimeout(700);
+    const M = (pg) => (pg || page).evaluate(() => { const v = document.querySelector("#about-veil"), c = v.querySelector("#about-card"), r = c.getBoundingClientRect(), b = v.querySelector("#about-body");
+      const p = v.querySelector(".spane.on"), t = p && p.querySelector(".set-h,.us-title"), x = v.querySelector("#sx-x"), tr = t && t.getBoundingClientRect(), xr = x.getBoundingClientRect();
+      const vis = e => e.offsetParent !== null && e.getBoundingClientRect().width > 0;
+      const rows = [...p.querySelectorAll(".sx-group>:is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,.sx-row,label.sx-line,#len-row)")].filter(vis).map(e => Math.round(e.getBoundingClientRect().height));
+      const ctl = [...p.querySelectorAll(".about-btn,.sl-menu,.sl-seg,input[type=text],input[type=password],input:not([type]),.kn-forget")].filter(vis).map(e => Math.round(e.getBoundingClientRect().height));
+      const ctlx = [...p.querySelectorAll(".about-btn,.sl-menu,.sl-seg,input[type=text],input[type=password],input:not([type]),.kn-forget")].filter(vis).filter(e => Math.round(e.getBoundingClientRect().height) !== 32).map(e => e.id || e.className);
+      const labs = [...p.querySelectorAll(".toggle-row>span,#beta-row>span:not(.sl-sel),label.sx-line>span,.sx-rowt>b")].filter(vis).map(e => getComputedStyle(e).fontSize + "/" + getComputedStyle(e).fontWeight);
+      const miss = []; [...p.querySelectorAll("button,input:not(.sl-native),.toggle-row,a[href]")].filter(vis).forEach(e => { const q = e.getBoundingClientRect(), br = b.getBoundingClientRect(); if (q.top < br.top || q.bottom > br.bottom) return;
+        const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!h || !(h === e || e.contains(h) || (h.tagName === "LABEL" && h.contains(e)))) miss.push(e.id || e.className || e.tagName); });
+      return { pane: p && p.id, w: Math.round(r.width), h: Math.round(r.height), vh: innerHeight, radius: getComputedStyle(c).borderTopLeftRadius, bg: getComputedStyle(c).backgroundColor, veil: getComputedStyle(v).backgroundColor,
+        xoff: tr ? Math.round((xr.top + xr.height / 2) - (tr.top + tr.height / 2)) : null, title: t ? getComputedStyle(t).fontSize + "/" + getComputedStyle(t).fontWeight : "",
+        hs: Math.max(b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - innerWidth), ctlx, rows: [...new Set(rows)], ctl: [...new Set(ctl)], labs: [...new Set(labs)], miss,
+        behind: getComputedStyle(document.querySelector("#main>:not(#hz-sky)")).opacity, rail: getComputedStyle(v.querySelector("#set-rail")).flexDirection }; });
+    res.nav = await page.evaluate(() => [...document.querySelectorAll("#about-veil #set-nav .snav,#about-veil #set-nav .sx3-navh")].filter(e => e.offsetParent !== null).map(e => e.textContent.trim() + ":" + Math.round(e.getBoundingClientRect().height) + ":" + Math.round(e.getBoundingClientRect().left)));
+    res.first = await page.evaluate(() => document.activeElement.textContent.trim());
+    res.panes = {};
+    const ids = await page.evaluate(() => [...document.querySelectorAll("#about-veil #set-nav .snav[data-pane]")].filter(e => e.offsetParent !== null).map(e => e.dataset.pane));
+    for (const id of ids) { await page.evaluate(i => settingsPane(i), id); await page.waitForTimeout(id === "p-servers" ? 1200 : 250); res.panes[id] = await M(); }
+    res.has = await page.evaluate(() => { const q = s => { const e = document.querySelector("#about-veil " + s); return e ? e.closest(".spane").id : null; };
+      return { micwarm: q("#micwarm-toggle"), dictlang: q("#dictlang-row"), upchan: q("#beta-row"), len: q("#len-row"), share: q("#know-share"), chats: q("#know-chats"), imp: q("#imp-settings-open"), forget: q("#about-forget"), acct: q("#acct-card"), spec: q("#set-spec"), turbo: q("#turbo-row") }; });
+    // the cloud: the switch shown, each provider a state and a key button that picks it
+    await page.evaluate(() => settingsPane("p-cloud")); await page.waitForTimeout(300);
+    res.cloud = await page.evaluate(() => [...document.querySelectorAll("#about-veil #ck-models .ckm")].map(r => r.textContent.replace(/\s+/g, " ").trim()));
+    res.turbo = await page.evaluate(() => { const r = document.querySelector("#about-veil #turbo-row"); return [getComputedStyle(r).display, r.textContent.replace(/\s+/g, " ").trim()]; });
+    await page.click('#about-veil .ckm[data-p="claude"] .sx3-ckkey'); await page.waitForTimeout(150);
+    res.pick = await page.evaluate(() => [document.querySelector("#ck-provider").value, document.activeElement.id]);
+    // the keyboard: the rail's arrows, a switch row by Space, Esc gives focus back
+    await page.evaluate(() => { settingsPane("sx-p-general"); document.querySelector('#about-veil #set-nav .snav[data-pane="sx-p-general"]').focus(); }); await page.waitForTimeout(150);
+    const arr = []; for (let i = 0; i < 3; i++) { await page.keyboard.press("ArrowDown"); await page.waitForTimeout(120); arr.push(await page.evaluate(() => document.querySelector("#about-veil .spane.on").id)); }
+    res.arrows = arr;
+    await page.evaluate(() => { settingsPane("sx-p-voice"); document.querySelector("#micwarm-toggle").focus(); }); await page.waitForTimeout(150);
+    const a0 = await page.evaluate(() => document.querySelector("#micwarm-toggle").getAttribute("aria-checked"));
+    await page.keyboard.press("Space"); await page.waitForTimeout(250);
+    res.space = [a0, await page.evaluate(() => document.querySelector("#micwarm-toggle").getAttribute("aria-checked")), await page.evaluate(() => document.querySelector("#micwarm-toggle").matches(":focus-visible")),
+      await page.evaluate(() => getComputedStyle(document.querySelector("#micwarm-toggle .switch")).boxShadow)];
+    await page.keyboard.press("Space"); await page.waitForTimeout(250);
+    // the sleep switch
+    await page.evaluate(() => settingsPane("p-servers")); await page.waitForTimeout(1500);
+    const sw = '#srv-list .srv[data-id="s-awake"] input[data-a="sleepon"]';
+    const S = () => page.evaluate(s => ({ posts: JSON.stringify(window.__sleepPosts), on: !!(document.querySelector(s) || {}).checked, ask: ((document.querySelector("#srv-list .srv-sleepask") || {}).textContent || "").replace(/\s+/g, " ").trim() }), sw);
+    await page.evaluate(s => { const c = document.querySelector(s); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }, sw); await page.waitForTimeout(250);
+    res.s1 = await S();
+    await page.click(sw); await page.waitForTimeout(250); res.s2 = await S();
+    await page.click('#srv-list [data-a="sleepno"]'); await page.waitForTimeout(250); res.s3 = await S();
+    await page.click(sw); await page.waitForTimeout(250); await page.click('#srv-list [data-a="sleepyes"]'); await page.waitForTimeout(500); res.s4 = await S();
+    await page.click(sw); await page.waitForTimeout(500); res.s5 = await S();
+    await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+    res.esc = await page.evaluate(() => document.querySelector("#about-veil").hidden);
+    // narrower: 760 a panel, 640 the window
+    res.errs = await page.evaluate(() => window.__errs);
+    for (const w of [760, 640]) { const pg = await ctx.newPage(); await pg.setViewportSize({ width: w, height: 800 }); await pg.goto(cfg.base + "/?hz=time=2026-11-13T23:30:00"); await pg.waitForTimeout(3000);
+      await pg.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation-duration:0s!important}" });
+      await pg.keyboard.press("Meta+Comma"); await pg.waitForTimeout(500);
+      res["w" + w] = {}; for (const id of ["sx-p-general", "sx-p-privacy", "p-cloud", "p-servers", "p-usage"]) { await pg.evaluate(i => settingsPane(i), id); await pg.waitForTimeout(id === "p-servers" ? 800 : 200); res["w" + w][id] = await M(pg); }
+      res.errs = res.errs.concat(await pg.evaluate(() => window.__errs)); await pg.close(); }
+  } catch (e) { res.err = String(e).slice(0, 400); }
+  finally { await browser.close(); }
+  process.stdout.write(JSON.stringify(res));
+})();
+'''
+def _s778_run(mut=None):
+    pw_, cr_ = _f570_pw()
+    if not pw_ or not cr_:
+        return {"err": "no Playwright or Chromium"}
+    env_ = dict(os.environ, S778=json.dumps({"pw": pw_, "chromium": cr_, "base": BASE, "port": BASE.rsplit(":", 1)[1], "key": K.split("=", 1)[1],
+                                              "token": TOKEN, "stub": _S778_STUB, "mut": mut}))
+    p_ = os.path.join(_SMOKE_TMP, "s778.js"); open(p_, "w").write(_S778_JS)
+    try:
+        r_ = subprocess.run(["nice", "-n", "15", "node", p_], env=env_, capture_output=True, text=True, timeout=240)
+        return json.loads(r_.stdout)
+    except Exception as e_:
+        return {"err": repr(e_)}
+_S778_NAV = ["General", "Appearance", "Voice", "You", "Privacy and data", "Your apps", "Models",   # (beta-10) 6b779's Your apps after Privacy and data
+              "Local", "Cloud", "Servers", "Usage", "About"]
+def _s778_pane_ok(m, narrow=0):
+    return (m.get("hs") == 0 and not m.get("miss") and min(m.get("rows") or [40]) >= 40 and all(h_ % 4 == 0 for h_ in m.get("rows") or [])
+            and set(m.get("ctl") or [32]) == {32} and set(m.get("labs") or ["13px/400"]) == {"13px/400"} and m.get("title") == "17px/560"
+            and abs(m.get("xoff") if m.get("xoff") is not None else 9) <= 1 and m.get("behind") == "1" and m.get("rail") != "row"
+            and m.get("radius") == ("0px" if narrow == 640 else "14px") and m.get("bg") == "rgb(24, 24, 27)"
+            and (m.get("w") == (640 if narrow == 640 else 712 if narrow == 760 else 840))
+            and (m.get("h") or 0) <= (m.get("vh") or 0) * (1 if narrow == 640 else 0.8) + 1)
+def _s778_ok(r):
+    ps_ = r.get("panes") or {}
+    nav_ = [x.split(":")[0] for x in r.get("nav") or []]
+    lefts_ = {x.split(":")[2] for x in r.get("nav") or [] if not x.startswith("Models:")}
+    hs_ = {x.split(":")[1] for x in r.get("nav") or [] if not x.startswith("Models:")}
+    ok_s = (r.get("s1", {}).get("posts") == "[]" and r.get("s1", {}).get("on") is False and r.get("s1", {}).get("ask") == ""
+            and r.get("s2", {}).get("posts") == "[]" and r.get("s2", {}).get("on") is False and r.get("s2", {}).get("ask") == "Sleep when idle? It may not wake over Wi-Fi.CancelTurn on"
+            and r.get("s3", {}).get("posts") == "[]" and r.get("s3", {}).get("ask") == ""
+            and r.get("s4", {}).get("posts") == '[{"id":"s-awake","enabled":true}]' and r.get("s4", {}).get("on") is True
+            and r.get("s5", {}).get("posts") == '[{"id":"s-awake","enabled":true},{"id":"s-awake","enabled":false}]' and r.get("s5", {}).get("on") is False)
+    return (not r.get("err") and not r.get("errs") and nav_ == _S778_NAV and len(lefts_) == 1 and hs_ == {"32"} and r.get("first") == "General"
+            and sorted(ps_) == sorted(["sx-p-general", "sx-p-look", "sx-p-voice", "p-persona", "sx-p-privacy", "p-models", "p-cloud", "p-servers", "p-usage", "p-about"])
+            and all(_s778_pane_ok(m_) for m_ in ps_.values()) and ps_["sx-p-look"]["h"] < ps_["sx-p-privacy"]["h"]
+            and ps_["sx-p-look"]["rows"] == [40] and sorted(ps_["sx-p-general"]["rows"]) == [40, 56] and sorted(ps_["sx-p-voice"]["rows"]) == [40, 56]
+            and r.get("has") == {"micwarm": "sx-p-voice", "dictlang": "sx-p-voice", "upchan": "sx-p-general", "len": "p-persona", "share": "sx-p-privacy", "chats": "sx-p-privacy",
+                                 "imp": "sx-p-privacy", "forget": "sx-p-privacy", "acct": "sx-p-privacy", "spec": "p-about", "turbo": "p-cloud"}
+            and r.get("cloud") == ["✓Gemini In useReplace key", "Groq resting 30mReplace key", "✗Claude The key was refused (401).Replace key", "Kimi K3 No keyAdd key"]
+            and (r.get("turbo") or ["", ""])[0] == "grid" and (r.get("turbo") or ["", ""])[1].startswith("Use cloud modelsWhile on, prompts leave your machines.")
+            and r.get("pick") == ["claude", "ck-key"] and r.get("arrows") == ["sx-p-look", "sx-p-voice", "p-persona"]
+            and (r.get("space") or [0, 0])[0] != (r.get("space") or [0, 0])[1] and (r.get("space") or [0, 0, 0])[2] is True and "143, 179, 245" in (r.get("space") or ["", "", "", ""])[3]
+            and ok_s and r.get("esc") is True
+            and all(_s778_pane_ok(m_, 760) for m_ in (r.get("w760") or {"x": {}}).values()) and all(_s778_pane_ok(m_, 640) for m_ in (r.get("w640") or {"x": {}}).values()))
+_s778_r = _s778_run()
+check("6b778 live (headless Chromium, real keys and clicks, stand-in servers, clouds and folders): the rail flat (General, Appearance, Voice, You, Privacy and data, the Models header, Local, Cloud, Servers, Usage, About; 32 px rows on one edge; focus on General), every pane with rows 40 apart, controls 32, labels 13/400, the title 17/560 with the close key on its line, nothing sideways, every control hittable, the page behind in place under the scrim, the panel 840 and no taller than 80 % of the window (Appearance shorter than Privacy and data); the microphone in Voice, the answer length in You, your stuff, importing, the account and erasing in Privacy and data; every provider a state and a key button that picks it, the cloud switch shown; the arrows move panes, Space flips a switch row with the accent ring; the sleep switch asks first and sends nothing until Turn on; Esc closes; at 760 a 712 panel, at 640 the window",
+      _s778_ok(_s778_r), json.dumps(_s778_r)[:3000])
+_s778_lm = [("not built", [['  sxNight(v,g);\n  if(typeof sx3Build==="function")sx3Build(v,g);', "  sxNight(v,g);"]]),
+            ("rows 48 apart", [["column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-10);height:auto;", "column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-12);height:auto;"]]),
+            ("the close key off the title's line", [["#sx-x:not(#_){position:absolute;top:var(--sp-5);", "#sx-x:not(#_){position:absolute;top:var(--sp-2);"]]),
+            ("the sleep switch on at one click", [['if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();', 'if(c.dataset.a==="sleepon"&&c.checked){srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},c);return;']]),
+            ("the page behind hidden again", [["html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}", ""]])]
+_s778_mr = []
+for n_, m_ in _s778_lm:
+    if not all(a_ in page for a_, b_ in m_):
+        _s778_mr.append("anchor: " + n_); continue
+    if _s778_ok(_s778_run(m_)):
+        _s778_mr.append("survived: " + n_)
+check("6b778 live mutants (not built, rows 48, the close key off the line, sleep on at one click, the page behind hidden) are caught", not _s778_mr, "%r" % _s778_mr)
+# ==== 6b778 settings-3: end ====
 
 # ==== beta-9 a lived-in boot: begin ====
 print("== a lived-in boot (beta-9, after Pat's real app came up in Classic): a server-only tier, pinned chats with sources, the beta channel, dictation settings; no page error, the look kept, nothing written without a click ==")
@@ -57000,9 +57270,10 @@ check("6b777 auto sleep only by hand (Pat's server was switched to sleep twice f
       and 'SRV_SLEEP_CONFIRM = "sleep-on"' in _MILLENAI_SRC
       and "if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}" in page
       and 'if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;' in page
-      and page.count('srvPost("sleep",{id:id,enabled:true,confirm:"sleep-on"})') == 1 and page.count("enabled:true") == 1
-      and "? It may not wake over Wi-Fi.</span>" in page and 'data-a="sleepyes">Turn on auto sleep</button>' in page
-      and "if(b.dataset.a===\"sleepno\"||!srvSleepByHand(ev,b)){delete srvSleepAsk[id];paintServers();return;}" in page
+      # (beta-10) the one ask is 6b778's (srvSleepAskHtml, "Turn on" under SRV_SLEEP_ASK); its yes, by hand, sends the word
+      and page.count('srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},null)') == 1 and page.count("enabled:true") == 1
+      and 'var SRV_SLEEP_ASK="Sleep when idle? It may not wake over Wi-Fi.";' in page and 'data-a="sleepyes">Turn on</button>' in page
+      and 'if(a==="sleepyes"){if(!srvSleepByHand(ev,b)||!srvSleepAsk[id]){delete srvSleepAsk[id];paintServers();return;}delete srvSleepAsk[id];srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},null);return;}' in page
       and 'new MutationObserver(()=>{if(v.hidden&&document.activeElement&&v.contains(document.activeElement)){' in page
       and '(e.key===" "||e.key==="Enter")&&(t.getClientRects().length===0||t.closest("[hidden]"))' in page,
       "%r" % [_c777_szj, _c777_bho])
