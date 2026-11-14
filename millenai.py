@@ -56283,17 +56283,6 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz.hz-calm .hz-lb,.hz .novideo .hz-lb{display:none!important}
 @media (prefers-reduced-motion:reduce){.hz .hz-lb{display:none!important}}
 /* ---- the film bars (6b730): end */
-/* THE LIST IN THE COMPOSER'S MATERIAL OVER BRIGHT FOOTAGE (6b731, per Patrick: the scrim read as a dirty smudge): at day Ultra over a shipped clip (html.hz-fday) the home chat list sits in a card
-   of the composer's own family (its near-black surface, a blur of what is behind it, the hairline, the 14 px corners, its soft drop shadow), so the two read as one design; the rows' ink is white .94
-   (the day column .86). It comes in with the footage (.9 s after .6 s). Calm and reduced motion: none (no hz-fday).
-   (beta-8) The hairline is the card's alone: off it the list has no border, so its rows stay the composer's width (beta 4's pin). */
-.hz #hz-history{border:0 solid transparent;border-radius:14px;box-sizing:border-box;transition:background-color .9s var(--hz-ease-in-out) .6s,border-color .9s var(--hz-ease-in-out) .6s,box-shadow .9s var(--hz-ease-in-out) .6s}
-.hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);border-width:var(--chat-hw,1px);padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px -16px rgba(0,0,0,.7)}
-/* the same card at night, subtler (6b731 follow-up 13): Ultra with no footage under it, the list on the sky in the composer's material at less tint and blur */
-.hz.hz-film:not(.hz-fday) #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 58%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.1);backdrop-filter:blur(16px) saturate(1.1);border-color:var(--chat-line);border-width:var(--chat-hw,1px);padding:2px 14px}
-.hz.hz-fday .hz-row:first-child{border-top-color:transparent}.hz.hz-fday .hz-row:last-child{border-bottom-color:transparent}
-.hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}
-.hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}
 .hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5)) drop-shadow(0 0 1.5px rgba(30,18,8,.6))}
 /* THE TOP BAR OVER BRIGHT FOOTAGE (6b731 follow-up 10, per Patrick: the gear all but vanished on surf): at day Ultra a very soft gradient only behind the bar, and a tight shadow on the glyphs */
 .hz.hz-uday #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}
@@ -58124,23 +58113,6 @@ html:not(.hz) #sx-lanehome{display:none}
 @media (prefers-reduced-motion:reduce){.hz #composer>.hz-ulit>em{display:none}}
 .hz.hz-pause #composer>.hz-ulit>em{animation-play-state:paused}
 /* ==== ultra at full strength (6b621): end ==== */
-/* ==== THE RECENT CHATS UNDER THE COMPOSER (beta 4, per Patrick's target picture, the web demo's home): three quiet
-   rows, the composer's width, the title and its day in Inter, one-device-pixel hairlines, no counts, no glow; the
-   lane's own chats; not on Funnels' home (its form holds the place). The composer stays on the golden point. ==== */
-#hz-history{display:none}
-.hz #main:where(.home):not(#_) #hz-history:not([hidden]){display:flex;flex-direction:column;width:100%;max-width:var(--hz-read-w,640px);margin:24px auto 0;pointer-events:auto}
-.hz.hz-sx-fn #hz-history,.hz.hz-intro #hz-history{display:none!important}
-.hz .hz-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:24px;height:40px;padding:0 8px;box-sizing:border-box;
-  border:0;border-top:var(--chat-hw,1px) solid rgba(255,255,255,.07);border-radius:0;background:transparent;font:450 12px/40px var(--hz-font-ui);letter-spacing:-.005em;
-  color:rgba(255,255,255,.72);text-align:left;cursor:pointer;width:100%;-webkit-font-smoothing:auto;transition:background .15s var(--hz-ease-out),color .15s var(--hz-ease-out)}
-.hz .hz-row:last-child{border-bottom:var(--chat-hw,1px) solid rgba(255,255,255,.07)}
-.hz .hz-row:hover{background:rgba(255,255,255,.035);color:var(--hz-ink)}
-.hz .hz-row .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hz .hz-row .w{font-size:12px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums;white-space:nowrap}
-.hz:not(.hz-kb) .hz-row:focus-visible{outline:0;box-shadow:none}
-.hz.hz-kb .hz-row:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--hz-ember)}
-@media (prefers-reduced-motion:reduce){.hz .hz-row{transition:none}}
-/* ==== the recent chats (beta 4): end ==== */
 /* ==== find in this chat under the header (beta 4): the graphite bar, right-aligned over the transcript, never on the
    header's controls (findPlace sets its top and right from the header and the composer) ==== */
 .hz #findbar{transform:none;width:min(380px,calc(100% - 32px));z-index:7;background:#151517;border:var(--chat-hw,1px) solid rgba(255,255,255,.1);
@@ -58409,6 +58381,9 @@ html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_) #hz-top
 @media (max-width:760px){
   html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,
   html.tl:not(.tl-fs).hz body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}
+  /* 6b770 (LINEAR-2): the lights' zone is the brand's own 76 px, the header 20 px each side, so the gear sits on the corner */
+  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}
+  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}
 }
 /* the band: opaque under the header in the working views, a short fade below it; nothing reads through the header */
 .hz #main:not(:where(.home)):not(#_) #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-16px;z-index:-1;pointer-events:none;
@@ -58808,7 +58783,7 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 .hz :is(#bmc-card,#srvset-card,#srvall-card,#gear-card,#updated-card,#clean-card,#setup-card){width:min(440px,calc(100vw - 32px));max-width:none;box-sizing:border-box}
 .hz #bmv-card{width:min(640px,calc(100vw - 32px));box-sizing:border-box}
 /* the keyboard ring is ice everywhere, not only in Settings (the older rules above keep their text; these come later and win): one 1 px hairline */
-.hz.hz-kb :is(#hz-lanes button,#sidebar .chat-item,#hz-top button,#sidebar button,#sb-menu button,.mab,.umore,.uedit-row button,.chat-err-go,#jumpdown,.rob-go,.apbtn,.fopt,.hz-row,#sx-host,.pf-num>summary,.fl-shownum,.fl-stog,.hz-fn .hz-stage .fopt,.msg .apcard.hz-ap .apbtn):focus-visible{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
+.hz.hz-kb :is(#hz-lanes button,#sidebar .chat-item,#hz-top button,#sidebar button,#sb-menu button,.mab,.umore,.uedit-row button,.chat-err-go,#jumpdown,.rob-go,.apbtn,.fopt,#sx-host,.pf-num>summary,.fl-shownum,.fl-stog,.hz-fn .hz-stage .fopt,.msg .apcard.hz-ap .apbtn):focus-visible{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
 .hz.hz-kb #crow #send:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
 .hz.hz-kb #composer.hastext #send:not(:disabled):not(.stop):focus-visible{box-shadow:0 0 0 2px var(--hz-night),0 0 0 3px rgba(159,192,255,.8)}
 .hz.hz-kb :is(#sx-fnhome #fn-go,.hz-stage.verdict>.fncard .fn-not>summary):focus-visible{outline-color:rgba(159,192,255,.8)}
@@ -58836,7 +58811,7 @@ html.hz{--lin-r:8px;--lin-hover:rgba(255,255,255,.06);--lin-accent:#8fb3f5;--hz-
 html.hz #hero .greet.lin-now{transition:none}
 html.hz:not(.hz-calm) #hero .greet.lin-now.aglow::before{animation:none}
 html.hz.lin-jump #hz-scrim,html.hz.lin-jump #hz-band{transition-duration:.12s!important;transition-delay:0s!important}
-html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-history,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}
+html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}
 html.hz.lin-jump #hero #sx-lanehome,html.hz.lin-jump #about-veil.sx-out,html.hz.lin-jump #about-veil.sx-out #about-card{animation:none!important}
 /* the wordmark is the way home: a key, its own hover; set in the UI face at the UI's size, not 12.5 px of wide-tracked caps */
 html.hz :is(#hz-mark,#brand-row .vghost){cursor:pointer;opacity:1;outline:0;border-radius:2px;transition:background-color 80ms linear,box-shadow 80ms linear}
@@ -58878,8 +58853,6 @@ html.hz.hz-ultra body #hz-effort .hz-elevel{color:var(--lin-accent);background:n
 html.hz body #hz-effort .hz-elevel *{animation:none!important}
 /* Ultra on the composer: the turning rim stays (a crisp line); its blurred copy, the corner sparks and the glow line under it go */
 html.hz body #composer>.hz-ulit>b,html.hz body #composer>.hz-ulit>em,html.hz body #composer>.hz-uline,html.hz body #composer>.hz-uglow{display:none!important}
-/* the recent chats at night Ultra: rows on the sky, no card (the day card stays: it is for reading over bright footage) */
-html.hz.hz-film:not(.hz-fday) body #hz-history{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:transparent;padding:0}
 /* the lanes: three words in one track, the one radius; no stray star on Funnels */
 html.hz #hz-lanes{border-radius:var(--lin-r)}
 html.hz #hz-lanes button,html.hz #hz-lanes .hz-seg-hi{border-radius:6px}
@@ -58961,6 +58934,75 @@ html.hz #undobar button{border-radius:6px}
 /* the flow: a server that didn't wake has an ember hairline node and no check */
 html.hz .fl-n.miss .fl-node{border-color:rgba(232,65,90,.55);background:#0f0f11}
 /* ==== DETAILS-1 (6b771): end ==== */
+
+/* ==== LINEAR-2 (6b770, per Patrick at day Ultra over the ocean: "We can go way cleaner here."): one quiet composer ====
+   One surface at every level, day and night: a frosted glass (a dark tint that still reads where nothing can be blurred
+   behind it, the native sky in the Mac window) with a device-pixel hairline; no bright outline, no inner tint, no shadow.
+   Ultra's turning rim and Calm's still rim are cut (Pat, after seeing it live). No halo behind any label. Send is faint while there is nothing to send and
+   lit once there is. One row on one centre line: 32 px keys 4 px apart, so every glyph-to-glyph gap is 20 px (a key's
+   8 px inside, the 4 px between); the placeholder starts on the first glyph's edge; the placeholder and every idle
+   icon at one ink. */
+html.hz{--lin2-glass:linear-gradient(180deg,rgba(30,34,42,.5),rgba(14,16,22,.58));--lin2-edge:rgba(255,255,255,.12);--lin2-idle:rgba(255,255,255,.6);--lin2-lit:inset 0 1px 0 rgba(255,255,255,.08)}
+html.hz body #composer{background:var(--lin2-glass);-webkit-backdrop-filter:blur(32px) saturate(1.8);backdrop-filter:blur(32px) saturate(1.8);border:var(--chat-hw,1px) solid var(--lin2-edge);box-shadow:var(--lin2-lit);padding:12px}
+html.hz body #composer:focus-within,html.hz body #composer.drop{border-color:rgba(255,255,255,.2);box-shadow:var(--lin2-lit)}
+html.hz body #composer>.hz-uitint{display:none!important}
+html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}
+html.hz:is(.hz-ultra,.hz-ultra-out) body #composer::after{display:none!important}   /* Calm's still rim (and effects off) */
+html.hz body #hz-effort .hz-elevel::before,html.hz body #hz-effort .hz-elevel::after{display:none!important}
+html.hz body #send:not(.stop){background:transparent;color:rgba(255,255,255,.28)}
+html.hz body #composer.hastext #send:not(.stop){background:#eceef3;color:#0b0c10}
+html.hz body #input::placeholder{color:var(--lin2-idle)}
+html.hz body :is(#attach,#mic:not(.rec),#model-chip,#hz-effort .hz-pick svg){color:var(--lin2-idle)}
+html.hz body :is(#attach,#mic,#send) svg{stroke-width:1.5}
+html.hz body #crow{gap:4px;align-items:center}
+html.hz body :is(#attach,#mic,#send,#model-chip){width:32px;height:32px;flex:none}
+html.hz body #hz-effort{gap:4px;align-items:center}
+html.hz body #hz-effort .hz-pick{height:32px;padding:0 8px;gap:6px}
+html.hz body #hz-effort .hz-sl{margin-left:8px}
+html.hz body #hz-effort .hz-elevel{min-width:0;margin:0 8px 0 4px}
+html.hz body #main:where(.home):not(#_) #input{padding:0 8px}
+/* in a conversation the row is the composer itself: the same 4 px between keys, and the field exactly its 40 px (9 + 24 + 9 was
+   42 in a 40 px box, so WebKit showed a scrollbar's thumb beside the text from the first letter) */
+html.hz body #main:not(:where(.home)):not(#_) #composer{column-gap:4px;align-items:center}
+html.hz body #main:not(:where(.home)):not(#_) #input{padding:8px}
+/* THE TOP BAR'S CORNERS IN THE MAC WINDOW (6b770, per Patrick: "why is this settings button over here?"): where the header
+   keeps the traffic lights' zone it reserved 96 px on BOTH sides to keep the lanes on the window's centre, so the gear stood
+   96 px in from the right edge (1188-1224 at 1320). Now the header's own padding is 20 px each side (the lights' inset; the
+   lanes stay on the exact centre, the side columns equal) and the lights' zone is the brand's own 76 px inside the first
+   column, so the menu key starts at 96 as before and the gear sits 20 px from the corner, on the lights' centre line. */
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(#_):not(.sbopen) #hz-top,
+html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(#_):not(.sbopen) #hz-top>#hz-brand,
+html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}
+/* one centre line for the whole top: the conversation's header is 72 px like the home's and the Mac window's (it was 64
+   outside the shell, so its controls sat 4 px above the sidebar's top row), the conversation still 32 px below it */
+html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #hz-top{height:72px}
+html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #chat-inner,html.hz:not(.tl) body #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
+/* LIGHTER AND CLEARER OVER BRIGHT FOOTAGE (Pat, at day Ultra in the Mac window: "Lighter and clearer."). Over the bright
+   shallows (html.hz-fday) the footage under the box is L 0.80 to 0.90, so a dark tint light enough to look clear can't carry
+   white text (white on a .4 tint is under 3:1), and the page can't blur the native sky. By day the home's composer is a light
+   glass with dark ink instead: a white gradient (.66 to .52) with a luminous top edge and a white hairline; text #0f1a1e
+   (about 16:1 on it), the placeholder and idle icons at 62 % of that ink (about 4.8:1), the level's name and the fill in a
+   deeper ice; Send dark when lit. A conversation keeps the dark glass (its band dims the footage). */
+html.hz.hz-fday body #main:where(.home):not(#_) #composer{--lin2-ink:#0f1a1e;--lin2-idle:rgba(15,26,30,.62);
+  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.52));border-color:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.75)}
+html.hz.hz-fday body #main:where(.home):not(#_) #composer:focus-within{border-color:rgba(255,255,255,.85)}
+html.hz.hz-fday body #main:where(.home):not(#_) #input{color:var(--lin2-ink);caret-color:var(--lin2-ink)}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-pick b{color:var(--lin2-ink)}
+html.hz.hz-fday body #main:where(.home):not(#_) :is(#attach,#mic:not(.rec),#model-chip,#hz-effort .hz-pick):hover{background:rgba(15,26,30,.07)}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-sl-track{background:rgba(15,26,30,.16)}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-sl-fill{background:#3f5f8f!important}
+html.hz.hz-fday.hz-ultra body #main:where(.home):not(#_) #hz-effort .hz-sl-fill{background:#2f62d6!important}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-elevel{color:rgba(15,26,30,.62)}
+html.hz.hz-fday.hz-ultra body #main:where(.home):not(#_) #hz-effort .hz-elevel{color:#2457c8}
+html.hz.hz-fday body #main:where(.home):not(#_) #send:not(.stop){color:rgba(15,26,30,.32)}
+html.hz.hz-fday body #main:where(.home):not(#_) #composer.hastext #send:not(.stop){background:#0f1a1e;color:#fff}
+/* THE DAY GREETING'S SHADOW, NEUTRAL (Pat's live capture: a reddish fringe in it): 6b731's shadow was warm brown
+   (46,28,14 and kin), which reads as mauve against the turquoise; the same three falloffs in a cool near-black, and no warm
+   bloom behind the letters by day (white haze only lowered the white letters' contrast on bright water) */
+html.hz.hz-film.hz-fday body #hero .greet{filter:drop-shadow(0 1px 1px rgba(3,12,16,.55)) drop-shadow(0 2px 9px rgba(3,12,16,.5)) drop-shadow(0 0 1.5px rgba(3,12,16,.6))}
+html.hz.hz-film.hz-fday body #hero .greet::before{display:none}
+/* ==== LINEAR-2 (6b770): end ==== */
 </style>
 </head>
 <body>
@@ -59316,8 +59358,9 @@ __CODE_ROWS__
     </div>
     <!-- (6b555, per Patrick: "we need to fix these suggestions too. I think we just get rid of them. They look tacky.")
          the home is the greeting, the composer and the sky; recent chats live in the sidebar -->
-    <!-- (beta 4, per Patrick's target picture: the web demo's home with three quiet recent chats under the composer) -->
-    <nav id="hz-history" aria-label="Recent chats" hidden></nav>
+    <!-- (6b770, per Patrick: "We can go way cleaner here. And I think we totally throw out the suggestions.") the recent
+         chats under the composer (beta 4) are gone again: the home is the greeting and the composer; chats live in the
+         sidebar and the palette -->
   </div>
 </main>
 
@@ -61171,7 +61214,7 @@ function modeShow(which){
   // synchronous renderChats() call here is a TDZ crash that kills the
   // whole boot script (seen live: empty sidebar, dead app)
   setTimeout(renderChats,0);
-  if(globalThis.hzReady){hzLanePaint();setTimeout(hzHistoryPaint,0);}   // Horizon's lanes, and the home's rows (beta 4)
+  if(globalThis.hzReady)hzLanePaint();   // Horizon's lanes
   if(typeof sxLaneSoon==="function")sxLaneSoon();                          // the lane's placeholder, home line, host chip, funnel form (6b625)
 }
 // each tab owns its lane: opening CODE activates a code specialist on
@@ -66139,7 +66182,6 @@ function dayRows(rows,row,now){
     +'</div>'+g.rows.map(row).join("")).join("");
 }
 function renderChats(flip){
-  if(globalThis.hzReady&&typeof hzHistoryPaint==="function")setTimeout(hzHistoryPaint,0);   // the home's recent rows (beta 4)
   const el=$("#chat-list");
   // the sidebar shows the ACTIVE LANE only, like Claude: Code lists
   // code chats, Agents lists specialist chats, Chat lists the rest
@@ -67055,7 +67097,6 @@ document.addEventListener("keydown",e=>{
   if(mod&&e.key.toLowerCase()==="n"){
     e.preventDefault();linLayersClose();$("#newchat").click();return;
   }
-  if(linGoKey(e,mod,typing))return;   // G then H, Linear's go-to (6b768)
   if(e.key==="Escape"){
     if(!palette.hidden){palClose();return;}
     if(srvAllClose()){e.preventDefault();return;}
@@ -74550,36 +74591,8 @@ function hzHomePaint(){
   if(!hzReady||!document.documentElement.classList.contains("hz"))return;   // Classic keeps its plain greeting (integration)
   const g=$("#hero .greet");
   if(g){hzHeadline(g,hzGreeting());if(!document.documentElement.classList.contains("hz-intro"))hzHeadlineShow(g);}
-  hzHistoryPaint();hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();
+  hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();
 }
-// THE RECENT CHATS UNDER THE COMPOSER (beta 4, per Patrick's target picture): the lane's three latest, title and day
-function hzWhen(ts){
-  if(!(ts>0))return "";
-  const d=new Date(ts),now=new Date(hzNow()),day=x=>Math.floor((x.getTime()-x.getTimezoneOffset()*60000)/86400000);
-  const dd=day(now)-day(d);
-  if(dd<=0)return "Today";if(dd===1)return "Yesterday";
-  if(dd<7)return d.toLocaleDateString(undefined,{weekday:"long"});
-  return d.toLocaleDateString(undefined,{month:"short",day:"numeric"});
-}
-function hzHistoryPaint(){
-  const box=$("#hz-history");if(!box)return;
-  if(!$("#hero")||!document.documentElement.classList.contains("hz")){box.hidden=true;return;}
-  const lane=typeof uiMode==="string"?uiMode:"ai";
-  const laneOK=c=>(lane==="code"||lane==="funnel")?(c.lane||"ai")===lane:((c.lane||"ai")!=="code"&&(c.lane||"ai")!=="funnel");
-  const mine=(typeof chats!=="undefined"?chats:[]).filter(c=>c&&c.id!==curChat&&laneOK(c)&&String(c.title||"").trim()&&c.ts>0)
-    .sort((a,b)=>(+b.ts||0)-(+a.ts||0)).slice(0,3);
-  box.hidden=!mine.length;
-  const html=mine.map(c=>'<button type="button" class="hz-row" data-id="'+esc(c.id)+'"><span class="t">'+esc(c.title)+'</span>'
-    +'<span class="w">'+esc(hzWhen(c.ts))+'</span></button>').join("");
-  if(box.innerHTML!==html)box.innerHTML=html;
-  const cp=$("#composer"),cw=cp?Math.round(cp.getBoundingClientRect().width):0;
-  if(cw>0&&box.style.maxWidth!==cw+"px")box.style.maxWidth=cw+"px";   // the composer's own width
-  if(typeof hzBalance==="function")hzBalance();
-  // the list's own size drives the balance (6b731 follow-up 11): on a first start the card came up after the balance had been set
-  // without it and the composer stood 145 px low until something else ran it; the box now says when it has its size
-  if(!box._hzRO&&typeof ResizeObserver==="function"){box._hzRO=new ResizeObserver(()=>{setTimeout(()=>{if(typeof hzBalance==="function")hzBalance();},0);});box._hzRO.observe(box);}
-}
-addEventListener("resize",()=>{if(typeof hzHistoryPaint==="function")hzHistoryPaint();});
 // ---- the machines as dies in their makers' colours (this Mac, each paired
 // server by ITS name, never an assumed one; a server whose maker isn't known is
 // an ice die); a hover card; the one working pulses. data-machine and .rig let
@@ -75277,10 +75290,9 @@ function hzBalance(){
   const w=$("#composer-wrap"),c=$("#composer");if(!w||!c)return;
   if(!$("#hero")||!document.documentElement.classList.contains("hz")){w.style.paddingBottom="";return;}
   if(document.documentElement.classList.contains("hz-sx-fn")){if(w.style.paddingBottom!=="0px")w.style.paddingBottom="0px";return;}   // Funnels' home: the form holds the place (6b625)
-  // the empty state's line under the composer (6b630) and the recent rows (beta 4) don't move the box off its point
+  // the empty state's line under the composer (6b630) doesn't move the box off its point; nothing else sits under it (6b770)
   const nm=$("#hz-nomodel"),nmH=nm&&!nm.hidden?nm.getBoundingClientRect().height+14:0;
-  const hi=$("#hz-history"),hiH=hi&&!hi.hidden&&hi.offsetParent?hi.getBoundingClientRect().height+24:0;
-  const pb=Math.max(16,hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH-hiH);
+  const pb=Math.max(16,hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);
   if(w.style.paddingBottom!==pb+"px")w.style.paddingBottom=pb+"px";
 }
 // ---- the send: two ice rings from the button; the night brightens while it
@@ -75620,8 +75632,6 @@ function hzInit(){
   hzLaneMenuWire();   // the lanes as a menu under 940 px of header room (6b624)
   const mach=$("#hz-machines");if(mach)mach.addEventListener("click",e=>{if(e.target.closest(".hz-rig,.hz-mdot")&&typeof settingsPane==="function"){$("#settings-btn").click();settingsPane("p-servers");}});
   const gear=$("#hz-settings");if(gear)gear.addEventListener("click",()=>$("#settings-btn").click());
-  const hist=$("#hz-history");if(hist)hist.addEventListener("click",e=>{   // a recent chat opens (beta 4)
-    const row=e.target.closest(".hz-row");if(row&&row.dataset.id&&typeof loadChat==="function")loadChat(row.dataset.id);});
   const sel=$("#look-sel");
   if(sel){try{sel.value=localStorage.getItem("millen.look")==="classic"?"classic":"horizon";}catch(e){}
     sel.addEventListener("change",()=>setLook(sel.value));}
@@ -77307,11 +77317,11 @@ function wkAdopt(list){
 // HOME, AT ONCE (6b768, per Patrick after beta 8: "If I want to go right back to the home screen, then I can't do that quickly
 // enough"). One call from anywhere: every layer closed (the palette, the menus, Settings and every sheet, find), the Chat
 // lane, a fresh chat (an answer on its way keeps going in its own chat, 6b624), the top of the page and the keyboard in the
-// composer. Reached by the wordmark (header and sidebar, a real button now), Cmd+Shift+H (Ctrl+Shift+H on a PC), G then H,
+// composer. Reached by the wordmark (header and sidebar, a real button now), Cmd+Shift+H (Ctrl+Shift+H on a PC) (G then H went in 6b770: it fired on "paragraph"),
 // and Esc once nothing is left to close. Cmd+N stays the lane's own new chat, and closes what is open first. Nothing animates
 // past 120 ms: the greeting's light trace is the arrival's, once a session (hzHeadlineShow); a later home shows it with its
 // still afterglow at once, and the dimmer behind a conversation lifts at the jump's speed (html.lin-jump, the LINEAR-1 css).
-var linHomeSeen=false,linHomeT=0,linGAt=0;
+var linHomeSeen=false,linHomeT=0;
 function linJump(){const r=document.documentElement;r.classList.add("lin-jump");clearTimeout(linHomeT);linHomeT=setTimeout(()=>r.classList.remove("lin-jump"),400);}
 function linGreetNow(g){
   g.classList.add("lin-now","shown");
@@ -77353,13 +77363,29 @@ function linEscHome(e){
   if(!curChat&&!messages.length&&uiMode==="ai"&&$("#hero"))return false;
   e.preventDefault();linHome();return true;
 }
-function linGoKey(e,mod,typing){
-  if(mod||e.altKey||typing||!palette.hidden)return false;
-  const k=(e.key||"").toLowerCase(),now=performance.now();
-  if(k==="g"){linGAt=now;return false;}
-  if(k==="h"&&now-linGAt<1200){linGAt=0;e.preventDefault();linHome();return true;}
-  return false;
+// TYPING NEVER FALLS ON THE FLOOR (6b770, seen live in the Mac window: "In three short paragraphs" typed into the empty
+// home composer landed as "In s,"): the box had lost the keys after the first word, the letters went to the page, and the
+// G in "paragraph" then the H took linear-1's G-then-H home, which focused the box again for the "s". G then H is gone;
+// and a character typed while nothing holds the keys (the page itself has focus, no dialog, menu or palette open) now
+// focuses the lane's own field first, in the keydown's capture, so the character lands in it, caret at the end. A named
+// key (Enter, Tab, an arrow, F1) and anything with Cmd, Ctrl or Alt are left alone; a field, a key or a menu item that
+// has the keys keeps them.
+function linTypeKey(e){
+  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return false;
+  const k=String(e.key||"");
+  if(!(k.length===1||(k.length>1&&!/^[A-Z][A-Za-z0-9]*$/.test(k))))return false;   // a character, or a typed run of them
+  const a=document.activeElement;
+  if(a&&a!==document.body&&a!==document.documentElement)return false;
+  if(!palette.hidden||document.querySelector('[id$="-veil"]:not([hidden])'))return false;
+  const m=$("#hz-menu");if(m&&m.classList&&m.classList.contains("open"))return false;
+  if(typeof engMenu!=="undefined"&&engMenu&&!engMenu.hidden)return false;
+  const g=$("#fn-goal"),t=uiMode==="funnel"&&g&&g.offsetWidth?g:input;
+  if(!t||!t.offsetWidth||t.disabled)return false;
+  t.focus({preventScroll:true});
+  try{const n=String(t.value||"").length;t.setSelectionRange(n,n);}catch(x){}
+  return true;
 }
+document.addEventListener("keydown",linTypeKey,true);
 {const k=(typeof IS_PC!=="undefined"&&IS_PC)?"Ctrl+Shift+H":"⌘⇧H";
  for(const el of [$("#hz-mark"),$("#brand-row .vghost")]){if(!el)continue;
    el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label","Home");el.title="Home ("+k+")";
