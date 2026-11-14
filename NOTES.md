@@ -24367,6 +24367,18 @@ kept both, no selector of one sets a property of the other) and NOTES' tail; cpp
   view either never passed 150 px or the follow's last step landed after the wheel). Not changed.
 C++: built (Release, no warnings), ctest 2/2, `sky_spike --still` draws the five scenes with magic-1's MSL (ShowU 560 bytes).
 
+### 6b766 follow-up 3 (beta-9): the first full run's seven reds (6621b0a, 1794/1801), then linear-3 and voice-4
+
+- **The download card** (five node checks): offerProgress and offerLine go through 6b771's sizeNum/muGB/sizeLabel; the stand-in
+  takes the page's own three lines (it threw a ReferenceError, no JSON).
+- **6b590's "flat surfaces"**: the composer is 6b770's frosted glass; a conversation's is the dark glass exactly (its gradient, no
+  flat fill, blur 32 px saturate 1.8). Not changed, noted: in a conversation the composer is still 14 px (a three-id rule from
+  before LINEAR-1 outranks its one 8 px radius); 6b590 pins 14, as it always did.
+- **6b624's ghost** passed here (7 px short of its title at the last sample on the loaded run).
+- linear-3 (a2ad3c8) merged clean, voice-4 (7d68b55, from 92e620b, cpp/ voice files) with NOTES' tail only. Sections after the
+  merges (the dictation blocks with 6b772, 6b555, 6b590, 6b624, 6b644, 6b767 to 6b773): 126/126. C++ built, ctest 2/2 (rewrite,
+  voice_text), the five sky scenes draw.
+
 ## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
 
 **What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,
