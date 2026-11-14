@@ -56301,7 +56301,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
    2 px and a faint 10-12 px, no 28 px smudge), the top bar's shade a whisper over the day's clean frame; the greeting's afterglow quieter at Ultra
    by night so the curtain glows against a clean dark sky (no grey patch behind the letters). Ultra only (hz-film / hz-uday), as before. */
 .hz.hz-film #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,6,14,.55)) drop-shadow(0 0 10px rgba(0,6,14,.22))}
-.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,34,44,.45)) drop-shadow(0 0 12px rgba(0,42,54,.28))}
+.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,34,44,.45)) drop-shadow(0 0 12px rgba(0,36,46,.28))}
 .hz.hz-uday #hz-top::before{height:88px;background:linear-gradient(180deg,rgba(0,26,34,.24),transparent)}
 .hz.hz-ultra.hz-full.hz-film:not(.hz-calm):not(.hz-fday) #hero .greet{--hz-ag-rest:.3;--hz-ag-close:.2}
 /* ---- magic-2: end */

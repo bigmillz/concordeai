@@ -25242,3 +25242,6 @@ a look reference only; nothing from it is in the app.
 - **Footage:** our two shipped clips are top-down; the reference's best moments are oblique surf on dark rocks and a slow tilt from horizon to
   nadir. The dive gives the tilt from our clips. For the rocks-and-surf look, a third clip would be needed: proposed for Patrick's yes (a
   download), not fetched.
+- **A red caught:** 6b552's colour rule (every `#hero .greet` colour under .2 chroma) rejected the day greeting's wide shadow at
+  rgba(0,42,54) (.21); it is rgba(0,36,46) now (.18). With that, the sky and Ultra sections and 6b770/6b776 run 83 of 83 on the branch
+  (beta-9 80 of 80 on the same sections).
