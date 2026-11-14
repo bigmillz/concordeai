@@ -6361,7 +6361,7 @@ def needs_search(prompt: str) -> bool:
     if answer_kind(p):
         return False         # sums, the chat itself, a plain how-to (6b626)
     if about_app(p):
-        return False         # ConcordeAI itself: the app says how it works, the web can't (6b774)
+        return False         # ConcordeAI itself: the app says how it works, the web can't (6b783)
     low = p.lower()
     if any(w in low for w in _FRESH_WORDS):
         return True
@@ -6379,7 +6379,7 @@ def needs_search(prompt: str) -> bool:
     if (_VENUE_RX.search(low) or _ZIP_RX.search(low)
             or _NEARBY_RX.search(low)):
         return True
-    # a request for facts about a named thing, however it's put (6b774:
+    # a request for facts about a named thing, however it's put (6b783:
     # "Tell me all about Pontevedere and Gulp Energy." ended on a full stop
     # and said "all", so it never searched), or a turn that is only names
     if info_ask(p) or names_only(p):
@@ -7449,8 +7449,8 @@ def title_text(texts) -> str:
     return ""
 # ==== 6b626 answers: end ====
 
-# ==== 6b774 answers-2: begin ====
-# NO LAZY REFUSALS (6b774, per Patrick, of "Tell me all about Pontevedere and Gulp Energy." on Thinking on Ollama1,
+# ==== 6b783 answers-2: begin ====
+# NO LAZY REFUSALS (6b783, per Patrick, of "Tell me all about Pontevedere and Gulp Energy." on Thinking on Ollama1,
 # answered in full "I don't have any information on Pontevedere or Gulp Energy.": "weak, buddy"). The chain: the
 # question never searched (needs_search knew "tell me about", not "tell me ALL about", and it ends on a full stop);
 # "me" was a cue to look through his chats, whose word lane matched "energy" in five Florianopolis chats, shown as
@@ -7508,7 +7508,7 @@ _REFUSAL_RX = re.compile(
     r"\b(?:there\s+is|there['’]s)\s+no\s+(?:information|info|record)\b|"
     r"\bno\s+(?:information|info|details)\s+(?:is\s+)?available\b|"
     r"\bdoesn['’]t\s+(?:appear\s+to\s+)?exist\s+in\s+your\s+(?:notes|chats|records)\b|"
-    # (6b774) "I'm sorry, but I can't take remote control of your Audio Hijack session"
+    # (6b783) "I'm sorry, but I can't take remote control of your Audio Hijack session"
     r"\bi\s+(?:can(?:['’]t|not)|am\s+unable\s+to|(?:don['’]t|do\s+not)\s+have\s+(?:the\s+)?ability\s+to)\s+"
     r"(?:take\s+(?:remote\s+)?control|control|access|operate|open|run|launch)\s+(?:of\s+)?(?:your|the|this)\b|"
     r"\bi\s+(?:don['’]t|do\s+not)\s+have\s+access\s+to\s+(?:external\s+)?(?:applications|apps|your\s+)", re.I)
@@ -7668,7 +7668,7 @@ def spell_note(spell) -> str:
             "are likely, name both. For a name nothing was found for, say so in one clause and ask one short "
             "question about it at the end.")
 
-# WHO IT IS (6b774, per Patrick: "Come on, bud. What is this?"). "Why can't we get our answers sharper?" on Ollama1
+# WHO IT IS (6b783, per Patrick: "Come on, bud. What is this?"). "Why can't we get our answers sharper?" on Ollama1
 # alone came back "I can't actually browse the web, so I don't have real-time data … static and may be a year or more
 # old": the app searches the web for its models, and a server model was never told what it is. Every route's system
 # prompt (the server's included: the drafts, the review's question and the final writer all read it) now says.
@@ -7707,7 +7707,7 @@ APP_SELF_RULE = (
     "web search (it runs when a question needs fresh facts), and the person's own notes and chats under Your stuff. "
     "If you don't know a detail of the app, say so in one clause.")
 
-# WHAT IS REMEMBERED, USED WITH CARE (6b774, per Patrick: a Montevideo shopping answer opened "Your neuro damage and
+# WHAT IS REMEMBERED, USED WITH CARE (6b783, per Patrick: a Montevideo shopping answer opened "Your neuro damage and
 # mom's restrictions might complicate shopping"). A remembered fact about health, the body, money trouble, the law,
 # faith or a family's rules is never in the prompt unless the question is about that; the rest rides as before.
 _MEM_SENSITIVE_RX = re.compile(
@@ -7743,7 +7743,7 @@ MEMORY_CARE = (
     "question is about it; when one does matter, say it gently and briefly, after the substance. Never mention what "
     "you remember or don't, and never talk about your memory or the person's notes.")
 
-# NO TALK ABOUT THE NOTES SYSTEM IN THE ANSWER (6b774: "(which doesn't exist in your notes)", "No record of
+# NO TALK ABOUT THE NOTES SYSTEM IN THE ANSWER (6b783: "(which doesn't exist in your notes)", "No record of
 # Montevideo in your notes — this is a cold start."): the sentence goes, or the aside in brackets, unless the person
 # asked about their notes or chats
 _ANS_META_RX = re.compile(
@@ -7793,7 +7793,7 @@ def answer_drop_meta(text: str, question: str = "") -> tuple:
     return out, n
 
 
-# HOW ANSWERS READ (6b774, per Patrick: "how the wording comes out… like everything. We need to really tighten this
+# HOW ANSWERS READ (6b783, per Patrick: "how the wording comes out… like everything. We need to really tighten this
 # up", the bar the Claude app's answers set). STYLE_RULE rides every route's system prompt beside APP_IDENTITY; the
 # final writer's and the second pass's instructions carry the same lines in their own words; answer_style is the
 # deterministic lint the post-pass runs on every final (answer_polish): a preamble opener, a filler ending, bold on
@@ -7825,7 +7825,7 @@ _STY_SELF_RX = re.compile(
     r"\bi\s+(?:don['’]t|do\s+not)\s+have\s+(?:a\s+)?(?:live\s+)?(?:web[- ]browser|browsing|internet\s+access|"
     r"real[- ]time\s+(?:data|access|information))\b|\bmy\s+(?:first\s+|earlier\s+)?draft\b|"
     r"\bmy\s+(?:responses|answers|knowledge)\s+(?:come|comes|are\s+based)\s+(?:from|on)\b|"
-    # (6b774) "I don't have access to external applications or your local files"
+    # (6b783) "I don't have access to external applications or your local files"
     r"\bi\s+(?:don['’]t|do\s+not)\s+have\s+access\s+to\s+(?:external\s+)?(?:applications|apps|your\s+(?:local\s+)?"
     r"(?:files|computer|mac|screen|system|device|apps))\b|"
     r"\bi\s+(?:can(?:['’]t|not)|am\s+unable\s+to)\s+(?:take\s+(?:remote\s+)?control|control|access|operate)\s+"
@@ -7948,7 +7948,7 @@ def answer_style(text: str, pack: str = "", question: str = "") -> tuple:
     return t, notes
 
 
-# MAX COMPOSES WITH A STRONG MODEL (6b774, per Patrick of Max on Ollama1: "we have so many aggressive models running
+# MAX COMPOSES WITH A STRONG MODEL (6b783, per Patrick of Max on Ollama1: "we have so many aggressive models running
 # that we can do a lot better"; the lead's approved lineup: gemma4:26b-a4b, qwen3.6:35b-a3b, gpt-oss:120b for the
 # hardest). The two MoE models carry 3-4B active weights, so the server runs them partly in its memory at a fair pace;
 # for Max's final writer only (as 6b496 allows the catalog's coders for the Code lane), one of these may be "gpu+ram"
@@ -8004,7 +8004,7 @@ def max_server_composer(ctx, server_name: str = "", question: str = "", effort=N
     return None
 
 
-# A NAME FROM WHAT IS REMEMBERED (6b774: "Bathys MG", his Focal headphones, dictated "Batiste" and "Baptiste", was read
+# A NAME FROM WHAT IS REMEMBERED (6b783: "Bathys MG", his Focal headphones, dictated "Batiste" and "Baptiste", was read
 # as a microphone): a name in the question close to one in a remembered fact is pointed out to the writer.
 def memory_name_hints(question: str, mem: str) -> str:
     """The writer's line on names in the question that look like a
@@ -8044,7 +8044,7 @@ def memory_name_hints(question: str, mem: str) -> str:
             "fits the question, answer about that, saying so in a few words; if it still isn't clear, ask one short "
             "question.")
 
-# ==== 6b774 answers-2: end ====
+# ==== 6b783 answers-2: end ====
 
 
 # ------------------------------------------------------- managed engines
@@ -16619,7 +16619,7 @@ _KNOW_STOP = frozenset(
     "should may might must shall let one two all each every both other another such only own same so "
     "too not no nor but or yet if because while until although though whether of in on at to by as an "
     "be up am".split()
-    # (6b774) the chat chunks' own labels ("You asked:", "The answer:") are in every chat, and "why" in every why:
+    # (6b783) the chat chunks' own labels ("You asked:", "The answer:") are in every chat, and "why" in every why:
     # "Why can't we get our answers sharper?" matched 173 of his 394 passages on "answers" alone
     + "why answer answers answered asked ask asking question questions".split())
 
@@ -16635,7 +16635,7 @@ def know_fts_query(question: str) -> str:
     return " OR ".join('"%s"' % w.replace('"', "") for w in words[:24])
 
 
-# ONLY RECORDS THAT MATCH THE QUESTION (6b774, per Patrick: "weak, buddy"). "Tell me all about Pontevedere and Gulp
+# ONLY RECORDS THAT MATCH THE QUESTION (6b783, per Patrick: "weak, buddy"). "Tell me all about Pontevedere and Gulp
 # Energy." ran the word lane on its one common word, "energy", and five old chats about Florianopolis ("a high-energy
 # metropolis", a "release valve" for pent-up energy) were cited as "5 sources" and fed to the model, which answered "I
 # don't have any information". A record now counts only when it carries what the question is about: one of the
@@ -16741,7 +16741,7 @@ def _know_refused(hit: dict) -> bool:
     information on …"): it would only teach the next answer to refuse."""
     body = str(hit.get("body") or "")
     i = body.find("The answer:")
-    lr = globals().get("lazy_refusal")      # the answers' own test (6b774), looked up softly
+    lr = globals().get("lazy_refusal")      # the answers' own test (6b783), looked up softly
     if hit.get("src") != "chat" or i < 0 or lr is None:
         return False
     seg = body[i + 11:]
@@ -16822,7 +16822,7 @@ def know_search(base, question: str, top: int = KNOW_TOP, embed: bool = True,
                 budget_s: float = 8.0, skip=()) -> list:
     """The best passages for a question: FTS5 (bm25) and the vectors,
     fused, recency-aware, at most two per document, each one that carries
-    what the question is about (know_relevant, 6b774) and isn't a refused
+    what the question is about (know_relevant, 6b783) and isn't a refused
     answer or a document in `skip` (the asking chat: it is in the
     conversation already). Each hit: {"chunk", "src", "key", "title",
     "head", "body", "ts", "score"}. [] when the index is empty or off.
@@ -16869,7 +16869,7 @@ def know_search(base, question: str, top: int = KNOW_TOP, embed: bool = True,
                 r = dict(r, score=round(s, 5), cos=round(meaning.get(i, 0.0), 3),
                          lanes=("w" if i in set(words) else "") + ("m" if i in meaning else ""))
                 if not know_relevant(question, r) or _know_refused(r):
-                    continue                 # (6b774) a passage about something else is no source
+                    continue                 # (6b783) a passage about something else is no source
                 per_doc[r["doc"]] = per_doc.get(r["doc"], 0) + 1
                 out.append(r)
                 if len(out) >= top:
@@ -16911,7 +16911,7 @@ def know_wants(prompt: str) -> int:
         return 0
     if _KNOW_STRONG_RX.search(p):
         return 2
-    # (6b774) "tell me all about Pontevedere", "can you give me", "show me": the asker addressing the app, not the
+    # (6b783) "tell me all about Pontevedere", "can you give me", "show me": the asker addressing the app, not the
     # asker's own life; only what is left is read for a cue
     return 1 if _KNOW_CUE_RX.search(_KNOW_ASK_RX.sub(" ", p)) else 0
 
@@ -28384,7 +28384,7 @@ GROUND_NONE = (
     "person to a website; at most one short pointer at the very end.\n"
     "- Never mention your training data or a cutoff, and never describe "
     "your access ('I don't have access to live…').\n")
-# (6b774) NO BARE REFUSAL OF A NAME: the rule every grounded turn carries, with sources and without
+# (6b783) NO BARE REFUSAL OF A NAME: the rule every grounded turn carries, with sources and without
 NAME_RULE = (
     "- A name you don't recognise (a place, a company, a person, a product): never reply only that you have no "
     "information on it. Give what the evidence or your own knowledge says about the closest real match (a likely "
@@ -28612,7 +28612,7 @@ class Grounding:
         # a follow-up's earlier question: its words ride this one's parts
         self.topic = (prior.queries[0] if prior is not None and prior.queries else "")
         self.hits, self.sources, self.pack, self.photos = 0, [], "", []
-        self.spell, self.spell_queries = [], []     # names put right, and their search (6b774)
+        self.spell, self.spell_queries = [], []     # names put right, and their search (6b783)
         self.n_read, self.n_passages, self.dropped = 0, 0, 0
         self.phase, self.timed_out, self.error, self.t = "plan", False, "", {}
         self.done = threading.Event()
@@ -28682,7 +28682,7 @@ class Grounding:
         last = None
         while True:
             if self.phase == "spell" and last != "spell":
-                end += SPELL_S + SPELL_PLAN_S       # (6b774) the spelling's second search is waited for
+                end += SPELL_S + SPELL_PLAN_S       # (6b783) the spelling's second search is waited for
             if self.phase != last:
                 last = self.phase
                 if on_phase is not None:
@@ -28698,7 +28698,7 @@ class Grounding:
         return self
 
     def _spell(self, q, rows, timed):
-        """(rows, words) after the spelling check (6b774): the question's
+        """(rows, words) after the spelling check (6b783): the question's
         names no result carries are put right from the engines' own
         results and the planner's guess, searched once more (SPELL_S),
         and recorded in self.spell; words are the put-right names' words,
@@ -28910,7 +28910,7 @@ class Grounding:
                 pass
             ex.shutdown(wait=False, cancel_futures=True)
             self.t["search"] = round(time.time() - t0, 2)
-            # A NAME THE WEB DOESN'T KNOW AS SPELT (6b774): checked, searched again, and its fix joins the terms
+            # A NAME THE WEB DOESN'T KNOW AS SPELT (6b783): checked, searched again, and its fix joins the terms
             try:
                 rows, _fix = self._spell(q, rows, _timed)
                 for _w in _fix:
@@ -38530,7 +38530,7 @@ SYNTH_INSTRUCTION = (
     "and nothing else — never use the words 'draft', 'version', 'model', "
     "or 'answer 1/2/3', never compare or evaluate the drafts, never "
     "explain what you merged.\n"
-    # (6b774, per Patrick: "how the wording comes out… we need to really tighten this up")
+    # (6b783, per Patrick: "how the wording comes out… we need to really tighten this up")
     "STYLE, enforced: the answer first, no preamble; plain, warm, confident, in "
     "the person's register; short paragraphs; a heading only in a long answer, "
     "a list only for list-like content; bold a few key terms, never a figure "
@@ -38645,7 +38645,7 @@ def _stream_guarded(label: str, msgs: list, emit, status,
             if _looks_degenerate("".join(seen)):
                 raise _Degenerate
             if fallback and keep_best_draft(strip_think("".join(seen)), [fallback]):
-                # (6b774) a merge or a second pass that shrank the draft into a refusal: the draft is the answer
+                # (6b783) a merge or a second pass that shrank the draft into a refusal: the draft is the answer
                 emit(Ctl(f"{NUL}RESET{NUL}"))
                 status(f"{label} said less than the draft \u2014 {note}")
                 emit(fallback)
@@ -38734,7 +38734,7 @@ REVISE_INSTRUCTION = (
     "Output ONLY the improved answer itself. Never begin with a preamble "
     "like 'Here is the improved answer' or 'Here's a rewritten version' — "
     "start directly with the substance.\n"
-    # (6b774) the style, enforced by the second pass too, which never pads
+    # (6b783) the style, enforced by the second pass too, which never pads
     "STYLE, enforced: no preamble; short paragraphs; a list only for list-like "
     "content; bold a few key terms, never a figure mid-sentence; no filler "
     "ending; nothing about drafts, memory, notes, training or browsing; [n] only "
@@ -39482,7 +39482,7 @@ def run_council(labels: list, messages: list, emit, status,
     if not good:
         raise RuntimeError("None of the selected models answered.")
 
-    # A REFUSAL IS WRITTEN AGAIN, ONCE (6b774, per Patrick: "weak, buddy"). Every draft said it had no information
+    # A REFUSAL IS WRITTEN AGAIN, ONCE (6b783, per Patrick: "weak, buddy"). Every draft said it had no information
     # ("I don't have any information on Pontevedere or Gulp Energy."): the writer is asked again with the sources it
     # already holds and REFUSAL_REDO, then one stronger rung, Patrick's order: his server first, this computer second,
     # the cloud only when cloud_allowed() says so. A mode on one server alone stays there (its next seat); Cloud Only
@@ -39581,7 +39581,7 @@ def run_council(labels: list, messages: list, emit, status,
             except Exception:
                 pass
         _final = "".join(_shown).strip()
-        # THE FINAL NEVER SHRINKS A REAL DRAFT INTO A REFUSAL (6b774): refusal words in a final under half the best
+        # THE FINAL NEVER SHRINKS A REAL DRAFT INTO A REFUSAL (6b783): refusal words in a final under half the best
         # draft's length, and that draft is the answer (a cloud pen's too, which _stream_guarded doesn't watch)
         _kb = keep_best_draft(_final, [t for _l, t in good])
         if _kb:
@@ -39735,7 +39735,7 @@ def run_council(labels: list, messages: list, emit, status,
             _merge_srv = None
     if (max_mode and srv_merge and not cloud_only and _pen_kind not in ("server", "local")
             and comp not in MODEL_ROUTES):
-        # (6b774) Max's final writer: an approved strong model of the server (SRV_MAX_COMPOSERS), not its strongest
+        # (6b783) Max's final writer: an approved strong model of the server (SRV_MAX_COMPOSERS), not its strongest
         # card-sized one; a mode on one server alone uses that server's
         try:
             _mxc = max_server_composer(bound_ctx(), labels[0].split(SERVER_SEP, 1)[0] if srv_only else "",
@@ -40973,12 +40973,12 @@ def answer_polish(text: str, pack: str = "", question: str = "") -> tuple:
     t, n = answer_drop_noise(t)           # (6b626) "…though they mention film titles"
     if n:
         notes.append("%d search aside%s dropped" % (n, "" if n == 1 else "s"))
-    _dm = globals().get("answer_drop_meta")    # (6b774) looked up softly: a slice without it runs as before
+    _dm = globals().get("answer_drop_meta")    # (6b783) looked up softly: a slice without it runs as before
     if _dm is not None:
         t, n = _dm(t, question)
         if n:
             notes.append("%d aside%s about the notes dropped" % (n, "" if n == 1 else "s"))
-    _st = globals().get("answer_style")        # (6b774) the style lint, the same way
+    _st = globals().get("answer_style")        # (6b783) the style lint, the same way
     if _st is not None:
         t, _sn = _st(t, pack, question)
         notes += _sn
@@ -47286,12 +47286,6 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     .replace("__GIANT_LABEL__", _html_escape(giant_blurb()[0]))
                     .replace("__GIANT_TIP__", _html_escape(giant_blurb()[1]))
                     .replace("__MEM_LABEL__", mem_label())
-                    .replace("__WIN_WIPE__",
-                             # the wipe needs pywebview's transparent
-                             # NSWindow; the shell paints its own night
-                             # (6b532)
-                             "1" if (HAS_WEBVIEW and IS_MAC and not SHELL)
-                             else "0")
                     .replace("__CHANNEL_DEFAULT__", _channel_default())
                     .replace("__NIGHTLY_OPT__", '<option value="nightly">Nightly</option>' if nightly_offered() else "")
                     .replace("__SHELL_TL__",
@@ -47299,8 +47293,6 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                              # header row; the page keeps their zone clear
                              "1" if (SHELL and IS_MAC) else "0")
                     .replace("__SKY_N__", str(len(SKY_SOURCES)))
-                    .replace("__SKY_DARK__", json.dumps(SKY_DARK))
-                    .replace("__SKY_NIGHT__", json.dumps(sky_is_night()))
                     .replace("__PROFILE__", self.ctx.tag)
                     # a dev copy's imp-demo=<path> hook (6b529): the import
                     # sheet opens on load and brings that export in; "" otherwise
@@ -51138,10 +51130,10 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             "disagrees: yours may be in another timezone; the user's "
             "is not.")
         if not ag_system:
-            # (6b774) what it is, on every route: it never claims it can't reach the web; a question about the app
+            # (6b783) what it is, on every route: it never claims it can't reach the web; a question about the app
             # gets the app's own account of itself
             dated_system["content"] += APP_IDENTITY
-            dated_system["content"] += STYLE_RULE         # (6b774) how the answer reads, on every route
+            dated_system["content"] += STYLE_RULE         # (6b783) how the answer reads, on every route
             if about_app(prompt):
                 dated_system["content"] += APP_SELF_RULE
         if tier == "Thinking" and messages:
@@ -51159,8 +51151,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 messages[-1]["content"] = (
                     wsx + "\n\nQUESTION: " + str(messages[-1]["content"]))
         user_base = self.ctx      # whose memory/persona this is
-        mem = memory_fit(memory_text(user_base), prompt)    # (6b774) nothing private the question isn't about
-        _mn_hint = memory_name_hints(prompt, mem) if mem else ""     # (6b774) "Batiste" may be his "Bathys MG"
+        mem = memory_fit(memory_text(user_base), prompt)    # (6b783) nothing private the question isn't about
+        _mn_hint = memory_name_hints(prompt, mem) if mem else ""     # (6b783) "Batiste" may be his "Bathys MG"
         if mem:
             dated_system["content"] += (
                 "\n\nFrom earlier conversations you remember these facts "
@@ -51854,7 +51846,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     step("search", "Searching the web", "run",
                          "%d quer%s" % (nq, "y" if nq == 1 else "ies"))
                 elif ph == "spell":
-                    # (6b774) a name the web doesn't know as spelt
+                    # (6b783) a name the web doesn't know as spelt
                     status("Checking the spelling\u2026")
                     step("spell", "Checking the spelling", "run", "")
                 elif ph == "read":
@@ -51889,7 +51881,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                                         "" if _ground.search else " \u00b7 nothing new to look up"))
             _fu_note = (GROUND_FOLLOWUP if (_g_reuse and not _oai_note
                                             and "followup" not in quality_ablate()) else "")
-            # (6b774) what a misspelt name very likely meant, for the writer and on the card
+            # (6b783) what a misspelt name very likely meant, for the writer and on the card
             _sp = list(getattr(_ground, "spell", None) or [])
             _sp_note = spell_note(_sp)
             if _sp:
@@ -52026,7 +52018,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             if _kn_want == 1 and answer_kind(prompt) in ("social", "personal", "arith"):
                 _kn_want = 0
             if _kn_want == 1 and about_app(prompt):
-                _kn_want = 0          # (6b774) "our answers" is the app, not the person's old chats
+                _kn_want = 0          # (6b783) "our answers" is the app, not the person's old chats
             if _kn_want:
                 _kn_cfg = know_settings(user_base)
                 _kn_away = bool(cloud_only or _max_bench)     # bound for the cloud
@@ -52039,7 +52031,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                         user_base, prompt,
                         embed=(_kn_want == 2 or know_embedder_alive()
                                or know_embed_kind() != "mlx"),
-                        skip=(("chat:" + _cid,) if _cid else ()))    # (6b774) the asking chat is in the turn already
+                        skip=(("chat:" + _cid,) if _cid else ()))    # (6b783) the asking chat is in the turn already
             if _kn_hits:
                 _kn_web = list(getattr(_tl_search, "rows", []) or [])
                 _kn_web = (_kn_web[:GROUND_SOURCES] if query
@@ -52412,7 +52404,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                         status("Cloud: " + _nm)
                         _run_lbl([_nm])
                         if cloud_stream_conf(_fc, full_messages, memit):
-                            _single_polish()      # (6b774) the cloud's answer reads by the same rules
+                            _single_polish()      # (6b783) the cloud's answer reads by the same rules
                             hb_stop.set()
                             return
                         # a refusal gets one more Claude try (6b308)
@@ -54065,22 +54057,20 @@ def start_backend(server=None):
 
 
 HTML_CONTENT = r"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="hz">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
-/* THE LOOK (6b526, per Patrick): Horizon unless Settings > About says
-   Classic, decided before the first paint so neither look flashes. The
-   intro runs once per launch (sessionStorage), never with Visual effects
-   off or reduced motion. */
+/* THE LOOK IS HORIZON, FROM THE FIRST BYTE (6b775, per Patrick: "get rid of this legacy mode thing"). The html tag
+   carries .hz as served, so no script, early or late, decides the look and no error can leave the page without it;
+   Classic, its switch and its code are gone. This script only marks what the first paint needs. The intro runs
+   once per launch (sessionStorage), never with Visual effects off or reduced motion. */
 function cohOn(){return document.documentElement.classList.contains("coh");}   // COHESION-1 (6b777)
-var hzLook="horizon";
-try{hzLook=localStorage.getItem("millen.look")==="classic"?"classic":"horizon";}catch(e){}
-if(hzLook==="horizon"){
-  document.documentElement.classList.add("hz");
+(function(){
+  var root=document.documentElement;
   // COHESION-1 (6b777): the one-column layout, Horizon's only one (Pat chose it, option A, on 2026-11-14): html.coh
-  document.documentElement.classList.add("coh");
+  root.classList.add("coh");
   try{localStorage.removeItem("millen.layout");}catch(e){}   // the trial's flag (a build before the pick kept it)
   var hzFxOff=false,hzIntroDone=false,hzReduced=false;
   try{hzFxOff=localStorage.getItem("millen.video")==="0"
@@ -54088,33 +54078,17 @@ if(hzLook==="horizon"){
   try{hzIntroDone=sessionStorage.getItem("millen.hz.intro")==="1";}catch(e){}
   try{hzReduced=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);}catch(e){}
   var hzSeen=__HZ_SEEN__;   // the full opening plays on the first launch only (the seen_opening pref)
-  if(!hzFxOff&&!hzIntroDone&&!hzReduced&&!hzSeen)document.documentElement.classList.add("hz-intro");
+  if(!hzFxOff&&!hzIntroDone&&!hzReduced&&!hzSeen)root.classList.add("hz-intro");
   // the Effects level (6b542) is marked before the first paint: Full, or Balanced (the default); Calm carries neither
-  try{var hzFxl=localStorage.getItem("millen.fxlevel");document.documentElement.classList.add(hzFxl==="full"?"hz-full":hzFxl==="calm"?"hz-calm":"hz-bal");}catch(e){}
+  var hzFxl=null;try{hzFxl=localStorage.getItem("millen.fxlevel");}catch(e){}
+  root.classList.add(hzFxl==="full"?"hz-full":hzFxl==="calm"?"hz-calm":"hz-bal");
   // DEAD-MAN'S SWITCH: should the main script die, the finished home shows anyway
   // (a dev copy's deliberately frozen intro says it is alive, and keeps its moment)
-  setTimeout(function(){if(!window.hzFrozen&&!window.hzReady)document.documentElement.classList.remove("hz-intro","hz-markin","hz-markout");},5000);
-}
-/* THE MAC SHELL'S CORNER: the Tauri shell on a Mac runs the page under its title bar
-   with the traffic lights on the header row; html.tl keeps their zone clear */
-if("__SHELL_TL__"==="1")document.documentElement.classList.add("tl");
-/* Window-wipe boot (native Mac app only): the NSWindow starts transparent
-   and the whole page is clipped to nothing, so tagging the root BEFORE the
-   first paint is what stops a flash of the normal UI. Performance mode
-   opts out here too — rainbowWipe() would skip its half later anyway.
-   Classic only (6b526): Horizon opens on its own intro. */
-if("__WIN_WIPE__"==="1"&&hzLook==="classic"){
-  try{
-    document.documentElement.classList.add("winwipe");
-  }catch(e){}
-  // DEAD-MAN'S SWITCH, in THIS script: the unclip normally runs from the
-  // main script — when a bug killed the main script, the page stayed
-  // clipped to nothing and the window was pure black (seen live, v85).
-  // Whatever happens below, the app becomes visible.
-  setTimeout(function(){
-    document.documentElement.classList.remove("winwipe","winwipe-run");
-  },3000);
-}
+  setTimeout(function(){if(!window.hzFrozen&&!window.hzReady){root.classList.remove("hz-intro","hz-markin","hz-markout");root.classList.add("hz-home");}},5000);
+  /* THE MAC SHELL'S CORNER: the Tauri shell on a Mac runs the page under its title bar
+     with the traffic lights on the header row; html.tl keeps their zone clear */
+  if("__SHELL_TL__"==="1")root.classList.add("tl");
+})();
 </script>
 <title>MillenAI __APP_VER__</title>
 <style>
@@ -54178,7 +54152,7 @@ select option{background:#16171b;color:#ececec}
   --text:#ececec;
   --dim:#b4b4b4;
   --faint:#8e8e8e;
-  --accent:#ececec;          /* white is the accent, as in GPT */
+  /* --accent is the token's (6b777's #8FB3F5): the white accent of Classic went with it (beta-10, 6b775) */
   --accent-hot:#fff;
   --accent-dim:rgba(255,255,255,.10);
   --teal:#c8c8c8;            /* was the secondary hue; now a light grey */
@@ -54196,32 +54170,6 @@ body{
   background:var(--bg);color:var(--text);font-family:var(--sans);
   display:flex;overflow:hidden;font-size:14px;
 }
-/* ------------------------------------------------- window-wipe boot (Mac) */
-/* The macOS window itself wipes into existence: the NSWindow is created
-   transparent (see the cocoa block near create_window), the page is clipped
-   to a zero-width sliver at the RIGHT edge, then unclipped right-to-left.
-   The rainbow wash that follows travels left-to-right — always from the
-   opposite side of the window's arrival.
-   Two traps live here:
-   1. Canvas propagation — body's background paints the whole viewport even
-      when body is clipped, so during the wipe the background moves onto
-      body::before, which clips with everything else.
-   2. An occluded window gets no animation frames and no animationend; the
-      1.6s timeout in winWipeFinish is what guarantees the page ever becomes
-      visible. */
-html.winwipe,html.winwipe body{background:transparent}
-html.winwipe body{clip-path:inset(0 0 0 100%)}
-html.winwipe body::before{
-  content:"";position:fixed;inset:0;background:var(--bg);z-index:-99;
-}
-html.winwipe.winwipe-run body{
-  animation:winWipe .62s cubic-bezier(.3,.75,.25,1) forwards;
-}
-@keyframes winWipe{
-  from{clip-path:inset(0 0 0 100%)}
-  to  {clip-path:inset(0 0 0 0)}
-}
-
 ::selection{background:var(--accent-dim);color:var(--accent-hot)}
 ::-webkit-scrollbar{width:6px}
 ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:3px}
@@ -54442,31 +54390,6 @@ body.resizing{cursor:col-resize;user-select:none}
   text-overflow:ellipsis}
 #dlstrip .dllbl span:last-child{flex:none}
 #dlstrip:hover .dllbl{color:var(--dim)}
-#mode-tabs{display:flex;gap:0;margin:5px 0 6px;position:relative;
-  background:rgba(255,255,255,.05);border-radius:11px;padding:3px;
-  border:1px solid rgba(255,255,255,.07)}
-/* the glide: one lit pill that SLIDES between tabs, Claude-style.
-   translateX(%) is relative to the pill's OWN width, so 100%/200% land
-   exactly on the 2nd/3rd third — no container math needed. */
-#tab-glide{position:absolute;top:3px;bottom:3px;left:3px;
-  width:calc(33.334% - 2px);border-radius:9px;
-  background:rgba(240,242,248,.94);
-  box-shadow:0 2px 10px -3px rgba(0,0,0,.5);
-  transition:transform .34s cubic-bezier(.34,1.3,.44,1);
-  pointer-events:none}
-#mode-tabs.code #tab-glide{transform:translateX(100%)}
-#mode-tabs.funnel #tab-glide{transform:translateX(200%)}
-#mode-tabs .ltab{
-  position:relative;z-index:1;
-  flex:1;font-family:var(--mono);font-size:11px;
-  display:flex;align-items:center;justify-content:center;gap:6px;
-  letter-spacing:.12em;text-transform:uppercase;color:var(--faint);
-  padding:6px 0;border:none;border-radius:9px;
-  cursor:pointer;user-select:none;transition:color .22s ease;
-}
-#mode-tabs .ltab svg{width:12px;height:12px;flex:none}
-#mode-tabs .ltab:hover{color:var(--dim)}
-#mode-tabs .ltab.on{color:#111;background:none;font-weight:700}
 #agents-wrap,#code-wrap{margin:6px 0 4px}
 /* [hidden] is only display:none from the UA sheet — an author
    display:flex outranks it, which leaked the funnel form into Chat
@@ -55050,65 +54973,6 @@ mark.find-hit.cur{background:#ffd60a;color:#101013}
 
 /* ------------------------------------------------------------------ main */
 #main{flex:1;height:100%;display:flex;flex-direction:column;position:relative}
-#stars{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
-/* The skyline: one of Apple's ATV aerial clips of New York, hidden behind
-   the same travelling diagonal mask that paints the wordmark — the launch
-   wash REVEALS the city out of darkness as its front crosses, and the
-   colour stays. One video, no grey understudy: revealing beats colourising,
-   and it halves the decode. */
-#skyline{
-  position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;
-  overflow:hidden;pointer-events:none;
-  /* no transition: starTick writes the zoom transform every frame, and a
-     transition here would smear each frame's update over 1.5s */
-}
-#skyline[hidden]{display:none}
-/* arriving late (stream buffering) it eases in rather than popping */
-#skyline:not([hidden]){animation:skyFadeIn .8s ease both}
-@keyframes skyFadeIn{from{opacity:0}to{opacity:1}}
-#skyline video{
-  position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;
-}
-#sky-color{
-  filter:brightness(.5) saturate(1.15);
-  -webkit-mask-image:linear-gradient(114deg,#000 0 42%,transparent 58% 100%);
-          mask-image:linear-gradient(114deg,#000 0 42%,transparent 58% 100%);
-  -webkit-mask-size:300% 100%;mask-size:300% 100%;
-  -webkit-mask-position:100% 0;mask-position:100% 0;
-}
-body.painted #sky-color{-webkit-mask-position:0 0;mask-position:0 0}
-
-/* while a query runs the whole backdrop dims 30% — the starburst becomes
-   ambience and the answer text owns the contrast */
-#skyline,#stars{transition:filter .6s ease}
-body.gen #skyline,body.gen #stars{filter:brightness(.7)}
-
-/* macOS-style loading bar while the server warms the skyline cache —
-   big, it just says Loading, and it sits BELOW the greeting, centred on
-   the MAIN PANEL like the hero text (50% of the viewport is the window's
-   centre, which the sidebar pushes visibly off-axis — the --sbw var is
-   kept current by setSidebar) */
-#skyload{position:fixed;left:calc(50% + var(--sbw,300px)/2);top:57%;
-  transform:translateX(-50%);
-  z-index:4;width:min(440px,50vw);text-align:center;pointer-events:none}
-#skyload[hidden]{display:none}
-/* never over an answer: a mid-session backdrop download must not paint
-   its bar across streaming text (seen live) */
-body.gen #skyload{display:none!important}
-#skyload .track{height:3px;border-radius:0;overflow:hidden;
-  background:rgba(255,255,255,.10)}
-#skyload .fill{height:100%;width:0;border-radius:0;background:#ecedf2;
-  transition:width .5s cubic-bezier(.4,0,.2,1)}
-#skyload .fill{animation:barBreathe 2.4s ease-in-out infinite}
-#skyload .lbl{margin-top:13px;font-size:12px;letter-spacing:.24em;
-  text-transform:uppercase;color:#dfe3ee;font-family:var(--mono);
-  text-shadow:0 2px 14px rgba(0,0,0,.7)}
-/* the band crosses the full viewport ~0.55s..2.0s; the backdrop's reveal
-   follows it edge-for-edge, unlike the wordmark's tighter window */
-body.painting #sky-color{
-  transition:-webkit-mask-position 4.2s linear .3s,mask-position 4.2s linear .3s;
-}
-body.novideo #skyline{display:none}
 #chat-scroll{flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;position:relative;z-index:1}
 #chat-inner{
   max-width:780px;margin:0 auto;padding:36px 24px 150px;
@@ -55121,83 +54985,7 @@ body.novideo #skyline{display:none}
   align-items:center;justify-content:center;text-align:center;gap:10px;
 }
 /* one typeface across the whole landing screen */
-#hero,#hero h1,#hero p{font-family:var(--helv)}
-/* The wordmark is a neon sign. Unpowered it is a grey glass tube; the launch
-   sweep is the power arriving — it paints the letters, the tube catches with
-   a strike flicker, then hums. Two pseudo-copies of the same text do all of
-   it: ::before is the glow (same travelling gradient, heavily blurred, behind
-   the glyphs), ::after is the lit tube (crisp). Both are revealed through the
-   same diagonal mask that rides with the band, so glow and colour arrive
-   together under it. */
-#hero h1{
-  font-family:var(--disp);
-  font-size:clamp(48px,8.2vw,104px);font-weight:400;letter-spacing:.02em;
-  position:relative;z-index:0;color:#9a9a9a;-webkit-text-fill-color:#9a9a9a;
-}
-/* The halo is a REAL child element (.halo > span), not ::before: Blink
-   drops background-clip:text when the SAME box also carries a filter, so
-   a blurred ::before rendered as a rectangular fog on the web. Splitting
-   them — blur on the wrapper, gradient-clip on the inner span — renders
-   a text-shaped glow in every engine. */
-#hero h1::after,#hero h1 .halo span{
-  position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;
-  /* tile starts and ends on the same color; sliding one full tile
-     (background-size 200% -> position 200%) loops seamlessly */
-  background:linear-gradient(90deg,#f5f6f8,#c8ccd5,#9aa0ac,#e2e5ea,#8f95a1,#d5d8df,#aeb3bd,#c8ccd5,#f5f6f8);
-  background-size:200% 100%;
-  -webkit-background-clip:text;background-clip:text;
-  color:transparent;-webkit-text-fill-color:transparent;
-  animation:rainbow 16s linear infinite;
-  /* the mask is far wider than the text and slides across it: the opaque
-     half trails the band, the transparent half runs ahead of it */
-  -webkit-mask-image:linear-gradient(114deg,#000 0 42%,transparent 58% 100%);
-          mask-image:linear-gradient(114deg,#000 0 42%,transparent 58% 100%);
-  -webkit-mask-size:300% 100%;mask-size:300% 100%;
-  -webkit-mask-position:100% 0;mask-position:100% 0;
-}
-#hero h1::after{content:attr(data-word)}
-/* the tube's halo — THIRD AND FINAL FORM (5.3.5, per Patrick, thrice):
-   the live-filter halo is RETIRED. Blink clipped its blur at the raster
-   bounds (5.3.4's hard line beside the M) and WebKit mangled the
-   padded-wrapper workaround into a rainbow sliver — ancestor filter +
-   background-clip:text is a cross-engine minefield. The glow is now a
-   CANVAS whose pixels are blurred at draw time (ctx.filter) — nothing
-   for any engine's compositor to clip, ever. */
-#hero h1 .halo{display:none}
-#halo-cv{position:absolute;z-index:-1;pointer-events:none;opacity:0}
-body.painted #halo-cv{opacity:1;transition:opacity 1.2s ease .3s}
-/* once painted it stays painted */
-body.painted #hero h1 .halo span,body.painted #hero h1::after{
-  -webkit-mask-position:0 0;mask-position:0 0;
-}
-/* and once the flourish is OVER the reveal masks are REMOVED outright
-   (5.3.3, per Patrick's "weird edge thing"): an occluded window or a
-   throttled frame could strand a mask mid-slide — the blurred halo's
-   frozen mask edge was a permanent teal seam beside the wordmark. No
-   mask in steady state, nothing to strand. */
-body.paintdone #sky-color,
-body.paintdone #hero h1 .halo span,
-body.paintdone #hero h1::after{
-  -webkit-mask-image:none!important;mask-image:none!important;
-}
-body.painting #hero h1 .halo span,body.painting #hero h1::after{
-  transition:-webkit-mask-position .55s linear,mask-position .55s linear;
-  transition-delay:2.15s;
-}
-body.painting #hero h1::after{
-  animation:rainbow 16s linear infinite,neonCatch 1s 2.75s both;
-}
-@keyframes neonCatch{
-  0%{opacity:1}8%{opacity:.15}16%{opacity:1}28%{opacity:.45}
-  36%{opacity:1}46%{opacity:.82}56%,100%{opacity:1}
-}
-body.painting #hero h1 .halo{animation:neonCatchGlow 1s 2.75s both}
-@keyframes neonCatchGlow{
-  0%{opacity:1}8%{opacity:.12}16%{opacity:1}28%{opacity:.4}
-  36%{opacity:1}46%{opacity:.8}56%,100%{opacity:1}
-}
-@keyframes rainbow{from{background-position:0% 50%}to{background-position:200% 50%}}
-/* performance mode skips the theatre — show it lit immediately */
+#hero,#hero p{font-family:var(--helv)}
 #hero p{color:var(--dim);font-size:14px}
 /* the greeting reads as a headline, not a caption */
 #hero .greet{
@@ -55205,16 +54993,6 @@ body.painting #hero h1 .halo{animation:neonCatchGlow 1s 2.75s both}
   font-size:40px;font-weight:400;letter-spacing:-.01em;
   color:#e7e5db;margin-top:0;
 }
-/* the wordmark centres on its own; LIVE is pulled out of the flow so it
-   sits further right without dragging the title off-centre */
-#hero .h1row{display:flex;align-items:center;justify-content:center;position:relative}
-/* subdued deep-blue accents — deliberately quiet next to the wordmark */
-#hero .beta-tag{
-  font-family:var(--helv);font-weight:600;color:#8e8e8e;
-  letter-spacing:.32em;text-transform:uppercase;
-}
-#hero .beta-tag{font-size:11px;margin:6px 0 8px;padding-left:.32em}
-#hero .beta-tag .vnum{color:#c9c9c9;font-weight:700;letter-spacing:.18em}
 
 .msg{margin-bottom:20px;animation:rise .25s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}}
@@ -55339,19 +55117,9 @@ body.painting #hero h1 .halo{animation:neonCatchGlow 1s 2.75s both}
 /* the live approval card in the answer stream */
 .apcard{margin:0 0 12px;border-radius:12px;overflow:hidden;
   border:1px solid rgba(255,255,255,.12);background:rgba(8,9,12,.5)}
-.apcard .aptop{display:flex;align-items:center;gap:8px;padding:8px 12px;
-  border-bottom:1px solid rgba(255,255,255,.08);
-  font-family:var(--mono);font-size:11px;letter-spacing:.12em;
-  text-transform:uppercase;color:var(--faint)}
-.apcard .aprisk{margin-left:auto;padding:2px 7px;border-radius:20px;
-  font-weight:600}
-.apcard .aprisk.read{color:#9fb8e8;background:rgba(125,143,255,.14)}
-.apcard .aprisk.write{color:#f0be5a;background:rgba(240,190,90,.14)}
-.apcard .aprisk.danger{color:#ff8a75;background:rgba(226,109,90,.18)}
 .apcard pre{margin:0;padding:11px 13px;font:12px var(--mono);
   color:#dfe2e8;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
 .apcard .apfoot{display:flex;gap:8px;padding:0 12px 11px}
-.apcard .aphint{padding:0 13px 10px;font-size:12px;color:var(--dim)}
 /* (6b620) the calm lines: the kind error line's look (beta 4's .chat-err, here in its least), keys as the way on's */
 .chat-err.trustline{grid-column:1;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:10px 0 0;padding:4px 0 4px 12px;
   border-left:1px solid var(--hz-ember,#e2566c)}
@@ -55572,8 +55340,8 @@ body.painting #hero h1 .halo{animation:neonCatchGlow 1s 2.75s both}
 .body a{color:var(--accent-hot);text-decoration:none;
   border-bottom:1px solid rgba(255,255,255,.22)}
 .body a:hover{border-bottom-color:currentColor}
-/* ==== markdown, properly (6b623): Classic ==== */
-/* the pieces the renderer now builds, given sane Classic defaults: h4-h6, loose items' paragraphs, a quote's last
+/* ==== markdown, properly (6b623): the base ==== */
+/* the pieces the renderer now builds, given sane base defaults (Horizon dresses them below): h4-h6, loose items' paragraphs, a quote's last
    block, task boxes, strike, footnotes, math as code, aligned cells, and a long URL that wraps instead of widening */
 .body h4,.body h5,.body h6{font-family:var(--helv);font-weight:600;color:var(--text);line-height:1.35;margin:1.5em 0 .5em;font-size:12px}
 .body h5,.body h6{font-size:12px;color:var(--dim)}
@@ -55815,12 +55583,11 @@ body.painting #hero h1 .halo{animation:neonCatchGlow 1s 2.75s both}
    reset: this selector is three classes deep and would otherwise beat
    .srv-acts .srv-rm's margin-left:auto, which keeps Remove at the
    right edge. */
-.ctlrow,.wkey,.srv-tokf,.srv-pair,.srv-acts,.srv-relaybtns,.srv-wakerow{
+.ctlrow,.wkey,.srv-tokf,.srv-pair{
   display:flex;align-items:center;min-width:0}
 .ctlrow[hidden]{display:none}
 .ctlrow>.about-btn.slim,.wkey>.about-btn.slim,.srv-tokf>.about-btn.slim,
-.srv-pair>.about-btn.slim,.srv-acts>.about-btn.slim,
-.srv-relaybtns>.about-btn.slim,.srv-wakerow>.about-btn.slim{
+.srv-pair>.about-btn.slim{
   width:auto;margin-top:0;flex:none;align-self:center;white-space:nowrap}
 .ctlrow>input,.ctlrow>select,.wkey>input,.srv-tokf>input,.srv-pair>input{
   height:30px;box-sizing:border-box;margin:0}
@@ -55958,19 +55725,6 @@ body.novideo #composer-wrap{background:var(--bg);padding-top:14px}
   position:static;background:none;padding:26px 24px 0}
 #main:where(.home):not(#_) #hero{min-height:0;padding-top:23vh;
   justify-content:flex-start}
-#skyline video{transition:transform 1.1s cubic-bezier(.22,.61,.36,1),
-  opacity .9s ease;will-change:transform,opacity}
-/* a new city FADES in — never a hard cut (per Patrick) */
-#skyline video.swapping{opacity:0}
-/* the hourly scene change (6b318): the next clip over the current one,
-   dressed like it, fading in; faster out once #sky-color has taken over */
-#skyline video.sky-next{filter:brightness(.5) saturate(1.15);opacity:0;
-  transition:opacity .6s ease,transform 1.1s cubic-bezier(.22,.61,.36,1)}
-#skyline video.sky-next.in{opacity:1;transition:opacity 3s ease,
-  transform 1.1s cubic-bezier(.22,.61,.36,1)}
-/* thinking: the city steps back so the words own the screen */
-#skyline{transition:filter .9s ease,opacity .9s ease}
-body.gen #skyline{filter:brightness(.62) saturate(.9)}
 /* streaming: the newest line emerges from nothing instead of snapping in */
 .msg.ai.live .body{
   -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 2.4em),
@@ -56065,35 +55819,6 @@ body.gen #chip-model{color:var(--accent)}
 #model-chip:hover{border-color:rgba(255,255,255,.3);color:var(--dim)}
 #model-chip b{color:var(--dim);font-weight:500}
 
-/* WHAT IS DOING THE WORK (6b238, per Patrick): the silicon path local
-   models actually run on — MLX on Apple Silicon, CUDA on an NVIDIA box.
-   A wordmark lockup rather than either vendor's artwork: it sits in the
-   app's own greyscale type instead of importing a green eye, and it
-   stays legible at 9px where a logo would not. The dot carries the
-   vendor colour so the two read apart at a glance. */
-#srv-chips{display:contents}
-#accel-chip,.srv-chip{
-  /* 10px, not 9: at 9 the pill came out 22px against the engine chip's
-     23 and the two sat a hair out of true (measured) */
-  font-family:var(--mono);font-size:11px;letter-spacing:.14em;
-  text-transform:uppercase;color:var(--faint);
-  padding:4px 10px;display:flex;gap:6px;align-items:center;
-  border:1px solid var(--line);border-radius:999px;user-select:none;
-  white-space:nowrap}
-#accel-chip[hidden]{display:none}
-#accel-chip i,.srv-chip i{width:5px;height:5px;border-radius:50%;flex:0 0 auto;
-  background:var(--ac,#9aa0aa);box-shadow:0 0 7px -1px var(--ac,#9aa0aa)}
-#accel-chip b,.srv-chip b{color:var(--dim);font-weight:600;letter-spacing:.2em}
-#accel-chip.nvidia,.srv-chip.nvidia{--ac:#76b900}   /* NVIDIA green */
-#accel-chip.amd,.srv-chip.amd{--ac:#ed1c24}         /* AMD red */
-.srv-chip.intel{--ac:#3d8fe0}           /* Intel blue, softened for the dark */
-.srv-chip.off{opacity:.45}              /* the server isn't answering */
-/* the cloud chip (6b354, per Patrick: "a light blue dot ... and the word cloud"): in the server chips'
-   look; a light blue that reads on the app's dark panel; shown only while cloud models are on */
-.srv-chip.cloud{--ac:#7cc4ff}
-#cloud-chip[hidden]{display:none}
-#accel-chip.mlx{--ac:#c9ccd2}           /* Apple silver */
-#accel-chip.cpu{--ac:#6b6f77}
 
 /* -------------------------------------------------------------- about */
 #updated-veil{position:fixed;inset:0;z-index:62;display:flex;
@@ -56986,8 +56711,7 @@ body.gen #chip-model{color:var(--accent)}
 .about-btn.quiet:hover{background:none;color:var(--dim)}
 
 /* ------------------------------------ downloads-complete celebration */
-/* card lifts away like a macOS sheet, a rainbow sweeps the window, then
-   collapses into the wordmark */
+/* the card lifts away like a macOS sheet */
 #setup-card.done{animation:cardPoof .9s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes cardPoof{
   40%{transform:scale(1.06);opacity:1}
@@ -56996,9 +56720,6 @@ body.gen #chip-model{color:var(--accent)}
 #setup-veil.fading{animation:veilOut .9s ease forwards;pointer-events:none}
 @keyframes veilOut{to{opacity:0}}
 
-#celebrate{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
-#celebrate[hidden]{display:none}
-#cubecv{position:absolute;inset:0}
 /* the engine dropdown (6.0b7): glass card anchored at the chip */
 #engmenu{position:fixed;z-index:60;min-width:250px;
   background:rgba(6,7,10,.92);border:1px solid rgba(255,255,255,.12);
@@ -57050,62 +56771,25 @@ body.gen #chip-model{color:var(--accent)}
 #srv-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .srv{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.045);
   border:1px solid rgba(255,255,255,.08)}
-.srv-top{display:flex;align-items:baseline;gap:8px;min-width:0}
-.srv-top b{font-size:12px;font-weight:600;color:var(--text);flex:none}
-.srv-host{font-family:var(--mono);font-size:11px;color:var(--faint);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.srv-tok{font-size:11px;color:var(--faint);margin-left:auto;flex:none}
 .srv-tokf{display:flex;gap:8px;align-items:center;margin-top:9px}
 .srv-tokf input{flex:1;min-width:0;background:rgba(18,20,26,.7);color:var(--text);
   border:1px solid rgba(255,255,255,.12);border-radius:8px;font-size:12px;
   padding:6px 9px;outline:none;font-family:var(--helv)}
 .srv-tokf input:focus{border-color:rgba(143,157,255,.6)}
-.srv-relay{margin-top:8px}
-.srv-relay .srv-tokf{flex-wrap:wrap}
 /* the relay's address about twice the token's width, each a full row when narrow, and
    Save / Clear / Test relay on the row below (6b442) */
 .srv-relayf input[data-k="rurl"]{flex:2 1 220px}
 .srv-relayf input[data-k="rtok"]{flex:1 1 120px}
-.srv-relaybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.srv-st{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.45}
-.srv.ok .srv-st{color:#9fd8b4}
-.srv.warn .srv-st{color:#d9c08a}
-.srv.bad .srv-st{color:#e8907e}
-.srv-caps{display:flex;gap:5px;margin-top:6px}
-.srv-cap{font-size:11px;line-height:1;padding:3px 8px;border-radius:999px;color:var(--dim);
-  border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04)}
-.srv-ms{margin-top:7px;display:flex;flex-direction:column;gap:2px}
-.srv-m{font-family:var(--mono);font-size:11px;color:var(--dim)}
-.srv-m i{font-style:normal;color:var(--faint)}
 .srv-pair{display:flex;gap:8px;align-items:center;margin-top:9px}
 .srv .about-btn.slim,#srv-add .about-btn.slim{width:auto;flex:none}
 .srv-hint{font-size:11px;color:var(--faint);margin-top:5px;line-height:1.45}
-.srv-acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:center}
-.srv-acts .about-btn.slim{white-space:nowrap}
 /* Remove is a red cross chip at the end of the same line (per Patrick, 2026-10-02);
    armed, it spells out the question and may wrap to its own line */
-.srv-acts .srv-rm{margin-left:auto;color:#e8907e;border-color:rgba(226,109,90,.4);
-  padding:7px 11px;line-height:1}
-.srv-acts .srv-rm.armed{white-space:normal;padding:7px 14px;line-height:1.3}
-.srv-pref{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;
-  color:var(--dim);cursor:pointer}
-.srv-pref input{margin:0;flex:none}
 /* sleep when idle (6b346): the switch and the minutes box on one line */
-.srv-sleep{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
-.srv-sleep .srv-pref{margin-top:2px}
-.srv-sleep .srv-mins{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
-  font-size:12px;color:var(--dim)}
-.srv-sleep .srv-mins input{width:64px;background:rgba(255,255,255,.05);color:var(--text);
-  border:1px solid rgba(255,255,255,.12);border-radius:8px;font-size:12px;padding:5px 7px;
-  outline:none;font-family:var(--mono)}
-.srv-sleep .srv-mins input:focus{border-color:rgba(143,157,255,.6)}
-.srv-sleep input:disabled{opacity:.45;cursor:default}
-.srv-sleep .srv-row{display:flex;align-items:center;gap:10px}
 .srv-msg,#srv-note{font-size:11px;color:var(--faint);margin-top:6px;
   line-height:1.45}
 .srv-msg:empty,#srv-note:empty{display:none}
 .srv-amber{color:#d9c08a}
-.srv-wakerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* the pane's buttons one step lighter (6b442, per Patrick: "a little bit lighter colored");
    Remove keeps its red edge */
 #p-servers .about-btn.slim:not(.danger){border-color:var(--line-hi)}
@@ -57138,72 +56822,6 @@ body.gen #chip-model{color:var(--accent)}
   padding:6px 9px;outline:none;min-width:0;font-family:var(--helv)}
 .srv-code{flex:1;font-family:var(--mono);letter-spacing:.08em}
 .srv-grid input:focus,.srv-code:focus{border-color:rgba(143,157,255,.6)}
-/* a diagonal band of light that travels across the window */
-/* What made this read as a ribbon dragged over the window: evenly spaced
-   colour stops at uniform opacity, a light blur, and hard rectangular ends
-   that ran off the screen. So the stops are now unevenly spaced and each
-   carries its own alpha, the blur is heavy enough to dissolve the banding,
-   and an elliptical mask fades the whole thing out at its edges — closer to
-   light spilling across the window than a strip passing over it. */
-/* A WASH, not a pass. The colour field is stationary and fills the window;
-   what moves is only a hugely feathered reveal front (a 44%-wide soft edge
-   in the mask), crossing over ~4.2s. Once fully arrived the colour
-   dissolves in place — nothing ever slides off-screen, so nothing reads as
-   an object passing by. A gentle scale-breathe keeps the field liquid. */
-#celebrate .sweep{
-  position:absolute;top:-8%;left:-8%;width:116%;height:116%;
-  background:linear-gradient(114deg,#f5f6f8,#c8ccd5,#9aa0ac,#e2e5ea,#8f95a1,#d5d8df,#f5f6f8,#ff8fd8);
-  opacity:0;mix-blend-mode:screen;filter:saturate(1.2) blur(2px);
-  -webkit-mask-image:linear-gradient(114deg,#000 0 28%,transparent 72% 100%);
-          mask-image:linear-gradient(114deg,#000 0 28%,transparent 72% 100%);
-  -webkit-mask-size:320% 100%;mask-size:320% 100%;
-  -webkit-mask-position:100% 0;mask-position:100% 0;
-  animation:washIn 4.2s linear .3s both,
-            washBreathe 6.4s ease-in-out both,
-            washOut 1.5s ease 4.7s forwards;
-}
-@keyframes washIn{
-  from{-webkit-mask-position:100% 0;mask-position:100% 0;opacity:.82}
-  to  {-webkit-mask-position:0 0;mask-position:0 0;opacity:.82}
-}
-@keyframes washOut{to{opacity:0}}
-@keyframes washBreathe{
-  0%{transform:scale(1)}55%{transform:scale(1.045)}100%{transform:scale(1.01)}
-}
-}
-/* The wordmark is *deposited* by the sweep: it rushes in oversized and
-   blurred and lands just as the band crosses the middle of the window.
-   The colour layers live on the pseudo-elements, so animating the h1 itself
-   here collides with nothing. */
-/* Timing is `linear` on purpose — the deceleration is written into the
-   keyframes instead. An eased curve here is far too front-loaded: the
-   wordmark had already settled by 0.35s, well before the band reached it, so
-   it read as a separate event rather than as something the sweep delivered.
-   These stops put it at ~1.7x when the band is entering and landing at
-   ~0.8s, exactly when the band crosses the middle. */
-/* THE ENTRANCE, serene cut: no shockwave, no quake, no chromatic snap —
-   the wordmark drifts in from a deep blur over 2.6s, decelerating, and
-   LANDS at the exact moment the wash (delay 2.15s + .55s sweep) paints
-   the colour through it. Slow zoom + unblur + get swiped into colour. */
-#hero h1.flyin{animation:heroIn 2.6s linear both}
-@keyframes heroIn{
-  0%  {opacity:0;transform:scale(1.6) translateY(10px);filter:blur(26px)}
-  14% {opacity:1}
-  35% {transform:scale(1.34) translateY(6px);filter:blur(15px)}
-  60% {transform:scale(1.15) translateY(3px);filter:blur(7px)}
-  82% {transform:scale(1.045) translateY(1px);filter:blur(2px)}
-  100%{opacity:1;transform:scale(1) translateY(0);filter:blur(0)}
-}
-/* the small type follows a beat later, so the screen assembles rather than
-   simply appearing all at once */
-#hero .beta-tag.flyin,#hero .greet.flyin{
-  animation:heroRise .7s cubic-bezier(.2,.8,.3,1) .34s both;
-}
-#hero .greet.regreet{animation:heroRise .5s cubic-bezier(.2,.8,.3,1) both}
-@keyframes heroRise{
-  from{opacity:0;transform:translateY(9px)}
-  to  {opacity:1;transform:translateY(0)}
-}
 
 
 
@@ -57457,7 +57075,6 @@ body.gen #chip-model{color:var(--accent)}
    a dead button that LOOKED wired. And between 700 and 760px there was
    no sidebar and no burger at all. If a rule ever needs to differ by
    width again, it goes INSIDE this block, not into a second one. */
-#mburger{display:none}
 @media (max-width:760px){
   html.hz #sidebar{background:var(--hz-glass-grad),rgba(6,6,8,.9)}   /* Horizon's drawer: a denser near-black over the page (6b555) */
   #sidebar{
@@ -57474,21 +57091,7 @@ body.gen #chip-model{color:var(--accent)}
   /* the first line starts under the burger (6b528): the conversation's column reads these */
   #chat-inner{--hz-col-top:68px;--hz-col-side:16px}
   body.sbopen #sidebar{transform:none}
-  #mburger{
-    display:flex;align-items:center;justify-content:center;
-    position:fixed;left:12px;top:12px;z-index:61;width:40px;height:40px;
-    border-radius:12px;background:rgba(21,23,29,.55);color:var(--text);
-    font-size:16px;cursor:pointer;
-    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
-    transition:opacity .2s ease;
-  }
-  /* open drawer: the burger sat exactly on the wordmark ("ONCORDE").
-     It's redundant while open — tapping the exposed strip of chat
-     closes — so it steps aside instead of squatting on the brand */
-  body.sbopen #mburger{opacity:0;pointer-events:none}
-  #hero h1{font-size:14vw}
   #hero .greet{font-size:28px}
-  #skyload{left:50%;width:min(340px,78vw)}
   #composer-wrap{padding:0 10px 12px}
   #tierpop{left:12px!important;right:12px;max-width:none}
   #hero{padding:0 12px}
@@ -57767,12 +57370,6 @@ body.gen #chip-model{color:var(--accent)}
 /* ---- the Code lane's cards */
 .hz .apcard{border-radius:var(--hz-r-md);border:1px solid var(--hz-glass-line);background:rgba(4,6,14,.5);
   -webkit-backdrop-filter:var(--hz-blur);backdrop-filter:var(--hz-blur);margin:0 0 16px}
-.hz .apcard .aptop{font-family:var(--hz-font-ui);font-size:12px;letter-spacing:0;text-transform:none;color:var(--hz-ink-3);
-  padding:8px 14px;border-bottom:1px solid var(--hz-hair)}
-.hz .apcard .aprisk{font-family:var(--hz-font-mono);font-size:11px;letter-spacing:.02em;font-weight:500}
-.hz .apcard .aprisk.read{color:var(--hz-accent);background:rgba(159,192,255,.12)}
-.hz .apcard .aprisk.write{color:var(--hz-warn);background:rgba(242,179,61,.14)}
-.hz .apcard .aprisk.danger{color:var(--hz-bad);background:rgba(255,138,122,.16)}
 .hz .apcard pre{font:12px/1.55 var(--hz-font-mono);color:#dde3f2;padding:12px 14px}
 .hz .apcard .apfoot{gap:8px;padding:0 14px 12px}
 .hz .apbtn{font:500 12px var(--hz-font-ui);border-radius:999px;padding:0 14px;height:36px}
@@ -57782,6 +57379,7 @@ body.gen #chip-model{color:var(--accent)}
 .hz .apbtn.no:hover{background:rgba(255,255,255,.09);color:var(--hz-ink)}
 .hz .apbtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--hz-night),0 0 0 4px var(--hz-accent)}
 .hz .apcard .apverdict{font-family:var(--hz-font-ui);font-size:12px;padding:8px 14px 12px}
+.hz .apcard .aphint{margin:0;padding:0 14px 10px;font:12px/1.5 var(--hz-font-ui);color:var(--hz-ink-3)}   /* the safer way (6b620), quiet (6b775) */
 .hz .apcard.ok .apverdict{color:var(--hz-good)}
 /* ---- the Funnels lane: the question in the reading face, options as glass cards */
 .hz .fstage{margin:0 0 16px}
@@ -57813,7 +57411,6 @@ body.gen #chip-model{color:var(--accent)}
   transition:background var(--hz-t-fast),color var(--hz-t-fast)}
 .hz #newchat svg{width:17px;height:17px}
 .hz #newchat:hover{background:rgba(255,255,255,.06);border-color:transparent;color:var(--hz-ink)}
-.hz #mode-tabs{display:none}   /* ONE lane control (6b555): Chat, Code and Funnels live in the header (#hz-lanes); the sidebar shows the lane's list */
 .hz .group-label.chats{display:none}
 .hz #chat-search{margin:4px 0 2px;position:relative}
 .hz #chat-search svg{position:absolute;left:11px;top:50%;width:14px;height:14px;margin-top:-7px;color:var(--hz-ink-3);pointer-events:none}
@@ -57834,7 +57431,6 @@ body.gen #chip-model{color:var(--accent)}
 .hz .cday{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--hz-font-mono);font-size:11px;font-weight:500;
   letter-spacing:.12em;text-transform:uppercase;color:var(--hz-ink-3);padding:16px 8px 6px;user-select:none;line-height:16px;text-shadow:var(--hz-halo-dark)}
 .hz .cday:first-child,.hz .cgroup+.cday{padding-top:8px}
-.hz .cday .ctot{font-family:var(--hz-font-mono);font-size:11px;font-variant-numeric:tabular-nums}
 .hz .chat-item{padding:0 8px;gap:8px;min-height:32px;border-radius:8px;font-family:var(--hz-font-ui);font-size:14px;line-height:1.5;
   color:var(--hz-ink-2);margin-bottom:0;align-items:center;
   transition:background var(--hz-t-fast),color var(--hz-t-fast),opacity var(--hz-t-mid) var(--hz-ease-in-out),
@@ -57844,8 +57440,6 @@ body.gen #chip-model{color:var(--accent)}
 .hz .chat-item:hover{background:rgba(255,255,255,.06);color:var(--hz-ink)}
 .hz .chat-item.active{background:rgba(255,255,255,.09);color:var(--hz-ink);box-shadow:none}
 .hz .chat-item .ct mark{background:rgba(159,192,255,.3);color:var(--hz-ink);border-radius:2px;padding:0}
-.hz .chat-item .ctok{flex:none;font-family:var(--hz-font-mono);font-size:12px;color:var(--hz-ink-3);font-variant-numeric:tabular-nums}
-.hz .chat-item:hover .ctok,.hz .chat-item:focus-within .ctok{display:none}
 .hz .chat-item .cpin,.hz .chat-item .cx{display:none;visibility:visible;width:24px;height:24px;flex:none;align-items:center;
   justify-content:center;border-radius:6px;color:var(--hz-ink-3);padding:0;margin:0 -4px 0 0;
   transition:background var(--hz-t-fast),color var(--hz-t-fast)}
@@ -57865,7 +57459,6 @@ body.gen #chip-model{color:var(--accent)}
 .hz .chidden{font-family:var(--hz-font-ui);font-size:12px;color:var(--hz-ink-3);padding:8px 10px}
 .hz .chidden .rall{margin-left:10px}
 .hz .cempty{font-family:var(--hz-font-ui);font-style:normal;color:var(--hz-ink-3);font-size:12px;padding:10px}
-.hz .cfoot{font-family:var(--hz-font-mono);font-size:11px;color:var(--hz-ink-3);opacity:.75;padding:10px 10px 2px}
 .hz input.crename{font:14px var(--hz-font-ui);background:rgba(0,0,0,.35);border:1px solid var(--hz-glass-line-2);border-radius:7px;
   color:var(--hz-ink);padding:4px 8px;height:28px}
 .hz input.crename:focus{box-shadow:0 0 0 2px var(--hz-night),0 0 0 4px var(--hz-accent)}
@@ -57953,26 +57546,11 @@ body.gen #chip-model{color:var(--accent)}
 .hz body.novideo .fopt{background:rgba(18,20,30,.94)}
 .hz body.novideo #undobar,.hz body.novideo #recents-menu{background:rgba(14,18,30,.96)}
 
-/* Classic (no html.hz) never sees hz-chat's Horizon-only chrome: the comets canvas (it sat in the
-   flow at 1440x900), the live line, the marginalia, the sidebar foot's token facts and the fold button;
-   the chips and action buttons that reach both looks keep a size for their icons (integration) */
-html:not(.hz) .liveline,html:not(.hz) aside.behind,html:not(.hz) #sb-today,html:not(.hz) #sb-where,html:not(.hz) #rail-btn{display:none}
-html:not(.hz) .docchip2 svg{width:13px;height:13px}
-html:not(.hz) .mab svg{width:15px;height:15px}
-html:not(.hz) #chat-search svg{position:absolute;left:10px;top:50%;width:14px;height:14px;margin-top:-7px;opacity:.6;pointer-events:none}
-html:not(.hz) #chat-search{position:relative}
-html:not(.hz) #chat-search input{padding-left:30px}
-html:not(.hz) .cday{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);padding:6px 10px 2px;letter-spacing:.04em}
-html:not(.hz) .cfoot{font-size:11px;color:var(--faint);padding:6px 10px}
-html:not(.hz) .ctok,html:not(.hz) .ctot{font-family:var(--mono);font-size:11px;color:var(--faint)}
-html:not(.hz) #sb-foot{display:flex;align-items:center;gap:8px;padding:10px 0 0}
-html:not(.hz) #sb-foot #settings-btn{display:inline-flex;align-items:center;gap:8px;background:none;border:0;font:inherit;font-size:12px;cursor:pointer}
-html:not(.hz) #sb-foot #settings-btn svg{width:16px;height:16px}
-/* the update check's line under Check now, Classic's (6b627; outside the Horizon slice, which is .hz-scoped) */
+/* the update check's line under Check now (6b627) */
 #up-checked{margin:6px 0 0;font-size:12px;color:var(--dim)}
 /* ============================================================ HORIZON (6b526) */
 /* THE HORIZON LOOK (6b526, per Patrick). Everything below applies only under
-   html.hz (Settings > About > Look); Classic keeps every rule above this line
+   html.hz, which the page is served with (6b775: there is no other look); the rules above are the base
    exactly as it was. The design system is design/TOKENS.md with the art
    director's design/NORTHSTAR.md and its overrides on top: no limb, the night
    drawn on the GPU (one canvas), colour only in light, type white, glass lit
@@ -58022,7 +57600,6 @@ html:not(.hz) #sb-foot #settings-btn svg{width:16px;height:16px}
 :root{--hz-read-w:640px;--hz-gutter:0px;--hz-marg-w:0px}   /* no marginalia (6b580): the composer centres under the column */
 __HZ_FONTS__
 .hz body{background:#030305;font-family:var(--hz-font-ui);-webkit-font-smoothing:auto;text-rendering:optimizeLegibility;letter-spacing:-.07px}   /* TYPE-1 (6b692): WebKit's own smoothing, not antialiased: light on dark reads sturdier, as Claude's does */
-.hz #skyline,.hz #skyload,.hz #celebrate{display:none!important}
 /* ---- the night: one GPU canvas under everything; the footage plays beneath it
    (and shows plain where there is no WebGL) */
 #hz-sky{display:none}
@@ -58131,7 +57708,6 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
 .hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:none}
 .hz.hz-sbopen body:where(.hero-on):not(#_):not(#_):not(.sbopen) #sidebar{display:flex}
 .hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #sidebar{display:none}   /* the drawer under 760 opens even when the sidebar was shut (beta 4) */
-.hz #mburger{display:none!important}
 /* ---- the home: the headline centred in the room above the composer, the
    composer floating mid-page, recent chats as hairline rows under it */
 .hz #main:where(.home):not(#_) #chat-scroll{flex:1 1 auto;overflow:visible;min-height:0;display:flex}
@@ -58174,7 +57750,6 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
 .hz #crow{display:flex;align-items:center;gap:8px;margin-top:0;justify-content:flex-start;flex-wrap:wrap}
 .hz #cbtns{display:contents}
 .hz #attach{order:1}.hz #hz-effort{order:2}.hz #model-chip{order:3}.hz #mic{order:6;margin-left:auto}.hz #voicebtn{order:7}.hz #send{order:8}
-.hz #accel-chip,.hz #srv-chips,.hz #cloud-chip{display:none!important}
 .hz .cbtn{width:36px;height:36px;border-radius:8px;color:var(--hz-ink-2);transition:background var(--hz-t1) var(--hz-ease-out),box-shadow var(--hz-t1) var(--hz-ease-out),transform var(--hz-t1) var(--hz-ease-out),color var(--hz-t1) var(--hz-ease-out)}
 .hz .cbtn:hover{background:rgba(255,255,255,.06);color:var(--hz-ink)}
 .hz #voicebtn.parked{display:none}
@@ -58396,7 +57971,7 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
   .hz .hz-streak,.hz .hz-sweep{display:none}
 }
 /* ---- the Look and Effects rows in Settings > About, in the pane's own row style */
-#look-row,#fx-level-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#fx-level-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #fx-level-note{font-size:12px;color:#9aa6c6;margin:-4px 0 8px}
 /* ---- a phone-width window (6b534): the lockup steps aside for the lanes; the mode
    and the effort take their own row in the composer */
@@ -58442,7 +58017,7 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
    flashy"). Effects has three levels: Calm (the default), Full (today's whole show, by choice;
    html.hz-full) and Off (stills, the old Visual effects switch). What is Full's hangs off
    .hz-full; what Calm takes away is stilled or hidden under .hz:not(.hz-full), so Calm and Off
-   share one quiet page. Every rule stays under .hz: Classic sees none of it.
+   share one quiet page. Every rule stays under .hz.
    BALANCE AND STING (the owner's own direction, the same night: "being a Libra ... visually
    perfect, but also being a Scorpio where I can sting ... very sharp and fancy"): one centred
    axis with the composer at the golden-ratio point (hzBalance), an 8 px grid, four type sizes,
@@ -58488,7 +58063,7 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
 .hz:not(.hz-full) .ans-foot .mact{opacity:1}
 /* ---- the sidebar (6b542): no token counts beside the chats (renderChats writes none under
    Horizon), no estimate note, no memory meter or telemetry cluster, no token total in the foot */
-.hz #telemetry,.hz #sb-today,.hz .cfoot,.hz .ctok,.hz .ctot{display:none}
+.hz #telemetry,.hz #sb-today{display:none}
 /* ---- the machines (6b542): Calm shows one small status dot whose tooltip names each machine
    and its state; Full shows the dies */
 .hz #hz-machines .hz-rig{display:none}   /* 6b580: the MLX and NVIDIA chips folded into the status dot's card ("Your machines") at every level */
@@ -58505,9 +58080,7 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
 .hz .hz-mdot .mr strong{font-weight:500;color:var(--hz-ink)}
 .hz .hz-mdot .mr .st{color:var(--hz-ink-2)}
 .hz .hz-mdot .mr .st.off{color:var(--hz-ink-3)}
-/* ---- Settings (6b542): Classic has no Effects levels; the Visual effects switch stays the
-   stills switch for both looks */
-html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
+/* ---- Settings (6b542): the Effects levels */
 /* ---- BALANCE: the 8 px grid on the header and the composer; tight radii; crisp 1.5 px arrows */
 .hz #hz-top{gap:16px;padding:0 24px}
 .hz #hz-right{gap:16px}
@@ -58537,7 +58110,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 /* ---- the focus hairline: 1 px ember on any control reached by the keyboard, in place of the
    ice ring; on the composer only while it holds words and the focus (the composer has the focus
    from the first frame, so an ember border on focus alone would never be a moment) */
-.hz .hz-ib:focus-visible,.hz #hz-lanes button:focus-visible,.hz .hz-rig:focus-visible,.hz .hz-mdot:focus-visible,.hz #look-sel:focus-visible,.hz #fx-level:focus-visible,
+.hz .hz-ib:focus-visible,.hz #hz-lanes button:focus-visible,.hz .hz-rig:focus-visible,.hz .hz-mdot:focus-visible,.hz #fx-level:focus-visible,
 .hz .cbtn:focus-visible,.hz .hz-pick:focus-visible,.hz .hz-opt:focus-visible,.hz .mab:focus-visible,.hz .hz-proof .pf-open:focus-visible,.hz .chat-item:focus-visible,
 .hz #newchat:focus-visible,.hz .srcchip:focus-visible,.hz .showm:focus-visible,.hz .retrybtn:focus-visible,.hz #sb-foot #settings-btn:focus-visible,.hz #sb-foot #rail-btn:focus-visible{outline:0;box-shadow:0 0 0 1px var(--hz-ember)}
 /* ---- an error: a small ember rule at its left, nothing else */
@@ -58814,7 +58387,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
    labels, keys of 36 at radius 8, the 8 px grid. Few choices are the front's segmented control (a lit box
    that slides, radius 6 and 4.5); many are a glass menu; the selects keep their ids, values and handlers,
    hidden (slSel). Ember only at decisions: Erase, and the keyboard's hairline. The panel holds its size
-   from pane to pane. Horizon only: Classic keeps its own Settings. The classic tokens are re-set inside
+   from pane to pane. The base tokens are re-set inside
    the panel, so every pane's older rules read the new inks and lines without being rewritten. */
 .hz{--sl-ink:#f4f5fa;--sl-ink2:#c6cde0;--sl-ink3:#9aa6c6;--sl-hair:rgba(241,230,206,.09);--sl-hair2:rgba(241,230,206,.15);
   --sl-line:rgba(243,235,216,.32);--sl-spec:rgba(255,250,240,.12);--sl-ember:#e8415a;--sl-out:cubic-bezier(.16,1,.3,1);
@@ -58824,7 +58397,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
   --sl-ui:var(--hz-font-ui);--sl-mono:var(--hz-font-mono)}
 .hz #about-veil{background:rgba(3,3,5,.72);-webkit-backdrop-filter:blur(12px) saturate(40%);backdrop-filter:blur(12px) saturate(40%);
   --text:var(--sl-ink);--dim:var(--sl-ink2);--faint:var(--sl-ink3);--line:var(--sl-hair2);--line-soft:var(--sl-hair);--line-hi:var(--sl-line);
-  --panel:rgba(255,255,255,.03);--panel2:transparent;--accent:var(--sl-ink);--accent-hot:#fff;--helv:var(--sl-ui);--sans:var(--sl-ui);--disp:var(--sl-ui);--mono:var(--sl-mono)}
+  --panel:rgba(255,255,255,.03);--panel2:transparent;--accent-hot:#fff;--helv:var(--sl-ui);--sans:var(--sl-ui);--disp:var(--sl-ui);--mono:var(--sl-mono)}
 .hz #about-veil #about-card{width:min(672px,calc(100vw - 32px));height:min(640px,calc(100vh - 48px));max-height:none;
   grid-template-columns:216px minmax(0,1fr);border-radius:14px;border:1px solid var(--sl-hair2);background:var(--sl-dense);
   box-shadow:inset 0 1px 0 var(--sl-spec),inset 0 -1px 0 rgba(0,0,0,.28),inset 0 -12px 18px -14px rgba(0,0,0,.45),var(--sl-shadow);-webkit-backdrop-filter:blur(30px) saturate(108%);backdrop-filter:blur(30px) saturate(108%);
@@ -58875,10 +58448,9 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz #about-veil #up-notes ul{margin:0 0 8px;padding-left:16px}
 .hz #about-veil #up-notes li{margin:0 0 6px}
 .hz #about-veil #about-check{margin:16px 0 8px}
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;
+.hz #about-veil #beta-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;
   min-height:48px;margin:0;padding:8px 0;border-top:1px solid var(--sl-hair);font:400 14px/1.4 var(--sl-ui);font-style:normal;color:var(--sl-ink)}
 .hz #about-veil .toggle-row{flex-direction:row-reverse;cursor:pointer}
-.hz #about-veil #p-about #fx-toggle{display:none}   /* one Effects control: Calm is the old Off (6b551) */
 .hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span{color:var(--sl-ink);font-size:14px}
 .hz #about-veil .toggle-row:hover>span{color:#fff}
 .hz #about-veil #fx-level-note,.hz #about-veil #micwarm-note,.hz #about-veil #autoclean-note{font-size:12px;line-height:1.5;color:var(--sl-ink3);margin:-8px 0 0;padding:0 0 16px}
@@ -58994,7 +58566,6 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz #about-veil .set-card:focus-visible{outline:0;box-shadow:0 0 0 1px var(--sl-ember)}
 /* the selects, drawn: a segmented control or a menu (slSel); the select stays, hidden */
 .hz #about-veil select.sl-native{display:none!important}
-html:not(.hz) .sl-sel{display:none}
 .hz .sl-sel{display:inline-flex;flex:none;min-width:0;max-width:100%}
 .hz .sl-sel[hidden]{display:none}
 .hz .sl-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;height:32px;box-sizing:border-box;border-radius:6px;
@@ -59045,7 +58616,7 @@ html:not(.hz) .sl-sel{display:none}
   .hz #about-veil .snav.on::after{display:none}
   .hz #about-veil #about-body{padding:16px}
   .hz #about-veil #about-foot{padding:12px 16px}
-  .hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row{flex-wrap:wrap;row-gap:8px}
+  .hz #about-veil #beta-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row{flex-wrap:wrap;row-gap:8px}
 }
 /* ==== THE DELIVERY (6b570, per Patrick: "how it cranks it out ... It could be so much cleaner and more beautiful") ==== */
 /* ---- ONE WORKING LINE: while the answer is on its way the byline steps aside and one quiet line says what is
@@ -59128,8 +58699,8 @@ html:not(.hz) .sl-sel{display:none}
 /* ==== the delivery (6b570): end ==== */
 /* ==== BETA 3 CHROME (6b555, per Patrick: the preview's look in the app) ==== */
 /* The chrome of 7.0 beta 3, ported from the preview (beta/DESIGN.md: The composer: flat and low; The lanes; The ink;
-   The sidebar's chats; No shine on controls; Subtract and refine; Motion > States). Horizon only: every rule is under
-   .hz, so Classic is untouched. The tokens are the HORIZON TOKENS above; the greeting is THE GREETING (6b555) at the
+   The sidebar's chats; No shine on controls; Subtract and refine; Motion > States). Every rule is under
+   .hz. The tokens are the HORIZON TOKENS above; the greeting is THE GREETING (6b555) at the
    home's rules; the sidebar's rows, labels and glass are restyled in place in the sidebar's rules. */
 /* ---- the composer: flat and low. One line of text and the control row as one unit, centred in the glass: 99 px
    tall at rest on the home (95 on a phone): 13 px above, 12 below, 16 left, 14 right (14 and 12 on a phone); the
@@ -59789,8 +59360,8 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn
    Settings keeps its rail and panes (every id, every handler) and wears the demo's dialog; Inter (the system's sans
    until the file is bundled) for the UI and the reading, mono only for code; the palette's tags in words; a level
    meter while dictating; the PDF chip in plain words; the Code lane's drawn icons, host chip and sheet, neutral keys
-   and an ember outline for danger; Funnels' goal form as the lane's home; the import sheet over black. Horizon only:
-   every rule is under .hz (or an id only Horizon draws), so Classic is untouched. One easing family, (.2,.7,.2,1). */
+   and an ember outline for danger; Funnels' goal form as the lane's home; the import sheet over black. Every
+   rule is under .hz (or an id only Horizon draws). One easing family, (.2,.7,.2,1). */
 .hz{--sx-e:cubic-bezier(.2,.7,.2,1);--sx-hl:var(--chat-hw,1px);--sx-ink:#f4f5fa;--sx-ink2:rgba(255,255,255,.78);--sx-meta:rgba(255,255,255,.55);
   --sx-lab:rgba(255,255,255,.5);--sx-s0:#0e0e10;--sx-s1:#141416;--sx-s2:#1a1a1d;--sx-s3:#1f1f22;--sx-s4:#2a2a2f;
   --sans:var(--hz-font-ui)}   /* ONE TYPE SYSTEM: what was Space Grotesk by default is Inter; the greeting keeps its face by name */
@@ -59816,7 +59387,6 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn
 .hz #about-veil #set-rail{display:flex;flex-direction:column;gap:0;padding:44px 10px 12px;background:rgba(255,255,255,.025);border-right:var(--sx-hl) solid rgba(255,255,255,.06);overflow-y:auto}
 .hz #about-veil #set-brand{display:none}
 .hz #about-veil .sx-slab{display:none}
-html:not(.hz) .sx-slab{display:none}
 .hz #about-veil #set-nav{order:1;display:flex;flex-direction:column;gap:2px}
 .hz #about-veil #set-spec{order:2;margin:auto 0 0;padding:12px 10px 0;border:0;border-top:var(--sx-hl) solid rgba(255,255,255,.08);
   font:450 11px/16px var(--hz-font-ui);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
@@ -59846,16 +59416,15 @@ html:not(.hz) .sx-slab{display:none}
 /* About: the version and its build, what's new for this version, then the rows */
 .hz #about-veil #up-version{margin:0;font:600 16px/24px var(--hz-font-ui);letter-spacing:-.005em;color:var(--sx-ink);text-align:left}
 .hz #about-veil #sx-build,.hz #about-veil #up-reldate{margin:2px 0 0;font:450 12px/16px var(--hz-font-ui);color:var(--sx-meta);font-variant-numeric:tabular-nums;text-align:left}
-html:not(.hz) #sx-build{display:none}
 .hz #about-veil #up-notes{margin:16px 0 0;padding:14px 16px;max-height:200px;border-radius:10px;border:var(--sx-hl) solid rgba(255,255,255,.08);background:var(--sx-s0);
   font:450 12px/1.55 var(--hz-font-ui);color:var(--sx-ink2);box-shadow:none}
 .hz #about-veil #up-notes>p:first-child>b{display:block;margin:0 0 8px;font:600 12px/16px var(--hz-font-ui);letter-spacing:0;text-transform:none;color:var(--sx-ink)}
 .hz #about-veil #up-notes b{color:var(--sx-ink);font-weight:600}
 .hz #about-veil #about-check{width:auto;align-self:flex-start;margin:16px 0 16px}
 /* rows: 48 high on hairlines, the label 13/500, its note 12 at 55 % */
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row{min-height:48px;padding:8px 0;margin:0;
+.hz #about-veil #beta-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row{min-height:48px;padding:8px 0;margin:0;
   border-top:var(--sx-hl) solid rgba(255,255,255,.08);font:450 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
-.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span{
+.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span{
   font:500 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
 .hz #about-veil #fx-level-note,.hz #about-veil #micwarm-note,.hz #about-veil #autoclean-note{margin:-8px 0 0;padding:0 0 12px;
   font:450 12px/16px var(--hz-font-ui);color:var(--sx-meta)}
@@ -59955,7 +59524,7 @@ html:not(.hz) #sx-build{display:none}
 @media (prefers-reduced-motion:reduce){.hz #about-veil .sx-advb::after{transition:none}}
 /* one design language (6b625): rows with a label on the left and the control on the same right edge; About's quiet list */
 .hz #about-veil .sx-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:8px 0;margin:0;border-top:var(--sx-hl) solid rgba(255,255,255,.08)}
-.hz #about-veil .set-h+.sx-row,.hz #about-veil .set-h+#look-row,.hz #about-veil .set-h+.toggle-row,.hz #about-veil .set-h+#beta-row{border-top:0}
+.hz #about-veil .set-h+.sx-row,.hz #about-veil .set-h+.toggle-row,.hz #about-veil .set-h+#beta-row{border-top:0}
 .hz #about-veil .sx-rowt{min-width:0}
 .hz #about-veil .sx-rowt b{display:block;font:500 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
 .hz #about-veil .sx-rowt #up-reldate{margin:0;font:450 12px/16px var(--hz-font-ui);color:var(--sx-meta);text-align:left}
@@ -60016,7 +59585,6 @@ html:not(.hz) #sx-build{display:none}
 .hz #about-veil #srv-add.sx-open{display:block}
 .hz #about-veil #sx-srv-pair{align-self:flex-start;margin:4px 0 0}
 .hz #about-veil #sx-srv-pair[hidden]{display:none}
-html:not(.hz) #sx-srv-pair{display:none}
 @media (prefers-reduced-motion:reduce){.hz #about-veil .sx-sw,.hz #about-veil .sx-sw::after{transition:none}}
 .hz #about-veil #snav-models-kids{display:flex;flex-direction:column;gap:2px}
 .hz #about-veil #snav-models{padding-left:8px}
@@ -60090,7 +59658,6 @@ html:not(.hz) #sx-srv-pair{display:none}
 .hz #code-wrap .agent .ico{display:inline-flex;align-items:center;justify-content:center;width:16px;font-size:0}
 .hz #code-wrap .agent.on .ico svg{color:var(--sx-ink)}
 .hz #code-wrap #remote-bar{display:none!important}   /* the connection lives in the host sheet (Horizon) */
-html:not(.hz) #sx-host{display:none}
 .hz #sx-host:not([hidden]){display:inline-flex;align-items:center;gap:6px;order:5;margin-left:auto;height:36px;max-width:200px;padding:0 10px;box-sizing:border-box;
   border-radius:8px;border:var(--sx-hl) solid var(--hz-hair-2);background:transparent;color:var(--hz-ink-2);font:450 12px/1 var(--hz-font-ui);cursor:pointer;
   transition:background .15s var(--sx-e),color .15s var(--sx-e)}
@@ -60146,7 +59713,6 @@ html:not(.hz) #sx-host{display:none}
 @media (prefers-reduced-motion:reduce){.hz #sx-host-veil,.hz #sx-host-sheet{animation:none}}
 /* the keys: no light blue anywhere; danger is an ember outline, its own card per command */
 .hz .apbtn.ok{background:transparent;color:var(--hz-ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}
-.hz .apcard .aprisk.read{color:var(--hz-ink-2);background:rgba(255,255,255,.06)}
 .hz .apbtn:focus-visible,.hz .fopt:focus-visible{box-shadow:inset 0 0 0 1px var(--hz-ember)}
 .hz:not(.hz-kb) .apbtn:focus-visible,.hz:not(.hz-kb) .fopt:focus-visible{box-shadow:none}
 .hz .msg .apcard.hz-ap.danger:not(.decided){border-color:rgba(232,65,90,.6)}
@@ -60154,7 +59720,6 @@ html:not(.hz) #sx-host{display:none}
 .hz .msg .apcard.hz-ap.danger:not(.decided) .apbtn.ok:hover{background:rgba(232,65,90,.08);border-color:var(--hz-ember)}
 .hz .hz-subruns>.hz-apli{margin:4px 0 2px}
 /* the lane's home line: what the lane does, under the greeting */
-html:not(.hz) #sx-lanehome{display:none}
 .hz #hero #sx-lanehome:not([hidden]){display:block;margin:12px auto 0;max-width:560px;text-align:center;font:450 14px/20px var(--hz-font-ui);color:var(--sx-meta);
   animation:sxFade .4s var(--sx-e) both}
 @media (prefers-reduced-motion:reduce){.hz #hero #sx-lanehome{animation:none}}
@@ -60289,10 +59854,10 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz:not(.hz-kb) #imp-veil button:focus-visible,.hz:not(.hz-kb) #imp-veil [tabindex]:focus-visible{box-shadow:none}
 /* TIGHT (6b625, per Patrick: "very concise, very tight"): every row one line and 40 high, label left and control right;
    24 px pane padding; no helper sentences; no boxed sub-cards but the server cards; What's new behind one link */
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:40px;padding:4px 0}
+.hz #about-veil #beta-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:40px;padding:4px 0}
 .hz #about-veil label.sx-line{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:16px;margin:0;border-top:var(--sx-hl) solid rgba(255,255,255,.08);cursor:pointer}
 .hz #about-veil label.sx-line>span{font:500 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
-.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #beta-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hz #about-veil .sx-ctls{display:flex;align-items:center;gap:16px;flex:none}
 .hz #about-veil .sx-link{height:28px;padding:0;border:0;background:none;color:var(--sx-ink2);font:450 12px/1 var(--hz-font-ui);cursor:pointer}
 .hz #about-veil .sx-link:hover{color:var(--sx-ink)}
@@ -60351,7 +59916,7 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz #about-veil .sx-group>*{margin:0;padding-left:14px;padding-right:14px;border:0}
 .hz #about-veil .sx-group>*+*{background-image:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07));background-size:calc(100% - 14px) 1px;background-position:14px 0;background-repeat:no-repeat}
 .hz #about-veil .sx-group>.toggle-row:hover,.hz #about-veil .sx-group>label.sx-line:hover{background-color:rgba(255,255,255,.025)}
-.hz #about-veil .sx-group>#sx-ver-row,.hz #about-veil .sx-group>#beta-row,.hz #about-veil .sx-group>#look-row,.hz #about-veil .sx-group>#fx-level-row,.hz #about-veil .sx-group>#dictlang-row,.hz #about-veil .sx-group>#dictmic-row,.hz #about-veil .sx-group>.toggle-row{padding-left:14px;padding-right:14px;border-top:0}
+.hz #about-veil .sx-group>#sx-ver-row,.hz #about-veil .sx-group>#beta-row,.hz #about-veil .sx-group>#fx-level-row,.hz #about-veil .sx-group>#dictlang-row,.hz #about-veil .sx-group>#dictmic-row,.hz #about-veil .sx-group>.toggle-row{padding-left:14px;padding-right:14px;border-top:0}
 .hz #about-veil #sx-ver-row #up-reldate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hz #about-veil #sx-p-general>#up-notes{margin:-4px 0 12px;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.2)}
 .hz #about-veil .sx-link{color:#a9c6fb}
@@ -60810,9 +60375,6 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #hz-top{height:72px}
 html.tl:not(.tl-fs).hz #hz-top{pointer-events:auto}
 html.tl:not(.tl-fs).hz #brand-row .vghost{display:none}
 html.tl:not(.tl-fs) #brand-row #newchat{margin-left:auto}
-/* Classic in the shell: its sidebar is the only place the lockup shows, so the lockup stays and
-   starts 20 px right of the green button, the row's centre on the lights' line (16 + 7 + 26 / 2) */
-html.tl:not(.tl-fs):not(.hz) #brand-row{padding-left:78px;margin-top:7px}
 html.tl:not(.tl-fs).hz.hz-sbopen #main:where(.home):not(#_) #hz-mark,html.tl:not(.tl-fs).hz:not(.sbhide) #main:not(:where(.home)):not(#_) #hz-mark{display:inline-block}
 /* the lanes stay centred on the header whatever the corner takes: on the home the two side groups
    share the room equally (the spacers step out), and where the header reserves the lights' 72 px
@@ -61055,8 +60617,8 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 .hz #about-veil .sl-hi{top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n,3));border-radius:8px}
 .hz #about-veil .sl-menu{height:36px;padding:0 12px;border-radius:10px;font:550 14px/1 var(--hz-font-ui)}
 .hz #sl-pop button{height:36px;font-size:14px}
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:56px;padding:8px 0}
-.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span,.hz #about-veil label.sx-line>span{font:600 14px/20px var(--hz-font-ui)}
+.hz #about-veil #beta-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:56px;padding:8px 0}
+.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span,.hz #about-veil label.sx-line>span{font:600 14px/20px var(--hz-font-ui)}
 .hz #about-veil .sx-rowt #up-reldate,.hz #about-veil #up-reldate,.hz #about-veil #sx-build{font-size:12px;line-height:20px}
 .hz #about-veil .ros-row{min-height:64px;column-gap:12px;row-gap:2px;grid-template-columns:8px minmax(0,auto) minmax(0,1fr) auto}
 .hz #about-veil .ros-row .rs{width:8px;height:8px;border-radius:3px}
@@ -61140,7 +60702,7 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
    the big numerals. Inter at 14 and below carries -.07 px of tracking (the body's, inherited as a length: about -.005em at 14) and its tabular
    figures where numbers line up (Settings, the sidebar's times and meters, tables); serif and mono keep their own. */
 .hz :is(code,pre,kbd,samp){letter-spacing:0}
-.hz :is(#about-veil,#telemetry,.chat-item,.cfoot,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}
+.hz :is(#about-veil,#telemetry,.chat-item,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}
 /* ==== TYPE-2 (6b760): end ==== */
 /* ==== wake (6b710): begin ====
    THE WAKE, FELT (per Patrick: "more perfect and more VFX too when it launches the server"). A server asked to wake gets a
@@ -61213,7 +60775,6 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 .hz:not(.hz-calm) .hz-mdot.waking .dot{animation:wkBreath 2.4s var(--hz-ease-out) infinite}
 @keyframes wkBreath{0%{box-shadow:0 0 0 0 rgba(255,226,186,.45)}100%{box-shadow:0 0 0 7px rgba(255,226,186,0)}}
 @media (prefers-reduced-motion:reduce){.hz .hz-mdot.waking .dot{animation:none!important}}
-.srv-chip.waking i{background:#ffe6c2}
 /* ==== wake (6b710): end ==== */
 /* ==== PERFECT-1 (6b762, per Patrick: "please make the settings and everything absolutely perfect"): Settings on one height family and one edge ====
    Every single-line control in a Settings pane is 40 px (a pill, a menu, a field, a segmented track; the track's keys 32), which is the row's 56 less its 8 + 8,
@@ -61670,7 +61231,7 @@ html.hz.coh body #hero #sx-lanehome:not([hidden]):not(#_){position:absolute;top:
    buttons, menus, fields, the segmented track), one control radius (10), toggles round, one accent; destructive actions last and on their own. Tokens only
    (6b777's set): no literal colour, size, weight or radius in this block. Horizon only (#about-veil.sx3 is set by sx3Build). */
 html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}
-html.hz #about-veil.sx3{--accent:#8FB3F5;   /* the token's own value: 6b551's Settings scope set --accent to the ink, and the Classic :root{--accent:#ececec} after the token block outranks it on the page (6b777 to reconcile) */
+html.hz #about-veil.sx3{   /* the accent is the page's token (6b777): 6b551's ink accent and the white :root one are gone (beta-10) */
   background:color-mix(in srgb,var(--surface-1) 62%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;padding:var(--sp-8);align-items:center;justify-content:center}
 html.hz #about-veil.sx3 #about-card:not(#_){width:min(calc(var(--sp-10) * 21),100%);height:auto;min-height:0;max-height:80vh;display:flex;flex-direction:row;align-items:stretch;
   border-radius:var(--r-card);background:var(--surface-2);border:1px solid var(--hair);-webkit-backdrop-filter:none;backdrop-filter:none;
@@ -61720,23 +61281,23 @@ html.hz #about-veil.sx3 .sx-group:not(#_)>*{background:none;box-shadow:none}
 html.hz #about-veil.sx3 .sx-group:not(#_)>*+*:not(.sx-gone){box-shadow:inset 0 1px 0 var(--hair)}   /* a hairline that adds nothing to the row's 40 */
 html.hz #about-veil.sx3 .sx-group:not(#_)>:is([hidden],.sx-gone,:empty:not(input):not(.sx3-row)){box-shadow:none}
 /* the rows: label left, control right, a helper under the label */
-html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,.sx-row,label.sx-line,#len-row,.sx-srow,#nolimits-row,#giants-row):not(#_){
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,.sx-row,label.sx-line,#len-row,.sx-srow,#nolimits-row,#giants-row):not(#_){
   box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-10);height:auto;margin:0;
   padding:var(--sp-1) 0;border-radius:0;background:none;box-shadow:none;border-left:0;border-right:0;border-bottom:0;cursor:default}
 html.hz #about-veil.sx3 :is(.toggle-row,label.sx-line):not(#_){cursor:pointer}
-html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row):not(#_):has(>.sx3-help){padding:var(--sp-2) 0}
-html.hz #about-veil.sx3 .sx-group>:is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,.sx-row,label.sx-line,#len-row):not(#_){padding-left:0;padding-right:0}
-html.hz #about-veil.sx3 :is(.toggle-row>span,#beta-row>span:not(.sl-sel),#look-row>span:not(.sl-sel),#fx-level-row>span:not(.sl-sel),#dictlang-row>span:not(.sl-sel),#dictmic-row>span:not(.sl-sel),label.sx-line>span,#len-head,.sx-srow>span:not(.sx-sleep):not(.sx-grey),#nolimits-row>span,#giants-row>span):not(#_){
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row):not(#_):has(>.sx3-help){padding:var(--sp-2) 0}
+html.hz #about-veil.sx3 .sx-group>:is(.toggle-row,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,.sx-row,label.sx-line,#len-row):not(#_){padding-left:0;padding-right:0}
+html.hz #about-veil.sx3 :is(.toggle-row>span,#beta-row>span:not(.sl-sel),#fx-level-row>span:not(.sl-sel),#dictlang-row>span:not(.sl-sel),#dictmic-row>span:not(.sl-sel),label.sx-line>span,#len-head,.sx-srow>span:not(.sx-sleep):not(.sx-grey),#nolimits-row>span,#giants-row>span):not(#_){
   grid-column:1;grid-row:1;min-width:0;margin:0;padding:0;font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;text-transform:none;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row,#len-row,.sx-srow):not(:has(>.sx3-help)):not(#_)>:first-child:not(.switch):not(input),
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row,#len-row,.sx-srow):not(:has(>.sx3-help)):not(#_)>:first-child:not(.switch):not(input),
 html.hz #about-veil.sx3 :is(.toggle-row,label.sx-line):not(:has(>.sx3-help)):not(#_)>:is(span,#len-head){grid-row:1 / span 2}
-html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row):has(>.sx3-help):not(#_)>:is(span:not(.sl-sel),.ac-txt){align-self:end}
-html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row)>.sx3-help:not(#_){grid-column:1;grid-row:2;align-self:start}
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row):has(>.sx3-help):not(#_)>:is(span:not(.sl-sel),.ac-txt){align-self:end}
+html.hz #about-veil.sx3 :is(.toggle-row,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,label.sx-line,#nolimits-row,#giants-row)>.sx3-help:not(#_){grid-column:1;grid-row:2;align-self:start}
 /* what the page hides stays hidden: the rows' own display never outranks [hidden] or the older Horizon-only removals */
 html.hz #about-veil.sx3 :is([hidden]:not(#turbo-row),.sx-gone,#fx-toggle,#up-checked:empty):not(#_):not(#__){display:none}
 html.hz #about-veil.sx3 :is(.toggle-row>.switch,label.sx-line>input,#len-slider,.sx-srow>input.sx-sw,#nolimits-row>input,#giants-row>input,#giants-row>.hint):not(#_){grid-column:2;grid-row:1 / span 2;justify-self:end;margin:0}
-html.hz #about-veil.sx3 :is(#beta-row,#look-row,#fx-level-row,#dictlang-row,#dictmic-row)>.sl-sel:not(#_){grid-column:2;grid-row:1 / span 2;justify-self:end;margin:0;max-width:100%}
+html.hz #about-veil.sx3 :is(#beta-row,#fx-level-row,#dictlang-row,#dictmic-row)>.sl-sel:not(#_){grid-column:2;grid-row:1 / span 2;justify-self:end;margin:0;max-width:100%}
 html.hz #about-veil.sx3 .sx-row:not(#_)>.sx-rowt{grid-column:1;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:0;margin:0;padding:var(--sp-1) 0}
 html.hz #about-veil.sx3 .sx-row:not(#_)>:not(.sx-rowt){grid-column:2;grid-row:1;justify-self:end;margin:0}
 html.hz #about-veil.sx3 .sx-rowt>b:not(#_){font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -61969,7 +61530,6 @@ html.hz #adv-card #adv-comp:empty{visibility:hidden}
 </head>
 <body>
 
-<div id="mburger" title="Menu">☰</div>
 
 <aside id="sidebar">
   <div id="sb-resize"></div>
@@ -61997,22 +61557,6 @@ html.hz #adv-card #adv-comp:empty{visibility:hidden}
   <div id="dlstrip" hidden title="Downloading models">
     <div class="dltrack"><div class="dlfill"></div></div>
     <span class="dllbl"><span>Models 0%</span><span></span></span>
-  </div>
-  <div id="mode-tabs">
-    <i id="tab-glide"></i>
-    <span class="ltab" data-m="ai"><svg viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round"
-      stroke-linejoin="round"><path
-      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-      </svg>Chat</span>
-    <span class="ltab" data-m="code"><svg viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round"
-      stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/>
-      <polyline points="8 6 2 12 8 18"/></svg>Code</span>
-    <span class="ltab" data-m="funnel"><svg viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round"
-      stroke-linejoin="round"><path d="M3 4h18l-7 8v7l-4 2v-9z"/>
-      </svg>Funnels</span>
   </div>
   <div id="funnel-wrap" hidden>
     <label class="fq">What are you deciding?</label>
@@ -62176,13 +61720,6 @@ __CODE_ROWS__
   <div id="hz-intro-mark" aria-hidden="true" hidden><span class="vghost"><svg id="hz-vmark2" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="hz-vmg2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#hz-vmg2)" stroke-width="2.4" stroke-linecap="round"><line pathLength="1" x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line pathLength="1" x1="7.5" y1="17.5" x2="20.4" y2="7"/><line pathLength="1" x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line pathLength="1" x1="16.1" y1="17.5" x2="20.4" y2="14"/><line pathLength="1" x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b class="hz-word">Concorde<b>AI</b></b><span class="hz-glint" aria-hidden="true"><span class="gm"><svg viewBox="2 2.3 19.6 16.4" aria-hidden="true"><g stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span></span></span><span class="hz-flare" aria-hidden="true"></span></div>
   <!-- the mode menu (6b534): fixed over the sky, placed by the picker -->
   <div id="hz-menu" role="menu" aria-label="Mode"></div>
-  <div id="skyline" hidden>
-    <video id="sky-color" muted loop playsinline></video>
-  </div>
-  <div id="skyload" hidden>
-    <div class="track"><div class="fill"></div></div>
-    <div class="lbl">Loading</div>
-  </div>
 <div id="palette" hidden>
   <div class="pbox">
     <input id="pq" placeholder="Search or type a command"
@@ -62218,7 +61755,6 @@ __CODE_ROWS__
 </div>
 <!-- ==== bring your chats (6b529): the sheet end ==== -->
 <div id="undobar" hidden><span class="ut"></span><button id="undobtn">Undo</button></div>
-  <canvas id="stars"></canvas>
   <!-- the comets (6b528): a draft flies in from the machine that wrote it; a ripple on arrival -->
   <div id="chat-scroll"><div id="chat-inner">
     <div id="hero">
@@ -62265,12 +61801,6 @@ __CODE_ROWS__
            Advanced -->
       <div id="hz-effort" hidden></div>
       <div id="model-chip" title="More modes">model <b id="chip-model">Gemma 4 E2B</b></div>
-      <div id="accel-chip" hidden><i></i><b></b></div>
-      <!-- your servers' cards (6b334): one chip per paired server whose
-           card the server names, in the MLX chip's style -->
-      <div id="srv-chips"></div>
-      <!-- cloud models are on (6b354): a light blue dot and "cloud", hidden otherwise -->
-      <div id="cloud-chip" class="srv-chip cloud" title="Cloud models on" hidden><i></i><b>cloud</b></div>
       <div id="cbtns">
       <button class="cbtn" id="attach" title="Attach">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -62365,7 +61895,6 @@ __CODE_ROWS__
 </div>
 
 <div id="tierpop" hidden></div>
-<div id="celebrate" hidden></div>
 
 <div id="new-veil" hidden>
   <div id="about-card">
@@ -62465,17 +61994,9 @@ __CODE_ROWS__
       <div class="toggle-row" id="autochk-toggle"
            title="At launch and once a day.">
         <div class="switch"></div><span>Check for updates</span></div>
-      <div class="toggle-row" id="fx-toggle"
-           title="The moving backdrop.">
-        <div class="switch"></div><span>Visual effects</span></div>
-      <!-- THE LOOK (6b526, per Patrick): Horizon is the new home, sky and
-           intro; Classic is the look before it, exactly as it was -->
-      <label id="look-row"><span>Look</span>
-        <select id="look-sel"><option value="horizon">Horizon</option>
-          <option value="classic">Classic</option></select></label>
       <!-- EFFECTS (6b526; 6b542, per Patrick): Calm is the quiet page;
            Balanced, the default, adds a few soft living touches; Full is
-           the whole show, by choice. The Visual effects switch above is
+           the whole show, by choice. The palette's Visual effects is
            still the stills switch under every level -->
       <label id="fx-level-row"><span>Effects</span>
         <select id="fx-level"><option value="calm">Calm</option>
@@ -62692,7 +62213,6 @@ __CODE_ROWS__
          each off until it is turned on, and when it asks first. actsPaint draws it from /api/actions. -->
     <section class="spane" id="p-acts" aria-label="Your apps">
       <div class="set-h">Your apps</div>
-      <p class="sx-sub2 tdesc">ConcordeAI controls only the apps you turn on.</p>
       <div class="sx-group" id="acts-level-g">
         <div class="sx-row" id="acts-level-row"><div class="sx-rowt"><b>Ask first</b><span class="sx-grey" id="acts-level-note"></span></div>
           <select id="acts-level" aria-label="When to ask first">
@@ -63118,8 +62638,21 @@ const IS_PC=__IS_PC__;
 const SIGN_BRAND="Concorde";
 // the dictation timing line (6b345): only a dev copy with the dict-trace hook
 const DICT_TRACE=__DICT_TRACE__;
-// the sun is down where you are (6b318): the backdrop goes dark
-const SKY_NIGHT=__SKY_NIGHT__;
+
+/* ONE FEATURE, ONE TRY (6b775, per Patrick: beta-9 on his data came up in the old Classic layout, almost certainly
+   after a boot-time exception; "get rid of this legacy mode thing"). The look is in the served html (class="hz"), and
+   each Horizon feature starts through hzTry: an exception is logged with the feature's name (hzFailed lists them) and
+   the next feature starts anyway. A test names a feature in window.hzBreak (a name or a list) to make it throw. */
+var hzFailed=[];
+function hzTry(name,fn){
+  try{
+    const b=window.hzBreak;if(b&&(b===name||(Array.isArray(b)&&b.indexOf(name)>=0)))throw new Error("hzBreak: "+name);
+    return fn();
+  }catch(err){
+    hzFailed.push(name);
+    try{console.error("[horizon] "+name+" failed to start:",err);}catch(_){}
+  }
+}
 
 /* NOTHING PERSONAL IN BROWSER STORAGE (0b 5.10, I5, 6b324). The six
    per-person keys live in prefs.json and are read and written through
@@ -63145,7 +62678,7 @@ const KEEP_LS=["millen.model","millen.council","millen.video","millen.perf",
   // the model names behind an answer
   "millen.codeLines","millen.showModels",
   // the Horizon look's own (6b526): the look, the sidebar, the intro's day, its seed
-  "millen.look","millen.sbhide","millen.hz.lastday","millen.hz.salt","millen.fxlevel","millen.effort",
+  "millen.sbhide","millen.hz.lastday","millen.hz.salt","millen.fxlevel","millen.effort",
   // the sidebar's Recents range and folds (6b467, 6b470) and the Usage pane's range: per machine.
   // Left off this list they were read at launch, then swept here, so the next launch forgot them
   "millen.recentsDays","millen.foldPinned","millen.foldRecents","millen.usage.range",
@@ -63356,22 +62889,8 @@ function paintModels(){
     const old=el.querySelector(".rank"); if(old)old.remove();
   });
   if(globalThis.hzReady)hzModesPaint();       // Horizon's slider follows the tier (6b526)
-  chipNameFade($("#chip-model"),tierLabel());  // Classic: a 120 ms fade on a change (6b540)
   $("#chip-model").textContent=tierLabel();
   paintCloudChip();
-}
-// THE CLASSIC CHIP'S NAME CHANGES WITH A 120 MS FADE (6b540): Horizon's roll and its
-// rules stay under .hz, so Classic gets the simple fade and nothing else; still with
-// effects off or reduced motion, and never on the first paint or a hidden chip. A fade
-// still running is cancelled first, so quick switches never stack.
-function chipNameFade(el,text){
-  if(!el||!el.animate||el.textContent===text||!el.textContent||!el.offsetParent)return;
-  if(el._fade){el._fade.cancel();el._fade=null;}
-  let still=(typeof noVideo!=="undefined"&&noVideo);
-  try{still=still||matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){}
-  if(still)return;
-  el._fade=el.animate([{opacity:0},{opacity:1}],{duration:120,easing:"ease-out"});
-  el._fade.onfinish=()=>{el._fade=null;};
 }
 function selectModel(name){
   if(!name)return;  // rows without a model (Power Mode) don't select
@@ -63393,20 +62912,11 @@ $$(".model").forEach(el=>el.addEventListener("click",()=>selectModel(el.dataset.
 /* ---------------------------------------------------- visual effects */
 function setVideo(on){
   noVideo=!on; document.body.classList.toggle("novideo",noVideo);
-  const t=$("#fx-toggle");if(t)t.classList.toggle("on",on);
   localStorage.setItem("millen.video",on?"1":"0");
   if(typeof slFxSync==="function")slFxSync(on);   // under Horizon, Effects says what is on screen (6b551)
   if(globalThis.hzReady){hzPauseSync();if(on)hzMediaBoot();hzFxApply();}   // Horizon's sky follows the switch (6b526); the Effects level reads it (6b542)
-  const v=$("#sky-color");
-  if(!on){if(v&&!v.paused)v.pause();}
-  else if(typeof bootSkyline==="function"){
-    if(v&&v.paused&&!skyline.hidden){const p=v.play();if(p&&p.catch)p.catch(()=>{});}
-    else bootSkyline();
-  }
 }
 document.body.classList.toggle("novideo",noVideo);
-(function(){const t=$("#fx-toggle");if(t){t.classList.toggle("on",!noVideo);
-  t.addEventListener("click",()=>setVideo(noVideo));}})();
 
 
 /* ------------------------------------------------------- voice chat */
@@ -64114,41 +63624,14 @@ document.addEventListener("click",e=>{
 setTier(tier,true);
 advChip();     // a custom council survives the restart (6b248)
 
-// the acceleration lockup next to the engine chip. One fetch at boot —
-// the silicon doesn't change while the app is open.
-// THE CLOUD CHIP (6b354, per Patrick: "a third engine chip ... a light blue dot and the word cloud"): shown
-// only while cloud models are on: a provider key that isn't failed (a provider resting on a cooldown is healthy,
-// so it counts) with cloud power on, or the Cloud Only tier. The same two facts the model menu reads
-// (/api/cloud: configured, turbo), plus the resting ones /api/cloud's "configured" leaves out.
-function cloudChipOn(cs,t){
-  if(!cs)return false;
-  const pv=cs.providers||{};
-  const has=!!cs.configured||Object.keys(pv).some(k=>(pv[k]||{}).status==="ok");
-  return has&&(!!cs.turbo||t==="Cloud Only"||/^cloud:(fast|think|pro|m:)/.test(t||""));
-}
+// the cloud's state (6b354) reaches the header's machines
 function paintCloudChip(){
-  const c=document.getElementById("cloud-chip");if(!c)return;
-  c.hidden=!cloudChipOn(cloudSt,tier);
-  if(globalThis.hzReady)hzMachinesPaint();    // Horizon's header (6b526)
+  if(globalThis.hzReady)hzMachinesPaint();    // the header's machines say what is on (6b526)
 }
 function cloudChipSet(cs){cloudSt=cs||null;paintCloudChip();}
 async function cloudChipLoad(){
   try{cloudChipSet(await(await api("/api/cloud")).json());}catch(e){}
 }
-(async function paintAccel(){
-  const chip=$("#accel-chip");if(!chip)return;
-  let a="";
-  try{a=((await(await api("/api/setup")).json()).accel)||"";}catch(e){return;}
-  if(!a||a==="CPU")return;      // nothing to boast about, so say nothing
-  chip.className=a.toLowerCase();
-  chip.querySelector("b").textContent=a;
-  chip.title=a==="MLX"
-    ?"Local models run on Apple silicon (MLX)"
-    :a==="AMD"?"Local models run on your AMD GPU"
-    :a==="Intel"?"Local models run on your Intel Arc GPU"
-    :"Local models run on your NVIDIA GPU (CUDA)";
-  chip.hidden=false;
-})();
 
 // AVAILABILITY: a mode with nothing behind it is greyed in the composer
 // dropdown. /api/tiers is the authority (it knows the key bench), so this
@@ -64193,10 +63676,6 @@ function modeShow(which){
   uiMode=which;
   $("#code-wrap").hidden=which!=="code";
   $("#funnel-wrap").hidden=which!=="funnel";
-  $$("#mode-tabs .ltab").forEach(t=>
-    t.classList.toggle("on",t.dataset.m===which));
-  $("#mode-tabs").classList.toggle("code",which==="code");
-  $("#mode-tabs").classList.toggle("funnel",which==="funnel");
   // deferred a tick: setTier(tier) reaches here DURING boot, before the
   // chat state (let chats/curChat, PIN_SVG) below has initialized — a
   // synchronous renderChats() call here is a TDZ crash that kills the
@@ -64261,8 +63740,6 @@ function laneOpen(m,how){
   else if(curChat||messages.length)chatFresh();
 }
 // ==== THE LANE'S OWN CHAT (6b628): end ====
-$$("#mode-tabs .ltab").forEach(t=>
-  t.addEventListener("click",()=>switchLane(t.dataset.m)));
 
 /* ------------------------------------------------------------ agents */
 // radio choice: a task specialist (Coding, Resumes…) or the standard
@@ -64487,7 +63964,7 @@ $$("#code-wrap .agent").forEach(el=>
 function showAgentPop(el,name){
   const m=(typeof AGENT_META!=="undefined"&&AGENT_META[name])||null;
   if(!m)return;
-  tierPop.innerHTML="<b>"+(isHz()?"":m.icon+" ")+esc(name)+"</b>"   // Horizon: no colour emoji (6b625)
+  tierPop.innerHTML="<b>"+esc(name)+"</b>"   // no colour emoji (6b625)
     +'<div class="mline">'+esc(m.desc)+'</div>'
     +(m.picks&&m.picks.length
       ?'<span class="note">runs: '+esc(m.picks.join(", "))+'</span>':"");
@@ -64648,47 +64125,9 @@ function formCard(spec){
 // THE LIVE APPROVAL CARD (6b249): the Remote agent proposes a command
 // and blocks; this renders it with a risk chip and Run/Skip, and the
 // click answers the server's approval channel so the loop continues.
-const AP_RISK={read:"Read only",write:"Makes changes",
-               danger:"Can’t be undone"};
 function showApprove(host,d){
   if(!host)return;
-  if(isHz())return apHzCard(host,d);   // flat, under its run (6b622)
-  const card=document.createElement("div");
-  card.className="apcard "+(d.risk||"write");
-  // a BATCH arrives as newline-joined commands (6b250) — one approval,
-  // but every line is shown so the tap is never blind
-  const n=String(d.cmd||"").split("\n").filter(x=>x.trim()).length;
-  card.innerHTML='<div class="aptop">'
-    +(d.act?esc(d.say||"Step"):n>1?n+" steps":"Command")     /* a Your apps step (6b779): its plain words */
-    +'<span class="aprisk '+esc(d.risk||"write")+'">'
-    +(AP_RISK[d.risk]||"changes")+'</span></div><pre></pre>'
-    +'<div class="apfoot"><button class="apbtn ok">Run</button>'
-    +'<button class="apbtn no">Skip</button></div>'
-    +'<div class="apverdict" hidden></div>';
-  card.querySelector("pre").textContent=d.cmd||"";
-  if(d.hint){const h=document.createElement("div");h.className="aphint";h.textContent=d.hint;card.querySelector("pre").after(h);}   /* (6b620) the safer way */
-  host.appendChild(card);
-  if(typeof autoScroll==="function")autoScroll();
-  card.dataset.jid=d.jid||"";
-  const decide=ok=>{
-    if(card.classList.contains("decided"))return;
-    card.classList.add("decided",ok?"ok":"no");
-    const v=card.querySelector(".apverdict");
-    v.hidden=false;v.textContent=ok?"sending…":"skipped";
-    // THE SERVER HAS THE LAST WORD (6b309): a tap after the 10-minute
-    // wait ran out used to show "running" while nothing ran
-    api("/api/remote/approve",{method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({jid:d.jid,ok:!!ok})})
-      .then(r=>r.json()).then(j=>{
-        if(!ok)return;
-        if(j&&j.ok){v.textContent="✓ running…";}
-        else{card.classList.remove("ok");card.classList.add("no");
-          v.textContent="expired — nothing ran; say keep going";}
-      }).catch(()=>{if(ok)v.textContent="couldn\u2019t reach the app — nothing ran";});
-  };
-  card.querySelector(".apbtn.ok").addEventListener("click",()=>decide(true));
-  card.querySelector(".apbtn.no").addEventListener("click",()=>decide(false));
+  return apHzCard(host,d);   // flat, under its run (6b622)
 }
 /* THE DOWNLOAD BOX (6b295, per Patrick: "a small box with a download link
    similar to how Claude presents downloads"). The click reveals the file
@@ -65457,11 +64896,11 @@ function srcBox(srcs){
   const m=howCtx.m||{};
   const has=(srcs&&srcs.length)||(m.steps&&m.steps.length)||(m.usage&&m.usage.length)||(m.drafts&&m.drafts.length);
   if(!has)return "";
-  if(isHz()&&runSteps(m.steps).length)return "";   // a reopened Code run: its runs, at rest (6b622)
+  if(runSteps(m.steps).length)return "";   // a reopened Code run: its runs, at rest (6b622)
   const o={steps:m.steps||[],usage:m.usage||[],drafts:m.drafts||[],run:m.run||null,running:[],live:false,
       secs:0,rateS:(m.rate&&m.rate.s)||0,srcs:srcs||[]};
   return '<aside class="behind worktree folded" aria-label="Behind this answer">'
-    +(isHz()?flowHTML(o):spineHTML(o))   // the flow at rest (6b580); Classic keeps the spine
+    +flowHTML(o)   // the flow at rest (6b580)
     +'</aside>';
 }
 // THE FLOW (6b580, per Patrick: "change the dynamics of the right panel, so it's not just a list of information; it's a
@@ -65640,7 +65079,7 @@ function proofHTML(f,numbers){
 // draws the line and its card under a finished answer (live at the landing, or a reopened chat), once; the marginalia
 // that rode along while it worked goes, its figures redrawn inside the card
 function proofPaint(div,o){
-  if(!div||!isHz())return;
+  if(!div)return;
   if(runSteps(o&&o.steps).length){div.querySelectorAll(":scope>aside.behind").forEach(x=>x.remove());return;}   // a Code run: its runs say how (6b622)
   div.querySelectorAll(":scope>.hz-proof,:scope>.hz-card,:scope>.ans-foot>.coh-line").forEach(x=>x.remove());
   const f=proofFacts(o);
@@ -66030,7 +65469,7 @@ function runsPaint(div,o){
 }
 // THE APPROVAL CARD, flat (6b622): a hairline card under the run it waits on, the risk tag and "Needs your approval",
 // every command of a batch in mono, then two quiet keys, Skip and Approve; once decided the keys go and one verdict
-// line stays. Same classes as Classic's card (apcard, apbtn ok/no, apverdict, decided), so the end of a run still
+// line stays. Same classes as the old card (apcard, apbtn ok/no, apverdict, decided), so the end of a run still
 // marks an unanswered card "No answer. Nothing ran." and the round trip is the one /api/remote/approve.
 function apHzCard(host,d){
   const cmd=String(d.cmd||""),lines=cmd.split("\n").filter(x=>x.trim()),risk=d.risk||"write";
@@ -66044,6 +65483,7 @@ function apHzCard(host,d){
     +'<div class="apverdict" role="status" hidden></div>';
   if(rb)card.querySelector(".apwhy").textContent=cmd.replace(/^REBOOT the server\s*\u2014\s*/,"")||"Reboot the server";   // the run above says "Reboot the server"; the card, why
   else if(!act)card.querySelector(".apcmd").textContent=lines.join("\n");
+  if(d.hint&&!rb&&!act){const h=document.createElement("p");h.className="aphint";h.textContent=d.hint;card.querySelector(".apcmd").after(h);}   /* (6b620) the safer way; 6b775: Classic's card said it, now this one does (a Your apps step has no command box) */
   const ol=host.querySelector(":scope>ol.hz-runs"),row=ol&&d.sid&&ol.querySelector('li.hz-run[data-id="'+d.sid+'"]');
   const li=document.createElement("li");li.className="hz-apli";li.appendChild(card);
   if(row)row.after(li);else if(ol)ol.appendChild(li);else host.insertBefore(li,host.querySelector(":scope>.body"));
@@ -66085,7 +65525,7 @@ function paintSteps(){
   // message root, so a repaint of the prose can't touch it.
   const root=(stepHost.closest&&stepHost.closest(".msg"))||stepHost;
   // a Code run (6b622): its commands as runs in the answer, no flow column beside it
-  if(isHz()&&(root.classList.contains("hz-coderun")||runSteps(steps).length)){root.classList.add("hz-coderun");
+  if(root.classList.contains("hz-coderun")||runSteps(steps).length){root.classList.add("hz-coderun");
     root.querySelectorAll(":scope>aside.behind").forEach(x=>x.remove());runsPaint(root,{steps:steps});return;}
   let box=root.querySelector(":scope>.worktree");
   if(!box){
@@ -66185,8 +65625,7 @@ function paintSteps(){
   const sig=spineSig(o)+(nowBtn?(hurriedNow?"|h":"|n"):"")+(wakeSkipNow?"|w":"");
   if(box._sig===sig&&box.firstChild){spineTick(box,shown,el2,etaTxt);return;}
   box._sig=sig;
-  if(isHz()){o.srcs=stepSrcs||[];box.classList.add("live");box.innerHTML=flowHTML(o);}   // the live flow (6b580)
-  else box.innerHTML=spineHTML(o);
+  o.srcs=stepSrcs||[];box.classList.add("live");box.innerHTML=flowHTML(o);   // the live flow (6b580)
   spineTick(box,shown,el2,etaTxt);
   if(!box.classList.contains("warm"))follow();
 }
@@ -66195,7 +65634,7 @@ function paintSteps(){
 // the in-place fast path above keeps each tick to one style write.
 // Hidden windows still skip (the rAF trap: nothing advances there).
 setInterval(()=>{
-  if(stepHost&&(steps.length||isHz())&&!streamDone&&!document.hidden)paintSteps();   // Horizon's flow runs from the first frame (6b580)
+  if(stepHost&&!streamDone&&!document.hidden)paintSteps();   // the flow runs from the first frame (6b580)
 },200);
 // ANSWER NOW (6b257): delegated like the chevron — the card is
 // re-cloned from its HTML string on every drip frame, so a listener
@@ -66229,7 +65668,7 @@ function collapseSteps(srcs,info){
   if(!stepHost)return;
   const root=(stepHost.closest&&stepHost.closest(".msg"))||stepHost;
   linWorkFold(root);   // the answer landed: the work box folds away (6b773)
-  if(isHz()&&root.classList.contains("hz-coderun")){runsPaint(root,{steps:steps,rest:true});stepHost=null;return;}   // the runs at rest (6b622)
+  if(root.classList.contains("hz-coderun")){runsPaint(root,{steps:steps,rest:true});stepHost=null;return;}   // the runs at rest (6b622)
   const box=root.querySelector(":scope>.worktree");
   if(!box)return;
   box.classList.remove("warm");   // a sub-5s answer still gets its marginalia
@@ -66241,7 +65680,7 @@ function collapseSteps(srcs,info){
   box.classList.add("folded");
   {const o={steps:steps,usage:info.usage||[],drafts:info.drafts||[],run:info.run||null,running:[],
     live:false,secs:info.secs||0,first:info.first||0,rateS:info.rateS||0,srcs:srcs||[]};
-   if(isHz()){box.classList.remove("live");box.innerHTML=flowHTML(o);}else box.innerHTML=spineHTML(o);}   // the flow at rest (6b580)
+   box.classList.remove("live");box.innerHTML=flowHTML(o);}   // the flow at rest (6b580)
   box._sig="";
   stepHost=null;
 }
@@ -66472,7 +65911,6 @@ function editResend(text){
 }
 /* ===================== HORIZON CONVERSATION (6b528, per Patrick) ===================== */
 // the Horizon look is on (6b526's html.hz); what only makes sense in it asks first (integration)
-const isHz=()=>document.documentElement.classList.contains("hz");
 // Numbers read as engineered figures, never guesses dressed as counts: an
 // estimated figure (the ledger's x flag) carries a ~ wherever it is shown.
 function fmtTok(n){
@@ -66683,10 +66121,10 @@ function machinesHTML(u,ctx,web){
 }
 // THE MACHINE AS THE HEADER SHOWS IT (NORTHSTAR OVERRIDE 2, at integration): the die in
 // the maker's colour and the chip's own word ("MLX", "NVIDIA", a server's name), from
-// horizon's hzMachines; null where there are no chips (Classic, the gauntlet's node runs),
+// horizon's hzMachines; null where there are no chips (the gauntlet's node runs),
 // and the pure words stand. Never for the cloud.
 function hzChipLabel(c){
-  if(!c||isCloud(c)||typeof hzMachines!=="function"||!document.documentElement.classList.contains("hz"))return null;
+  if(!c||isCloud(c)||typeof hzMachines!=="function")return null;
   let ms;try{ms=hzMachines();}catch(e){return null;}
   const m=c.w==="server"?ms.find(x=>x.name===machineOf(c)):ms.find(x=>x.id==="local");
   if(!m||!m.label)return null;
@@ -66843,7 +66281,6 @@ function liveStats(live){
   return [];
 }
 function liveLinePaint(div){
-  if(!isHz())return;              // Horizon's line (integration)
   if(!div||!div.isConnected)return;
   let el=div.querySelector(":scope>.liveline");
   const ph=livePhrase(steps,stepRunning,stepStatus,stepDrafts,stepComp,null);
@@ -66875,7 +66312,7 @@ function liveLineDone(div,info){
 // loop stops, the element goes). The reveal (THE INK, 6b555): the words painted in the last 320 ms are
 // wrapped one word to a box (.hz-ink) carrying its age as a negative delay, so a repaint never restarts it.
 const hzStar={el:null,div:null,x:NaN,y:NaN,tx:NaN,ty:NaN,raf:0,on:false,marks:[],reads:0,at:0};
-function hzStarOK(){return isHz()&&typeof hzMotionOK==="function"&&hzMotionOK()&&typeof hzFxLevel==="function"&&hzFxLevel()!=="calm";}
+function hzStarOK(){return typeof hzMotionOK==="function"&&hzMotionOK()&&typeof hzFxLevel==="function"&&hzFxLevel()!=="calm";}
 function hzStarStart(div){
   hzStarLand(null);                                    // one star at a time
   hzStar.marks=[];hzStar.div=div;hzStar.pend=null;hzStar.pendT=null;if(hzStar.tm){clearTimeout(hzStar.tm);hzStar.tm=0;}
@@ -67039,7 +66476,7 @@ function hzChangedWords(a,b){
 }
 // after the swap's paint: the changed words cross-fade in, the rest stays as it was
 function hzSwapMark(body,oldWords){
-  if(!body||!oldWords||!isHz())return;
+  if(!body||!oldWords)return;
   const t=hzStarNodes(body),words=[];
   t.nodes.forEach(o=>{const rx=/\S+/g;let w;while((w=rx.exec(o.n.data)))words.push({n:o.n,a:w.index,b:w.index+w[0].length,w:w[0]});});
   const ch=hzChangedWords(oldWords,words.map(x=>x.w));
@@ -67069,7 +66506,7 @@ function hzStarWrap(nodes,segs){
 // after a paint of the stream: the reveal (writes only), then the reads in the NEXT frame's callback, before that
 // frame paints anything (hzStarQueue): the frame's own layout is already clean by then, so the paint forces none (6b740)
 function hzStarPaint(body,info){
-  if(!isHz()||!hzMotionOK()||!body)return;
+  if(!hzMotionOK()||!body)return;
   const now=performance.now(),m=hzStar.marks,t=info&&body._mdp?hzStarTail(body,info.from):hzStarNodes(body);
   if(m.length&&m[m.length-1].len>t.len)m.length=0;          // a RESET: the text started over
   m.push({len:t.len,t:now});while(m.length>2&&now-m[1].t>200)m.shift();   // 6b580: the fade is 180 ms, so a word is plain text again within 200 ms
@@ -67262,7 +66699,6 @@ function answerLanded(){
 }
 function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
   const hero=$("#hero"); if(hero){hero.remove();heroSync();}
-  const sl=$("#skyload"); if(sl)sl.hidden=true;
   const m=extra||{};
   const div=document.createElement("div");
   // a saved message (the record itself rides in as `extra`) is drawn settled:
@@ -67300,7 +66736,7 @@ function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
   howCtx.m={steps:m.steps,usage:m.usage,run:m.run,rate:m.rate,drafts:drafts};
   if(role==="user")userBody(body,text,m.docs); else{body.innerHTML=srcBox(srcs)+renderMD(text)+srcRow(srcs)+photoRow(ph)+(places&&places.length?placesModule(places,loc,mapd):mapCard(mapd));requestAnimationFrame(()=>wireFlow(body));
     // the marginalia is the message's second column, not part of the prose (6b528)
-    const aside=body.querySelector(":scope>aside.behind");if(aside&&isHz())div.appendChild(aside);}   // Classic keeps it in the prose
+    const aside=body.querySelector(":scope>aside.behind");if(aside)div.appendChild(aside);}
   howCtx.m=null;
   if(impImgs&&impImgs.length){
     const row=document.createElement("div");row.className="sentimgs";
@@ -67324,7 +66760,7 @@ function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
   if(role!=="user"&&m.role&&m.cut&&!m.stopped)trustLine(div,"cut");   // and says a cut answer was cut (6b620; one line, 6b627's server marks it too)
   if(role!=="user"&&drafts&&drafts.length)paintDrafts(div,drafts,false);
   if(text)msgActions(div,role,text);
-  if(role!=="user"&&m.role&&isHz()&&runSteps(m.steps).length){div.classList.add("hz-coderun");runsPaint(div,{steps:m.steps,rest:true});}   // 6b622
+  if(role!=="user"&&m.role&&runSteps(m.steps).length){div.classList.add("hz-coderun");runsPaint(div,{steps:m.steps,rest:true});}   // 6b622
   if(role!=="user"&&m.role&&text&&!m.stopped)proofPaint(div,{steps:m.steps,usage:m.usage,drafts:drafts,run:m.run,rateS:(m.rate&&m.rate.s)||0,srcs:srcs||[]});   // 6b580
   inner.appendChild(div);
   if(div.classList.contains("lin-local"))linSafeMark(div,true);   // (6b777) a reopened chat's run of local answers says it once too: marked before it had a place
@@ -67379,7 +66815,7 @@ input.addEventListener("keydown",e=>{
 // the key is Stop only in the chat that is answering (6b627): in any other chat it is Send, and a question typed there
 // waits its turn ("Sends when the other chat's answer is done"), as Enter does
 sendBtn.addEventListener("click",()=>{ robStopHere()?abortCtl.abort():sendSafe();
-  if(isHz())input.focus({preventScroll:true}); });   // the words go back to the box after a send or a stop (6b590)
+  input.focus({preventScroll:true}); });   // the words go back to the box after a send or a stop (6b590)
 
 /* ------------------------------------------------------ image paste */
 // paste a screenshot/photo straight into the composer: it becomes a chip,
@@ -67429,13 +66865,7 @@ function paintChips(){
   w.innerHTML=pendingImages.map((d,i)=>
     '<span class="imgchip"><img src="'+d+'">'+
     '<b data-k="i" data-i="'+i+'" title="Remove">×</b></span>').join("")
-   +pendingDocs.map((d,i)=>(d.busy||d.err)&&typeof isHz==="function"&&isHz()&&typeof docChipHz==="function"?docChipHz(d,i)   // plain words and one action, flat (6b625)
-    :d.busy||d.err
-    // a PDF still being read, or one that can't be (6b546): never sent
-    ?'<span class="docchip dloc dpdf'+(d.err?' dbad dperr':' dpbusy')+'" title="'+esc(d.name+(d.err?"\n"+d.err:""))+'">📄 '
-      +'<span class="dcn">'+esc(d.name)+'</span>'
-      +(d.err?'<i class="dcm dcbad">'+esc(d.err)+'</i>':'<i class="dcm">Reading\u2026</i>')
-      +'<b data-k="d" data-i="'+i+'" title="Remove">×</b></span>'
+   +pendingDocs.map((d,i)=>(d.busy||d.err)?docChipHz(d,i)   // a PDF still being read, or one that can't be (6b546): never sent; plain words and one action (6b625)
     :d.local
     ?'<span class="docchip dloc'+(d.bad?' dbad':'')+(d.pdf?' dpdf':'')+'" title="'+esc(docTip(d))+'">📄 '
       +'<span class="dcn">'+esc(d.name)+'</span><i class="dcm">'+(d.pdf?docPages(d)+'</i>':docSize(d.bytes||0)+'</i>')
@@ -67724,11 +67154,11 @@ function autoScroll(smooth){
 }
 // THE EASED FOLLOW (6b580): while the answer streams, the view glides after the reading edge on the clock (a 110 ms
 // time constant, the same at 60 and 120 Hz) instead of jumping a line at a time. It stops the moment the reader
-// scrolls up (chatPinned, 6b425) and resumes only when they come back to the end. Reduced motion, a hidden window or
-// Classic: the plain jump.
+// scrolls up (chatPinned, 6b425) and resumes only when they come back to the end. Reduced motion or a hidden window:
+// the plain jump.
 var chatEaseRaf=0,chatEaseAt=0;
 function chatEase(){
-  if(document.hidden||!isHz()||!(typeof hzMotionOK==="function"&&hzMotionOK())){chatToBottom(false);return;}
+  if(document.hidden||!(typeof hzMotionOK==="function"&&hzMotionOK())){chatToBottom(false);return;}
   chatRoom();if(chatEaseRaf)return;chatEaseAt=0;
   const step=t=>{chatEaseRaf=0;if(!chatPinned)return;
     const dt=chatEaseAt?Math.min(64,t-chatEaseAt):16;chatEaseAt=t;
@@ -67836,7 +67266,6 @@ async function send(){
     if(fnState&&fnState.chat===curChat){
       if(!fnAnswer)return;          // stage still building — keep the text
       if(!fromQ){input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();}   /* the send key back to glass once the box is empty (6b555) */
-      if(!isHz())addMsg("user",text);   // Horizon: the stage takes it as its chosen card (6b622)
       // one line, whatever was typed: the server reads picks back out
       // of "q → label" assistant turns, and $-anchored regex can't
       // cross a newline (_FUNNEL_PICK_RX)
@@ -67931,7 +67360,7 @@ async function send(){
   autoScrollSoon(curChat,true);    // the spinner line in sight too (6b425), read in the next frame's callback (6b741)
 
   resetSteps(body);
-  if(agent==="Remote"&&uiMode==="code"&&isHz())aiDiv.classList.add("hz-coderun");   // its runs, never an empty flow (6b622)
+  if(agent==="Remote"&&uiMode==="code")aiDiv.classList.add("hz-coderun");   // its runs, never an empty flow (6b622)
   abortCtl=new AbortController();
   let full="",t0=performance.now(),tokEst=0,lastRate=0,wasAborted=false,searched=false,status=null,drafts=[],sources=null,photos=null,mapd=null,locCtx="",places=null,placeHint=null;
   // the run's own numbers (6b528): every model call's tokens (USAGE) and the
@@ -67999,7 +67428,7 @@ async function send(){
     }
   }
   // the Horizon composer's Effort (6b534): Low, Medium, High, Max or Ultra
-  if(globalThis.hzReady&&document.documentElement.classList.contains("hz"))annExtra.effort=hzEffortWire();
+  if(globalThis.hzReady)annExtra.effort=hzEffortWire();
   if(advGhostOnly){
     const g=adv.local[0],gs=srvList.find(x=>g.indexOf(x.name+SRV_SEP)===0);
     body.insertAdjacentHTML("beforebegin",'<div class="ghostnote" style="font-size:11px;'
@@ -68090,7 +67519,7 @@ async function send(){
     let swapHold=false,swapAt=0;   // a RESET over shown prose: the old text holds until the new has words (6b539)
     const paintStream=txt=>{
       if(dripOff)return;             // a landed answer is never repainted from the drip (integration)
-      aiDiv._robPaint=performance.now();   // words still landing on screen: no silence to count (6b774)
+      aiDiv._robPaint=performance.now();   // words still landing on screen: no silence to count (6b783)
       // the tree owns the narration; the bare status line is only for
       // the moment before any step exists
       // the step card is KEPT, not re-parsed from its outerHTML (6b462):
@@ -68104,7 +67533,7 @@ async function send(){
       if(txt&&!aiDiv.classList.contains("writing"))aiDiv.classList.add("writing");   // the working line steps aside as the words arrive (6b580): nothing moves at the landing
       const part=txt.length<full.length||!streamEnded;   // a part-written answer is closed for the renderer (6b580)
       // INCREMENTAL (6b740): the answer's blocks, and only the ones whose html changed are replaced (mdPatch)
-      const parts=annIn(myChat,()=>renderMD((part&&isHz()?hzMdClose(txt):txt).replace(/\n?\[\[PLACES\]\][\s\S]*$/,""),true));
+      const parts=annIn(myChat,()=>renderMD((part?hzMdClose(txt):txt).replace(/\n?\[\[PLACES\]\][\s\S]*$/,""),true));
       // the sources sit under the words they back, from the first line on (6b528)
       if(searched&&sources&&sources.length)parts.push(srcRow(sources));
       const pt=mdPatch(body,parts);
@@ -68130,7 +67559,7 @@ async function send(){
       now=typeof now==="number"?now:performance.now();
       // DRAFT TO FINAL (6b580): the draft stays on screen at full ink while the polish gathers; then only the words
       // that changed cross-fade in (250 ms); unchanged text is never touched, so it never flickers
-      if(swapHold&&isHz()){
+      if(swapHold){
         const ready=streamEnded||full.length>=swapLen*.9||(now-swapAt>6000&&full.length>=200);
         if(!ready){requestAnimationFrame(dripTick);return;}
         swapHold=false;cad.last=now;
@@ -68138,7 +67567,7 @@ async function send(){
         dripShown=L;hzStar.noInk=true;paintStream(full.slice(0,L));hzSwapMark(body,swapWords);swapWords=null;
         cad.hold=now+260;requestAnimationFrame(dripTick);return;
       }
-      // THE DRAFT HOLDS THE SCREEN (6b539, per Patrick; Classic): the polish's RESET
+      // THE DRAFT HOLDS THE SCREEN (6b539, per Patrick): the polish's RESET
       // used to empty the answer and start it again from nothing. The shown
       // prose now stays, dimmed, until the replacement has a few lines (or
       // the stream ends, or 4 s pass), then a short crossfade swaps them;
@@ -68152,10 +67581,10 @@ async function send(){
         body.classList.remove("swapwait");
         if(fx){body.classList.add("swapout");
           if(globalThis.hzReady&&typeof hzStarSweep==="function")hzStarSweep(body);   // the star's pass down the left edge (6b544)
-          const hzi=typeof isHz==="function"&&isHz();   // Horizon's dissolve: 220 ms to dim, a 620 ms shimmer in (6b555)
+          // the dissolve: 220 ms to dim, a 620 ms shimmer in (6b555)
           setTimeout(()=>{body.classList.remove("swapout");body.classList.add("swapin");
-            setTimeout(()=>body.classList.remove("swapin"),hzi?640:300);
-            dripTick();},hzi?220:170);
+            setTimeout(()=>body.classList.remove("swapin"),640);
+            dripTick();},220);
           return;}
       }
       if(dripShown>=full.length){dripOn=false;
@@ -68282,7 +67711,7 @@ async function send(){
       // raw keeps the marker for the rest of the stream, so testing
       // cut>=0 on every chunk zeroed the reveal every few hundred ms
       if(cut>=0&&cut!==dripCut){dripCut=cut;body.classList.remove("prov");
-        if(isHz()&&body.textContent.trim()&&!swapHold){   // the draft holds at full ink; the changed words cross-fade (6b580)
+        if(body.textContent.trim()&&!swapHold){   // the draft holds at full ink; the changed words cross-fade (6b580)
           swapHold=true;swapAt=performance.now();swapLen=dripShown;swapWords=hzWords(hzStarNodes(body).nodes.map(o=>o.n.data).join(" "));dripShown=0;}
         else{dripShown=0;
         // the old prose holds, at its height, until the new has words (6b539)
@@ -68293,7 +67722,7 @@ async function send(){
       if(!answerChars&&full.length&&globalThis.hzReady)hzOnStream();   // the sky: the answer is streaming (6b769)
       if(!answerChars&&full.length)etaMark=performance.now();  // text began (6b459)
       answerChars=full.length;  // drafting progress is real text
-      if(steps.length||isHz())paintSteps();
+      paintSteps();
       liveLinePaint(aiDiv);              // the live line follows the frames (6b528)
       cadIn();                           // the model's own pace, for the cadence (6b580)
       kickDrip();
@@ -68498,153 +67927,18 @@ async function send(){
 }
 
 /* ------------------------------------------------------------- greeting */
-const GREETINGS=[
-  // The bank (6b269, per Patrick: "less NYC, but still fun... use the
-  // user's nickname... even better, the user's location"). `m` months
-  // 0-11, `d` days 0=Sun, `h` [from,to] inclusive and WRAPS when
-  // from>to, `dom` a day-of-month window. No keys = safe any time.
-  // {name} and {city} are filled from Settings; a line that needs one
-  // the app doesn't have is simply never drawn. No line asserts the
-  // weather — it doesn't know it (see the greetOK guard).
-  // ---- any time
-  {t:"What's up, {name}?"},
-  {t:"Good to see you, {name}. What are we solving?"},
-  {t:"Big question or small one — both welcome."},
-  {t:"What's the word in {city}?"},
-  {t:"Where do we start?"},
-  {t:"Let's make something today, {name}."},
-  {t:"What are we figuring out?"},
-  {t:"Say the word, {name}."},
-  {t:"Right. What's the plan?"},
-  {t:"Same team, {name}. What do you need?"},
-  {t:"Ideas welcome. Half-formed ones especially."},
-  {t:"What's the mission?"},
-  // ---- morning
-  {t:"Good morning, {name}.",h:[5,9]},
-  {t:"Good morning.",h:[5,10]},
-  {t:"Morning in {city}. What's first on the list?",h:[6,10]},
-  {t:"Good morning, {name}.",h:[6,10]},
-  {t:"Up and at it. What do you need?",h:[6,9]},
-  {t:"The day's wide open. Where to?",h:[7,11]},
-  // ---- midday / afternoon
-  {t:"Afternoon, {name}. How's it going?",h:[12,17]},
-  {t:"How's {city} treating you this afternoon?",h:[13,17]},
-  {t:"Afternoon push. What's the next thing?",h:[14,17]},
-  {t:"Halfway through the day. What's still open?",h:[12,15]},
-  {t:"Good afternoon, {name}. Ask away.",h:[12,17]},
-  // ---- evening
-  {t:"Good evening, {name}.",h:[17,21]},
-  {t:"How's {city} tonight, {name}?",h:[18,23]},
-  {t:"Evening. What's on your mind?",h:[17,21]},
-  {t:"Good evening.",h:[18,22]},
-  {t:"Evening in {city}. What did the day leave you with?",h:[18,22]},
-  // ---- late night
-  {t:"It's late in {city}. What's keeping you up?",h:[23,3]},
-  {t:"Midnight. The good ideas come out now.",h:[0,0]},
-  {t:"The house is quiet. Good time to think.",h:[23,3]},
-  // ---- days of the week
-  {t:"Monday, {name}. Let's set the tone.",d:[1],h:[6,12]},
-  {t:"New week. What's the one thing that matters?",d:[1],h:[6,11]},
-  {t:"Almost Friday. What's left to knock out?",d:[4],h:[9,18]},
-  {t:"Friday, {name}. Let's make it count.",d:[5],h:[8,14]},
-  {t:"Saturday. No agenda required.",d:[6]},
-  {t:"Sunday. Slow questions welcome.",d:[0]},
-  {t:"Sunday evening. Getting ahead of the week?",d:[0],h:[17,22]},
-  // ---- seasons (vibes, never forecasts)
-  {t:"New year, new questions. What's first, {name}?",m:[0],dom:[1,7]},
-  {t:"January. Fresh calendar, fresh ideas.",m:[0]},
-  {t:"Deep winter. Good time for big plans.",m:[0,1]},
-  {t:"March already. What are we building this spring?",m:[2]},
-  {t:"Spring mode. What's the project?",m:[3,4]},
-  {t:"Long days ahead. What are we doing with them?",m:[5,6]},
-  {t:"Summer, {name}. What's the move?",m:[6,7]},
-  {t:"August. Everyone's away; let's get things done.",m:[7]},
-  {t:"September energy. Back at it.",m:[8]},
-  {t:"November. Time to close out the year strong.",m:[10]},
-  {t:"Last days of the year. Wrapping up or planning?",m:[11],dom:[26,31]},
-  // ---- a little personality
-  {t:"Okay {name}, what's the situation?"},
-];
-// CONDITION-GATED (6b255, per Patrick: gate the weather and time lines on
-// live conditions — "ninety degrees and the train has no AC" landing in
-// February kills the whole illusion). The browser already knows the
-// month, hour and weekday for free, so the filter costs NOTHING: no
-// network call, no location, no permission prompt. Live TEMPERATURE is
-// deliberately not used — the app has no idea where the user is, and
-// wiring a weather lookup into first paint would be an 8s uncached call
-// against a rate-limited free service on every single load.
-function greetOK(g,mo,hr,dw,dm){
-  if(g.m&&g.m.indexOf(mo)<0)return false;
-  if(g.d&&g.d.indexOf(dw)<0)return false;
-  if(g.dom&&(dm<g.dom[0]||dm>g.dom[1]))return false;
-  if(g.h){
-    const a=g.h[0],b=g.h[1];
-    // a>b WRAPS past midnight (23->2). A naive a<=hr&&hr<=b would make
-    // those lines unreachable, and h:[0,0] would vanish under a falsy
-    // check — both are real traps, so the test is explicit.
-    if(!(a<=b?(hr>=a&&hr<=b):(hr>=a||hr<=b)))return false;
-  }
-  return true;
-}
-// the name and town come from /api/prefs, behind the token (6b321): the
-// page itself carries nothing personal. The hero draws at once without
-// them and again, rising in, when they arrive.
-let NICK="",CITY="";
-/* a greeting is drawn only if the app can fill every token it uses */
-function greetFill(t){
-  return t.replace(/\{name\}/g,NICK).replace(/\{city\}/g,CITY);
-}
-function greetHas(t){
-  if(t.indexOf("{name}")>=0&&!NICK)return false;
-  if(t.indexOf("{city}")>=0&&!CITY)return false;
-  return true;
-}
-/* the hero greets YOU when the app knows your name (6b269, per
-   Patrick: 'what's up, Peter?'). Only a SHORT closing question takes
-   the name — long ones and ones already carrying a comma stay put. */
-function persGreet(t){
-  if(!NICK||!/\?\s*$/.test(t))return t;
-  const cut=t.replace(/\?\s*$/,"");
-  const tail=cut.split(/[.?!]\s*/).pop();
-  if(!tail||tail.includes(",")
-     ||tail.trim().split(/\s+/).length>4)return t;
-  return cut+", "+NICK+"?";
-}
-function greetPool(){
-  const d=new Date(),mo=d.getMonth(),hr=d.getHours(),
-        dw=d.getDay(),dm=d.getDate();
-  return GREETINGS.filter(g=>greetOK(g,mo,hr,dw,dm)&&greetHas(g.t));
-}
+// THE GREETING IS HORIZON'S (hzGreeting, by the time of day; 6b775: Classic's bank of 6b269 went with Classic). Before
+// the Horizon block has set up, and should it ever fail, the line the page was served with stands.
+// the name comes from /api/prefs, behind the token (6b321): the page itself carries nothing personal
+let NICK="";
 function greeting(){
-  let p=greetPool();
-  // belt and braces: if a filter bug ever emptied the pool, fall back to
-  // the always-safe lines rather than showing nothing at all
-  if(!p.length)p=GREETINGS.filter(g=>!g.m&&!g.h&&!g.d&&!g.dom&&greetHas(g.t));
-  if(!p.length)p=GREETINGS.filter(g=>greetHas(g.t));
-  const t=p[Math.floor(Math.random()*p.length)].t;
-  // tokened lines are already personal; untokened short questions
-  // still take the name the old way
-  return t.indexOf("{")>=0?greetFill(t):persGreet(t);
+  try{if(globalThis.hzReady)return hzGreeting();}catch(e){}
+  return "What's on your mind?";
 }
-// Horizon's greeting (6b526) is by the time of day, in its own words
-const _greetBank=greeting;
-greeting=function(){
-  if(globalThis.hzReady&&document.documentElement.classList.contains("hz"))return hzGreeting();
-  return _greetBank();
-};
-(function(){const g=$(".greet");if(g)g.textContent=greeting();})();
 api("/api/prefs").then(r=>r.json()).then(p=>{
-  // "Peter Smith" -> "Peter"; "Brooklyn, NY" -> "Brooklyn"
+  // "Peter Smith" -> "Peter"
   NICK=(String(p.user_name||"").trim().split(" ")[0]||"").slice(0,24);
-  CITY=String(p.home_area||"").split(",")[0].trim().slice(0,32);
-  const g=$("#hero .greet");
-  if(globalThis.hzReady)hzHomePaint();        // Horizon: the name reaches the greeting (6b526)
-  if(!g||!(NICK||CITY))return;
-  g.textContent=greeting();
-  // mid-wipe the fly-in is already raising it; otherwise rise in again
-  if(g.classList.contains("flyin"))return;
-  g.classList.remove("regreet");void g.offsetWidth;g.classList.add("regreet");
-  g.addEventListener("animationend",()=>g.classList.remove("regreet"),{once:true});
+  if(globalThis.hzReady)hzHomePaint();        // the name reaches the greeting (6b526)
 }).catch(()=>{});
 /* the post-update moment (6b282): a dialog, not a full-screen zoom.
    Notes come from the current release's body — the same text the
@@ -69151,23 +68445,6 @@ function chatOpenHit(id){
   loadChat(id);
   if(v.mi>=0&&curChat===id)findOpenAt(q,v.mi);
 }
-// A CHAT'S TOKENS (6b528): the sum of every answer's measured calls; an answer
-// that carries none (a chat from before the ledger reached the page) is estimated
-// from its text at four characters a token, the ledger's own rule, and marked ~
-function chatTokens(c){
-  let n=0,est=false;
-  const ms=(c&&c.messages)||[];
-  const anyReal=ms.some(m=>m&&m.role==="assistant"&&m.usage&&m.usage.length);
-  ms.forEach(m=>{
-    if(!m)return;
-    if(m.role==="assistant"&&m.usage&&m.usage.length){
-      const t=usageTotals(m.usage);n+=t.i+t.o;if(t.est)est=true;return;}
-    if(m.role!=="assistant"&&anyReal)return;   // a question's words are inside its answer's input
-    const len=String(m.content||"").length;
-    if(len){n+=Math.ceil(len/4);est=true;}
-  });
-  return {n:n,est:est};
-}
 // the search's match lit inside the title
 function markTitle(t,q){
   t=String(t||"");q=String(q||"").trim();
@@ -69191,14 +68468,11 @@ function dayRows(rows,row,now){
   const groups=[];let cur=null;
   rows.forEach(c=>{
     const l=dayLabel(c.ts,now);
-    if(!cur||cur.l!==l){cur={l:l,rows:[],n:0,est:false};groups.push(cur);}
+    if(!cur||cur.l!==l){cur={l:l,rows:[]};groups.push(cur);}
     cur.rows.push(c);
-    const tk=chatTokens(c);cur.n+=tk.n;if(tk.est&&tk.n)cur.est=true;
   });
-  // Horizon's sidebar carries no token counts (6b542, per Patrick: calm by default); Classic keeps its totals
-  const hzq=typeof isHz==="function"&&isHz();
+  // the sidebar carries no token counts (6b542, per Patrick: calm by default)
   return groups.map(g=>'<div class="cday"><span>'+g.l+'</span>'
-    +(g.n&&!hzq?'<span class="ctot"'+(g.est?' title="estimated from length"':'')+'>'+(g.est?"~":"")+fmtTok(g.n)+'</span>':"")
     +'</div>'+g.rows.map(row).join("")).join("");
 }
 function renderChats(flip){
@@ -69223,17 +68497,15 @@ function renderChats(flip){
     +'" aria-expanded="'+(v.open?"true":"false")+'"><span class="fchev"></span>'
     +name+(v.open?'':'<span class="fldn"> · '+v.count+'</span>')+'</button>';
   const views=new Map();
-  let anyEst=false;
   // MOTION (6b528): the rows that move when one is pinned glide to their new place
   // (measure before, measure after, play the difference); nothing moves under
   // reduced motion or with the effects off
   const before={};
   if(flip&&!hzStill())el.querySelectorAll(".chat-item").forEach(it=>{before[it.dataset.id]=it.getBoundingClientRect().top;});
-  const hzq=isHz();   // no token counts beside Horizon's chats, and no "~ estimated" foot (6b542)
+  // no token counts beside the chats, and no "~ estimated" foot (6b542)
   const row=c=>{
     const v=q?chatHitView(window.chatQHits,c.id,window.chatQ,c.lane,uiMode):null;
     const sn=!!(v&&(v.snip||v.lane));if(sn)views.set(c.id,v);
-    const tk=hzq?{n:0,est:false}:chatTokens(c);if(tk.est&&tk.n)anyEst=true;
     return '<div class="chat-item'+(c.id===curChat?" active":"")
     +(c.pin?" pinned":"")+(c.unread&&c.id!==curChat?" unread":"")+(sn?" has-snip":"")+'" data-id="'+esc(c.id)+'" tabindex="0">'
     +(c.unread&&c.id!==curChat?'<span class="cdot" role="img" aria-label="unread"></span>':'')
@@ -69241,7 +68513,6 @@ function renderChats(flip){
     +markTitle(c.title||"chat",window.chatQ)+'</span>'
     +(c.src&&c.src.app?'<span class="csrc" title="From '+esc(c.src.name||c.src.app)+'" aria-label="From '
       +esc(c.src.name||c.src.app)+'">'+esc(String(c.src.name||c.src.app).charAt(0).toUpperCase())+'</span>':'')
-    +(tk.n?'<span class="ctok"'+(tk.est?' title="estimated from length"':'')+'>'+(tk.est?"~":"")+fmtTok(tk.n)+'</span>':'')
     +'<span class="cpin" title="'+(c.pin?"Unpin":"Pin")+'">'
     +PIN_SVG+'</span>'
     +'<span class="cx" title="Delete">×</span>'
@@ -69260,7 +68531,6 @@ function renderChats(flip){
     +(q?"Nothing matches “"+esc(window.chatQ)+"”"
       :uiMode==="code"?"No Code chats"
       :uiMode==="funnel"?"No Funnels":"No chats")+'</div>';
-  else if(anyEst)html+='<div class="cfoot">~ estimated from length</div>';
   el.innerHTML=html;
   sbRowsWire(el);   // the ⋯ key on each row, its menu, F2 and the arrows (6b624)
   if(flip&&!hzStill()){
@@ -69362,7 +68632,7 @@ function deleteChat(id){
     const t=$("#undobar");
     t.querySelector(".ut").textContent="Deleted";
     // centred over the composer, as the jump key is (6b771: the window's centre put it 16 px off the column in a chat)
-    if(isHz()){const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}
+    {const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}
     t.hidden=false;
     clearTimeout(undoTimer);
     undoTimer=setTimeout(()=>{t.hidden=true;undoStash=null;},6000);
@@ -69403,7 +68673,6 @@ var SB_ICONS={pin:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
   del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>'};
 var sbMenuFor=null;
 function sbRowsWire(el){
-  if(!isHz())return;
   el.querySelectorAll(".chat-item").forEach(it=>{
     if(it.querySelector(".cmore"))return;
     const b=document.createElement("button");b.type="button";b.className="cmore";b.tabIndex=-1;
@@ -69643,7 +68912,7 @@ async function fnStep(pick){
   box.className="msg ai";
   box.innerHTML='<div class="who">Funnel</div><div class="body">'
     +'<span class="statusline"><i class="cspin"></i> '
-    +esc(fnWaitLabel(fnState.picks.length,fnState.stages))+'</span></div>';   // Classic too: never a stage past the last (beta 4)
+    +esc(fnWaitLabel(fnState.picks.length,fnState.stages))+'</span></div>';   // never a stage past the last (beta 4)
   if(!fnHzStage(box))inner.appendChild(box);autoScroll();   // Horizon: a stage on the funnel's hairline (6b622)
   const fnPg=fnProgWatch(box,fnState.run);   // what the wait is doing, from the server (6b650)
   let d={};
@@ -69795,7 +69064,7 @@ $("#fn-go").addEventListener("click",()=>{
 // check on the hairline, and the others step back to 45 %, still there but inert. A typed answer is the same pick: it
 // joins the stage as its chosen card, so no bubble breaks the flow. The verdict is a flat card. Calm and reduced
 // motion: the finished state at once. The wire (/api/funnel), the pictures, the benchmark's refusal and the errors are
-// fnStep's own; these only place and dress what it draws. Classic is untouched (each returns false there).
+// fnStep's own; these only place and dress what it draws.
 var fnHzBox=null,fnHzOf=null,fnHzStickOn=false;   // var, not let: no temporal dead zone for a chat opened early
 // the trail is sticky; it wears the ground (and moves the chat's top fade above it) only while it is stuck
 function fnHzStick(){
@@ -69825,7 +69094,7 @@ function fnWaitLabel(picked,stages){
 }
 // a new stage: a mark on the funnel's hairline, "Stage N…" until the question comes
 function fnHzStage(box){
-  if(!isHz()||!fnState)return false;
+  if(!fnState)return false;
   const c=fnHzFlow();
   box.className="hz-stage cur wait";box.setAttribute("role","listitem");
   box.innerHTML='<div class="body"><span class="fn-wait">'+esc(fnWaitLabel(fnState.picks.length,fnState.stages))+'</span></div>';
@@ -69871,8 +69140,7 @@ function fnHzDone(box,d){
 // THE WAIT SAYS WHAT IT IS DOING (6b650, the walkthrough: "loading states that don't show progress"): while a stage or
 // the pick is coming, the page reads the server's steps for this funnel (/api/funnel/progress?run=) every 700 ms: the
 // question being written, a model loading and for how long, the web searched and what came back, the pick checked
-// against the person's choices and fixed when it missed. Horizon lists them under the wait's line; Classic's status
-// line says the newest.
+// against the person's choices and fixed when it missed. They are listed under the wait's line.
 function fnProgRows(steps){
   return (steps||[]).filter(x=>x&&x.say).map(x=>'<div role="listitem" class="'+(x.st==="done"?"done":x.st==="err"?"err":"run")+'"><span>'
     +esc(x.say)+'</span>'+(x.d?'<i>'+esc(x.d)+'</i>':"")+'</div>').join("");
@@ -69933,7 +69201,7 @@ function fnCardHTML(f){
 var FN_TURN_RX=/^([^\n]*?) → ([^\n]+)$/;
 function fnHzRest(c){
   if(fnHzStickOn)setTimeout(fnHzStick,0);   // another chat opened: its own trail, or none
-  if(!isHz()||!c||(c.lane||"")!=="funnel")return;
+  if(!c||(c.lane||"")!=="funnel")return;
   fnHzStickWire();
   const kids=[...inner.children],ms=(c.messages||[]);
   if(kids.length!==ms.length)return;
@@ -70021,7 +69289,7 @@ function palActions(){
     {k:"go",t:"Add models\u2026",run:()=>openModelSets()},
     {k:"go",t:"Update models\u2026",run:()=>openModelUpdates()},
     {k:"set",t:"Visual effects",
-     run:()=>$("#fx-toggle").click()},
+     run:()=>setVideo(noVideo)},
   ];
   // tier names come from TIER_META — the same object the composer's
   // picker is built from, so ⌘K can never drift from the dropdown
@@ -70065,7 +69333,7 @@ function palPaint(){
   }
   presults.innerHTML=palItems.map((it,i)=>
     '<div class="pitem'+(i===palSel?" sel":"")+'" data-i="'+i+'">'
-    +'<span class="pk">'+esc(isHz()?palLabel(it.k):it.k)+'</span>'
+    +'<span class="pk">'+esc(palLabel(it.k))+'</span>'
     +'<span class="pt">'+esc(it.t)+'</span>'
     +(it.sub?'<span class="psub">'+esc(it.sub)+'</span>':"")+'</div>').join("");
   presults.querySelectorAll(".pitem").forEach(el=>{
@@ -70296,601 +69564,13 @@ pollEngines();setInterval(()=>{if(!document.hidden)pollEngines();},8000);
 // polling telemetry around the clock. Nothing visible changes — it all
 // resumes the instant the window is back.
 document.addEventListener("visibilitychange",()=>{
-  const v=$("#sky-color");
   if(document.hidden){
-    if(v&&!v.paused)v.pause();
     if(statsTimer){clearInterval(statsTimer);statsTimer=null;}
-  }else{
-    if(v&&v.paused&&!skyline.hidden){const p=v.play();if(p&&p.catch)p.catch(()=>{});}
-    applyStatsPolling();
-  }
+  }else applyStatsPolling();
 });
 
-/* ------------------------------------------------- NYC skyline backdrop */
-// Apple's ATV aerial loops of New York, served by OUR OWN server from
-// /static/sky/<i>.mov — the raw CDNs are unusable in a browser (phobos: http-only;
-// sylvan: moov atom after 370 MB of mdat, nothing plays until the whole
-// file lands). The server downloads once, remuxes fast-start, caches, and
-// streams with Range support. While it downloads, the #skyload bar has
-// its moment; a different clip plays every launch, nothing stockpiles.
+/* ---- the aerials' count (the server's SKY_SOURCES), which Horizon's clip chooser reads */
 const SKY_N=parseInt("__SKY_N__",10)||5;   // injected: len(SKY_SOURCES)
-const skyline=$("#skyline");
-let skyBooted=false;
-// WHICH CLIP (6b318, per Patrick: "the background videos always seem to
-// cycle the same ones over and over", then "no need to bias towards nyc
-// anymore - lets favor variety. if possible, use darker videos at night"
-// and "use sunrise/sunset if it helps"). Half of all launches had drawn
-// from the five New York clips, each back three launches later; the lean
-// is gone. From a little after sunset to a little before sunrise where
-// you are (SKY_NIGHT, from the server's sun) the dark clips play, by day
-// the rest; within that, a clip not seen in the last 32 launches, from
-// disk when one is there, else the one seen longest ago. The shelf keeps
-// unseen clips of BOTH kinds, so evening and morning start instantly.
-// Pure functions, so the gauntlet can run a few hundred launches.
-function skyPick(o){  // {all,hist,onDisk,last,prepared,rnd,dark:Set,wantDark}
-  const {all,hist,onDisk,last,prepared,rnd,dark,wantDark}=o;
-  let mood=all.filter(x=>dark.has(x)===wantDark);
-  if(!mood.length)mood=all.slice();
-  if(prepared>=0&&onDisk.includes(prepared)&&prepared!==last
-     &&mood.includes(prepared))return prepared;
-  const age=x=>{const k=hist.indexOf(x);return k<0?1e9:k;};
-  const oldest=xs=>{const a=Math.max(...xs.map(age));return xs.filter(x=>age(x)===a);};
-  const pick=xs=>xs[Math.floor(rnd()*xs.length)];
-  const fresh=mood.filter(x=>!hist.includes(x));
-  const freshDisk=fresh.filter(x=>onDisk.includes(x));
-  if(freshDisk.length)return pick(freshDisk);
-  // DISK FIRST, ALWAYS (5.3.1, per Patrick: "no background, or takes
-  // forever"): never wait while anything is cached. The right kind seen
-  // longest ago, else any cached clip seen longest ago
-  const moodDisk=mood.filter(x=>onDisk.includes(x)&&x!==last);
-  if(moodDisk.length)return pick(oldest(moodDisk));
-  const anyDisk=all.filter(x=>onDisk.includes(x)&&x!==last);
-  if(anyDisk.length)return pick(oldest(anyDisk));
-  // an empty shelf (a first run): this one downloads, with the bar
-  const pool=fresh.length?fresh:mood.filter(x=>x!==last);
-  return pick(pool.length?pool:mood);
-}
-function skyStockPick(o){ // {all,have,playing,hist,failed:Set,dark:Set,rnd,partial,night}
-  const {all,have,playing,hist,failed,dark,rnd}=o,partial=o.partial||[];
-  const open=x=>!have.includes(x)&&x!==playing&&!failed.has(x);
-  const onShelf=k=>have.filter(x=>dark.has(x)===k).length;
-  // a clip half downloaded is finished first, whatever its kind, while
-  // its kind has room (6b323): a short session then still lands one,
-  // instead of starting another and leaving both unfinished
-  const half=partial.filter(x=>open(x)&&onShelf(dark.has(x))<8);
-  if(half.length)return half[0];
-  // then the kind with fewer unseen clips on the shelf; on a tie, fewer
-  // clips at all; then the kind showing now (a tie used to go to the
-  // night clips every time, and a day of short sessions stocked only them)
-  const unseen=k=>have.filter(x=>dark.has(x)===k&&!hist.includes(x)).length;
-  const score=k=>[unseen(k),onShelf(k),k===!!o.night?0:1];
-  const a=score(true),b=score(false);
-  const darkFirst=a[0]!==b[0]?a[0]<b[0]:a[1]!==b[1]?a[1]<b[1]:a[2]<=b[2];
-  for(const k of darkFirst?[true,false]:[false,true]){
-    let cand=all.filter(x=>open(x)&&dark.has(x)===k&&!hist.includes(x));
-    if(!cand.length)cand=all.filter(x=>open(x)&&dark.has(x)===k
-                                    &&!hist.slice(0,10).includes(x));
-    if(cand.length)return cand[Math.floor(rnd()*cand.length)];
-  }
-  return -1;
-}
-// the page's history and the server's, newest first (6b323)
-const skyHistMerge=(a,b)=>(a||[]).concat((b||[]).filter(x=>!(a||[]).includes(x))).slice(0,32);
-const skySeen=i=>api("/api/sky/seen",{method:"POST",
-  headers:{"Content-Type":"application/json"},body:JSON.stringify({i})}).catch(()=>{});
-async function bootSkyline(){
-  if(noVideo||!skyline||skyBooted)return;
-  if(document.documentElement.classList.contains("hz"))return;   // Horizon has its own sky (6b526)
-  skyBooted=true;
-  // NO STOCKPILE, per Patrick: pick fresh every launch and let the bar
-  // play its moment — the loading bar IS part of the show. The server
-  // keeps only the last couple of files, never a 20 GB archive.
-  const last=parseInt(localStorage.getItem("millen.sky")||"-1",10);
-  let firstEver=last<0;
-  const darkSet=new Set(JSON.parse('__SKY_DARK__'));
-  let i;
-  // THE WHOLE CATALOG, per Patrick ("i want all the apple ones, but a
-  // loading bar for just the current one"): every launch draws from all
-  // 89 clips, played-recently excluded. A cached pick starts instantly;
-  // an uncached one shows the loading bar with real progress — that IS
-  // the special part. The prepared-clip prefetch (below) backfills the
-  // disk so most launches start instantly.
-  let hist=[];
-  try{hist=JSON.parse(localStorage.getItem("millen.skyhist"))||[];}
-  catch(e){}
-  // every clip is a candidate; skyPick narrows to the time of day
-  let all=[...Array(SKY_N).keys()];
-  // a clip already on disk starts instantly and still counts as new to
-  // the eye — only reach for a download when the local set is thin
-  let onDisk=[];
-  try{const sc=await(await api("/api/sky/cached")).json();
-      onDisk=sc.cached||[];
-      // the server keeps the history too (6b323): the window's storage
-      // can come back empty, and then every clip on the shelf is "new"
-      hist=skyHistMerge(sc.hist,hist);}
-  catch(e){}
-  // a stocked pantry is proof this is a veteran install even when
-  // localStorage says otherwise — private-mode WKWebView wiped it on
-  // every launch until 5.3.6, and the "first run" dark-set preference
-  // kept re-picking the same space clips (seen live, per Patrick)
-  if(firstEver&&onDisk.length>=2)firstEver=false;
-  // PREPARED CITY (5.2, per Patrick: "shows a backdrop, but prepares
-  // another for next time — no flip"): last session quietly downloaded
-  // tonight's clip after its own backdrop was up. If it's still on
-  // disk, that's the pick — instant start, usually no bar at all.
-  const prepared=parseInt(localStorage.getItem("millen.skynext")||"-1",10);
-  try{localStorage.removeItem("millen.skynext");}catch(e){}
-  // dark after dark (a first run starts dark too: the warp reads best
-  // over those); see skyPick
-  i=skyPick({all:all.length?all:[...Array(SKY_N).keys()],hist,onDisk,
-             last,prepared,rnd:Math.random,dark:darkSet,
-             wantDark:SKY_NIGHT||firstEver});
-  hist=[i].concat(hist.filter(x=>x!==i)).slice(0,32);
-  localStorage.setItem("millen.skyhist",JSON.stringify(hist));
-  localStorage.setItem("millen.sky",i);
-  skySeen(i);
-  const c=$("#sky-color");
-  const bar=$("#skyload"),fill=$("#skyload .fill"),lbl=$("#skyload .lbl");
-  c.preload="auto";
-  function hideBar(){if(bar)bar.hidden=true;}
-  // the bar belongs to the EMPTY stage only — once a chat is on screen
-  // (hero gone) or an answer is streaming, it stays out of the way
-  const barOK=()=>$("#hero")&&!document.body.classList.contains("gen");
-  // THE PANTRY FILLER (5.3.1, replaces the one-clip prefetch): once
-  // tonight's clip is up and playing, quietly stock the shelf — one
-  // clip at a time, until 5 spares sit on disk beside the playing one.
-  // Every future launch then opens instantly from disk and stays
-  // varied. The playing backdrop never changes; the server keeps 8 and
-  // serializes downloads, so this never fights a user-facing fetch.
-  const PANTRY=8;   // spares on the shelf, of 16 (6b323)
-  const skyFailed=new Set();
-  function fillPantry(){
-    api("/api/sky/cached").then(r=>r.json()).then(c=>{
-      const have=(c.cached||[]),partial=(c.partial||[]);
-      const spare=have.filter(x=>x!==i);
-      // tomorrow starts decided NOW: a spare the user has never seen
-      // beats one from history — maximum variety at zero wait
-      const unseen=spare.filter(x=>hist.indexOf(x)<0);
-      const pool0=unseen.length?unseen:spare;
-      if(pool0.length)localStorage.setItem("millen.skynext",
-        String(pool0[Math.floor(Math.random()*pool0.length)]));
-      // THE SHELF ROTATES (5.3.5, per Patrick: "randomize as much as
-      // possible… not cache 100gb"): even with full shelves, ONE fresh
-      // never-seen clip streams in per session — the server's keep-8
-      // evicts the oldest, so the disk stays ~2 GB while the catalog
-      // cycles through. The 30-second wait is what this kills: the
-      // download happens invisibly NOW, not while the user stares at
-      // a loading bar at the next launch.
-      // stocked = three unseen clips of EACH kind waiting (6b318, three
-      // since 6b323): counting spares alone stopped at one fresh clip,
-      // often of the wrong kind, and a morning replayed a recent clip
-      const unseenOf=k=>unseen.filter(x=>darkSet.has(x)===k).length;
-      const stocked=spare.length>=PANTRY&&unseenOf(true)>=3
-        &&unseenOf(false)>=3;
-      // a clip not seen in the last 32, of whichever kind is short
-      const n=skyStockPick({all,have,playing:i,hist,failed:skyFailed,
-                            dark:darkSet,rnd:Math.random,partial,night:SKY_NIGHT});
-      if(n<0)return;
-      let tries=0;
-      (function warm(){
-        api("/api/sky/status?i="+n+"&warm=1").then(r=>r.json()).then(st=>{
-          if(st.status==="ready"){
-            // the freshest clip IS tomorrow's backdrop — never seen,
-            // already on disk, instant at next launch
-            localStorage.setItem("millen.skynext",String(n));
-            if(!stocked)setTimeout(fillPantry,4000);   // keep stocking
-            return;
-          }
-          if(st.status==="error"){
-            skyFailed.add(n);
-            if(!stocked)setTimeout(fillPantry,30000);
-            return;
-          }
-          // "busy" = something else owns the line; try again in a while
-          if(++tries<200)setTimeout(warm,st.status==="busy"?30000:5000);
-        }).catch(()=>{});
-      })();
-    }).catch(()=>{});
-  }
-  // ONE BACKDROP PER LAUNCH, per Patrick: an earlier build played a
-  // cached clip while the real pick downloaded, then swapped — which
-  // read as the app changing its mind. Now the bar simply waits for
-  // the ONE clip we chose, and that clip is what you get.
-  function attach(){
-    // the bar rides the BUFFER now: unhiding on the first frame let
-    // playback race the network and stutter ("super jittery") — wait for
-    // canplaythrough, showing buffered % meanwhile. A 12s cap means a
-    // slow link still gets its city rather than an eternal bar.
-    let shown=false;
-    function reveal(){
-      if(shown)return;shown=true;
-      hideBar();skyline.hidden=false;
-      setTimeout(fillPantry,9000);     // let playback settle first
-    }
-    c.addEventListener("canplaythrough",reveal,{once:true});
-    c.addEventListener("error",()=>{
-      // evicted or hiccuped mid-session: re-warm THIS clip and resume —
-      // the backdrop only changes on reload, never on its own
-      hideBar();
-      api("/api/sky/status?i="+i+"&warm=1").then(()=>{
-        const re=setInterval(async()=>{
-          const st=await(await api("/api/sky/status?i="+i)).json();
-          if(st.status==="ready"){clearInterval(re);c.src="/static/sky/"+i+".mov";
-            const p2=c.play();if(p2&&p2.catch)p2.catch(()=>{});}
-          if(st.status==="error"){clearInterval(re);skyline.hidden=true;}
-        },1500);
-      }).catch(()=>{skyline.hidden=true;});
-    },{once:true});
-    function buf(){
-      if(shown)return;
-      if(bar){if(barOK())bar.hidden=false;else bar.hidden=true;}
-      try{
-        const d=c.duration,e=c.buffered.length?c.buffered.end(0):0;
-        // STREAM as it loads: ~6s of runway is enough cushion to play
-        // smoothly while the rest keeps downloading — on a decent
-        // connection the city is on screen in well under 10 seconds
-        if(d>0&&e>=Math.min(6,d*.25)){reveal();return;}
-        if(bar&&!barOK())bar.hidden=true;
-        if(bar&&d>0&&barOK()){
-          bar.hidden=false;
-          const p=Math.min(99,Math.round(e/Math.min(d,6)*100));
-          fill.style.width=p+"%";
-          lbl.textContent="Loading · "+p+"%";
-        }
-      }catch(err){}
-      setTimeout(buf,400);
-    }
-    buf();
-    setTimeout(reveal,10000);   // 10 seconds, tops — then play with what we have
-    c.classList.add("swapping");
-    c.src="/static/sky/"+i+".mov";
-    const pr=c.play(); if(pr&&pr.catch)pr.catch(()=>{});
-    const fadeUp=()=>c.classList.remove("swapping");
-    c.addEventListener("canplay",fadeUp,{once:true});
-    setTimeout(fadeUp,2200);
-  }
-  let rotations=0;
-  function poll(){
-    api("/api/sky/status?i="+i).then(r=>r.json()).then(st=>{
-      if(st.status==="ready"){attach();return;}
-      if(st.status==="error"){
-        // a dead clip rotates to the next; after all fail the backdrop
-        // gives up quietly, exactly as it always has offline
-        if(++rotations>=SKY_N){hideBar();skyline.hidden=true;return;}
-        i=(i+1)%SKY_N;localStorage.setItem("millen.sky",i);
-        poll();return;
-      }
-      if(bar&&!barOK())bar.hidden=true;
-      if(bar&&barOK()){
-        bar.hidden=false;
-        fill.style.width=(st.pct||0)+"%";
-        lbl.textContent=(st.status==="remuxing"?"Loading":
-          "Loading · "+(st.pct||0)+"%");
-      }
-      setTimeout(poll,900);
-    }).catch(hideBar);
-  }
-  poll();
-  // A NEW SCENE EVERY HOUR (6b318, per Patrick: "can we have the video
-  // fade into another one every hour?"). The next clip is chosen the way
-  // a launch chooses (dark after dark, unseen first) from clips ALREADY
-  // on disk, so it never shows a loading bar; it waits out an answer being
-  // written and skips an hour nobody is looking at. It plays in a layer
-  // above and fades in over three seconds; then #sky-color, which the
-  // brand colour, the warp and the parallax all read, takes the clip over
-  // at the same moment and the layer goes.
-  setInterval(()=>skyRotate(0),SKY_ROTATE_MS);
-  async function skyRotate(tries){
-    if(noVideo||document.hidden||skyline.hidden||c.paused&&c.readyState<2)return;
-    if(generating){if(tries<30)setTimeout(()=>skyRotate(tries+1),60000);return;}
-    let onDisk=[],night=SKY_NIGHT;
-    try{const r=await(await api("/api/sky/cached")).json();
-        onDisk=r.cached||[];if(typeof r.night==="boolean")night=r.night;}
-    catch(e){return;}
-    const n=skyPick({all:[...Array(SKY_N).keys()],hist,onDisk,last:i,
-                     prepared:-1,rnd:Math.random,dark:darkSet,wantDark:night});
-    if(n==null||n===i||onDisk.indexOf(n)<0)return;
-    if(!await skyCrossfade(c,n))return;
-    i=n;
-    hist=[i].concat(hist.filter(x=>x!==i)).slice(0,32);
-    try{localStorage.setItem("millen.skyhist",JSON.stringify(hist));
-        localStorage.setItem("millen.sky",i);}catch(e){}
-    skySeen(i);
-    setTimeout(fillPantry,9000);          // restock behind it
-  }
-}
-const SKY_ROTATE_MS=60*60*1000;
-function skyCrossfade(c,n){
-  return new Promise(done=>{
-    const nv=document.createElement("video");
-    nv.muted=true;nv.loop=true;nv.playsInline=true;nv.preload="auto";
-    nv.className="sky-next";nv.style.transform=c.style.transform||"";
-    let started=false;
-    const give=setTimeout(()=>{if(!started){nv.remove();done(false);}},20000);
-    nv.addEventListener("canplaythrough",()=>{
-      if(started)return;started=true;clearTimeout(give);
-      c.parentNode.insertBefore(nv,c.nextSibling);
-      const p=nv.play();if(p&&p.catch)p.catch(()=>{});
-      requestAnimationFrame(()=>requestAnimationFrame(()=>nv.classList.add("in")));
-      setTimeout(()=>{
-        // hand over under cover of the layer, at the layer's moment
-        const t=nv.currentTime;
-        c.addEventListener("loadedmetadata",()=>{
-          try{c.currentTime=Math.min(t+.15,Math.max(0,c.duration-.2));}catch(e){}
-        },{once:true});
-        c.addEventListener("canplay",()=>{
-          const q=c.play();if(q&&q.catch)q.catch(()=>{});
-          setTimeout(()=>{nv.classList.remove("in");
-            setTimeout(()=>nv.remove(),700);},250);
-          done(true);
-        },{once:true});
-        c.src=nv.src;
-      },3300);
-    },{once:true});
-    nv.src="/static/sky/"+n+".mov";
-  });
-}
-bootSkyline();
-
-/* --------------------------------------------- shard-warp (the only warp) */
-// The classic starfield is gone on Patrick's call — no white dots, ever.
-// The warp is the image itself: see buildTiles/starTick below. Offline
-// there is no backdrop and therefore no warp: nothing animates, by design.
-// NB: drawImage(video) taints this canvas (CORS-less Apple stream) — that
-// is fine for DRAWING, but no code may ever getImageData from it.
-const starCv=$("#stars"),sctx=starCv.getContext("2d");
-let sw=0,sh=0,tiles=[],tileMeta=null;
-function starResize(){
-  // 1.5 caps fill-rate cost: the warp is fast-moving slats, where the
-  // difference from 2x is invisible but the pixel count nearly halves
-  const dpr=Math.min(window.devicePixelRatio||1,1.5);
-  sw=starCv.width=Math.max(1,starCv.offsetWidth*dpr);
-  sh=starCv.height=Math.max(1,starCv.offsetHeight*dpr);
-  tiles=[];tileMeta=null;           // anchors depend on the viewport
-}
-starResize();
-window.addEventListener("resize",starResize);
-
-// THE CITY'S OWN LIGHTS answer you: while a model thinks, the brightest
-// real pixels of the footage (windows, headlights, stars) are harvested
-// from a tiny probe of the frame and released as glowing motes that drift
-// toward the viewer. Only possible since the videos went same-origin —
-// reading a CORS-tainted canvas was illegal all night long.
-const probeCv=document.createElement("canvas");
-probeCv.width=160;probeCv.height=90;
-const probeCtx=probeCv.getContext("2d",{willReadFrequently:true});
-let lightMotes=[],lastHarvest=0;
-function harvestLights(ts){
-  if(!generating||ts-lastHarvest<420||lightMotes.length>140)return;
-  lastHarvest=ts;
-  try{
-    probeCtx.drawImage(c,0,0,160,90);
-    const d=probeCtx.getImageData(0,0,160,90).data;
-    const found=[];
-    for(let i=0;i<d.length;i+=16){          // stride: every 4th pixel
-      if(d[i]+d[i+1]+d[i+2]>560){
-        found.push([(i/4)%160,Math.floor(i/4/160),d[i],d[i+1],d[i+2]]);
-      }
-    }
-    for(let k=0;k<12&&found.length;k++){
-      const p=found[Math.floor(Math.random()*found.length)];
-      lightMotes.push({
-        x:p[0]/160*sw, y:p[1]/90*sh,
-        vx:(Math.random()-.5)*sw*.05,
-        vy:-sh*(.05+Math.random()*.09),
-        r:p[2],g:p[3],b:p[4],
-        life:1.6, max:1.6, size:2+Math.random()*2.5});
-    }
-  }catch(err){}
-}
-/* the sidebar wordmark takes its colours FROM the footage: probe the
-   frame, average three luminance bands (shadow / mid / light), brighten
-   them into text-worthy tones, hand them to the CSS vars */
-let lastBrand=0;
-function paintBrandFromSky(ts){
-  const c=$("#sky-color");
-  if(!c||c.videoWidth<1||ts-lastBrand<6000)return;
-  lastBrand=ts;
-  try{
-    probeCtx.drawImage(c,0,0,160,90);
-    const d=probeCtx.getImageData(0,0,160,90).data;
-    const px=[];
-    for(let i=0;i<d.length;i+=24)
-      px.push([d[i],d[i+1],d[i+2],d[i]+d[i+1]+d[i+2]]);
-    px.sort((a,b)=>a[3]-b[3]);
-    // BRIGHT bands only: feeding the shadow tone into text made letters
-    // read half-disabled grey (seen live). Boost saturation away from
-    // mud, lift to legible brightness, keep the hue.
-    const band=q=>{
-      const s=Math.floor(px.length*q),e=Math.min(px.length,Math.floor(px.length*(q+.22)));
-      let r=0,g=0,b=0,n=0;
-      for(let k=s;k<e;k++){r+=px[k][0];g+=px[k][1];b+=px[k][2];n++;}
-      r/=n;g/=n;b/=n;
-      const m=(r+g+b)/3;
-      const f=v=>Math.max(0,Math.min(255,
-        Math.round(112+(m+(v-m)*1.7)*.56)));
-      return [f(r),f(g),f(b)];
-    };
-    const rgb=c=>"rgb("+c[0]+","+c[1]+","+c[2]+")";
-    const b1=band(.45),b2=band(.68),b3=band(.86);
-    const root=document.documentElement.style;
-    root.setProperty("--bwavg",rgb([0,1,2].map(i=>
-      Math.round((b1[i]+b2[i]+b3[i])/3))));
-    root.setProperty("--bw1",rgb(b1));
-    root.setProperty("--bw2",rgb(b2));
-    root.setProperty("--bw3",rgb(b3));
-    root.setProperty("--bwglow",
-      "rgba("+b2[0]+","+b2[1]+","+b2[2]+",.35)");
-  }catch(err){}
-}
-
-function drawMotes(dt){
-  if(!lightMotes.length)return;
-  sctx.globalCompositeOperation="screen";
-  for(let k=lightMotes.length-1;k>=0;k--){
-    const p=lightMotes[k];
-    p.life-=dt;
-    if(p.life<=0){lightMotes.splice(k,1);continue;}
-    p.x+=p.vx*dt;p.y+=p.vy*dt;
-    const a=p.life/p.max;
-    sctx.globalAlpha=a*.9;
-    sctx.fillStyle="rgb("+p.r+","+p.g+","+p.b+")";
-    sctx.beginPath();
-    sctx.arc(p.x,p.y,p.size,0,6.2832);
-    sctx.fill();
-    sctx.globalAlpha=a*.28;                 // soft halo, no shadowBlur cost
-    sctx.beginPath();
-    sctx.arc(p.x,p.y,p.size*3,0,6.2832);
-    sctx.fill();
-  }
-  sctx.globalAlpha=1;
-  sctx.globalCompositeOperation="source-over";
-}
-
-/* --------------------------------------------------------- warp audio */
-// A synthesized engine, no audio files: two detuned saws through a
-// resonant lowpass (the drone) + looped noise through a bandpass (the
-// wind), both enveloped by the SAME e/recoil that drive the visuals —
-
-const WARP_UP=1.35, WARP_DOWN=2.3;  // turbo: readable spool, long tail
-// Per-frame snapshot of the video at capped resolution: every slat then
-// blits canvas->canvas, which skips the per-drawImage video-frame
-// conversion that made ~150 tiles x 60fps expensive while a model is
-// already eating the machine. The snapshot is the ONLY video read per
-// frame, and the warp looks identical.
-const snapCv=document.createElement("canvas"),snapCtx=snapCv.getContext("2d");
-const WARP_IDLE=0.5, WARP_FULL=22;
-let warpT=0,warpLast=0,warpSpeed=WARP_IDLE,skyCreep=0;
-
-// The warp is the IMAGE ITSELF flying at you, split into LONG VERTICAL
-// LINES — Patrick's spec, chosen from a live A/B against square shards:
-// ~28 CSS-px-wide slats, three per column height, each at its own depth
-// speed. At onset every slat sits at z=1, which reconstructs the picture
-// exactly; then the slats rush the viewer with true perspective (pos and
-// scale both 1/z), desynced so the frame visibly splits, and settle
-// NEATLY afterwards: z pulls home, scatter is proportional to (1-z) so it
-// collapses to zero, and the intact video fades up beneath the landing.
-// No spin, no radial rotation — slats stay upright and just zoom.
-function buildTiles(vw,vh){
-  // ~28px chips, TONS of them — the frame splits like pizza slices from
-  // the centre and every chip streaks radially, "like stars" (Patrick,
-  // after the slat era). Cap keeps the worst-case draw count sane.
-  let cols=Math.max(84,Math.round(sw/6)),rows=Math.max(50,Math.round(sh/8));
-  while(cols*rows>5200){cols=Math.round(cols*.94);rows=Math.round(rows*.94);}
-  const cover=Math.max(sw/vw,sh/vh);
-  const srcW=sw/cover,srcH=sh/cover;
-  const srcX=(vw-srcW)/2,srcY=(vh-srcH)/2;
-  const tw=sw/cols,th=sh/rows,stw=srcW/cols,sth=srcH/rows;
-  tiles=[];
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-    tiles.push({ax:(c+.5)*tw,ay:(r+.5)*th,
-                sx:srcX+c*stw,sy:srcY+r*sth,
-                z:1,
-                zj:.7+Math.random()*.9,           // depth desync = the split
-                jx:(Math.random()-.5)*2,          // slight lateral drift
-                jy:(Math.random()-.5)*2});
-  }
-  tileMeta={tw:tw,th:th,stw:stw,sth:sth};
-}
-
-let qLev=0,qAvg=8,qFrame=0;
-function starTick(){
-  // THE WARP IS RETIRED, per Patrick: gorgeous, but it fought the model
-  // for the GPU on every query. The backdrop now carries the moment on
-  // its own (a gentle CSS dim while generating) and the answer fades in
-  // as it streams — all compositor work, zero canvas.
-  if(starCv){starCv.style.display="none";
-    try{sctx.clearRect(0,0,starCv.width,starCv.height);}catch(e){}}
-}
-starTick();
-// PARALLAX: the city leans a few px toward the cursor — barely there,
-// endlessly alive. Desktop pointers only, and never with Visual effects
-// off (the backdrop isn't moving then, so nothing should).
-if(matchMedia("(pointer:fine)").matches){
-  // rAF only WHILE easing — the old loop span at full frame rate
-  // forever, even with the mouse still (M4 "gobbling", per Patrick)
-  const skv=$("#sky-color");let pxT=0,pyT=0,pxN=0,pyN=0,paraOn=false;
-  function paraStep(){
-    if(generating){paraOn=false;return;}
-    pxN+=(pxT-pxN)*.04;pyN+=(pyT-pyN)*.04;
-    skv.style.transform="scale(1.05) translate("+(-pxN*16).toFixed(1)+"px,"+(-pyN*11).toFixed(1)+"px)";
-    if(Math.abs(pxT-pxN)+Math.abs(pyT-pyN)<.0008){paraOn=false;return;}
-    requestAnimationFrame(paraStep);
-  }
-  document.addEventListener("mousemove",e=>{
-    if(noVideo||document.documentElement.classList.contains("hz"))return;
-    pxT=(e.clientX/innerWidth-.5);pyT=(e.clientY/innerHeight-.5);
-    if(!paraOn){paraOn=true;requestAnimationFrame(paraStep);}
-  },{passive:true});
-}
-// the brand chameleon runs on its own gentle clock — the warp loop only
-// draws while a query runs, but the wordmark should match the city always.
-// It samples the backdrop video, so it rests while Visual effects are off
-// (noVideo). This read an undeclared `perf` since 6b292 folded perf mode
-// into that switch, and threw every 1.5 s instead.
-setInterval(()=>{
-  if(!noVideo&&!document.hidden)paintBrandFromSky(performance.now());
-},1500);
-
-/* --------------------------------------------- canvas wordmark halo */
-// The glow behind the wordmark is PAINTED, not filtered (5.3.5): live
-// CSS blur raster-clipped in Blink and misrendered in WebKit — canvas
-// pixels blurred at draw time leave nothing for a compositor to clip.
-const HALO_PAL=["#f5f6f8","#c8ccd5","#9aa0ac","#e2e5ea",
-                "#8f95a1","#d5d8df","#aeb3bd","#c8ccd5","#f5f6f8"];
-let haloOK=null;
-function haloCap(){
-  // a no-op ctx.filter would paint SHARP text behind the wordmark —
-  // probe once: does a blurred dot actually spread ink?
-  if(haloOK!==null)return haloOK;
-  try{
-    const t=document.createElement("canvas");t.width=t.height=20;
-    const c=t.getContext("2d");
-    c.filter="blur(4px)";c.fillStyle="#fff";c.fillRect(9,9,2,2);
-    haloOK=c.getImageData(5,10,1,1).data[3]>0;
-  }catch(e){haloOK=false;}
-  return haloOK;
-}
-function haloTick(){
-  if(document.hidden||!haloCap())return;
-  const row=document.querySelector("#hero .h1row");
-  const h1=row&&row.querySelector("h1");
-  let cv=document.getElementById("halo-cv");
-  if(!row||!h1){if(cv)cv.remove();return;}
-  if(!cv||cv.parentElement!==row){
-    cv=document.createElement("canvas");cv.id="halo-cv";
-    row.insertBefore(cv,h1);
-  }
-  const r=h1.getBoundingClientRect();
-  if(r.width<10)return;
-  const pad=150,dpr=Math.min(devicePixelRatio||1,2);
-  const cssW=r.width+pad*2,cssH=r.height+pad*2;
-  const W=Math.round(cssW*dpr),H=Math.round(cssH*dpr);
-  if(cv.width!==W||cv.height!==H){
-    cv.width=W;cv.height=H;
-    cv.style.width=cssW+"px";cv.style.height=cssH+"px";
-    cv.style.left=(h1.offsetLeft-pad)+"px";
-    cv.style.top=(h1.offsetTop-pad)+"px";
-  }
-  const x=cv.getContext("2d");
-  x.clearRect(0,0,W,H);
-  const cs=getComputedStyle(h1);
-  x.font="400 "+(parseFloat(cs.fontSize)*dpr)
-    +"px 'Michroma',Inter,sans-serif";
-  x.textBaseline="middle";x.textAlign="center";
-  // same travelling phase as the CSS `rainbow` 16s loop on the ::after
-  const tw=Math.max(1,x.measureText("MillenAI").width);
-  const phase=(performance.now()/16000)%1;
-  const g0=W/2-tw/2-phase*tw*2;
-  const g=x.createLinearGradient(g0,0,g0+tw*2,0);
-  HALO_PAL.forEach((c,k)=>g.addColorStop(k/(HALO_PAL.length-1),c));
-  x.fillStyle=g;
-  x.filter="blur("+Math.round(19*dpr)+"px) saturate(1.55)";
-  x.fillText("MillenAI",W/2,H/2);
-  x.filter="none";
-}
-setInterval(haloTick,400);
-haloTick();
 
 /* ------------------------------------------- mic: whisper voice input */
 const micBtn=$("#mic");
@@ -71967,7 +70647,7 @@ function findWatch(){
 // 1377 wide): in Horizon it docks 8 px under the header's real bottom, right-aligned over the transcript (its right
 // edge the composer's, which sits under the reading column), measured whenever it opens and on a resize
 function findPlace(){
-  if(!document.documentElement.classList.contains("hz")||fb.hidden){fb.style.top=fb.style.right=fb.style.left="";return;}
+  if(fb.hidden){fb.style.top=fb.style.right=fb.style.left="";return;}
   const host=fb.offsetParent||fb.parentElement;if(!host)return;
   const m=host.getBoundingClientRect(),hd=document.querySelector("#hz-top"),cp=document.querySelector("#composer");
   const hb=hd&&hd.getClientRects().length?hd.getBoundingClientRect().bottom:m.top+64;
@@ -72274,100 +70954,6 @@ function finishSetupChrome(st,stars,anyDl){
   }
 }
 
-/* The rainbow wipe — a diagonal band of light crosses the window, then
-   collapses into the wordmark. Shared by the app-open flourish and the
-   downloads-complete celebration so the two are always identical. */
-let wipeBusy=false;
-// THE CUBE WAVE (6.0b3, per Patrick: "dark techno party… not chrome
-// chevrolet", after Claude Code's dithered effort meter): a grid of
-// quantized cells sweeps the window as one front — dark rumble ahead
-// of it, strobing greys behind it, rare white pings, everything
-// decaying to black. Pure canvas, ~2.6s, one rAF loop.
-function techParty(cel){
-  const cv=document.createElement("canvas");
-  cv.id="cubecv";cel.appendChild(cv);
-  const ctx=cv.getContext("2d");
-  // sized LAZILY: at boot the viewport can briefly measure 0 (seen in
-  // the pane) — wait for real dimensions instead of drawing into 0x0
-  let W=0,H=0,CS=26,cols=0,rows=0,seed=null;
-  function size(){
-    if(innerWidth<50||innerHeight<50)return false;
-    W=cv.width=innerWidth;H=cv.height=innerHeight;
-    cv.style.width=W+"px";cv.style.height=H+"px";
-    cols=Math.ceil(W/CS);rows=Math.ceil(H/CS);
-    seed=new Float32Array(cols*rows);
-    for(let i=0;i<seed.length;i++)seed[i]=Math.random();
-    return true;
-  }
-  size();
-  const t0=performance.now(),DUR=2600;
-  (function tick(){
-    if(!cel.contains(cv))return;
-    const t=(performance.now()-t0)/DUR;
-    if(t>=1){cv.remove();return;}
-    if(!seed&&!size()){requestAnimationFrame(tick);return;}
-    ctx.clearRect(0,0,W,H);
-    const front=t*1.5-0.15;              // diagonal wavefront, L→R
-    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-      const u=c/cols*0.8+r/rows*0.2;
-      const sd=seed[r*cols+c];
-      const d=u-front;
-      let a=0,l=0;
-      if(d>0&&d<0.22){                   // ahead: dark rumble
-        a=(1-d/0.22)*0.5*sd;l=6+sd*22;
-      }else if(d<=0&&d>-0.5){            // behind: the party, decaying
-        const k=1+d/0.5;
-        const fl=Math.sin(t*40+sd*80)>0.6-k?1:0.35;   // strobe
-        a=k*0.85*fl;
-        l=sd<0.05?90:14+sd*sd*52*k;      // rare near-white pings
-      }
-      if(a<=0.02)continue;
-      ctx.fillStyle="hsl(228 8% "+Math.round(l)+"% / "+a.toFixed(2)+")";
-      ctx.fillRect(c*CS+1,r*CS+1,CS-2,CS-2);
-    }
-    requestAnimationFrame(tick);
-  })();
-}
-function rainbowWipe(){
-  const cel=$("#celebrate");
-  if(!cel||wipeBusy)return;
-  wipeBusy=true;
-  cel.hidden=false;
-  cel.innerHTML="";
-  techParty(cel);
-  // the wordmark flies in under the band. Measure first — once .flyin is on,
-  // the element is scaled and the rect no longer describes its resting place.
-  const hero1=$("#hero h1");
-  if(hero1){
-    hero1.classList.add("flyin");
-    [$("#hero .beta-tag"),$("#hero .greet")].forEach(e=>{
-      if(e)e.classList.add("flyin");
-    });
-  }
-  // the band paints the wordmark on its way past: arm the transition, then
-  // flip the end state on the next frame so it actually animates
-  document.body.classList.add("painting");
-  requestAnimationFrame(()=>document.body.classList.add("painted"));
-  setTimeout(()=>{
-    const h1=$("#hero h1");
-    if(h1)h1.classList.remove("flyin");
-    [$("#hero .beta-tag"),$("#hero .greet")].forEach(e=>{
-      if(e)e.classList.remove("flyin");
-    });
-  },2700);
-  setTimeout(()=>{
-    cel.hidden=true;cel.innerHTML="";
-    // leave `painted` on — the colour stays where the band left it. Set it
-    // here too: the animated add rides an animation frame, and if the window
-    // was occluded that frame never came.
-    document.body.classList.add("painted");
-    document.body.classList.remove("painting");
-    // the show is over: drop the reveal masks entirely so nothing a
-    // stalled transition left behind can sit on screen as a seam
-    document.body.classList.add("paintdone");
-    wipeBusy=false;
-  },6400);
-}
 
 let wasDownloading=false;
 // true when the window was opened from the download strip (its progress),
@@ -72378,11 +70964,10 @@ let setupManual=false;
 let setupPlan="light",setupPlanPicked=false,setupSt=null;
 function celebrateDownloads(){
   const card=$("#setup-card"),veil=$("#setup-veil");
-  // the card grows and dissolves, then the wipe runs
+  // the card grows and dissolves
   card.classList.add("done");veil.classList.add("fading");
   setTimeout(()=>{
     closeSetup();card.classList.remove("done");veil.classList.remove("fading");
-    rainbowWipe();
   },910);
 }
 
@@ -72570,16 +71155,6 @@ $("#ck-models").addEventListener("click",async e=>{
 function srvWhere(m){
   return m&&m.placement==="gpu+ram"?"card + memory, slower":"";
 }
-function srvStatus(s){
-  const st=s.status||{};
-  if(!s.paired)return st.err?"Not paired \u00b7 "+st.err
-    :st.reachable?"Not paired. Reachable.":"Not paired";
-  if(st.err)return "Paired \u00b7 "+st.err;
-  if(!st.at)return "Paired. Not checked.";
-  return "Paired \u00b7 reachable"
-    +(st.latency_ms!=null?" \u00b7 "+st.latency_ms+" ms":"")
-    +(st.version?" \u00b7 Ollama "+st.version:"");
-}
 // what a press of Test ends in (6b367, per Patrick: it said "checking" and went
 // back to "Test" with nothing shown): a green OK with what the check found, or
 // the error in the app's own words (offline, slow, certificate, pairing lost,
@@ -72648,11 +71223,7 @@ function srvSleepNext(prev,d,write){
 // (srvLan), only for a server with wake addresses; the amber line only after every send failed
 const SRV_LAN_BLOCKED="Local network access is off. Turn on ConcordeAI in System Settings > Privacy & Security > Local Network.";
 const SRV_LAN_LINE="Local network access is off (Settings > Privacy & Security > Local Network).";
-// "Wake up server" and Advanced share one row (6b436); the amber line goes under that row
-function srvWakeBtn(s){
-  if(!srvLan||!s.wakeable)return "";
-  return '<button class="about-btn slim" data-a="waketest">Wake server</button>';
-}
+// the amber line goes under the card's wake row (6b436)
 function srvWakeNote(s){
   // (server-1) the last wake-up call got no answer: said under the card's Asleep, on any computer
   const miss=typeof srvMissed==="function"&&srvMissed(s)?'<div class="srv-hint">'+esc(SRV_MISS_LINE)+'</div>':"";
@@ -72660,90 +71231,6 @@ function srvWakeNote(s){
   return (s.lan_blocked?'<div class="srv-hint srv-amber">'+esc(SRV_LAN_LINE)+' <button class="about-btn slim" data-a="lansettings">Open settings</button></div>':"")+miss;
 }
 var SRV_MISS_LINE="It didn’t answer the last wake-up call, so it may be off. Wake tries again.";
-// the wake relay (6b431): Advanced, collapsed and off until set up. Written for the owner's own
-// network; the words are neutral and the token field is write-only (a saved one only says so)
-const SRV_RELAY_HINT="Wake relay. A service on your network that wakes the server when you\u2019re away.";
-function srvRelayHtml(s){
-  if(!s.paired)return "";
-  const r=s.relay||{},open=!!srvRelayOpen[s.id];
-  return '<div class="srv-relay"><div class="srv-wakerow">'+srvWakeBtn(s)
-    +'<button class="about-btn slim" data-a="relayopen" aria-expanded="'+(open?"true":"false")+'">Advanced'
-    +'<span class="srv-disc" aria-hidden="true"></span></button></div>'+srvWakeNote(s)
-    +(open?'<div class="srv-relay-body"><div class="srv-hint">'+esc(SRV_RELAY_HINT)+'</div>'
-      // the fields get the width and the buttons a row of their own (6b442, per Patrick: "the boxes
-      // can be wider and more visible, especially the address one")
-      +'<div class="srv-tokf srv-relayf"><input type="text" data-k="rurl" autocomplete="off" spellcheck="false" placeholder="http://10.0.0.5:8080" '
-      +'aria-label="Wake relay address" value="'+esc(r.url||"")+'">'
-      +'<input type="password" data-k="rtok" autocomplete="off" placeholder="'+(r.has_token?"Token saved":"Token")
-      +'" aria-label="Wake relay token"></div>'
-      +'<div class="srv-relaybtns"><button class="about-btn slim" data-a="relaysave">Save</button>'
-      +'<button class="about-btn slim" data-a="relayclear"'+(r.url||r.has_token?"":" disabled")+'>Clear</button>'
-      +'<button class="about-btn slim" data-a="relaytest"'+(r.url&&r.has_token?"":" disabled")+'>Test relay</button></div></div>':"")
-    +'</div>';
-}
-function srvSleepHtml(s,z){
-  if(!s.paired)return "";
-  const v=srvSleepView(z),dis=v.disabled?" disabled":"";
-  // nothing read back yet: the name of the setting and why, no controls to mislead
-  if(v.unknown)return '<div class="srv-sleep"><div class="srv-row"><span class="srv-pref"><span>Sleep when idle</span></span></div>'
-    +'<div class="srv-hint">'+esc(v.hint)+'</div>'+srvRelayHtml(s)+'</div>';
-  return '<div class="srv-sleep"><div class="srv-row"><label class="srv-pref">'
-    +'<input type="checkbox" data-a="sleepon"'+(v.checked?" checked":"")+dis+'><span>Sleep when idle</span></label>'
-    +'<span class="srv-mins"><input type="number" min="5" max="1440" step="1" inputmode="numeric" '
-    +'data-a="sleepmin" data-k="smin" value="'+esc(String(v.minutes))+'"'+dis
-    +' aria-label="Minutes idle before sleep"><span>minutes</span></span></div>'
-    +(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"")+'<div class="srv-hint">'+esc(v.hint)+'</div>'+srvRelayHtml(s)+'</div>';
-}
-function srvCard(s){
-  const st=s.status||{};
-  const cls=!s.paired?(st.err?" warn":""):st.err?(st.kind==="auth"?" bad":" warn")
-    :st.at?" ok":"";
-  const ms=(s.models||[]).map(m=>'<div class="srv-m">'+esc(m.name)
-    +(srvWhere(m)?' <i>\u00b7 '+esc(srvWhere(m))+'</i>':"")
-    +(m.loaded?' <i>\u00b7 loaded</i>':"")+'</div>').join("");
-  const pairing=!s.paired||srvPairOpen[s.id];
-  const armed=srvArmed[s.id]&&Date.now()-srvArmed[s.id]<6000;
-  return '<div class="srv'+cls+'" data-id="'+esc(s.id)+'">'
-    +'<div class="srv-top"><b>'+esc(s.name)+'</b><span class="srv-host">'
-    +esc(s.host)+'</span><span class="srv-tok">'
-    +(s.access?"Token saved":"No token")+'</span></div>'
-    +'<div class="srv-st">'+esc(srvStatus(s))+'</div>'
-    // what the server can make (6b356): a small chip each, only for what it says it can
-    +((s.gen&&(s.gen.image||s.gen.video))?'<div class="srv-caps">'
-      +(s.gen.image?'<span class="srv-cap">Images</span>':"")
-      +(s.gen.video?'<span class="srv-cap">Video</span>':"")+'</div>':"")
-    +(s.paired&&ms?'<div class="srv-ms">'+ms+'</div>'
-      :s.paired&&st.at&&!st.err?'<div class="srv-ms"><div class="srv-m">'
-        +'No chat models</div></div>':"")
-    // "Use for Fast, Thinking, Pro and the Code lane" (6b339): on unless turned
-    // off. The Code lane's Workspace and Coding agents read a folder, and what
-    // they read goes to the model that answers, so the switch says so
-    +(s.paired?'<label class="srv-pref"><input type="checkbox" data-a="prefer"'
-      +(s.prefer!==false?" checked":"")+'><span>Use for Fast, Thinking, Pro and Code</span></label>'
-      +'<div class="srv-hint">Code agents may send a folder you choose to this server.</div>':"")
-    +srvSleepHtml(s,srvSleep[s.id])
-    +srvSetsHtml(s,srvSets[s.id])
-    +(pairing?'<div class="srv-pair"><input class="srv-code" data-k="code" maxlength="20" '
-        +'placeholder="XXXX-XXXX-XXXX" aria-label="Pairing code" '
-        +'autocomplete="off" spellcheck="false" autocapitalize="characters">'
-        +'<button class="about-btn slim" data-a="pair">Pair</button></div>'
-        +'<div class="srv-hint">Type the code from the server’s pairing window.</div>':"")
-    +'<div class="srv-acts"><button class="about-btn slim" data-a="test">Test</button>'
-    +(s.paired&&!srvPairOpen[s.id]
-      ?'<button class="about-btn slim" data-a="repair">Pair again</button>':"")
-    +(srvTokOpen[s.id]?"":'<button class="about-btn slim" data-a="tok">Change token</button>')
-    +'<button class="about-btn slim danger srv-rm'+(armed?' armed':'')+'" data-a="rm" '
-    +'aria-label="Remove this server" title="Remove this server">'
-    +(armed?"Remove this server and its key? Click again.":"\u2715")+'</button></div>'
-    +(srvTokOpen[s.id]?'<div class="srv-tokf"><input type="password" data-k="aid" '
-      +'autocomplete="off" placeholder="Access Client ID" aria-label="Access Client ID">'
-      +'<input type="password" data-k="asec" autocomplete="off" '
-      +'placeholder="Access Client Secret" aria-label="Access Client Secret">'
-      +'<button class="about-btn slim" data-a="toksave">Save</button>'
-      +'<button class="about-btn slim" data-a="tokcancel">Cancel</button></div>'
-      +'<div class="srv-hint">Leave both empty to remove the token.</div>':"")
-    +'<div class="srv-msg'+(srvMsgKind[s.id]?" "+srvMsgKind[s.id]:"")+'">'+esc(srvMsgs[s.id]||"")+'</div></div>';
-}
 function paintServers(){
   const box=$("#srv-list");if(!box)return;
   // what was typed, and where the cursor was, survive the repaint
@@ -72753,7 +71240,7 @@ function paintServers(){
     c.querySelectorAll("input[data-k]").forEach(i=>{k[i.dataset.k]=i.value;
       if(i===act)foc=[c.dataset.id,i.dataset.k,i.selectionStart,i.selectionEnd];});
   });
-  box.innerHTML=srvList.map(typeof isHz==="function"&&isHz()&&typeof sxSrvCard==="function"?sxSrvCard:srvCard).join("")   // Horizon: the cleaner card (6b625)
+  box.innerHTML=srvList.map(sxSrvCard).join("")   // the cleaner card (6b625)
     ||'<p class="srv-none">No servers</p>';
   box.querySelectorAll(".srv").forEach(c=>{
     const k=keep[c.dataset.id]||{};
@@ -73216,25 +71703,10 @@ function srvSubRows(s){
     +srvSubModes().map(([k,n,ic])=>modeRow(t+":"+k,ic,n,ok?(SRV_MODE_DESC[k]||""):(why||"not answering"),
       !ok,"srvmode","",tier===t+":"+k)).join("");
 }
-// the composer's server chips (6b334): "● AMD", "● NVIDIA", "● INTEL"
-// for each paired server whose card its gateway names; dimmed while it
-// doesn't answer; no card named, no chip
+// the vendors a server's card can name (6b334)
 const SRV_GPU={amd:"AMD",nvidia:"NVIDIA",intel:"INTEL"};
-function srvChipsHtml(list){
-  return (list||[]).filter(s=>s.paired&&s.gpu&&SRV_GPU[s.gpu.vendor]).map(s=>{
-    const g=s.gpu,st=s.status||{};
-    let t=[s.name,g.name||"",g.vram_bytes?Math.round(g.vram_bytes/1073741824)+" GB":""]
-      .filter(Boolean).join(" \u00b7 ");
-    const wk=typeof wkOf==="function"?wkOf(s.id):null,wkr=!!wk&&wk.state==="run";   // waking (6b710)
-    if(wkr)t+=" \u00b7 "+wk.word;
-    return '<div class="srv-chip '+g.vendor+(wkr?" waking":st.reachable===false||st.err?" off":"")
-      +'" title="'+esc(t)+'"><i></i><b>'+SRV_GPU[g.vendor]+'</b></div>';
-  }).join("");
-}
 function paintSrvChips(){
-  const box=document.getElementById("srv-chips");
-  if(globalThis.hzReady)hzMachinesPaint();   // Horizon's header follows the servers (6b526)
-  if(box)box.innerHTML=srvChipsHtml(srvList);
+  if(globalThis.hzReady)hzMachinesPaint();   // the header's machines follow the servers (6b526)
   srvMetersRefresh();
 }
 // "<server> Only" (6b337, per Patrick: "Under the cloud models only, can we
@@ -74105,42 +72577,12 @@ function paintModelsFlag(st){
     flagTick();
   },240000);
 })();
-// Every launch opens with the wipe. It deliberately does *not* wait on the
-// /api/setup round trip below — that call enumerates every model on disk and
-// can take seconds, which would leave the window sitting there looking frozen
-// before the flourish finally played.
-// rAF for the fast path, a timeout as the guarantee: an occluded window gets
-// NO animation frames, and a wipe that never runs would leave the wordmark
-// grey forever — `painted` is only ever set by the wipe.
-let wipeKicked=false,wwDone=false;
-function winWipeFinish(){
-  if(wwDone)return;wwDone=true;
-  // dropping the classes restores body's normal background and clip in one
-  // move; the native window is re-opaqued by a timer on the Python side
-  document.documentElement.classList.remove("winwipe","winwipe-run");
-  rainbowWipe();
-}
-function winWipeRun(){
-  const root=document.documentElement;
-  // double rAF: the clipped-to-nothing state must be committed before the
-  // animation class lands, or WebKit coalesces them and nothing wipes
-  requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add("winwipe-run")));
-  document.body.addEventListener("animationend",e=>{
-    if(e.animationName==="winWipe")winWipeFinish();
-  });
-  setTimeout(winWipeFinish,1600);   // occluded-window guarantee
-}
+// THE LAUNCH (6b775): Horizon's opening, kicked on the first frame or at 450 ms, whichever comes first (a hidden
+// window gets no frames).
+let wipeKicked=false;
 function kickWipe(){
   if(wipeKicked)return;wipeKicked=true;
-  // Horizon (6b526) opens on its own intro; the wipe and the band are Classic's
-  if(document.documentElement.classList.contains("hz")){
-    if(globalThis.hzReady)hzIntroKick();
-    return;
-  }
-  // native Mac boot: the window wipes in from the right first, and the
-  // rainbow answers from the left inside winWipeFinish
-  if(document.documentElement.classList.contains("winwipe"))winWipeRun();
-  else rainbowWipe();
+  if(globalThis.hzReady)hzIntroKick();
 }
 requestAnimationFrame(kickWipe);
 setTimeout(kickWipe,450);
@@ -74164,10 +72606,6 @@ setTimeout(kickWipe,450);
 })();
 
 /* ------------------------------------------------------ mobile drawer */
-$("#mburger").addEventListener("click",e=>{
-  e.stopPropagation();
-  document.body.classList.toggle("sbopen");
-});
 // tapping the chat area closes the drawer
 $("#main").addEventListener("click",()=>{
   document.body.classList.remove("sbopen");
@@ -75954,9 +74392,8 @@ async function paintAccount(){
   const K={owner:["💻","Owner",
              "Local account. Everything stays on your machines."]};
   const row=K[me.kind]||K.owner;
-  // Horizon draws a line icon where Classic has its emoji (6b551)
-  if(typeof document!=="undefined"&&document.documentElement&&document.documentElement.classList.contains("hz"))$("#acct-av").innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5"/></svg>';
-  else $("#acct-av").textContent=row[0];
+  // a line icon, never an emoji (6b551)
+  $("#acct-av").innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5"/></svg>';
   $("#acct-kind").textContent=row[1];
   $("#acct-sub").textContent=row[2];
   // why accounts are off in a build that has them (6b327, CRY-4):
@@ -76281,8 +74718,7 @@ input.focus();
 // machines are dies in their makers' colours; the slider slides out what a
 // mode runs. Effects: Full (this Mac's GPU is free) or Balanced. Everything
 // pauses while hidden, long unfocused or with effects off; reduced motion is
-// still; no WebGL means the plain footage. Classic (Settings > About > Look)
-// is untouched: without html.hz nothing here runs. No model names on the
+// still; no WebGL means the plain footage. No model names on the
 // home itself: the slider's lineup shows them only while you look.
 // `hzReady` and `hzS` are vars: the hooks earlier in this file test hzReady,
 // and a let/const here would be a temporal-dead-zone throw during boot.
@@ -77567,7 +76003,7 @@ async function hzClipPick(){
   try{const sc=await(await api("/api/sky/cached")).json();cached=sc.cached||[];hist=sc.hist||[];}catch(e){}
   return hzClipChoose(HZ_CLIPS.filter(c=>c.i<SKY_N),hzBucket(hzHourNow()),cached,hist,Math.random);
 }
-function hzMediaOK(){return document.documentElement.classList.contains("hz")&&!(typeof noVideo!=="undefined"&&noVideo);}
+function hzMediaOK(){return !(typeof noVideo!=="undefined"&&noVideo);}
 async function hzVideoBoot(){
   const v=$("#hz-vid");if(!v||!hzMediaOK()||v.dataset.i||typeof api!=="function")return;
   if(hzS.debug&&hzS.debug.media==="0")return;
@@ -77920,7 +76356,7 @@ async function hzHeadlineShow(g){
   linHomeSeen=true;
 }
 function hzHomePaint(){
-  if(!hzReady||!document.documentElement.classList.contains("hz"))return;   // Classic keeps its plain greeting (integration)
+  if(!hzReady)return;   // before the Horizon block is set up, the served greeting stands
   const g=$("#hero .greet");
   if(g){hzHeadline(g,hzGreeting());if(!document.documentElement.classList.contains("hz-intro"))hzHeadlineShow(g);}
   hzMachinesPaint();hzLanePaint();hzModesPaint();hzHeaderFit();hzGlowFit();   // (6b773: no title in the header any more; the fit it ran stays)
@@ -78005,7 +76441,7 @@ function hzHeaderSides(top){
 }
 function hzHeaderOK(top){const f=hzHeaderSides(top);return !f.l&&!f.r;}
 function hzHeaderFit(){
-  const top=$("#hz-top");if(!top||!document.documentElement.classList.contains("hz")||hzS.hdFit)return;
+  const top=$("#hz-top");if(!top||hzS.hdFit)return;
   hzS.hdFit=true;
   try{top.classList.remove(...HZ_HD);
     if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");   // the working views; the home folds only if it must
@@ -78324,7 +76760,7 @@ function hzFilmEls(){
   for(const k of ["b","t"]){const e=document.createElement("i");e.className="hz-lb "+k;e.id="hz-lb"+k;e.setAttribute("aria-hidden","true");m.after(e);}
 }
 function hzFilm(){
-  const root=document.documentElement;if(!root.classList.contains("hz"))return;
+  const root=document.documentElement;
   const ult=hzS.effI===4&&hzFxLevel()!=="calm"&&!hzS.reduced&&!(typeof noVideo!=="undefined"&&noVideo);
   if(ult)hzFilmEls();
   const slim=ult&&!$("#hero")&&performance.now()-(hzS.ultraAt||0)>5400;
@@ -78523,8 +76959,6 @@ function hzNameRoll(b,text,full,calm){
 // it; a keyboard switch has none) and the sweep along the composer's edge
 function hzModeFx(b,text){
   const row=hzS.fxFrom;hzS.fxFrom=null;
-  // Classic keeps the chip hidden and has none of these rules: the name is written plainly
-  if(!document.documentElement.classList.contains("hz")){hzS.fx.cancel();hzS.fx.to=text;b.textContent=text;return;}
   hzFxSwitch(hzS.fx,text,()=>{
     const can=!!b.animate&&!!b.textContent,full=hzFxFull()&&can,calm=!full&&hzMotionOK()&&can;
     hzNameRoll(b,text,full,calm);
@@ -78596,7 +77030,6 @@ var HZ_SB_AUTO=900;
 function hzSbState(){return globalThis.hzSbSt||(globalThis.hzSbSt={auto:false,keep:false});}
 function hzSidebarAuto(){
   const root=document.documentElement,sa=hzSbState();
-  if(!root.classList.contains("hz"))return;
   if(innerWidth<HZ_SB_AUTO){
     if(!sa.keep&&!root.classList.contains("sbhide")){root.classList.add("sbhide");sa.auto=true;hzSidebarLabel();}}
   else{sa.keep=false;if(sa.auto){root.classList.remove("sbhide");sa.auto=false;hzSidebarLabel();}}
@@ -78628,7 +77061,7 @@ function hzBalanceFor(H,compH){
 }
 function hzBalance(){
   const w=$("#composer-wrap"),c=$("#composer");if(!w||!c)return;
-  if(!$("#hero")||!document.documentElement.classList.contains("hz")){w.style.paddingBottom="";return;}
+  if(!$("#hero")){w.style.paddingBottom="";return;}
   if(document.documentElement.classList.contains("hz-sx-fn")){if(w.style.paddingBottom!=="0px")w.style.paddingBottom="0px";return;}   // Funnels' home: the form holds the place (6b625)
   // the empty state's line under the composer (6b630) doesn't move the box off its point; nothing else sits under it (6b770)
   const nm=$("#hz-nomodel"),nmH=nm&&!nm.hidden?nm.getBoundingClientRect().height+14:0;
@@ -78644,12 +77077,12 @@ function hzBalance(){
 // glides from mid-page to the foot. The live line, the comets and the glowing words
 // are the conversation's (hz-chat, 6b528).
 function hzBeforeSend(text){
-  if(!hzReady||!document.documentElement.classList.contains("hz"))return;
+  if(!hzReady)return;
   const c=$("#composer"),i=$("#input");
   hzS.sendFrom={home:!!$("#hero"),comp:c?c.getBoundingClientRect():null,inp:i?i.getBoundingClientRect():null,text:String(text||"").trim()};
 }
 function hzOnSend(){
-  if(!hzReady||!document.documentElement.classList.contains("hz"))return;
+  if(!hzReady)return;
   hzS.gen=true;hzS.genLocal=true;hzS.srvWorking="";hzS.stage="";hzS.genT0=performance.now();
   hzS.liveChat=typeof genChat!=="undefined"?genChat:null;hzS.liveV=hzLocalV();
   if(hzS.liveChat)hzS.watch.add(hzS.liveChat);
@@ -78867,21 +77300,7 @@ function hzIntroEnd(skipped){
   $$("#hz-machines .hz-rig").forEach(r=>r.classList.add("on"));
   if(skipped){const i=$("#input");if(i&&document.activeElement!==i)i.focus();}
 }
-// ---- the Look and the Effects settings
-function setLook(v,quiet){
-  v=v==="classic"?"classic":"horizon";
-  hzTraceKill();
-  try{localStorage.setItem("millen.look",v);}catch(e){}
-  const sel=$("#look-sel");if(sel&&sel.value!==v)sel.value=v;
-  const root=document.documentElement,was=root.classList.contains("hz");
-  if(v==="horizon"&&!was){root.classList.add("hz");hzStart();
-    const sk=$("#skyline");if(sk){sk.hidden=true;const vid=$("#sky-color");if(vid&&!vid.paused)vid.pause();}
-    const i=$("#input");if(i)i.placeholder="Ask anything";}
-  if(v==="classic"&&was){hzStop();root.classList.remove("hz","hz-ready","hz-home","hz-pause","sbhide","hz-sbopen","hz-busy");
-    const i=$("#input");if(i)i.placeholder="Ask anything";
-    const g=$("#hero .greet");if(g&&typeof greeting==="function"){g.innerHTML="";g.textContent=greeting();delete g.dataset.hzText;}
-    if(!quiet&&typeof bootSkyline==="function"){skyBooted=false;bootSkyline();}}
-}
+// ---- the Effects setting
 // Effects: Calm, Balanced (the default) or Full (6b542), kept in millen.fxlevel. The root's
 // hz-full / hz-bal classes carry the level to the sheet; the sky resizes to its pixel ratio,
 // Calm draws its one still, Balanced and Full start their loop; the greeting is rebuilt.
@@ -78910,22 +77329,15 @@ function hzFxApply(){
   const sel=$("#fx-level");if(sel&&sel.value!==lv)sel.value=lv;
   if(hzS&&hzS.sky){hzS.sky.size();hzS.sky.setNeon();if(lv==="calm")hzS.sky.once();}
   if(hzS&&lv!=="calm"&&hzReady){hzVideoBoot();hzMediaSync();}        // Balanced and Full bring the footage and the loop back
-  if(hzReady){hzMachinesPaint();const g=$("#hero .greet");if(g&&root.classList.contains("hz")){hzHeadline(g,hzGreeting());hzHeadlineShow(g);}}   // the greeting is rebuilt for the level: one node, or the layers
+  if(hzReady){hzMachinesPaint();const g=$("#hero .greet");if(g){hzHeadline(g,hzGreeting());hzHeadlineShow(g);}}   // the greeting is rebuilt for the level: one node, or the layers
 }
 function hzStart(){
   hzS.place=hzFindPlace();
   if(!hzS.starCv)hzS.starCv=document.createElement("canvas");
-  hzSidebarAuto();hzSkyPaint();hzDrawWash();hzHomePaint();hzPlaceEffort();hzPauseSync();hzSidebarLabel();hzMediaBoot();
+  [["sidebar",hzSidebarAuto],["sky",hzSkyPaint],["wash",hzDrawWash],["home",hzHomePaint],["effort",hzPlaceEffort],
+   ["pause-sync",hzPauseSync],["sidebar-label",hzSidebarLabel],["media",hzMediaBoot]].forEach(f=>hzTry(f[0],f[1]));
   clearInterval(hzS.skyTimer);hzS.skyTimer=setInterval(()=>{if(!document.hidden)hzSkyPaint();},180000);
   if(typeof api==="function")api("/api/setup").then(r=>r.json()).then(st=>{hzS.accel=st&&st.accel||"";hzMachinesPaint();}).catch(()=>{});
-}
-function hzStop(){
-  clearInterval(hzS.skyTimer);hzS.skyTimer=0;
-  hzS.mediaGen=(hzS.mediaGen||0)+1;hzS.mediaOn=false;
-  if(hzS.sky&&hzS.sky.raf){cancelAnimationFrame(hzS.sky.raf);hzS.sky.raf=0;}
-  const v=$("#hz-vid");if(v&&!v.paused)v.pause();
-  const eff=$("#hz-effort"),crow=$("#crow");if(eff&&crow&&eff.parentElement!==crow){crow.insertBefore(eff,$("#model-chip"));eff.classList.remove("compact");}
-  hzTraceKill();hzIntroEnd(false);
 }
 // ---- the dev copy's states (?hz=..., refused outside a dev copy)
 function hzDebugParse(spec){
@@ -78968,66 +77380,102 @@ function hzInit(){
     reduced:!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches),
     debug:hzDebugParse(HZ_DEBUG),gpu:null,mem:null,seed:1,rnd:hzRng(1),dayKey:-1,skyAt:0,accel:"",inUse:new Set(),
     effort:null,clip:null,liveChat:null,liveV:"",watch:new Set(),titles:new Map(),sendFrom:null,fx:hzFxCtl(),fxFrom:null};
-  if(hzS.debug&&hzS.debug.intro!=null&&root.classList.contains("hz"))root.classList.add("hz-intro");
+  if(hzS.debug&&hzS.debug.intro!=null)root.classList.add("hz-intro");
   hzReady=true;
-  try{if(!("registerProperty" in CSS)||!(CSS.supports("mask-composite","exclude")||CSS.supports("-webkit-mask-composite","xor")))root.classList.add("hz-ring-static");}catch(e){root.classList.add("hz-ring-static");}
+  hzTry("ring",()=>{
+    try{if(!("registerProperty" in CSS)||!(CSS.supports("mask-composite","exclude")||CSS.supports("-webkit-mask-composite","xor")))root.classList.add("hz-ring-static");}catch(e){root.classList.add("hz-ring-static");}
+  });
   // the drawer (760 px and under): the chats button's click no longer reaches #main, whose click closes the drawer, so it opens (6b624)
-  const sbtn=$("#hz-sb");if(sbtn)sbtn.addEventListener("click",e=>{if(innerWidth<=760)e.stopPropagation();hzSidebarToggle();});
+  hzTry("drawer",()=>{
+    const sbtn=$("#hz-sb");if(sbtn)sbtn.addEventListener("click",e=>{if(innerWidth<=760)e.stopPropagation();hzSidebarToggle();});
+  });
   // the header refits whenever it, its groups or the page under it change size (a window resize, the sidebar, the
   // conversation's title, the mode and effort moving in)
-  if(typeof ResizeObserver==="function"){const ro=new ResizeObserver(()=>hzHeaderFit());["#hz-top","#hz-right","#chat-inner"].forEach(q=>{const e=$(q);if(e)ro.observe(e);});}
-  hzFlowFit();if(typeof ResizeObserver==="function"&&$("#chat-scroll")){const fro=new ResizeObserver(()=>hzFlowFit());fro.observe($("#chat-scroll"));if($("#chat-inner"))fro.observe($("#chat-inner"));}   // the flow's column or the proof line (6b580)
-  addEventListener("resize",()=>{hzHeaderFit();setTimeout(hzHeaderFit,120);});   // and once more after the window settles
-  hzUpdateWire();
-  try{if(localStorage.getItem("millen.sbhide")==="1")root.classList.add("sbhide");}catch(e){}
-  $$("#hz-lanes [role=tab]").forEach(b=>b.addEventListener("click",()=>{if(typeof switchLane==="function")switchLane(b.dataset.m);}));
-  const lanes=$("#hz-lanes");if(lanes)lanes.addEventListener("keydown",e=>{
-    const tabs=[...lanes.querySelectorAll("[role=tab]")],i=tabs.indexOf(document.activeElement);if(i<0)return;
-    const j=e.key==="ArrowRight"?(i+1)%tabs.length:e.key==="ArrowLeft"?(i+tabs.length-1)%tabs.length:e.key==="Home"?0:e.key==="End"?tabs.length-1:-1;
-    if(j<0)return;e.preventDefault();tabs[j].focus();tabs[j].click();});
-  hzKbWire();
-  hzLaneMenuWire();   // the lanes as a menu under 940 px of header room (6b624)
-  const mach=$("#hz-machines");if(mach)mach.addEventListener("click",e=>{if(e.target.closest(".hz-rig,.hz-mdot")&&typeof settingsPane==="function"){$("#settings-btn").click();settingsPane("p-servers");}});
-  const gear=$("#hz-settings");if(gear)gear.addEventListener("click",()=>$("#settings-btn").click());
-  const sel=$("#look-sel");
-  if(sel){try{sel.value=localStorage.getItem("millen.look")==="classic"?"classic":"horizon";}catch(e){}
-    sel.addEventListener("change",()=>setLook(sel.value));}
-  hzMenuWire();
-  const clist=$("#chat-list");
-  if(clist&&window.MutationObserver)new MutationObserver(()=>{if(root.classList.contains("hz")){hzSideLive();hzRenameCheck();}}).observe(clist,{childList:true});
-  const fsel=$("#fx-level");
-  if(fsel){fsel.value=hzFxLevel();fsel.addEventListener("change",()=>{setFxLevel(fsel.value);fxKeep();});}
-  root.classList.toggle("hz-full",hzFxLevel()==="full");root.classList.toggle("hz-bal",hzFxLevel()==="balanced");
-  const inp=$("#input");if(inp&&root.classList.contains("hz"))inp.placeholder="Ask anything";
-  // the send key is ember only while there are words to send (6b542)
-  if(inp){const ht=()=>{const c=$("#composer");if(c)c.classList.toggle("hastext",!!inp.value.trim());};inp.addEventListener("input",ht);ht();hzS.hasText=ht;}
+  hzTry("header-fit",()=>{
+    if(typeof ResizeObserver==="function"){const ro=new ResizeObserver(()=>hzHeaderFit());["#hz-top","#hz-right","#chat-inner"].forEach(q=>{const e=$(q);if(e)ro.observe(e);});}
+  });
+  hzTry("flow-fit",()=>{
+    hzFlowFit();if(typeof ResizeObserver==="function"&&$("#chat-scroll")){const fro=new ResizeObserver(()=>hzFlowFit());fro.observe($("#chat-scroll"));if($("#chat-inner"))fro.observe($("#chat-inner"));}   // the flow's column or the proof line (6b580)
+    addEventListener("resize",()=>{hzHeaderFit();setTimeout(hzHeaderFit,120);});   // and once more after the window settles
+  });
+  hzTry("update",()=>{
+    hzUpdateWire();
+  });
+  hzTry("sidebar-state",()=>{
+    try{if(localStorage.getItem("millen.sbhide")==="1")root.classList.add("sbhide");}catch(e){}
+  });
+  hzTry("lanes",()=>{
+    $$("#hz-lanes [role=tab]").forEach(b=>b.addEventListener("click",()=>{if(typeof switchLane==="function")switchLane(b.dataset.m);}));
+    const lanes=$("#hz-lanes");if(lanes)lanes.addEventListener("keydown",e=>{
+      const tabs=[...lanes.querySelectorAll("[role=tab]")],i=tabs.indexOf(document.activeElement);if(i<0)return;
+      const j=e.key==="ArrowRight"?(i+1)%tabs.length:e.key==="ArrowLeft"?(i+tabs.length-1)%tabs.length:e.key==="Home"?0:e.key==="End"?tabs.length-1:-1;
+      if(j<0)return;e.preventDefault();tabs[j].focus();tabs[j].click();});
+  });
+  hzTry("keys",()=>{
+    hzKbWire();
+  });
+  hzTry("lane-menu",()=>{
+    hzLaneMenuWire();   // the lanes as a menu under 940 px of header room (6b624)
+  });
+  hzTry("machines",()=>{
+    const mach=$("#hz-machines");if(mach)mach.addEventListener("click",e=>{if(e.target.closest(".hz-rig,.hz-mdot")&&typeof settingsPane==="function"){$("#settings-btn").click();settingsPane("p-servers");}});
+  });
+  hzTry("settings-key",()=>{
+    const gear=$("#hz-settings");if(gear)gear.addEventListener("click",()=>$("#settings-btn").click());
+  });
+  hzTry("mode-menu",()=>{
+    hzMenuWire();
+  });
+  hzTry("sidebar-live",()=>{
+    const clist=$("#chat-list");
+    if(clist&&window.MutationObserver)new MutationObserver(()=>{hzSideLive();hzRenameCheck();}).observe(clist,{childList:true});
+  });
+  hzTry("effects",()=>{
+    const fsel=$("#fx-level");
+    if(fsel){fsel.value=hzFxLevel();fsel.addEventListener("change",()=>{setFxLevel(fsel.value);fxKeep();});}
+    root.classList.toggle("hz-full",hzFxLevel()==="full");root.classList.toggle("hz-bal",hzFxLevel()==="balanced");
+  });
+  hzTry("composer",()=>{
+    const inp=$("#input");if(inp)inp.placeholder="Ask anything";
+    // the send key is ember only while there are words to send (6b542)
+    if(inp){const ht=()=>{const c=$("#composer");if(c)c.classList.toggle("hastext",!!inp.value.trim());};inp.addEventListener("input",ht);ht();hzS.hasText=ht;}
+  });
   // the Details fold (6b542) went with the column (6b580): the proof line opens its card (proofToggle)
-  addEventListener("visibilitychange",hzPauseSync);
-  addEventListener("blur",()=>{clearTimeout(hzS.blurT);hzS.blurT=setTimeout(()=>{hzS.blurred=true;hzPauseSync();},60000);});
-  addEventListener("focus",()=>{clearTimeout(hzS.blurT);if(hzS.blurred){hzS.blurred=false;hzPauseSync();}});
-  let rz=0;addEventListener("resize",()=>{hzTraceKill();clearTimeout(rz);rz=setTimeout(()=>{if(root.classList.contains("hz")){hzSkyPaint();hzDrawWash();hzModesPaint();hzGlowFit();}},150);});
-  if(window.ResizeObserver&&$("#composer"))new ResizeObserver(()=>{if(root.classList.contains("hz"))hzGlowFit();}).observe($("#composer"));
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(root.classList.contains("hz"))hzGlowFit();});
-  const inner=$("#chat-inner");
-  if(inner&&window.MutationObserver)new MutationObserver(()=>{if(!root.classList.contains("hz"))return;
-    // the header's three paints read the header's layout (hzHeaderFit): once per frame, in the next frame's callback, not in the
-    // microtask that follows the Send's DOM changes (6b741); a hidden page, which runs no frames, gets them from a timer
-    if(!hzS.hdq){const go=()=>{if(!hzS.hdq)return;hzS.hdq=0;hzPlaceEffort();hzHeaderFit();hzSidebarLabel();};hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);}
-    setTimeout(hzGlowFit,80);
-    const home=!!$("#hero");if(home&&!hzS.home){hzWashBloom();hzHomePaint();}hzS.home=home;root.classList.toggle("hz-work",!home);}).observe(inner,{childList:true});
-  hzS.home=!!$("#hero");root.classList.toggle("hz-work",!hzS.home);   // a working view: the flat ground over the dimmed sky (6b580)
-  hzBandWire();   // the reading band behind the column (6b621)
-  if(root.classList.contains("hz")){
-    hzStart();
-    if(hzS.debug)hzDebugApply();
+  hzTry("pause",()=>{
+    addEventListener("visibilitychange",hzPauseSync);
+    addEventListener("blur",()=>{clearTimeout(hzS.blurT);hzS.blurT=setTimeout(()=>{hzS.blurred=true;hzPauseSync();},60000);});
+    addEventListener("focus",()=>{clearTimeout(hzS.blurT);if(hzS.blurred){hzS.blurred=false;hzPauseSync();}});
+  });
+  hzTry("resize",()=>{
+    let rz=0;addEventListener("resize",()=>{hzTraceKill();clearTimeout(rz);rz=setTimeout(()=>{hzSkyPaint();hzDrawWash();hzModesPaint();hzGlowFit();},150);});
+  });
+  hzTry("glow",()=>{
+    if(window.ResizeObserver&&$("#composer"))new ResizeObserver(()=>hzGlowFit()).observe($("#composer"));
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>hzGlowFit());
+  });
+  hzTry("work-view",()=>{
+    const inner=$("#chat-inner");
+    if(inner&&window.MutationObserver)new MutationObserver(()=>{
+      // the header's three paints read the header's layout (hzHeaderFit): once per frame, in the next frame's callback, not in the
+      // microtask that follows the Send's DOM changes (6b741); a hidden page, which runs no frames, gets them from a timer
+      if(!hzS.hdq){const go=()=>{if(!hzS.hdq)return;hzS.hdq=0;hzPlaceEffort();hzHeaderFit();hzSidebarLabel();};hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);}
+      setTimeout(hzGlowFit,80);
+      const home=!!$("#hero");if(home&&!hzS.home){hzWashBloom();hzHomePaint();}hzS.home=home;root.classList.toggle("hz-work",!home);}).observe(inner,{childList:true});
+    hzS.home=!!$("#hero");root.classList.toggle("hz-work",!hzS.home);   // a working view: the flat ground over the dimmed sky (6b580)
+  });
+  hzTry("band",()=>{
+    hzBandWire();   // the reading band behind the column (6b621)
+  });
+  hzTry("start",hzStart);
+  if(hzS.debug)hzTry("debug",hzDebugApply);
+  hzTry("opening",()=>{
     if(hzS.debug&&hzS.debug.intro!=null)hzIntroKick();
     else if(!root.classList.contains("hz-intro")){root.classList.add("hz-home");hzWashBloom();}
-  }
+  });
 }
-// (beta-9) a throw anywhere in Horizon's wiring is said and stays there: before, it ended this script at this line, so
-// everything after it (Settings' controls, the rest of the page's wiring) was never run. The look itself (html.hz and its
-// sheet) never depended on it; what is wired before the throw stays wired.
-try{hzInit();}catch(e){window.hzInitErr=String(e&&e.message||e);console.error("[hz] init failed:",e&&e.stack||e);}
+// THE HORIZON BLOCK STARTS, FEATURE BY FEATURE (6b775): each feature is its own try (hzTry), so one that throws
+// is logged and the rest still start; the outer try keeps a failure in the core from stopping the script below.
+hzTry("horizon",hzInit);
 /* ---- SETTINGS LOOK (6b551, per Patrick). Under Horizon no <select> in Settings shows bare: each stays in
    the page with its id, its value and its listeners, hidden (.sl-native), and beside it is drawn the front's
    segmented control (two to four short choices: Update channel, Look, Effects) or a glass menu (more, or
@@ -79038,7 +77486,6 @@ try{hzInit();}catch(e){window.hzInitErr=String(e&&e.message||e);console.error("[
 const SL_CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 const slValP=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value");
 const slIdxP=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"selectedIndex");
-function slOn(){return document.documentElement.classList.contains("hz");}
 function slKind(sel){
   const o=[...sel.options];if(o.length<2)return "menu";
   const len=o.reduce((n,x)=>n+x.text.trim().length,0);
@@ -79073,7 +77520,7 @@ function slPick(sel,i){
   sel.dispatchEvent(new Event("input",{bubbles:true}));sel.dispatchEvent(new Event("change",{bubbles:true}));
 }
 function slSel(sel){
-  if(sel._sl||!slOn())return;
+  if(sel._sl)return;
   const host=document.createElement("span");host.className="sl-sel";sel._sl=host;
   sel.classList.add("sl-native");sel.tabIndex=-1;sel.setAttribute("aria-hidden","true");sel.after(host);
   Object.defineProperty(sel,"value",{configurable:true,get(){return slValP.get.call(this);},set(v){slValP.set.call(this,v);slPaint(this);}});
@@ -79130,28 +77577,28 @@ function slPopOpen(sel,btn){
   const on=slPop.querySelector('[aria-selected="true"]')||slPop.querySelector("[data-i]:not(:disabled)");
   if(on){on.focus({preventScroll:true});if(on.scrollIntoView)on.scrollIntoView({block:"nearest"});}
 }
-function slSelAll(){if(slOn())$$("#about-veil select").forEach(slSel);}
-/* ONE EFFECTS CONTROL (6b551; settings-2's call, 6b547): under Horizon, Effects alone decides and the old
-   Visual effects switch (#fx-toggle, the stills switch) is hidden. Calm is the old Off: it stops the moving
-   backdrop; Balanced and Full turn it back on. Classic, which has no levels, keeps its switch. */
+function slSelAll(){$$("#about-veil select").forEach(slSel);}
+/* ONE EFFECTS CONTROL (6b551; settings-2's call, 6b547): Effects alone decides; the old Visual effects switch
+   (#fx-toggle) went with Classic (6b775). Calm is the old Off: it stops the moving backdrop; Balanced and Full
+   turn it back on. The palette's Visual effects still flips the stills (setVideo) and moves the one control. */
 function slFxFold(lv){
-  if(!slOn()||typeof setVideo!=="function")return;
+  if(typeof setVideo!=="function")return;
   if(lv==="calm"&&!noVideo)setVideo(false);else if(lv!=="calm"&&noVideo)setVideo(true);
 }
 // and the other way: the palette's Visual effects (setVideo) moves the one control with it
 function slFxSync(on){
-  if(!slOn()||typeof hzFxLevel!=="function")return;
+  if(typeof hzFxLevel!=="function")return;
   const lv=hzFxLevel();if(!on&&lv!=="calm")setFxLevel("calm");else if(on&&lv==="calm")setFxLevel("balanced");
 }
-(function(){
+hzTry("settings-selects",function(){
   const fsel=$("#fx-level");if(fsel)fsel.addEventListener("change",()=>slFxFold(fsel.value));
   // an install that had Visual effects off reads Calm (the one control says what is on screen)
-  if(slOn()&&typeof noVideo!=="undefined"&&noVideo&&hzFxLevel()!=="calm")setFxLevel("calm");
+  if(typeof noVideo!=="undefined"&&noVideo&&hzFxLevel()!=="calm")setFxLevel("calm");
   slSelAll();
   if(window.MutationObserver){const av=$("#about-veil");if(av)new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){
     if(n.nodeType!==1)continue;if(n.tagName==="SELECT")slSel(n);else n.querySelectorAll&&n.querySelectorAll("select").forEach(slSel);}})
     .observe(av,{childList:true,subtree:true});}
-})();
+});
 /* ===================================================== HORIZON end (6b526) */
 
 /* ==== THE CHAT (6b590): script begin ==== */
@@ -79179,7 +77626,7 @@ function chatSendKey(stop){
 // itself goes straight from one height to the next and the height can ease (.15 s); null when the twin can't be made
 var chatTwin=null;
 function chatFitMeasure(){
-  if(!document.documentElement.classList.contains("hz")||!input.isConnected||!input.clientWidth)return null;
+  if(!input.isConnected||!input.clientWidth)return null;
   let t=chatTwin;
   if(!t){t=chatTwin=document.createElement("textarea");t.setAttribute("aria-hidden","true");t.tabIndex=-1;t.rows=1;
     t.style.cssText="position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none;overflow:hidden;height:0;min-height:0;max-height:none;transition:none";
@@ -79199,7 +77646,7 @@ function chatFitMeasure(){
 var chatPlacesM=null,chatSwapT=0;
 function chatPlaces(){return chatPlacesM||(chatPlacesM=new Map());}
 function chatPlaceSave(){
-  if(!curChat||!document.documentElement.classList.contains("hz"))return;
+  if(!curChat)return;
   const P=chatPlaces();
   if(!chatPinned&&chatGap()>CHAT_SLACK)P.set(curChat,scroller.scrollTop);else P.delete(curChat);
   if(P.size>200)P.delete(P.keys().next().value);
@@ -79215,8 +77662,7 @@ function chatArrive(id){
     chatLastTop=scroller.scrollTop;chatPinned=chatGap()<=4;}
   else{chatPinned=true;chatToBottom(false);}
   chatJumpPaint();
-  if(!isHz())return;
-  inner.classList.remove("chat-swap");void inner.offsetWidth;inner.classList.add("chat-swap");
+    inner.classList.remove("chat-swap");void inner.offsetWidth;inner.classList.add("chat-swap");
   clearTimeout(chatSwapT);chatSwapT=setTimeout(()=>inner.classList.remove("chat-swap"),240);
   if(typeof hzHeaderFit==="function")hzHeaderFit();   // the header refits for the conversation (6b773: it carries no title)
   const a=document.activeElement;
@@ -79253,7 +77699,7 @@ function chatUserIndex(div){
   return -1;
 }
 function chatEditOpen(div){
-  if(!isHz()||!div||!div.classList.contains("user")||uiMode==="funnel")return false;
+  if(!div||!div.classList.contains("user")||uiMode==="funnel")return false;
   const lc=chats.find(x=>x.id===curChat);if(lc&&lc.lane==="funnel")return false;
   if(div.classList.contains("editing")){const t=div.querySelector(".uedit-in");if(t)t.focus();return true;}
   const i=chatUserIndex(div);if(i<0)return false;
@@ -79315,14 +77761,13 @@ async function chatEditSave(div){
 }
 // ↑ in an empty box: the last question, in place
 function chatEditLast(){
-  if(!isHz()||generating)return false;
+  if(generating)return false;
   const us=inner.querySelectorAll(":scope>.msg.user");
   return us.length?chatEditOpen(us[us.length-1]):false;
 }
 // A LONG QUESTION FOLDS: past about twelve lines (counted from the text, no layout read, so a 200-message chat opens
 // as fast) it shows nine and a Show more key; the key is the only thing that opens it
 function chatClamp(body){
-  if(!document.documentElement.classList.contains("hz"))return;
   const t=body.textContent||"";
   if(t.length<500&&t.split("\n").length<=12)return;
   let n=0;for(const l of t.split("\n"))n+=Math.max(1,Math.ceil(l.length/60));
@@ -79335,7 +77780,7 @@ function chatClamp(body){
 function chatCopied(b){
   if(!b)return;
   b.classList.add("done");
-  if(isHz()&&b._ico==null){b._ico=b.innerHTML;b.innerHTML=chatIco("check");}
+  if(b._ico==null){b._ico=b.innerHTML;b.innerHTML=chatIco("check");}
   b.setAttribute("aria-label","Copied");b.title="Copied";
   clearTimeout(b._ct);
   b._ct=setTimeout(()=>{b.classList.remove("done");if(b._ico!=null){b.innerHTML=b._ico;b._ico=null;}b.setAttribute("aria-label","Copy");b.title="Copy";},1400);
@@ -79364,7 +77809,7 @@ function chatErrPaint(div,full){
 // whole on this computer like a .txt (6b522's path: measured, the 70 % line, the chip's tokens), so the box stays a box
 var CHAT_PASTE_CHARS=3000,CHAT_PASTE_LINES=60;
 function chatPaste(e){
-  if(!isHz()||e.defaultPrevented)return;
+  if(e.defaultPrevented)return;
   const cd=e.clipboardData;if(!cd)return;
   if([...(cd.items||[])].some(it=>it.type&&it.type.startsWith("image/")))return;
   const t=cd.getData("text/plain")||"";
@@ -79428,7 +77873,7 @@ function chatInit(){
     new MutationObserver(()=>{if(c.classList.contains("queued"))robQueuedPaint();}).observe(c,{attributes:true,attributeFilter:["class"]});
     q.addEventListener("click",e=>{   // Open it (6b698); an entry's Send now, Edit and Remove (6b777)
       const b=e.target.closest&&e.target.closest("button");if(!b)return;
-      if(b.classList.contains("cq-open")){if(genLive)loadChat(genLive.chat);if(isHz())input.focus({preventScroll:true});return;}
+      if(b.classList.contains("cq-open")){if(genLive)loadChat(genLive.chat);input.focus({preventScroll:true});return;}
       const row=b.closest(".cq-item");if(row)cqAct(row.dataset.q,b.dataset.q);
     });}}
   const comp=$("#composer");let dn=0;
@@ -79444,10 +77889,10 @@ function chatInit(){
 // Its own margin-left:-16px already centres it on that left, so the left is the centre itself (6b771: a second -16 here
 // put it 16 px left of the composer's centre)
 function chatJumpPlace(){
-  const b=$("#jumpdown"),c=$("#composer");if(!b||!c||!isHz())return;
+  const b=$("#jumpdown"),c=$("#composer");if(!b||!c)return;
   b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2)+"px";
 }
-chatInit();
+hzTry("chat",chatInit);
 /* ==== the chat (6b590): script end ==== */
 /* ==== ROBUST (6b627): script begin ==== */
 // USABLE WHEN THINGS GO WRONG (6b627, per Patrick: "it has to be usable"). Functions and var only (the TDZ): send(),
@@ -79586,7 +78031,7 @@ function robLand(div,cut,fix,answered,aborted){
 }
 // A LONG SILENCE MID-ANSWER IS SAID: words were coming, then nothing for 10 s (an engine swapping, a slow step): one
 // meta line under them counts the wait, and goes as soon as words come again. null clears it.
-// (6b774, per Patrick: "Still waiting on the model · 12 s" sat under an answer whose words were still landing) the
+// (6b783, per Patrick: "Still waiting on the model · 12 s" sat under an answer whose words were still landing) the
 // silence counts from the last word PAINTED, not the last byte: a writer that sends its answer in one burst is still
 // dripping onto the screen for many seconds, and that is no wait
 function robQuietTick(div,full){
@@ -79595,7 +78040,7 @@ function robQuietTick(div,full){
   if(full==null){if(q)q.remove();div.classList.remove("rob-wait");return;}
   // (6b777, Pat: "Still waiting on the model · 63 s" showed while words were still coming in, again) silence is the words
   // received AND the words on the page standing still: the page reveals what it received at its own pace, so a long
-  // answer can arrive in a burst and keep appearing for a minute after the last byte; (6b774) and the drip's own paint
+  // answer can arrive in a burst and keep appearing for a minute after the last byte; (6b783) and the drip's own paint
   // clock (_robPaint) counts as words landing too (beta-10: both kept)
   const bd=div.querySelector(":scope>.body"),shown=bd?bd.textContent.length:0,n=full.length+":"+shown,now=performance.now(),painted=div._robPaint||0;
   if(div._robN!==n||painted>(div._robT||0)){div._robN=n;div._robT=Math.max(now,painted);if(q)q.remove();div.classList.remove("rob-wait");return;}
@@ -80121,12 +78566,11 @@ $("#imp-ask").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefau
 /* ==== bring your chats (6b529): script end ==== */
 // ==== polish-js (6b625): begin ====
 // THE POLISH (6b625, per Patrick: "I want this UI to be perfect"). The page's own pieces, dressed and steered in Horizon
-// (Classic draws what it drew): Settings opens and closes as the demo's dialog (180 ms fade, 6 px rise, focus kept
+// : Settings opens and closes as the demo's dialog (180 ms fade, 6 px rise, focus kept
 // inside and given back, arrow keys on the rail); the palette names a chat's lane; a level meter while dictating; the
 // PDF chip in plain words with one action; the Code lane's drawn icons, host chip and sheet, its own placeholder and a
 // line saying what the lane does; Funnels' goal form as the lane's home and the stage hairline. Every name is var or a
 // function declaration, so nothing here can throw in a temporal dead zone when a chat opens early.
-function sxHz(){return document.documentElement.classList.contains("hz");}
 function sxMotion(){return !(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);}
 // plural rules, in words: "1 request", "0 answers", "2 commands"
 var SX_PR=(typeof Intl!=="undefined"&&Intl.PluralRules)?new Intl.PluralRules("en-US"):null;
@@ -80141,17 +78585,17 @@ function sxSetWire(){
   let want=v.hasAttribute("hidden"),t=0;
   Object.defineProperty(v,"hidden",{configurable:true,get(){return want;},set(x){
     x=!!x;if(x===want)return;want=x;clearTimeout(t);v.classList.remove("sx-out");
-    document.documentElement.classList.toggle("sx-setopen",!x&&sxHz());   // the page behind steps back (6b625, night edition)
+    document.documentElement.classList.toggle("sx-setopen",!x);   // the page behind steps back (6b625, night edition)
     if(!x){sxSetPrev=document.activeElement;D.set.call(v,false);
-      if(sxHz())setTimeout(()=>{if(want)return;const r=v.querySelector(".snav.on:not(.snav-grp)")||v.querySelector(".snav");if(r&&!v.contains(document.activeElement))r.focus({preventScroll:true});},0);
+      setTimeout(()=>{if(want)return;const r=v.querySelector(".snav.on:not(.snav-grp)")||v.querySelector(".snav");if(r&&!v.contains(document.activeElement))r.focus({preventScroll:true});},0);
       return;}
     const back=sxSetPrev;sxSetPrev=null;
-    if(sxHz()&&sxMotion()){v.classList.add("sx-out");t=setTimeout(()=>{v.classList.remove("sx-out");if(want)D.set.call(v,true);},180);}
+    if(sxMotion()){v.classList.add("sx-out");t=setTimeout(()=>{v.classList.remove("sx-out");if(want)D.set.call(v,true);},180);}
     else D.set.call(v,true);
     if(back&&back.isConnected&&back!==document.body&&typeof back.focus==="function")try{back.focus({preventScroll:true});}catch(e){}
   }});
   v.addEventListener("keydown",e=>{
-    if(!sxHz()||want)return;
+    if(want)return;
     if(e.key==="Tab"){const f=sxSetFocusables();if(!f.length)return;const i=f.indexOf(document.activeElement);
       if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus();return;}
       if(!e.shiftKey&&(i===f.length-1||i<0)){e.preventDefault();f[0].focus();return;}
@@ -80170,7 +78614,7 @@ function palLabel(k){return SX_PK[k]||String(k||"");}
 // ---- DICTATION: the level, from the samples the dictation already reads (no new permission) -------------------------
 var sxLv=null,sxLvAt=0;
 function dictMeter(f){
-  if(!sxHz()||!f)return;const mic=$("#mic");if(!mic||!mic.classList.contains("rec"))return;
+  if(!f)return;const mic=$("#mic");if(!mic||!mic.classList.contains("rec"))return;
   let cv=mic.querySelector("canvas.sx-lvl");
   if(!cv){cv=document.createElement("canvas");cv.className="sx-lvl";cv.setAttribute("aria-hidden","true");cv.width=80;cv.height=32;mic.appendChild(cv);}
   let s=0;for(let i=0;i<f.length;i++)s+=f[i]*f[i];const rms=Math.sqrt(s/Math.max(1,f.length));
@@ -80180,7 +78624,7 @@ function dictMeter(f){
 }
 // the level from an RMS alone: the shell's own capture sends one ~20 times a second (6b641)
 function dictMeterRms(rms){
-  if(!sxHz())return;const mic=$("#mic");if(!mic||!mic.classList.contains("rec"))return;
+  const mic=$("#mic");if(!mic||!mic.classList.contains("rec"))return;
   let cv=mic.querySelector("canvas.sx-lvl");
   if(!cv){cv=document.createElement("canvas");cv.className="sx-lvl";cv.setAttribute("aria-hidden","true");cv.width=80;cv.height=32;mic.appendChild(cv);}
   const lv=Math.min(1,Math.pow(Math.min(1,(+rms||0)*7),.6));
@@ -80213,7 +78657,7 @@ var SX_ICO={
   full:'<path d="M4.5 6v12l7-6z"/><path d="M12.5 6v12l7-6z"/>'};
 function sxIco(k){return '<svg class="sx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SX_ICO[k]||"")+'</svg>';}
 function sxIconsPaint(){
-  if(!sxHz())return;
+  
   $$("#code-wrap .agent").forEach(el=>{const i=el.querySelector(".ico"),k=el.dataset.agent;if(i&&SX_ICO[k]&&!i.querySelector("svg")){i.dataset.emoji=i.textContent;i.innerHTML=sxIco(k);}});
   $$("#autonomy-seg .autoseg").forEach(el=>{const i=el.querySelector(".ai"),k=el.dataset.a;if(i&&SX_ICO[k]&&!i.querySelector("svg")){i.dataset.emoji=i.textContent;i.innerHTML=sxIco(k);}});
 }
@@ -80229,14 +78673,14 @@ function sxPh(){
 function sxPhWire(){
   const i=$("#input");if(!i||i._sxPh)return;i._sxPh=true;
   const D=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"placeholder");if(!D||!D.set)return;
-  Object.defineProperty(i,"placeholder",{configurable:true,get(){return D.get.call(i);},set(x){D.set.call(i,(x==="Ask anything"&&sxHz())?sxPh():x);}});
+  Object.defineProperty(i,"placeholder",{configurable:true,get(){return D.get.call(i);},set(x){D.set.call(i,(x==="Ask anything")?sxPh():x);}});
 }
 function sxPhPaint(){const i=$("#input");if(!i)return;const cur=i.getAttribute("placeholder")||"";if(SX_PHS.has(cur)||!cur)i.placeholder="Ask anything";}
 var SX_LANE={Coding:"Write, fix and explain code with a model on your machines.",Workspace:"Work inside a project folder on this computer.",
   Remote:"Run tasks on your server over SSH. You choose what waits for your OK."};
 function sxLaneLine(){
   const h=$("#hero");if(!h)return;let p=h.querySelector("#sx-lanehome");
-  const txt=sxHz()&&uiMode==="code"?SX_LANE[typeof agent!=="undefined"&&SX_LANE[agent]?agent:"Coding"]:"";
+  const txt=uiMode==="code"?SX_LANE[typeof agent!=="undefined"&&SX_LANE[agent]?agent:"Coding"]:"";
   if(!txt){if(p)p.hidden=true;return;}
   if(!p){p=document.createElement("p");p.id="sx-lanehome";h.appendChild(p);}
   if(p.textContent!==txt)p.textContent=txt;p.hidden=false;
@@ -80244,7 +78688,7 @@ function sxLaneLine(){
 // the host chip in the composer row (Remote only) and the sheet with the same fields, the same wire
 async function sxHostPaint(){
   const b=$("#sx-host");if(!b)return;
-  const on=sxHz()&&typeof uiMode!=="undefined"&&uiMode==="code"&&typeof agent!=="undefined"&&agent==="Remote";
+  const on=typeof uiMode!=="undefined"&&uiMode==="code"&&typeof agent!=="undefined"&&agent==="Remote";
   b.hidden=!on;if(!on)return;
   const h=($("#rm-host")||{}).value||"",u=($("#rm-user")||{}).value||"";
   b.classList.toggle("set",!!h.trim());
@@ -80276,7 +78720,7 @@ function sxHostWire(){
 // ---- FUNNELS: the goal form is the lane's home (the main column, where the composer sits), the sidebar's otherwise ---
 function sxFnHome(){
   const root=document.documentElement,f=$("#funnel-wrap"),home=$("#sx-fnhome");if(!f||!home)return;
-  const on=sxHz()&&typeof uiMode!=="undefined"&&uiMode==="funnel"&&!!$("#hero");
+  const on=typeof uiMode!=="undefined"&&uiMode==="funnel"&&!!$("#hero");
   if(on&&f.parentNode!==home){f._sxHome=f._sxHome||{p:f.parentNode,n:f.nextSibling};home.appendChild(f);}
   else if(!on&&f.parentNode===home&&f._sxHome){f._sxHome.p.insertBefore(f,f._sxHome.n&&f._sxHome.n.parentNode===f._sxHome.p?f._sxHome.n:null);}
   if(home.classList.contains("on")===on&&root.classList.contains("hz-sx-fn")===on)return;
@@ -80292,9 +78736,9 @@ function sxFnProg(box,p){
 function sxLanePaint(){
   if(!document.body)return;
   sxIconsPaint();sxPhPaint();sxLaneLine();sxHostPaint();sxFnHome();
-  document.documentElement.classList.toggle("hz-sx-code",sxHz()&&typeof uiMode!=="undefined"&&uiMode==="code");
-  if(sxHz()&&typeof hzGlowFit==="function")try{hzGlowFit();}catch(e){}   // the balance and the glow set now, so no resize callback has to change them
-  if(sxHz()&&typeof chatRoom==="function"&&!$("#hero"))try{chatRoom();}catch(e){}   // and the conversation's room under a composer the chip just changed
+  document.documentElement.classList.toggle("hz-sx-code",typeof uiMode!=="undefined"&&uiMode==="code");
+  if(typeof hzGlowFit==="function")try{hzGlowFit();}catch(e){}   // the balance and the glow set now, so no resize callback has to change them
+  if(typeof chatRoom==="function"&&!$("#hero"))try{chatRoom();}catch(e){}   // and the conversation's room under a composer the chip just changed
 }
 // deferred a tick, as modeShow's own repaint is: a hook can run during boot, before the chat's state is declared
 function sxLaneSoon(){setTimeout(()=>{try{sxLanePaint();}catch(e){}},0);}
@@ -80315,7 +78759,7 @@ function sxAdv(pane,nodes){
 function sxLabel(forId,text){const l=document.createElement("label");l.className="sx-lab";l.htmlFor=forId;l.textContent=text;return l;}
 var sxSimple=false;
 function sxSetSimplify(){
-  if(sxSimple||!sxHz())return;const v=$("#about-veil");if(!v)return;sxSimple=true;
+  if(sxSimple)return;const v=$("#about-veil");if(!v)return;sxSimple=true;
   const g=s=>v.querySelector(s),gone=n=>{if(n)n.classList.add("sx-gone");};
   // TIGHT (6b625, per Patrick: "very concise, very tight"): five panes, General · Appearance · Models (Local, Cloud,
   // Servers, Usage) · You · About; every row one line, label left and control right; no helper sentences
@@ -80387,7 +78831,7 @@ function sxSetPanes(v,g){
   if(rd&&window.MutationObserver){const f=()=>{const t=nw.textContent=sxNews(rd.textContent);rd.classList.toggle("sx-news",!!t);};f();new MutationObserver(f).observe(rd,{childList:true,characterData:true,subtree:true});}
   [vr,g("#up-notes"),g("#beta-row"),g("#autochk-toggle"),g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row"),g("#dictmic-row")].forEach(n=>{if(n)gen.appendChild(n);});
   [g("#micwarm-note"),g("#fx-level-note")].forEach(n=>{if(n)n.classList.add("sx-gone");});
-  [g("#look-row"),g("#fx-level-row")].forEach(n=>{if(n)look.appendChild(n);});
+  [g("#fx-level-row")].forEach(n=>{if(n)look.appendChild(n);});
   // About: one quiet line, then the site
   const up=g("#up-version"),bd=g("#sx-build"),sp=g("#set-spec"),site=g("#about-site");
   [up,bd].forEach(n=>{if(n)n.classList.add("sx-gone");});
@@ -80447,7 +78891,7 @@ function sxNight(v,g){
     const n=g("#up-notes");if(g1&&n)g1.after(n);
     sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row"),g("#dictmic-row")],"Microphone","sx-g-mic");
     {const dn=g("#dictdl-note"),gm=g("#sx-g-mic");if(dn&&gm)gm.after(dn);}}   // the dictation language too (6b641)
-  sxGroup([g("#look-row"),g("#fx-level-row")],"","sx-g-look");
+  sxGroup([g("#fx-level-row")],"","sx-g-look");
   sxGroup([g("#sx-aboutline"),g("#p-about .sx-site")],"","sx-g-about");
   // You: the two fields in one group; your chats and folders in another; Save under the first
   const nm=g("#user-name"),ps=g("#persona");
@@ -80482,8 +78926,8 @@ function sxSetFirst(){return sxSimple&&$("#sx-p-general")?"sx-p-general":"p-abou
 // server the relay or Wake-on-LAN can wake is Asleep, never an error), Wake when asleep, "Use for answers", the models
 // as chips when awake (one grey line when not), "Sleeps after N min idle"; everything else (what the switch covers,
 // Test, Pair again, Change token, the wake relay, the model sets, the guide, Remove) under one Advanced at the card's
-// foot. The same data-a and data-k as srvCard, so every handler is the one that was there; the server's own error
-// sentence is never printed (it was said three times). Horizon only.
+// foot. The same data-a and data-k as the old card (srvCard, gone with Classic in 6b775), so every handler is the one that was there; the server's own error
+// sentence is never printed (it was said three times).
 var sxSrvAdv={};
 function sxSrvState(s){
   const st=(s&&s.status)||{};if(!s||!s.paired)return "unpaired";
@@ -80546,7 +78990,7 @@ function sxSrvCard(s){
 function sxSrvWire(){
   const box=$("#srv-list");if(!box||box._sx)return;box._sx=true;
   box.addEventListener("click",async ev=>{
-    if(!sxHz())return;const b=ev.target.closest&&ev.target.closest('button[data-a="sxadv"],button[data-a="sxwake"]');if(!b)return;
+    const b=ev.target.closest&&ev.target.closest('button[data-a="sxadv"],button[data-a="sxwake"]');if(!b)return;
     ev.stopImmediatePropagation();const id=b.closest(".srv").dataset.id;
     if(b.dataset.a==="sxadv"){sxSrvAdv[id]=!sxSrvAdv[id];paintServers();const nb=box.querySelector('.srv[data-id="'+id+'"] [data-a="sxadv"]');if(nb)nb.focus();return;}
     wkStart(id);   // the wake line (6b710): send, then watch it come up
@@ -80571,7 +79015,8 @@ function sxSetRedirect(id){
 function sxComma(e){const m=(typeof IS_PC!=="undefined"&&IS_PC)?(e.ctrlKey&&!e.metaKey):(e.metaKey||e.ctrlKey);
   if(!m||e.altKey||e.shiftKey||e.key!==",")return;e.preventDefault();const v=$("#about-veil");if(v&&v.hidden&&typeof openAbout==="function")openAbout();}
 function sxBoot(){
-  sxSetWire();sxPhWire();sxHostWire();sxLanePaint();sxSetSimplify();sxSrvWire();
+  [["settings-dialog",sxSetWire],["placeholder",sxPhWire],["host-sheet",sxHostWire],["lane-paint",sxLanePaint],
+   ["settings-panes",sxSetSimplify],["server-cards",sxSrvWire]].forEach(f=>hzTry(f[0],f[1]));
   addEventListener("keydown",sxComma,true);
   const ci=$("#chat-inner");
   if(ci&&window.MutationObserver&&!ci._sx){ci._sx=true;let q=false;
@@ -80949,8 +79394,8 @@ function linWorkFast(t){t=String(t||"");return t==="Fast"||/:fast$/.test(t);}
 function linWorkMulti(t){t=String(t||"");return t==="Pro"||t==="Max"||/:(pro|max)$/.test(t);}
 function linWorkDrafts(){return (stepDrafts||[]).filter(d=>d&&!/^\(no answer/.test(d.t||"")&&!/\((review|rewrite)\)$/.test(d.m||""));}
 function linWorkWants(root,el2){
-  if(isHz()&&(typeof cohOn==="function"&&cohOn())&&root&&root.classList&&!root.classList.contains("hz-coderun")&&uiMode!=="code")return true;   // COHESION-1: the one live line, on every answer
-  if(!isHz()||!root||!root.classList||root.classList.contains("hz-coderun")||linWorkFast(runTier))return false;
+  if((typeof cohOn==="function"&&cohOn())&&root&&root.classList&&!root.classList.contains("hz-coderun")&&uiMode!=="code")return true;   // COHESION-1: the one live line, on every answer
+  if(!root||!root.classList||root.classList.contains("hz-coderun")||linWorkFast(runTier))return false;
   const S=(steps||[]).filter(Boolean);
   const council=stepPlan.indexOf("council")>=0||S.some(x=>x.id==="council");
   if(!(linWorkMulti(runTier)||council||S.some(x=>x.id==="review"||x.id==="verify")))return false;
@@ -81152,7 +79597,7 @@ function cqAct(id,act){
 // paste is a file, chatPaste) has its line ends made plain (\r\n and \r to \n), no-break and zero-width spaces made plain,
 // and the trailing blank lines dropped; it goes in at the caret exactly as written, the box fits it, the caret in view
 document.addEventListener("paste",e=>{
-  if(e.target!==input||e.defaultPrevented||!isHz())return;
+  if(e.target!==input||e.defaultPrevented)return;   // (beta-10) Horizon is the only look (6b775)
   const cd=e.clipboardData;if(!cd||[...(cd.items||[])].some(it=>it.type&&it.type.startsWith("image/")))return;
   const raw=cd.getData("text/plain");if(!raw||raw.indexOf("\n")<0&&raw.indexOf("\r")<0&&!/[\u00a0\u200b\u2028\u2029\ufeff]/.test(raw))return;
   const t=raw.replace(/\r\n?/g,"\n").replace(/[\u2028\u2029]/g,"\n").replace(/\u00a0/g," ").replace(/[\u200b\ufeff]/g,"").replace(/\s+$/,"");

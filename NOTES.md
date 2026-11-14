@@ -25178,148 +25178,6 @@ like Claude, where it's just a control or Apple D or command D, and it starts pu
 - **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
   monitor): only Patrick's keyboard in the C++ window shows them.
 
-## 6b774 — answers-2: no lazy refusals, his chats only when they match, a misspelt name checked, who it is on every route (branch answers-2, from beta-9 3fbdd69, per Patrick: "weak, buddy", then "Come on, bud. What is this?")
-
-**Case 1.** "Tell me all about Pontevedere and Gulp Energy." on Thinking · Ollama1 (gpt-oss:20b writes, ministral-3:14b
-reviews), effort Ultra, answered in full: "I don't have any information on Pontevedere or Gulp Energy.", with "5 sources".
-Read from his saved chat, quality.jsonl, usage.jsonl and his index (read only, the index opened `immutable`):
-- **No web search.** needs_search knew "tell me about", not "tell me ALL about", and the question ends on a full stop. The
-  chat's run has no `web` and no search step; its quality line (ts 1794666514) says `searched: false, chars: 1245`. (The
-  `searched: True, chars: 2946` line handed over is the turn before it, the Avicii follow-up; `chars` counts the bytes sent,
-  frames included, never the answer.)
-- **"5 sources" were his own chats, on one word.** "me" made it a cue to look through his chats; the word lane's query was
-  `"pontevedere" OR "gulp" OR "energy"`, and only "energy" matched: "High-energy metropolis", "a high-energy, modern urban
-  vibe", "the green energy lives", "pent-up stress or energy". Four chats (one twice) became numbered records in the prompt.
-- **The writer refused** (102 tokens, 6.6 s); the review listed what was missing ("your notes are about residential areas");
-  the final writer (1,382 tokens, nearly all reasoning, 13.8 s) kept the refusal. Nothing longer was ever written: the draft
-  was the refusal; review and polish did not collapse a longer one. 26 s in all.
-- Since then that chat is in his index too: its "You asked: … The answer: I don't have any information" would have been the
-  next ask's best match, teaching the refusal.
-
-**Case 2** (the coordinator's relay, same build, "Ollama1 only", Ultra). "Why can't we get our answers sharper?" got five
-unrelated chats as sources and "I can't actually browse the web … static and may be a year or more old". In his index
-"answers" matches 173 of 394 passages: every chat passage carries the label "The answer:", and "why" every why-question. The
-search ran and found nothing (`0 sources`, as on every searched turn of his on the 14th but the weather's one source: the
-engines may still be refusing his address, see 6b651; not checked, no live search from here), and GROUND_NONE opened "Your training data ends before today", which the model turned into "I can't
-browse". 62.4 s: plan 5.6, draft 9.9, review 7.9, **final 27.8 (3,600 tokens, mostly reasoning)**, check 6.7; first word at 19.3 s.
-The turn before ("I'm saying Monte Video.", 71.6 s): draft 25.7 (ministral-3:14b wrote it, not gpt-oss:20b; why is not in the logs), review
-8.3, final 10.9, check 8.7, first word 39.4 s. "Still waiting on the model · 12 s" showed while words were still landing.
-**Case 3**: a Montevideo answer opened "Your neuro damage and mom's restrictions might complicate shopping:" and ended "No
-record of Montevideo in your notes — this is a cold start."; the saved one above says "(which doesn't exist in your notes)".
-
-**What changed** (`# ==== 6b774 answers-2 ====` after 6b626's block; the know rules inside the know section).
-- **Search when it's asked for.** `info_ask` (tell/give/show me … about, what do you know about, background/details/history
-  on, look up) and `names_only` ("Pontevedere and Gulp Energy", "Ponte Vedra Beach") search. Not "tell me more about it", a
-  joke, a remark, small talk, a feeling. A question about the app itself (`about_app`: ConcordeAI, "our answers", "your
-  search") never searches and never reads old chats. The decision is still made before the chats are looked through, on
-  every route, a server's included (the Avicii turns show the planner on ministral and `web` on srv:…:think).
-- **His chats only when they match** (`know_relevant`, `question_names`): a question that names something needs one of its
-  names whole in the passage (title, heading or text, labels removed), or a meaning cosine of 0.6 (`KNOW_SURE_COS`); one that
-  names nothing needs a third of its words (a meaning hit over the 0.42 floor still stands there). "why", "answer(s)",
-  "asked", "question(s)" are stop words. The asking chat is skipped (`skip`), and a chat passage whose answer was a refusal
-  never counts (`_know_refused`). "tell me", "give me", "can you show me" are the asker addressing the app, not a cue.
-  KNOW_RULES: the records' silence is said only about the person's own life, never as the answer.
-- **A misspelt name** (`Grounding._spell`, phase "spell", step "Checking the spelling" / "Checked the spelling ·
-  Pontevedere → Ponte Vedra"): the question's names that no result carries are put right from the engines' own results (a
-  run of capitalised words within 0.75 of the name's letters, the same first letter, about the same length: their silent
-  "did you mean") and from the planner's guess (`SPELL_PLAN`, the same fastest free model as the query plan, 5 s); each
-  reading is searched once more (6 s), its words join the ranking, and `spell_note` tells the writer "I think you mean Ponte
-  Vedra Beach…", both readings when two are likely, one short question for a name nothing was found for. The handler waits
-  that much longer while the phase runs.
-- **No lazy refusal.** `lazy_refusal`: refusal words and, with that sentence, any request for context and any question set
-  aside, fewer than 20 words left (an answer that says once what it couldn't confirm is not one). In run_council, when every
-  draft is one, the writer is asked again with `REFUSAL_REDO` (the sources it holds; the closest real match; what it couldn't
-  confirm; one question only if it truly can't tell), then one rung, Patrick's order: on one server alone its next seat
-  (nothing leaves the server); else this computer's compositor behind a server writer, else the cloud only when
-  `cloud_allowed()`. `NAME_RULE` rides every grounded turn, with results and without.
-- **Review and polish never shrink a draft into a refusal** (`keep_best_draft`): refusal words in a final under half the
-  best non-refusing draft (200 chars or more) and the draft is the answer: in `_stream_guarded` (the server's merge, Fast's
-  second pass, the local merge) and in the council's `_done` (a cloud pen, which nothing else watches), with "Kept the fuller
-  draft".
-- **Who it is, every route** (`APP_IDENTITY`, after RIGHT NOW, except an agent's own system prompt): ConcordeAI's assistant
-  on the person's own machines; the app searches for it; never "I can't browse", "no live data", "from training"; never the
-  notes or memory as a system. A question about the app gets `APP_SELF_RULE` (the modes, where they run, what makes answers
-  sharper). GROUND_NONE no longer says "your training data ends before today".
-- **Memory with care** (`memory_fit`, `MEMORY_CARE`): a remembered fact about health, the body, a family's rules, money
-  trouble, the law or faith is left out of the prompt unless the question is about that; the rule says private details come
-  only when asked about, gently, after the substance, and never what is or isn't remembered.
-- **No notes talk** (`answer_drop_meta`, in `answer_polish`, looked up softly): "cold start", "no record of X in your notes",
-  "(which doesn't exist in your notes)", "your notes don't mention" go, sentence or bracket, unless the person asked about
-  their notes or chats.
-- **The quiet line** (`robQuietTick`, page): counts from the last word painted (`aiDiv._robPaint`, set in paintStream), not
-  the last byte. A writer that sends its answer in a burst drips onto the screen for many seconds; that is no silence.
-
-- **How answers read** (per Patrick via the lead: "how the wording comes out… like everything. We need to really tighten
-  this up", the Claude app's answers as the bar). `STYLE_RULE` rides every route's system prompt beside `APP_IDENTITY`
-  (this computer, the server, the cloud: one `dated_system`): the answer first, no preamble; plain, warm, confident, in the
-  person's register; short paragraphs; a heading only in a long answer, a list only for list-like content; a few key terms
-  bold, never a figure mid-sentence; no filler ending; nothing about drafts, memory, notes, training or browsing; [n] only
-  after a fact from a numbered source; a short question, a short answer. The final writer's `SYNTH_INSTRUCTION` and the
-  second pass's `REVISE_INSTRUCTION` carry the same lines ("STYLE, enforced … Never pad"). **The lint** (`answer_style`, in
-  `answer_polish`, so on every final: the council's, the single writer's, the server's, and now the cloud quick ladder's,
-  which had no post-pass): a preamble opener dropped (twice: "Certainly! Here's a simple one:"), a filler ending dropped
-  (twice: "Hope this helps! Want a list of more stretches?"), bold taken off any span that is a figure (starts with a number,
-  four words at most) and past a few key terms (2 to 6 by length; a list item's bold lead-in is structure and stays), a
-  sentence about its own browsing, training or drafts dropped, a citation mark that no numbered source in the turn backs
-  removed. Code fences are never touched, nothing is ever added, and a result under 40 characters keeps the original.
-  Pat's California screenshot wasn't in his saved chats: the over-bold fixture is its shape (every figure bold
-  mid-sentence), not its words.
-
-**Cases 4 and 5** (relayed by the lead; Max on Ollama1, the beta-9 window). A question about tuning Audio Hijack for his
-Focal **Bathys MG** (dictated "Batiste" / "Baptiste") read the name as a microphone, said "I don't have access to external
-applications or your local files" and ended on a long AppleScript to run by hand ("great information, but not very
-practical"); "Yeah, pull remote control" got "I'm sorry, but I can't take remote control of your Audio Hijack session"
-("Another junk answer… we have so many aggressive models running that we can do a lot better"). What changed:
-- **Max's final writer** (`max_server_composer`, `max_composer_pick`, in run_council for Max with a server merge): the first
-  of `SRV_MAX_COMPOSERS` (gemma4:26b-a4b, qwen3.6:35b-a3b) the server lists, on the card or partly in its memory, and
-  gpt-oss:120b first for the hardest (`max_hard`: Max or Ultra effort and a long or many-part ask), never one held in
-  memory alone. This is a narrow exception to 6b339's "never gpu+ram", for Max's final writer only, as 6b496 made one for
-  the Code lane's coders; every seat, review and other merge stays on the card. **Not checked here:** whether Ollama1 has
-  pulled the two MoE models yet (the app wasn't running for /api/servers; at the last read it listed neither), and how
-  fast they write partly in its memory.
-- **A name like a remembered one** (`memory_name_hints`): a name in the question within 0.6 of a name in a remembered fact
-  (same first letter) is pointed out to the writer ("'Batiste' may be their 'Bathys MG'"); spelt the same, nothing. His
-  memory file has no headset fact today, so this only helps once memory holds one.
-- **No "I can't act"**: APP_IDENTITY says never to claim it can't access their apps, files or screen or can't take control,
-  and to give the steps in that app's own menus, shortest first (acting on the Mac is a separate feature, never promised);
-  "I can't take remote control of your …" is a refusal (`_REFUSAL_RX`), so the council writes it again, told so
-  (REFUSAL_REDO now covers it); the style lint drops "I don't have access to external applications or your local files".
-- **Practical first** (STYLE_RULE): the shortest path to the result, then optional detail; no long script to run by hand
-  unless code was asked for (in the prompt only: no lint can tell a script he wanted from one he didn't).
-
-**The server's Thinking model.** /api/servers (read only, on his running app): Ollama1 is an RTX 5070 Ti (16 GB; the gateway
-reports no VRAM figure). It lists gemma4:12b, gemma4:e2b, gpt-oss:120b (65 GB, `gpu+ram`), gpt-oss:20b (13.8 GB, resident),
-llama3.2:1b, mimo-v2.6:9b, ministral-3:14b. gpt-oss:20b is already the strongest that fits the card; gpt-oss:120b would spill
-into RAM, which the modes refuse on purpose (6b339: a server's CPU is unstable under that load). The refusal wasn't the
-model's size: it was given no web results and four unrelated records. **Proposal, not changed:** keep gpt-oss:20b as the
-writer; the cost is its reasoning on the final pass (1,382 and 3,600 tokens: 13.8 s and 27.8 s), so the final writer's
-reasoning level (`final_think_level`) at "low" on the server, or ministral-3:14b as the final writer with gpt-oss:20b drafting,
-is the lever worth measuring. A stronger model that fits 16 GB would need pulling on the server: Patrick's call.
-
-**Checks.** A 6b774 block (in process: the routing, the cue, the names, the know index for real on a temp profile with
-stand-ins of his chats, the grounded search on a stand-in web whose engines correct "Pontevedere" silently and know nothing of
-"Gulp Energy", run_council craft on one server with stand-in models through the real `_stream_guarded`, the quiet line in
-node; the handler's wiring; the style lint on fixtures, his California shape among them; Max's writer on a stand-in
-Ollama1; one live ask on the copy) and its mutants (42). **The replay** runs his case on beta-9's source (3fbdd69) and
-on this one. Re-pinned at the same strength: quality-2's and 6b626's namespaces gain the names needs_search reads;
-`_CRAFT_NAMES` and 6b339's `_p2_council` gain the answers-2 block run_council reads; 6b515's speed-frame pin (the guard
-now sits before `rate_frame`); quality-2's and 6b523's follow-up-note pins and mutant (the note now rides beside the
-spelling's).
-
-**The replay, before and after** (stand-ins of his five chats, the stand-in web, stand-in models in run_council's real
-code): beta-9: `needs_search` False, five Florianopolis/old chats as sources, the final the refusal. answers-2: searched;
-no chat a source; "Pontevedere → Ponte Vedra" (the engines' own results) and "Gulp Energy → Gulf Energy" (the planner's),
-each searched again and found; the writer's refusal written again on the server and the final kept the real answer even
-when the stand-in final writer refused again. Case 2 on the same harness: no chat matches "Why can't we get our answers
-sharper?", it isn't searched, "I can't browse" never survives the post-pass.
-
-**Measured.** The know eval corpus (tools/know_eval, the fictional person, words and fake-embed meaning lanes, in process):
-hit@5 31/31 before and after, hit@1 21 → 22 (the first gate cost three Lisbon questions whose records never say "Lisbon";
-the question's other words now count too). The style lint on four answers (his California shape, a stretch answer, case
-2's and case 3's answers): beta-9's post-pass changed none; this one drops the preambles, filler endings, eight bold
-figures, the browsing and notes talk and an unbacked [1], and adds nothing. No real model was run (no chats to his
-server; a local engine on a dev copy would have shared his Mac's memory with the running app).
-
 ## 6b776 — magic-2: Ultra clean (branch magic-2, from beta-9 3fbdd69; per Patrick after beta 9 in the C++ window, day Ultra over the shipped aerial, then night: "That's twisted up with the backgrounds again. And you don't have to totally change it, but I want it cleaner and tighter and just as brilliant. Like, really think that Avicii video" ("Heaven"); "Looks muddy"; "Basically, just make it so pretty.")
 
 The concept stays (drone footage by day, the aurora by night, the cloud fall, the level change, the reactions). What made the day muddy, found by
@@ -25457,7 +25315,7 @@ server"; a turn on a server route (a server pick, or a council with a server sea
 if it has nothing, so a refused address costs no engine timeouts. Only a paired server that answered its last check is
 asked (a search never wakes one); one whose kit lacks the route (404) isn't asked again for 6 hours. The server's rows
 carry `source` (its name); they are sources like any other. Nothing in the answer changes: it never says it couldn't
-browse (6b774's identity and GROUND_NONE). The helpers look the block up softly, so the gauntlet's slices that exec
+browse (6b783's identity and GROUND_NONE). The helpers look the block up softly, so the gauntlet's slices that exec
 them alone search here only, as before.
 
 **Checks.** A 6b781 block (in process, on stand-in engines and a stand-in signed call: a working search never asks the
@@ -25900,3 +25758,228 @@ server_check's count pinned. 8 mutants, each caught. One niced run, no copy of t
 limits): 7/7. Re-pinned: 6b570's live-draft pins (`_l=shown`, `msgs or messages`), 6b339's council-caps pin and its
 peer-review, failed-draft and keep_alive mutants. Not run: the rest of the gauntlet, and a real gateway (Ollama1's
 `parallel`, its speed with four takes on gpt-oss:20b at Pat's num_ctx).
+
+## 6b775 — trim-2: Classic removed; the page is Horizon from its first byte (branch trim-2, from beta-9 3fbdd69, per Patrick: "Yeah, get rid of this legacy mode thing")
+
+**Why.** Pat installed beta 9 on his real data and it opened in the old Classic layout: the PINNED/RECENTS sidebar, the mono
+"model Thinking · Ollama1 only" chip with "• MLX" / "• NVIDIA" chips, the bare "Sends when this answer is done · Open it · Stop it
+and send" line, an unstyled Settings with big rail icons and an Account item. The cause (found on beta-9 by another session): his
+window's `millen.look` was "classic", set through Settings › Appearance › Look. Whatever sets it, nothing can now.
+
+**What Classic was.** One switch: `html.hz`, added by the head script unless `localStorage["millen.look"]==="classic"` (6b526).
+That was the only path that left it off: no Effects level (Calm is a Horizon level and stays), no reduced-motion, width, Windows or
+engine rule did. `setLook("classic")` (the Look row) took the class off live and rebooted the Classic backdrop. Everything else keyed
+off the class: `isHz()`, `sxHz()`, `slOn()` and ~33 `classList.contains("hz")` tests chose a Classic branch; `html:not(.hz)` rules (19)
+styled the Classic side; base rules above the HORIZON block were Classic's look where Horizon did not override them.
+
+**Horizon, unconditional.**
+- The html tag is served as `<html lang="en" class="hz">`. The head script only marks the first paint (the intro, the Effects level,
+  `tl`); its dead-man's switch now also adds `hz-home`. No script reads, adds or removes `hz`.
+- **One feature, one try.** `hzTry(name,fn)` (a hoisted function at the head of the main script) runs a feature's start, logs a throw
+  as `[horizon] <name> failed to start` with the name in `hzFailed`, and goes on. `hzInit` is 21 tries (ring, drawer, header-fit,
+  flow-fit, update, sidebar-state, lanes, keys, lane-menu, machines, settings-key, mode-menu, sidebar-live, effects, composer, pause,
+  resize, glow, work-view, band, start/opening); `hzStart`'s eight paints are one each; it is itself `hzTry("horizon",hzInit)`; the
+  polish's `sxBoot` (settings-dialog, placeholder, host-sheet, lane-paint, settings-panes, server-cards), the Settings selects and
+  `chatInit` too. A test names features in `window.hzBreak` (a name or a list) to make them throw.
+- **The Look setting is gone** (the row, `setLook`, `hzStop`, its css). `millen.look` is off KEEP_LS, so storeBoot's sweep deletes a
+  stored value at the next launch; nothing reads it before then, so "classic" is simply Horizon.
+
+**Deleted, code and all (millenai.py −1827 / +276).** The Classic backdrop (the skyline video, its picker `skyPick`/`skyStockPick`,
+the pantry, the hourly crossfade, the loading bar, `#stars` and the retired warp, the parallax, the brand chameleon) — the server's clip
+cache and `/api/sky/*` stay, Horizon's sky uses them; the window wipe (`winwipe`, `__WIN_WIPE__`; the Python window code is untouched)
+and the rainbow band / cube wave (`rainbowWipe`, `techParty`, `#celebrate`; the setup card still lifts away); the old hero wordmark's
+css and canvas halo (dead since 6.0b2); Classic's greeting bank (`GREETINGS`, `greetPool`, the town) — `greeting()` is Horizon's, the
+served "What's on your mind?" until the block is up; the sidebar's lane tabs (`#mode-tabs`) and the burger (`#mburger`; the header's
+chats key opens the drawer); the composer's chips (`#accel-chip` MLX/NVIDIA, `#srv-chips`, `#cloud-chip`, `cloudChipOn`,
+`chipNameFade`); the Visual effects switch (`#fx-toggle`; the palette's command calls `setVideo`); the sidebar's token counts
+(`chatTokens`, ctok/ctot/cfoot); the Classic server card (`srvCard`, `srvStatus`, `srvSleepHtml`, `srvRelayHtml`, `srvWakeBtn`,
+`SRV_RELAY_HINT`) and approval card body (`AP_RISK`); every `html:not(.hz)` rule; then the css whose classes nothing draws any more
+(42 rules, by a scan of the page's markup and script before and after). Comments that described a Classic branch were rewritten.
+
+**Classic behaviour with no Horizon twin.** The queued line ("Sends when this answer is done", Open it, Stop it and send: 6b698) is
+Horizon's already (`#chat-queued`, styled under `.hz`); Classic showed the same element bare. The one real gap: **6b620's safer way**
+(`d.hint` on a Remote approval) was drawn only by the Classic card; the Horizon card now says it as one quiet line under the command
+(`.aphint`, 12 px, ink-3). The server card's Images/Video chips, the prefer switch and the Code folder note were already the Horizon
+card's.
+
+**Kept, though hidden in Horizon (not Classic-only in code).** The sidebar's telemetry cluster with its server meters and the
+"+N more" all-servers dialog (`#telemetry`, `srvMetersSync`, `srvAll*`): hidden at every level since 6b542, so the usage poll never
+runs, but it is tied to the paused "+N servers more" item; a decision for Pat, not removed here.
+
+**Gauntlet.** New pins: "horizon is the only look" (the served `class="hz"`; no Look, no script deciding the look, no `:not(.hz)`, no
+Classic id or function; 4 mutants) and "one feature, one try" (hzTry run in node: a throw logged and the next started, `hzBreak`; every
+feature name started through it; 6 mutants). Removed, each Classic-only: the dark list; the greeting bank's two checks; three-tab
+glide; the pantry, mask-teardown, canvas-halo and pantry-rotation checks (5); 6b318's picker run and hourly crossfade; 6b348's action
+chips (+4 mutants); 6b334's card subtests (the menu, flyout and badge kept) and the chips run (now "no chips"), 3 card/chip mutants;
+6b354's cloud chip (2 checks, 14 mutants); 6b346's card-markup subtest; 6b430's "in the card" subtest and its mutant; 6b431's
+srvRelayHtml run and 3 Classic-card mutants (the both-cards check is one card); 6b436's wake row block (whole: its layout was the Classic
+card's, 5 mutants); 6b442's relay node part and "glyph back" mutant; 6b424's cloud-chip dot; 6b540's Classic fade. Re-anchored, none
+loosened: the effects switch (two base novideo rules), the drawer, the hero name, the undeclared-perf check, the marginalia, the sky's
+server pins, 6b451's control row, 6b463's switch span, the Test result and its colour mutant (sxSrvCard), the prefer switch and its
+words, 6b356's chips (sxSrvCard) and mutants, the meters hook, the sleep wiring and mutants, the wake words, the relay page pins and
+6b442's relay layout, the 6b526 head and gating, 6b528/6b534/6b542/6b544/6b551/6b555 lines that lost their `isHz()`, 6b551's one
+Effects control and segments, 6b622 and 6b625 live mutants (moved to the per-feature starts), 6b620's hint (now the Horizon card's),
+6b644's sidebar paint, type-2, DETAILS-1, the shell's head line and corner.
+
+**Checked.** Dev copies on 9973 (this tree) and 9972 (beta-9 as it was): no unreplaced token, both scripts pass `node --check`.
+Headless WebKit (wkd) and headless Chromium: every lane and every Settings pane at 1440, 760 and 640 — Horizon, no page error, no
+sideways scroll, Settings styled (16 px rail icons), every pane shows, closes on its x — the same as beta-9's Horizon; a window with
+`millen.look="classic"` stored opens Horizon and the key is gone after boot; each of the 39 feature starts broken in turn
+(`hzBreak`): the page stays Horizon, only that feature is in `hzFailed`, the later blocks start, Settings opens styled and closes
+(with settings-panes broken the rail draws no icons, as expected; at 640 Settings is the full-window sheet with no corners, by design).
+
+**Gauntlet: the affected sections, not a full run** (every section holding an edited line, run on their own against the dev copy
+with the other sections' definitions loaded, no gauntlet copies). Clean: page integrity and the early UI block (256/256), the 6b526
+Horizon block with both new pins (21/21), 6b528 (10/10), 6b540-6b555 (3, 9, 2, 4, 7, 5), 6b622 with its live mutants (6/6), 6b625
+with its live mutants (11/11), 6b620 (13/13), 6b644 including the real WKWebView pass (3/3), type-2 (5/5), DETAILS-1 (7/7), 6b442
+(5/5), the servers' node checks and every mutant aggregate in the sections touched (65, 16, 24, 50, 50 mutations, all caught), the
+profile lints (2/2). The reds left are the harness's own, each also red on beta-9 in the same harness or a NameError for a namespace
+built in a section that starts a gauntlet copy (`_hm34`, `_l30_ns`, `_sv_ns`, `_SH`, `_LH`, `_tr528`): the exports calendar, LOC-9,
+the pipe-table run, ISO-10, the shell sidecar and the server-side relay, wake and pictures checks. Not run: 21822-25487 and 26016-26223
+(the servers' live blocks; Pat's laptop was overheating and the coordinator stopped local runs), the full gauntlet. Left for the
+integrator's server runner: a full run.
+
+**Follow-ups.** `millen.sky`, `millen.skyhist` and `millen.skynext` stay on KEEP_LS though nothing writes them now (gauntlet stand-ins
+use `millen.sky` as their sample kept key; dropping them is a small re-pin). The hidden telemetry cluster and "+N more" dialog above.
+
+## 6b783 — answers-2 (6b774 on its branch; renumbered in beta-10, server-2 holds 6b774–6b780): no lazy refusals, his chats only when they match, a misspelt name checked, who it is on every route (branch answers-2, from beta-9 3fbdd69, per Patrick: "weak, buddy", then "Come on, bud. What is this?")
+
+**Case 1.** "Tell me all about Pontevedere and Gulp Energy." on Thinking · Ollama1 (gpt-oss:20b writes, ministral-3:14b
+reviews), effort Ultra, answered in full: "I don't have any information on Pontevedere or Gulp Energy.", with "5 sources".
+Read from his saved chat, quality.jsonl, usage.jsonl and his index (read only, the index opened `immutable`):
+- **No web search.** needs_search knew "tell me about", not "tell me ALL about", and the question ends on a full stop. The
+  chat's run has no `web` and no search step; its quality line (ts 1794666514) says `searched: false, chars: 1245`. (The
+  `searched: True, chars: 2946` line handed over is the turn before it, the Avicii follow-up; `chars` counts the bytes sent,
+  frames included, never the answer.)
+- **"5 sources" were his own chats, on one word.** "me" made it a cue to look through his chats; the word lane's query was
+  `"pontevedere" OR "gulp" OR "energy"`, and only "energy" matched: "High-energy metropolis", "a high-energy, modern urban
+  vibe", "the green energy lives", "pent-up stress or energy". Four chats (one twice) became numbered records in the prompt.
+- **The writer refused** (102 tokens, 6.6 s); the review listed what was missing ("your notes are about residential areas");
+  the final writer (1,382 tokens, nearly all reasoning, 13.8 s) kept the refusal. Nothing longer was ever written: the draft
+  was the refusal; review and polish did not collapse a longer one. 26 s in all.
+- Since then that chat is in his index too: its "You asked: … The answer: I don't have any information" would have been the
+  next ask's best match, teaching the refusal.
+
+**Case 2** (the coordinator's relay, same build, "Ollama1 only", Ultra). "Why can't we get our answers sharper?" got five
+unrelated chats as sources and "I can't actually browse the web … static and may be a year or more old". In his index
+"answers" matches 173 of 394 passages: every chat passage carries the label "The answer:", and "why" every why-question. The
+search ran and found nothing (`0 sources`, as on every searched turn of his on the 14th but the weather's one source: the
+engines may still be refusing his address, see 6b651; not checked, no live search from here), and GROUND_NONE opened "Your training data ends before today", which the model turned into "I can't
+browse". 62.4 s: plan 5.6, draft 9.9, review 7.9, **final 27.8 (3,600 tokens, mostly reasoning)**, check 6.7; first word at 19.3 s.
+The turn before ("I'm saying Monte Video.", 71.6 s): draft 25.7 (ministral-3:14b wrote it, not gpt-oss:20b; why is not in the logs), review
+8.3, final 10.9, check 8.7, first word 39.4 s. "Still waiting on the model · 12 s" showed while words were still landing.
+**Case 3**: a Montevideo answer opened "Your neuro damage and mom's restrictions might complicate shopping:" and ended "No
+record of Montevideo in your notes — this is a cold start."; the saved one above says "(which doesn't exist in your notes)".
+
+**What changed** (`# ==== 6b783 answers-2 ====` after 6b626's block; the know rules inside the know section).
+- **Search when it's asked for.** `info_ask` (tell/give/show me … about, what do you know about, background/details/history
+  on, look up) and `names_only` ("Pontevedere and Gulp Energy", "Ponte Vedra Beach") search. Not "tell me more about it", a
+  joke, a remark, small talk, a feeling. A question about the app itself (`about_app`: ConcordeAI, "our answers", "your
+  search") never searches and never reads old chats. The decision is still made before the chats are looked through, on
+  every route, a server's included (the Avicii turns show the planner on ministral and `web` on srv:…:think).
+- **His chats only when they match** (`know_relevant`, `question_names`): a question that names something needs one of its
+  names whole in the passage (title, heading or text, labels removed), or a meaning cosine of 0.6 (`KNOW_SURE_COS`); one that
+  names nothing needs a third of its words (a meaning hit over the 0.42 floor still stands there). "why", "answer(s)",
+  "asked", "question(s)" are stop words. The asking chat is skipped (`skip`), and a chat passage whose answer was a refusal
+  never counts (`_know_refused`). "tell me", "give me", "can you show me" are the asker addressing the app, not a cue.
+  KNOW_RULES: the records' silence is said only about the person's own life, never as the answer.
+- **A misspelt name** (`Grounding._spell`, phase "spell", step "Checking the spelling" / "Checked the spelling ·
+  Pontevedere → Ponte Vedra"): the question's names that no result carries are put right from the engines' own results (a
+  run of capitalised words within 0.75 of the name's letters, the same first letter, about the same length: their silent
+  "did you mean") and from the planner's guess (`SPELL_PLAN`, the same fastest free model as the query plan, 5 s); each
+  reading is searched once more (6 s), its words join the ranking, and `spell_note` tells the writer "I think you mean Ponte
+  Vedra Beach…", both readings when two are likely, one short question for a name nothing was found for. The handler waits
+  that much longer while the phase runs.
+- **No lazy refusal.** `lazy_refusal`: refusal words and, with that sentence, any request for context and any question set
+  aside, fewer than 20 words left (an answer that says once what it couldn't confirm is not one). In run_council, when every
+  draft is one, the writer is asked again with `REFUSAL_REDO` (the sources it holds; the closest real match; what it couldn't
+  confirm; one question only if it truly can't tell), then one rung, Patrick's order: on one server alone its next seat
+  (nothing leaves the server); else this computer's compositor behind a server writer, else the cloud only when
+  `cloud_allowed()`. `NAME_RULE` rides every grounded turn, with results and without.
+- **Review and polish never shrink a draft into a refusal** (`keep_best_draft`): refusal words in a final under half the
+  best non-refusing draft (200 chars or more) and the draft is the answer: in `_stream_guarded` (the server's merge, Fast's
+  second pass, the local merge) and in the council's `_done` (a cloud pen, which nothing else watches), with "Kept the fuller
+  draft".
+- **Who it is, every route** (`APP_IDENTITY`, after RIGHT NOW, except an agent's own system prompt): ConcordeAI's assistant
+  on the person's own machines; the app searches for it; never "I can't browse", "no live data", "from training"; never the
+  notes or memory as a system. A question about the app gets `APP_SELF_RULE` (the modes, where they run, what makes answers
+  sharper). GROUND_NONE no longer says "your training data ends before today".
+- **Memory with care** (`memory_fit`, `MEMORY_CARE`): a remembered fact about health, the body, a family's rules, money
+  trouble, the law or faith is left out of the prompt unless the question is about that; the rule says private details come
+  only when asked about, gently, after the substance, and never what is or isn't remembered.
+- **No notes talk** (`answer_drop_meta`, in `answer_polish`, looked up softly): "cold start", "no record of X in your notes",
+  "(which doesn't exist in your notes)", "your notes don't mention" go, sentence or bracket, unless the person asked about
+  their notes or chats.
+- **The quiet line** (`robQuietTick`, page): counts from the last word painted (`aiDiv._robPaint`, set in paintStream), not
+  the last byte. A writer that sends its answer in a burst drips onto the screen for many seconds; that is no silence.
+
+- **How answers read** (per Patrick via the lead: "how the wording comes out… like everything. We need to really tighten
+  this up", the Claude app's answers as the bar). `STYLE_RULE` rides every route's system prompt beside `APP_IDENTITY`
+  (this computer, the server, the cloud: one `dated_system`): the answer first, no preamble; plain, warm, confident, in the
+  person's register; short paragraphs; a heading only in a long answer, a list only for list-like content; a few key terms
+  bold, never a figure mid-sentence; no filler ending; nothing about drafts, memory, notes, training or browsing; [n] only
+  after a fact from a numbered source; a short question, a short answer. The final writer's `SYNTH_INSTRUCTION` and the
+  second pass's `REVISE_INSTRUCTION` carry the same lines ("STYLE, enforced … Never pad"). **The lint** (`answer_style`, in
+  `answer_polish`, so on every final: the council's, the single writer's, the server's, and now the cloud quick ladder's,
+  which had no post-pass): a preamble opener dropped (twice: "Certainly! Here's a simple one:"), a filler ending dropped
+  (twice: "Hope this helps! Want a list of more stretches?"), bold taken off any span that is a figure (starts with a number,
+  four words at most) and past a few key terms (2 to 6 by length; a list item's bold lead-in is structure and stays), a
+  sentence about its own browsing, training or drafts dropped, a citation mark that no numbered source in the turn backs
+  removed. Code fences are never touched, nothing is ever added, and a result under 40 characters keeps the original.
+  Pat's California screenshot wasn't in his saved chats: the over-bold fixture is its shape (every figure bold
+  mid-sentence), not its words.
+
+**Cases 4 and 5** (relayed by the lead; Max on Ollama1, the beta-9 window). A question about tuning Audio Hijack for his
+Focal **Bathys MG** (dictated "Batiste" / "Baptiste") read the name as a microphone, said "I don't have access to external
+applications or your local files" and ended on a long AppleScript to run by hand ("great information, but not very
+practical"); "Yeah, pull remote control" got "I'm sorry, but I can't take remote control of your Audio Hijack session"
+("Another junk answer… we have so many aggressive models running that we can do a lot better"). What changed:
+- **Max's final writer** (`max_server_composer`, `max_composer_pick`, in run_council for Max with a server merge): the first
+  of `SRV_MAX_COMPOSERS` (gemma4:26b-a4b, qwen3.6:35b-a3b) the server lists, on the card or partly in its memory, and
+  gpt-oss:120b first for the hardest (`max_hard`: Max or Ultra effort and a long or many-part ask), never one held in
+  memory alone. This is a narrow exception to 6b339's "never gpu+ram", for Max's final writer only, as 6b496 made one for
+  the Code lane's coders; every seat, review and other merge stays on the card. **Not checked here:** whether Ollama1 has
+  pulled the two MoE models yet (the app wasn't running for /api/servers; at the last read it listed neither), and how
+  fast they write partly in its memory.
+- **A name like a remembered one** (`memory_name_hints`): a name in the question within 0.6 of a name in a remembered fact
+  (same first letter) is pointed out to the writer ("'Batiste' may be their 'Bathys MG'"); spelt the same, nothing. His
+  memory file has no headset fact today, so this only helps once memory holds one.
+- **No "I can't act"**: APP_IDENTITY says never to claim it can't access their apps, files or screen or can't take control,
+  and to give the steps in that app's own menus, shortest first (acting on the Mac is a separate feature, never promised);
+  "I can't take remote control of your …" is a refusal (`_REFUSAL_RX`), so the council writes it again, told so
+  (REFUSAL_REDO now covers it); the style lint drops "I don't have access to external applications or your local files".
+- **Practical first** (STYLE_RULE): the shortest path to the result, then optional detail; no long script to run by hand
+  unless code was asked for (in the prompt only: no lint can tell a script he wanted from one he didn't).
+
+**The server's Thinking model.** /api/servers (read only, on his running app): Ollama1 is an RTX 5070 Ti (16 GB; the gateway
+reports no VRAM figure). It lists gemma4:12b, gemma4:e2b, gpt-oss:120b (65 GB, `gpu+ram`), gpt-oss:20b (13.8 GB, resident),
+llama3.2:1b, mimo-v2.6:9b, ministral-3:14b. gpt-oss:20b is already the strongest that fits the card; gpt-oss:120b would spill
+into RAM, which the modes refuse on purpose (6b339: a server's CPU is unstable under that load). The refusal wasn't the
+model's size: it was given no web results and four unrelated records. **Proposal, not changed:** keep gpt-oss:20b as the
+writer; the cost is its reasoning on the final pass (1,382 and 3,600 tokens: 13.8 s and 27.8 s), so the final writer's
+reasoning level (`final_think_level`) at "low" on the server, or ministral-3:14b as the final writer with gpt-oss:20b drafting,
+is the lever worth measuring. A stronger model that fits 16 GB would need pulling on the server: Patrick's call.
+
+**Checks.** A 6b783 block (in process: the routing, the cue, the names, the know index for real on a temp profile with
+stand-ins of his chats, the grounded search on a stand-in web whose engines correct "Pontevedere" silently and know nothing of
+"Gulp Energy", run_council craft on one server with stand-in models through the real `_stream_guarded`, the quiet line in
+node; the handler's wiring; the style lint on fixtures, his California shape among them; Max's writer on a stand-in
+Ollama1; one live ask on the copy) and its mutants (42). **The replay** runs his case on beta-9's source (3fbdd69) and
+on this one. Re-pinned at the same strength: quality-2's and 6b626's namespaces gain the names needs_search reads;
+`_CRAFT_NAMES` and 6b339's `_p2_council` gain the answers-2 block run_council reads; 6b515's speed-frame pin (the guard
+now sits before `rate_frame`); quality-2's and 6b523's follow-up-note pins and mutant (the note now rides beside the
+spelling's).
+
+**The replay, before and after** (stand-ins of his five chats, the stand-in web, stand-in models in run_council's real
+code): beta-9: `needs_search` False, five Florianopolis/old chats as sources, the final the refusal. answers-2: searched;
+no chat a source; "Pontevedere → Ponte Vedra" (the engines' own results) and "Gulp Energy → Gulf Energy" (the planner's),
+each searched again and found; the writer's refusal written again on the server and the final kept the real answer even
+when the stand-in final writer refused again. Case 2 on the same harness: no chat matches "Why can't we get our answers
+sharper?", it isn't searched, "I can't browse" never survives the post-pass.
+
+**Measured.** The know eval corpus (tools/know_eval, the fictional person, words and fake-embed meaning lanes, in process):
+hit@5 31/31 before and after, hit@1 21 → 22 (the first gate cost three Lisbon questions whose records never say "Lisbon";
+the question's other words now count too). The style lint on four answers (his California shape, a stretch answer, case
+2's and case 3's answers): beta-9's post-pass changed none; this one drops the preambles, filler endings, eight bold
+figures, the browsing and notes talk and an unbacked [1], and adds nothing. No real model was run (no chats to his
+server; a local engine on a dev copy would have shared his Mac's memory with the running app).
