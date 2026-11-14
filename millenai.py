@@ -58944,6 +58944,8 @@ html.hz #undobar button{border-radius:6px}
    once scrolled to the end; at rest the key sat on "Servers"), and fades at its edge to say it scrolls */
 @media (max-width:640px){html.hz #about-veil #set-rail{margin-right:48px;padding-right:12px;scroll-padding-inline:12px;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}}
+/* the flow: a server that didn't wake has an ember hairline node and no check */
+html.hz .fl-n.miss .fl-node{border-color:rgba(232,65,90,.55);background:#0f0f11}
 /* ==== DETAILS-1 (6b771): end ==== */
 </style>
 </head>
@@ -62432,7 +62434,8 @@ function flowRows(o){
   const st=id=>steps.find(s=>s.id===id),run=s=>live&&s&&s.s!=="done";
   const real=(o.drafts||[]).filter(d=>d&&!/^\(no answer/.test(d.t||"")&&!/\((review|rewrite)\)$/.test(d.m||""));
   const R=[];
-  const w=st("wake");if(w)R.push({k:"wake",t:run(w)?"Waking your server":(w.l||"Woke your server"),state:run(w)?"live":"done",nums:[]});
+  // a server that didn't wake is said without a check beside it (6b771: "✓ testsrv didn't wake" read as done)
+  const w=st("wake");if(w)R.push({k:"wake",t:run(w)?"Waking your server":(w.l||"Woke your server"),state:run(w)?"live":(/didn[\u2019']t wake/.test(w.l||"")?"miss":"done"),nums:[]});
   const s1=st("search")||st("read"),webs=srcs.filter(s=>!/^know:/.test(s.u||""));
   if(s1||webs.length){const c=take(x=>x.r==="search"),going=run(st("search"))||run(st("read"));
     R.push({k:"search",t:"Sources",meta:srcs.length?srcs.length+(srcs.length===1?" source":" sources"):(going?"searching":"none found"),state:going?"live":"done",tag:"",nums:nums(c),srcs:srcs});}

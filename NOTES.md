@@ -24538,7 +24538,8 @@ copy loaded Gemma 4 26B; it was stopped at once, and the harness now answers `/a
   live flow beside the error, "Answer 8 words · 2.6 s" with an unfinished node, the error line counted as the answer; it goes with
   the error now and the 200 ms clock lets go of it (it would have rebuilt it: no `streamDone` on that path). The writing star
   (6b544) breathed at the message's corner for the whole "Thinking" wait (a later `hzEndBreath` animation outran its opacity:0);
-  it waits unseen until it has words. A search that found nothing left a bare "Sources" node: "none found".
+  it waits unseen until it has words. A search that found nothing left a bare "Sources" node: "none found". A server that
+  didn't wake had a check beside "testsrv didn't wake in 60 s" in the flow: its node has an ember hairline and no check.
 - **The sidebar.** The wordmark sat at 12 while every row's text is at 16 (it is at 16; on a Mac with traffic lights it is hidden
   anyway). "Nothing matches" was the blue-grey ink at 18 px; the search's placeholder and glass the same blue-grey in a neutral
   sidebar: both the rows' neutral greys, on the rows' edge. Rename moved the title 2 px right and drew a 2 px gap and 2 px ring that

@@ -54675,6 +54675,7 @@ _D771_CSS = [
     "html.hz #undobar{border-radius:var(--lin-r)}",
     "html.hz #undobar button{border-radius:6px}",
     "@media (max-width:640px){html.hz #about-veil #set-rail{margin-right:48px;padding-right:12px;scroll-padding-inline:12px;",
+    "html.hz .fl-n.miss .fl-node{border-color:rgba(232,65,90,.55);background:#0f0f11}",
 ]
 def _d771_css_ok(pg):
     try:
@@ -54701,6 +54702,7 @@ _D771_WIRE = [
     """      +(!st?' <i>· no key</i>':"")+'</div>'""",
     '     if(a<0||a+O.width>R.width-24)rl.scrollLeft=Math.max(0,rl.scrollLeft+a-(R.width-O.width)/2);}}',
     ':(going?"searching":"none found"),',
+    'state:run(w)?"live":(/didn[\\u2019\']t wake/.test(w.l||"")?"miss":"done"),nums:[]});',
 ]
 def _d771_wire_ok(pg):
     return all(w_ in pg for w_ in _D771_WIRE) and "offsetWidth/2-16)" not in pg and "⏳" not in pg[pg.index("function ckBoard("):pg.index("function ckBoard(") + 3000]
