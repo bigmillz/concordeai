@@ -31489,7 +31489,8 @@ def _w46c_ui(src):
                    and n[6] == {"st": "off"} and n[7] == {"st": "off"}
                    and n[8] == {"st": "ok", "enabled": False, "minutes": 30, "supported": False, "wakeable": False})
     # (6b775) the Classic card's sleep markup is gone; the Horizon card shows the switch and minutes only once read
-    out["html"] = "    if(!z.unknown&&!z.disabled)h+='<div class=\"sx-srow\"><span class=\"sx-sleep\">Sleeps after <input type=\"number\"" in src
+    out["html"] = ("    if(!z.unknown&&(!z.disabled||z.held))h+='<div class=\"sx-srow sx-sleeprow'+(z.held?\" sx-held\":\"\")+'\"><span class=\"sx-sleep\"><span class=\"sx-sleepl\">Sleep when idle</span>'" in src
+                   and "+'<span class=\"sx-after\">after <input type=\"number\"" in src)   # (6b785) "Sleep when idle", the minutes inline (was "Sleeps after N min idle")
     # THE SERVER HOLDS IT (6b375): a read that fails shows "couldn't read", never an off switch or a
     # default of 30; a write that fails keeps what the server last said; each opening reads again
     rd, wr, un = R["read"], R["write"], R["unk"]
@@ -32347,7 +32348,8 @@ def _l30c_text(src):
         and "Local network access is off (Settings > Privacy & Security > Local Network)." in src
         and 'srvMsg(id,"Sent to "+s.name+".","ok")' in src
         and 'srvPost("wake-test",{id:id})' in src and 'srvPost("lan-settings",{id:id})' in src
-        and 'data-a="sxwake">\'+(waking?"Try again":"Wake")+\'</button>' in src
+        and 'if(wk&&wk.state==="fail")return k("sx-pri","Try again",false,"Wake "+s.name+" again");' in src   # (6b785) the key on every row
+        and 'return k("sx-pri","Wake",false,"Wake "+s.name);' in src
         and "Test wake-up" not in src)
     return all(out.values()), out
 
@@ -32358,7 +32360,7 @@ def _l30c_ui(src):
     wo = R["wakeOff"]
     out = {}
     # (6b775) the Classic card's Wake server key (srvWakeBtn) is gone; the Horizon card offers Wake when asleep
-    out["button"] = ("((st===\"asleep\"&&!waking)||(waking&&wk.state===\"fail\")?'<button type=\"button\" class=\"about-btn slim sx-pri\" data-a=\"sxwake\">'" in src
+    out["button"] = ("    +sxSrvWakeKey(s,st,waking?wk:null)+'</div>'" in src and 'if(st==="awake"||(wk&&wk.state==="ready"))return k("sx-quiet","Awake",true,s.name+" is awake");' in src   # (6b785) Wake on every row, quiet when awake
                      and w[1] == "" and 'data-a="lansettings"' not in w[0])
     out["amber"] = ("Local network access is off (Settings &gt; Privacy &amp; Security &gt; Local Network)." in w[2] and 'data-a="lansettings"' in w[2]
                     and "srv-amber" in w[2])
@@ -33599,7 +33601,7 @@ def _g56c_ui(src):
     out = {}
     out["chips"] = ("+((s.gen&&s.gen.image)?'<span class=\"sx-chip\">Images</span>':\"\")"
                     "+((s.gen&&s.gen.video)?'<span class=\"sx-chip\">Video</span>':\"\");") in src
-    out["text"] = "'<span class=\"sx-chip\">'+esc(m.name)+'</span>'" in src
+    out["text"] = "'<span class=\"sx-chip\" title=\"'+esc(c.tip)+'\">'+esc(c.n)+'</span>'" in src   # (6b785) its name (srvModelName), the tag on hover
     return all(out.values()), out
 
 
@@ -48070,9 +48072,10 @@ def _px_srv_js(pg):
             "function srvSleepView(z){return z&&z.st==='ok'?{unknown:false,disabled:false,checked:!!z.enabled,minutes:z.minutes}:{unknown:true,disabled:true};}\n"
             "function srvSetsHtml(s){return '<div class=\"srv-sets\">Models on '+esc(s.name)+'</div>';}\n"
             "function srvWakeNote(){return '';}\nconst $$=()=>[{href:'https://x/guide',textContent:'Setup guide'}];\n")
-    for h in ("var sxSrvAdv=", "var SX_SRV_WORD="):
+    for h in ("var sxSrvAdv=", "var SX_SRV_WORD=", "var SRV_TAG_NAMES=", "var SRV_FAMILY="):   # (6b785) the names
         out_ += _px_line(js_, h)
-    return out_ + _jsfn(js_, "function sxSrvState(s){") + _jsfn(js_, "function sxSrvCard(s){")
+    return (out_ + "".join(_jsfn(js_, h_) for h_ in ("function srvModelName(tag){", "function srvChipsHtml(s){", "function sxSrvWakeKey(s,st,wk){"))
+            + _jsfn(js_, "function sxSrvState(s){") + _jsfn(js_, "function sxSrvCard(s){"))
 _PX_SRV = r"""
 const ERR="Ollama1 didn’t answer. It may be off or asleep. Nothing was sent anywhere else.";
 const asleep={id:"a",name:"Ollama1",host:"ollama1.example.net",paired:true,prefer:true,wakeable:false,relay:{url:"http://10.0.0.5:8080",has_token:true},status:{at:0,err:ERR},only:{ok:false,asleep:false},models:[]};
@@ -48083,8 +48086,8 @@ srvSleep.b={st:"ok",enabled:true,minutes:30};
 const T=h=>h.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
 const ca=sxSrvCard(asleep),cb=sxSrvCard(awake);sxSrvAdv.a=true;const co=sxSrvCard(asleep);
 const o={st:[asleep,awake,gone,unp,Object.assign({},gone,{wakeable:true}),Object.assign({},gone,{only:{asleep:true}})].map(sxSrvState),
- asleep:[T(ca),/data-a="sxwake">Wake</.test(ca),(ca.match(/didn’t answer/g)||[]).length,/data-a="prefer"/.test(ca),/data-a="test"/.test(ca)],
- awake:[T(cb),/data-a="sxwake"/.test(cb),/class="sx-chip">Gemma 4 26B</.test(cb),/data-a="sleepmin"[^>]*value="30"/.test(cb),/Models show/.test(cb)],
+ asleep:[T(ca),/data-a="sxwake"[^>]*>Wake</.test(ca),(ca.match(/didn’t answer/g)||[]).length,/data-a="prefer"/.test(ca),/data-a="test"/.test(ca)],
+ awake:[T(cb),/data-a="sxwake" disabled[^>]*>Awake</.test(cb)&&!/sx-pri/.test(cb),/class="sx-chip"[^>]*>Gemma 4 26B</.test(cb),/data-a="sleepmin"[^>]*value="30"/.test(cb),/Models show/.test(cb)],
  open:["test","repair","tok","relaysave","relaytest","rm"].map(a=>co.indexOf('data-a="'+a+'"')>=0).concat([/Remove server/.test(co),/Setup guide/.test(co),/Fast, Thinking, Pro and Code/.test(co),(co.match(/didn’t answer/g)||[]).length])};
 process.stdout.write(JSON.stringify(o));
 """
@@ -48098,13 +48101,13 @@ def _px_srv_ok(o):
     return (o.get("st") == ["asleep", "awake", "unreach", "unpaired", "asleep", "asleep"]
             and a_[:1] == ["Ollama1 ollama1.example.net Asleep Wake Use for answers Models show when it’s awake. Advanced"]
             and a_[1:] == [True, 0, True, False]
-            and w_[:1] == ["Studio studio.local Awake Use for answers Gemma 4 26B Qwen 3.8 27B Images Sleeps after min idle Advanced"]
-            and w_[1:] == [False, True, True, False]
+            and w_[:1] == ["Studio studio.local Awake Use for answers Gemma 4 26B Qwen 3.8 27B Images Sleep when idle after min Advanced"]   # (6b785) the quiet key says Awake; "Sleep when idle"
+            and w_[1:] == [True, True, True, False]   # (6b785) the Wake key is on the awake card too, disabled and quiet
             and o.get("open") == [True, True, True, True, True, True, True, True, True, 0])
 _px_s6 = _px_srv(page)
 _px_s6m = [("an error shown as the status", 'esc(waking?wk.word:SX_SRV_WORD[st])', 'esc((s.status||{}).err||SX_SRV_WORD[st])'),
            ("a relay-wakeable server called unreachable", '||s.wakeable||(s.relay&&s.relay.url))return "asleep";', ')return "asleep";'),
-           ("Wake offered when awake", '((st==="asleep"&&!waking)||', '((!waking)||'),
+           ("Wake offered (live) when awake", 'if(st==="awake"||(wk&&wk.state==="ready"))return k("sx-quiet","Awake",true,s.name+" is awake");', ''),   # (6b785)
            ("Test on the card's face", "h+='<div class=\"srv-msg'+(srvMsgKind[s.id]", "h+='<button data-a=\"test\">Test</button><div class=\"srv-msg'+(srvMsgKind[s.id]")]
 _px_s6r = [(d_, _px_srv_ok(_px_srv(page.replace(a_, b_, 1))) if a_ in page else "anchor missing") for d_, a_, b_ in _px_s6m]
 check("6b625 Servers, much cleaner (the page's sxSrvState and sxSrvCard, in node): one status word (Awake, Asleep, Can't reach), a server the relay or Wake-on-LAN can wake Asleep never an error, the server's error sentence never printed, Wake only when asleep, Use for answers, chips when awake and one grey line when not, Sleeps after N min idle, and Test, Pair again, Change token, the wake relay, the guide and Remove server only under Advanced; four mutants caught",
@@ -57465,6 +57468,107 @@ for _mn, _ma, _mb in _C782_MUT:
         _c782.append((_mn, "not caught"))
 check("6b782's rules each break a check when broken (%d mutants)" % len(_C782_MUT), not _c782, "%r" % _c782)
 # ==== 6b782 parallel takes: end ====
+# ==== 6b785 servers-4: begin ====
+print("== Settings › Servers to perfection: the Wake key on every row, a round dot, models by name, sleep held awake (6b785) ==")
+# 6b785 (settings-4), per Patrick in beta-10: "we don't have a wake button anymore… I want perfection". Every paired server's row
+# has the Wake key in one place (primary "Wake" asleep or not answering, which runs the wake line; quiet "Waking…" while it
+# wakes; quiet "Awake" that does nothing when awake; "Try again" after a wake that didn't take); the state is a round dot
+# (accent awake, tertiary asleep, danger when it can't be reached or didn't wake) and one word (awake: the dot alone beside the
+# quiet key); the models by the app's names (the catalog's, else the family and size), five and "+N" past six; "Sleep when
+# idle" with its minutes inline; the server's stay-awake hold (409 held_awake) disables the switch with "Held awake on the
+# server"; the wake line says "Woke in 23 s" and a timed-out wake "It may be off."; a failed relay is said, as the old card did.
+_S785_NODE_HEAD = ("const esc=s=>String(s==null?'':s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n"
+                   "var srvArmed={},srvMsgs={},srvMsgKind={},srvPairOpen={},srvTokOpen={},srvSleep={},srvSets={},sxSrvAdv={};\n"
+                   "function srvAsleep(s){return !!(s&&s.paired&&s.only&&s.only.asleep);}\nfunction srvWakeNote(){return '';}\n"
+                   "function srvSetsHtml(){return '';}\nfunction srvWhere(m){return m&&m.placement===\"gpu+ram\"?\"card + memory, slower\":\"\";}\n"
+                   "const $$=()=>[];\n")
+def _s785_js(pg):
+    js_ = pg[pg.index("// ==== polish-js (6b625): begin ===="):pg.index("// ==== polish-js (6b625): end ====")]
+    out_ = _S785_NODE_HEAD
+    for h_ in ("var SX_SRV_WORD=", "var SRV_TAG_NAMES=", "var SRV_FAMILY="):
+        i_ = js_.index(h_); out_ += js_[i_:js_.index("\n", i_) + 1]
+    out_ += "".join(_jsfn(js_, h_) for h_ in ("function srvModelName(tag){", "function srvChipsHtml(s){", "function sxSrvWakeKey(s,st,wk){",
+                                             "function sxSrvState(s){", "function sxSrvCard(s){"))
+    out_ += "".join(_jsfn(pg, h_) for h_ in ("function srvSleepView(z){", "function srvSleepNext(prev,d,write){"))
+    i_ = pg.index("function wkLine(w){"); out_ += "function wkDur(sec){sec=Math.max(0,Math.round(sec));return sec<60?sec+\" s\":Math.floor(sec/60)+\" min\";}\n" + pg[i_:pg.index("\n", pg.index("return wkDur((Date.now()-w.t0)/1000);}", i_)) + 1]
+    return out_ + r"""
+const o={};
+const TAGS=["gemma4:12b","gemma4:26b-a4b-it-qat","gemma4:e2b","gpt-oss:120b","gpt-oss:20b","mimo-v2.6:9b","qwen3.6:35b-a3b"];
+o.names=TAGS.map(srvModelName).concat([srvModelName("weird name"),srvModelName("llama3.2:1b"),srvModelName("newfam2.1:70b-instruct")]);
+const sv={id:"o1",name:"Ollama1",host:"h",paired:true,prefer:true,status:{at:1},only:{ok:true},models:TAGS.map(t=>({name:t,placement:t==="gpt-oss:120b"?"gpu+ram":"gpu",loaded:t==="gemma4:12b"})),gen:{image:true}};
+const ch=srvChipsHtml(sv);o.chips=[(ch.match(/class="sx-chip"/g)||[]).length,/sx-chip-more"[^>]*>\+2</.test(ch),/title="gemma4:12b · loaded">Gemma 4 12B</.test(ch),/>Images</.test(ch)];
+const sx=Object.assign({},sv,{models:TAGS.slice(0,6).map(t=>({name:t}))});o.six=[(srvChipsHtml(sx).match(/sx-chip-more/g)||[]).length];
+const K=(s,st,wk)=>{const h=sxSrvWakeKey(s,st,wk);return [(/>([^<]*)<\/button>/.exec(h)||[])[1]||"",/ disabled/.test(h),/sx-pri/.test(h)];};
+o.key=[K(sv,"asleep",null),K(sv,"unreach",null),K(sv,"awake",null),K(sv,"asleep",{state:"run"}),K(sv,"asleep",{state:"fail"}),K(sv,"awake",{state:"ready"}),K({paired:false},"unpaired",null)];
+srvSleep.o1={st:"ok",enabled:false,minutes:30,supported:true,wakeable:true};const c0=sxSrvCard(sv);
+srvSleep.o1=srvSleepNext(srvSleep.o1,{ok:false,kind:"held",err:"Held awake on the server"},true);const c1=sxSrvCard(sv);
+o.held=[srvSleep.o1.held===true,srvSleep.o1.st,srvSleepView(srvSleep.o1).disabled,srvSleepView(srvSleep.o1).hint,
+  /data-a="sleepon"[^>]* disabled/.test(c1),/Held awake on the server/.test(c1),/data-a="sleepon"[^>]* disabled/.test(c0),/Held awake/.test(c0),
+  /Sleep when idle<\/span><span class="sx-after">after <input[^>]*value="30"/.test(c0)];
+o.heldRead=[srvSleepNext(undefined,{ok:true,sleep:{enabled:true,minutes:45,supported:true,held:true},wakeable:true}).held===true,
+  JSON.stringify(srvSleepNext(undefined,{ok:true,sleep:{enabled:true,minutes:45,supported:true},wakeable:true})),srvSleepNext({st:"off"},{ok:false,kind:"held"},false).st];
+o.dot=[/class="sx-srv-st sx-st-dot" aria-hidden="true"><\/span>/.test(c0),/>Asleep</.test(sxSrvCard(Object.assign({},sv,{status:{at:0,err:"x"},only:{asleep:true}})))];
+o.line=[wkLine({state:"ready",t0:0,tEnd:23000}),wkLine({state:"fail",why:"No answer after 2 min."}),wkLine({state:"fail",why:"Couldn’t send the wake signal."})];
+process.stdout.write(JSON.stringify(o));"""
+def _s785_node_ok(o):
+    return (o.get("names") == ["Gemma 4 12B", "Gemma 4 26B", "Gemma 4 E2B", "GPT-OSS 120B", "GPT-OSS 20B", "MiMo 9B", "Qwen 3.6 35B", "weird name", "Llama 3.2 1B", "Newfam 2.1 70B"]
+            and o.get("chips") == [6, True, True, True]   # five models and Images (the "+2" is sx-chip-more) and o.get("six") == [0]
+            and o.get("key") == [["Wake", False, True], ["Wake", False, True], ["Awake", True, False], ["Waking…", True, False], ["Try again", False, True], ["Awake", True, False], ["", False, False]]
+            and o.get("held") == [True, "ok", True, "Held awake on the server", True, True, False, False, True]
+            and o.get("heldRead") == [True, '{"st":"ok","enabled":true,"minutes":45,"supported":true,"wakeable":true}', "err"]
+            and o.get("dot") == [True, True]
+            and o.get("line") == ["Woke in 23 s", "No answer after 2 min. It may be off.", "Couldn’t send the wake signal."])
+_s785_n = _node_json(_s785_js(page), "s785.js")
+_S785_NM = [("tags shown raw", 'if(names[t])return names[t];', 'return t;'),
+            ("no +N", "const MAX=6,show=ms.length>MAX?ms.slice(0,MAX-1):ms,rest=ms.slice(show.length);", "const MAX=99,show=ms,rest=[];"),
+            ("Wake only when asleep again", 'if(st==="awake"||(wk&&wk.state==="ready"))return k("sx-quiet","Awake",true,s.name+" is awake");', 'if(st==="awake"||(wk&&wk.state==="ready"))return "";'),
+            ("a live key while waking", 'if(wk&&wk.state==="run")return k("sx-quiet","Waking…",true);', 'if(wk&&wk.state==="run")return k("sx-pri","Waking…",false);'),
+            ("held awake not kept", 'if(k==="held")return p.st==="ok"?Object.assign({},p,{held:true,msg:""}):{st:"err",msg:"Held awake on the server"};', ""),
+            ("the held switch live", '+(z.checked?" checked":"")+(z.held?" disabled":"")+', '+(z.checked?" checked":"")+'),
+            ("Ready in, not Woke in", 'return "Woke in "+wkDur((w.tEnd-w.t0)/1000);', 'return "Ready in "+wkDur((w.tEnd-w.t0)/1000);')]
+_s785_nm = [(d_, _s785_node_ok(_node_json(_s785_js(page.replace(a_, b_, 1)), "s785m.js")) if a_ in page else "anchor missing") for d_, a_, b_ in _S785_NM]
+check("6b785 the row (the page's own functions in node): Pat's seven tags by the app's names (Gemma 4 12B, Gemma 4 26B, Gemma 4 E2B, GPT-OSS 120B, GPT-OSS 20B, MiMo 9B, Qwen 3.6 35B; an unknown shape as it came), five chips and \"+2\" past six with the tag on hover; the key on every paired row (Wake primary asleep or not answering, Waking… quiet and disabled, Awake quiet and disabled, Try again after a failed wake, none unpaired); held awake on the server kept from a write's 409 or a read, the switch and minutes disabled with one line, not otherwise; awake shows the dot alone; Woke in 23 s, a timed-out wake \"It may be off.\"; seven mutants caught",
+      _s785_node_ok(_s785_n) and all(r_ is False for _, r_ in _s785_nm), "%r %r" % (_s785_n, _s785_nm))
+# the css: a round dot, never a square; the key's two looks; 6 px chips; the sleep row; tokens only
+_S785_A = "/* ==== SERVERS-4 (6b785"; _S785_B = "/* ==== SERVERS-4 (6b785): end ==== */"
+_S785_RULES = ["html.hz #about-veil.sx3 .sx-srv .sx-srv-st:not(#_)::before{content:\"\";flex:none;width:var(--sp-2);height:var(--sp-2);border-radius:var(--r-full);background:var(--ink-3);",
+               "html.hz #about-veil.sx3 .sx-srv.awake .sx-srv-st:not(#_)::before,html.hz #about-veil.sx3 .sx-srv.wkc.wk-ready .sx-srv-st:not(#_)::before,html.hz #about-veil.sx3 .sx-srv.wkc.wk-run .sx-srv-st:not(#_)::before{background:var(--accent)}",
+               "html.hz #about-veil.sx3 .sx-srv.unreach .sx-srv-st:not(#_)::before,html.hz #about-veil.sx3 .sx-srv.wkc.wk-fail .sx-srv-st:not(#_)::before{background:var(--danger)}",
+               "html.hz #about-veil.sx3 .sx-srv .sx-wakeb.sx-pri:not(#_):not(#__){background:var(--accent);color:var(--surface-1)}",
+               "html.hz #about-veil.sx3 .sx-srv .sx-chip:not(#_){border-radius:var(--r-chip);",
+               "html.hz #about-veil.sx3 .sx-srv .sx-sleeprow:not(#_){display:grid;grid-template-columns:minmax(0,1fr) auto;"]
+def _s785_css_ok(pg):
+    a_ = pg.find(_S785_A); b_ = pg.find(_S785_B)
+    if not 0 <= a_ < b_:
+        return False
+    c_ = pg[a_:b_]; body = re.sub(r"/\*.*?\*/", "", c_, flags=re.S)
+    return (all(r_ in c_ for r_ in _S785_RULES) and not re.findall(r"#[0-9A-Fa-f]{3,8}\b", body)
+            and set(re.findall(r"(?<![\w])(-?\d*\.?\d+)px", body)) <= {"1"} and "rgba(" not in body and "border-radius:2px" not in body
+            and pg.index(_S785_A) > pg.index("/* ==== SETTINGS-3 (6b778): end ==== */"))
+_s785_cm = [page.replace(r_, r_.replace("var(--r-full)", "var(--r-chip)").replace("var(--accent)", "var(--ink-1)", 1).replace("var(--danger)", "var(--ink-3)", 1)
+                         .replace("var(--r-chip);", "var(--r-ctl);", 1).replace("minmax(0,1fr) auto;", "auto;", 1), 1) for r_ in _S785_RULES]
+_s785_cm.append(page.replace(_S785_B, "html.hz #about-veil.sx3 .sx-srv .sx-srv-st::before{border-radius:2px}\n" + _S785_B, 1))
+check("6b785 the css (SERVERS-4): the state a round dot (tertiary; the accent awake or waking; the danger colour unreachable or not woken), the primary key in the accent, 6 px chips, the sleep row on two columns; tokens only, no square corner; after SETTINGS-3; each rule changed caught",
+      _s785_css_ok(page) and all(m_ != page and not _s785_css_ok(m_) for m_ in _s785_cm), "")
+# the app's own side: the gateway's 409 held_awake said as "held"; a read's hold kept; the catalog's names served to the page;
+# a failed relay said on a wake (the old card's 6b456 rule); the duplicate question (the sleep ask drawn twice) gone
+def _s785_src_ok(src):
+    sc = src[src.index("def _srv_sleep_call("):src.index("def server_sleep_get(")]
+    card = _jsfn(src, "function sxSrvCard(s){"); ws = _jsfn(src, "async function wkStart(id){")
+    return ('    if st == 409 and str(js.get("code") or "") == "held_awake":\n' in sc and '"kind": "held", "err": "Held awake on the server"' in sc
+            and 'if js.get("held_awake") is True or js.get("held") is True:\n        sl["held"] = True' in sc
+            and '.replace("__SRV_TAG_NAMES__", json.dumps({c[5]: c[0] for c in CATALOG if len(c) > 5 and isinstance(c[5], str) and c[5]}))' in src
+            and src.count("__SRV_TAG_NAMES__") == 2
+            and 'if(rl&&!rl.ok&&typeof srvMsg==="function")srvMsg(id,"The relay didn’t answer: "' in ws
+            and card.count("srvSleepAskHtml(s)") == 1
+            and 'data-a="waketest">Send wake signal</button>' in card and "Access token: '+(s.access?\"saved\":\"none\")" in card
+            and "Leave both empty to remove the token." in card)
+_s785_sm = [_MILLENAI_SRC.replace('    if st == 409 and str(js.get("code") or "") == "held_awake":\n', '    if False:\n', 1),
+            _MILLENAI_SRC.replace('if(rl&&!rl.ok&&typeof srvMsg==="function")', 'if(false)', 1),
+            _MILLENAI_SRC.replace('data-a="waketest">Send wake signal</button>', 'data-a="waketest"></button>', 1)]
+check("6b785 the app's side: the gateway's 409 held_awake comes back as held (and a read's hold is kept), the catalog's names are served to the page, a failed relay is said on a wake, the sleep question drawn once, and Advanced has the old card's plain wake send, the token's state and the empty-to-remove hint; three mutants caught",
+      _s785_src_ok(_MILLENAI_SRC) and all(not _s785_src_ok(m_) for m_ in _s785_sm), "")
+# ==== 6b785 servers-4: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

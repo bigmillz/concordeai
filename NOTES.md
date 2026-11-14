@@ -25983,3 +25983,62 @@ the question's other words now count too). The style lint on four answers (his C
 2's and case 3's answers): beta-9's post-pass changed none; this one drops the preambles, filler endings, eight bold
 figures, the browsing and notes talk and an unbacked [1], and adds nothing. No real model was run (no chats to his
 server; a local engine on a dev copy would have shared his Mac's memory with the running app).
+
+## 6b785 — settings-4: Settings › Servers to perfection (branch settings-4, from beta-10 cede711; per Patrick, looking at Settings › Servers in beta-10: "we don't have a wake button anymore… I want perfection")
+
+**What was there.** The Horizon card (`sxSrvCard`, 6b625) offered Wake only while a server was asleep, so an awake server (Pat's
+Ollama1) had no Wake at all, and the Classic card's "Wake server" key went with Classic in trim-2 (6b775). The state was a word
+with a square (`border-radius:2px`, a 12 px moon asleep); the models were raw Ollama tags (gemma4:26b-a4b-it-qat …); the sleep
+row said "Sleeps after [30] min idle"; the sleep question (6b778) was drawn twice (beta-10's merge kept both calls); a setting
+the app couldn't read (an older kit, a server that can't sleep, "Needs Wake-on-LAN") was silently left out; the wake line's
+relay failure (the old card's 6b456 rule: away from home the relay is the only way in) was never said.
+
+**Now (one css block SERVERS-4 after SETTINGS-3, tokens only; the card in `sxSrvCard` with `srvModelName`, `srvChipsHtml`,
+`sxSrvWakeKey`):**
+- **The Wake key on every paired row, in one place, one width.** Asleep or not answering: "Wake", primary (the accent), which runs
+  the wake line (`wkStart`: `srvPost("wake-test",{id})`, then `wake-probe` through Sending wake signal, Starting up, Connecting,
+  Loading models; 6b710, followed through by server-1). While it wakes: "Waking…", quiet and disabled, the phase in the status and
+  the clock under the name. Woken: "Woke in 23 s" (was "Ready in"), then the quiet "Awake". Not woken: "Didn't wake" in the danger
+  colour, "No answer after 2 min. It may be off.", and "Try again". Awake: the quiet, disabled "Awake" (the status word dropped, the
+  dot alone, so it is said once).
+- **The state:** a round 8 px dot: the accent awake or waking (a slow pulse, none in Calm or reduced motion), tertiary asleep, the
+  danger colour when it can't be reached or didn't wake. Never a square.
+- **The models by name:** the catalog's own label for the tag, served as `__SRV_TAG_NAMES__` (CATALOG's Ollama tag to its label),
+  or its family and size (gemma4:26b-a4b-it-qat is "Gemma 4 26B", qwen3.6:35b-a3b "Qwen 3.6 35B"), else the family spelled out
+  (mimo-v2.6:9b "MiMo 9B"); an unknown shape as it came. The tag, where it runs (card + memory) and "loaded" on hover. Six fit;
+  past six, five and "+N" (the rest named on hover). 6 px chips (`--r-chip`).
+- **Sleep when idle:** the label, "after [30] min" inline, the switch at the right; turning it on still asks first (6b778/6b777,
+  unchanged). The server's stay-awake hold: the gateway's 409 `held_awake` on a save comes back as `kind:"held"`, and a read whose
+  answer carries `held_awake`/`held` keeps `sleep.held`; the switch and minutes are disabled with one line, "Held awake on the
+  server". A sleep setting that can't be used says why in one grey line ("This server can't sleep.", "Needs a newer server kit.");
+  a server without Wake-on-LAN says "Needs Wake-on-LAN on the server" under the row.
+- **The pane's line:** "Drafts leave your machines only when a cloud model combines them." → "Drafts leave your machines only for a
+  cloud merge." (Pat approved the first; the second is the shorter one offered in 6b625, as true.)
+
+**Restored from the old card into Advanced (the audit of what trim-2 and the Horizon card dropped):** the plain wake send ("Send
+wake signal", data-a `waketest`, which reports what the relay said: "Sent to X. The relay answered." / "The relay didn't answer:
+…"); the token's state ("Access token: saved" / "none"); the token form's "Leave both empty to remove the token."; a model's
+placement and "loaded" (now the chip's hover); the relay failure on a wake (now said under the card while it wakes). Already there
+and kept: Test, Pair again, Change token, the wake relay's address, token, Save, Clear and Test relay, the model sets, the guide,
+Remove server, the Local Network line. There never was a Restart or a Sleep now (no such route in the app or the kit); the wake
+MACs were never shown (the kit returns them; the app only uses them to send), so nothing to restore there.
+
+**Copy, old to new (for Patrick's approval):** the awake key (none) → "Awake" (quiet); while waking → "Waking…"; the wake line's
+"Ready in 23 s" → "Woke in 23 s"; a timed-out wake "No answer after 2 min." → "No answer after 2 min. It may be off."; "Sleeps after
+[30] min idle" → "Sleep when idle · after [30] min"; new "Held awake on the server"; new "Needs Wake-on-LAN on the server" (the old
+card's hint, shown again); Advanced: new "Send wake signal" (the old card's "Wake server"), "Access token: saved/none", "Leave both
+empty to remove the token." (the old card's); a relay that failed on a wake: "The relay didn't answer: <why>." (the old card's
+words); model chips: tags → names; the pane's line as above.
+
+**Verified (headless WKWebView, one niced run at a time, stand-ins in the page only: Ollama1 awake with Pat's seven tags, a second
+asleep through a relay, a third held awake; the wake driven to waking, not woken and woken):** `scratchpad/set4-shots/before-*` and
+`after-{1440,760,640}-{1-states,2-waking,3-didnt-wake,4-woke,5-advanced}.png`; the three parts of each row on one centre line, every
+control hit at its centre (the one miss is the last card's Advanced below the scroll), no page error.
+
+**Gauntlet.** New block 6b785: the row in node (the seven names, five and "+2", the key in every state, held awake from a write and a
+read, the dot alone when awake, the wake line's words), 7 mutants; the css (round dot, accent primary, 6 px chips, the sleep row;
+tokens only, no square corner), 7 mutants; the app's side (409 held_awake, the read's hold, the names served, the relay failure said,
+the question drawn once, Advanced's restored three), 3 mutants. Re-anchored, not loosened: 6b625's node card (the key on the awake card
+too, disabled and quiet; chips with a hover; "Sleep when idle"; the harness carries the three new functions and the names), its "Wake
+offered when awake" mutant now takes the quiet Awake key away; 6b346's sleep-row markup; 6b356's model chip text; 6b430's wake-key
+words. Run statically here (node on the page's own functions, `node --check`, both files parse); the full run goes to the server runner.
