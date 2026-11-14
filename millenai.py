@@ -31694,6 +31694,10 @@ def server_sleep_get(ctx, sid: str) -> dict:
     return _srv_sleep_call(ctx, sid, "GET")
 
 
+SRV_SLEEP_CONFIRM = "sleep-on"   # the word only the page's confirmation sends (6b777)
+SRV_SLEEP_ASK = "Turning on auto sleep needs your OK in Settings › Models › Servers."
+
+
 def server_sleep_set(ctx, sid: str, d: dict) -> dict:
     """Turn auto sleep on or off and/or set the minutes (5 to 1440): only a
     bool and a whole number are sent."""
@@ -46110,9 +46114,14 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             if op == "add":
                 out = server_add(self.ctx, d)
             elif op == "sleep":
-                # auto sleep (6b346): this server's setting, in the active profile
-                out = (server_sleep_set(self.ctx, sid, {k: d[k] for k in ("enabled", "minutes") if k in d})
-                       if _SRV_ID_RX.fullmatch(sid) else {"ok": False, "kind": "gone", "err": SRV_GONE})
+                # auto sleep (6b346): this server's setting, in the active profile. Turning it ON needs the
+                # confirmation's word (6b777: it was switched on twice from Pat's Mac without his meaning to; a server
+                # that sleeps may not wake over Wi-Fi): only the page's "Turn on auto sleep" key sends it
+                if d.get("enabled") is True and d.get("confirm") != SRV_SLEEP_CONFIRM:
+                    out = {"ok": False, "kind": "input", "err": SRV_SLEEP_ASK}
+                else:
+                    out = (server_sleep_set(self.ctx, sid, {k: d[k] for k in ("enabled", "minutes") if k in d})
+                           if _SRV_ID_RX.fullmatch(sid) else {"ok": False, "kind": "gone", "err": SRV_GONE})
             elif op == "wake-test":
                 # Wake up server (6b430): the packets, none waited for
                 out = (server_wake_test(self.ctx, sid, d.get("relay_only") is True)
@@ -51678,10 +51687,16 @@ HTML_CONTENT = r"""<!DOCTYPE html>
    Classic, decided before the first paint so neither look flashes. The
    intro runs once per launch (sessionStorage), never with Visual effects
    off or reduced motion. */
+function cohOn(){return document.documentElement.classList.contains("coh");}   // COHESION-1 (6b777)
+function cohB(){return document.documentElement.classList.contains("coh-b");}
 var hzLook="horizon";
 try{hzLook=localStorage.getItem("millen.look")==="classic"?"classic":"horizon";}catch(e){}
 if(hzLook==="horizon"){
   document.documentElement.classList.add("hz");
+  // COHESION-1 (6b777): the conversation's layout while Pat chooses: A one column, B column and rail, else as before
+  // (a dev copy's ?hz=layout=a|b|off, remembered as millen.layout; the palette's Layout entries switch it live)
+  try{var cohQ=/[?&,]layout=(a|b|off)(?:[&,]|$)/.exec(decodeURIComponent(location.search));if(cohQ)localStorage.setItem("millen.layout",cohQ[1]==="off"?"":cohQ[1]);
+    var cohL=localStorage.getItem("millen.layout")||"";if(cohL==="a"||cohL==="b")document.documentElement.classList.add("coh","coh-"+cohL);}catch(e){}
   var hzFxOff=false,hzIntroDone=false,hzReduced=false;
   try{hzFxOff=localStorage.getItem("millen.video")==="0"
     ||(localStorage.getItem("millen.video")===null&&localStorage.getItem("millen.perf")==="1");}catch(e){}
@@ -57015,7 +57030,7 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner{padding-top:
 .hz .hz-ink.go{animation:hzWordIn .18s cubic-bezier(.16,1,.3,1) both}
 .hz .hz-ink.go.rise{animation:hzWordIn .18s cubic-bezier(.16,1,.3,1) both,hzLineRise .22s cubic-bezier(.16,1,.3,1) both}
 .hz .hz-ink.c{animation:hzInkFade .18s ease both}
-@keyframes hzWordIn{from{opacity:0;filter:blur(1px)}to{opacity:1;filter:blur(0)}}
+@keyframes hzWordIn{from{opacity:0}to{opacity:1}}   /* (6b777, per Patrick: no haze on live text: the 1 px blur went) */
 @keyframes hzLineRise{from{transform:translateY(4px)}to{transform:translateY(0)}}
 .hz .hz-chg{animation:hzInkFade .25s cubic-bezier(.16,1,.3,1) both}
 .hz .msg.ai .body.hz-chgall{animation:hzInkFade .25s cubic-bezier(.16,1,.3,1) both}
@@ -59071,6 +59086,165 @@ html.hz.hz-film.hz-fday body #hero .greet::before{display:none}
 .hz .msg.ai.lin-working>.liveline,.hz .msg.ai.lin-working>.who{visibility:hidden}
 @media (prefers-reduced-motion:reduce){.hz .msg.ai>.lin-work{animation:none;transition:none}}
 /* ==== LINEAR-3 (6b773): end ==== */
+/* ==== COHESION-1 (6b777, per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with it."): one layout system ====
+   The design rules of 2026-11-14 (benchmarks: Claude's desktop app, Linear), on the TOKENS block. Every value here is a
+   token. Behind the dev flag html.coh until he picks: A (coh-a) one column; B (coh-b) the column and a rail. Both: one
+   640 px column on the pane's axis (the lanes', the composer's, the greeting's) holding the question, the answer, the live
+   line and the composer, edge to edge; Stop only in the composer's send slot; the mode and effort in the composer, home
+   and chat; the composer the same box at home and in a chat; the sidebar on the composer's glass; spacing on 4 px. */
+html.hz.coh{--coh-rail:200px;--coh-gap:var(--sp-8);--coh-sb:var(--sp-4)}
+/* ---- the radii, everywhere (the one radius of LINEAR-1 is now three): the composer, menus, cards and sheets 14 */
+html.hz body :is(#composer,#hz-menu,#sb-menu,#palette .pbox,#about-veil #about-card,#undobar,#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#clean-card,#setup-card,#task-card,#wiz-card,#new-veil #about-card,#update-veil #about-card,#sx-host-sheet,#imp-sheet):not(#_){border-radius:var(--r-card)}
+@media (max-width:640px){html.hz body #about-veil #about-card:not(#_){border-radius:0}}
+html.hz body #hz-lanes:not(#_){border-radius:var(--r-ctl)}
+/* ---- the column: the reading fills it (66ch left a ragged 92 px between the prose and everything aligned to the column) */
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner{max-width:calc(var(--col-w) + 2 * var(--sp-10))}
+html.hz.coh .msg.ai,html.hz.coh.hz-flow .msg.ai{grid-template-columns:minmax(0,var(--col-w));column-gap:0}
+html.hz.coh .msg.user,html.hz.coh.hz-flow .msg.user{max-width:var(--col-w)}
+/* the type: the answer in the reading serif at 17 on 28, the question and the composer at 15 on 24 (one size), the meta at 12;
+   weights 400 and 560 */
+html.hz.coh .msg.ai .body{max-width:none;font:var(--fw-1) var(--fs-17)/28px var(--font-read);letter-spacing:0;color:var(--ink-1)}
+html.hz.coh .msg.ai .body p,html.hz.coh .msg.ai .body ul,html.hz.coh .msg.ai .body ol{margin:0 0 var(--sp-4)}
+html.hz.coh .msg.ai .body li{margin:0 0 var(--sp-1)}
+html.hz.coh .msg.ai .body :is(strong,b){font-weight:var(--fw-2);color:var(--ink-1)}
+html.hz.coh .msg.ai .body :is(h1,h2,h3){font:var(--fw-2) var(--fs-17)/28px var(--font-read);color:var(--ink-1);margin:var(--sp-6) 0 var(--sp-2)}
+html.hz.coh .msg.ai .body li::marker{color:var(--ink-3)}
+html.hz.coh .msg.user .body{font:var(--fw-1) var(--fs-15)/24px var(--font-ui);color:var(--ink-1);border-radius:var(--r-ctl);padding:var(--sp-2) var(--sp-4)}
+html.hz.coh body #main:not(#_):not(#_) #input{font:var(--fw-1) var(--fs-15)/24px var(--font-ui)}
+/* the rhythm: 32 from the question to the answer, 48 from one turn to the next; the foot 16 under the prose */
+html.hz.coh .msg.user{position:relative;margin-bottom:var(--sp-8)}
+html.hz.coh .msg.ai{margin-bottom:var(--sp-12)}
+html.hz.coh .msg.ai>.body>:last-child{margin-bottom:0}
+html.hz.coh .msg.ai>.ans-foot{margin-top:var(--sp-4);min-height:var(--sp-8);gap:var(--sp-2)}
+html.hz.coh .msg.user .ans-foot{position:absolute;right:0;top:100%;margin-top:var(--sp-1);min-height:var(--sp-6)}   /* its keys float under the bubble on hover: no reserved row */
+/* the foot: the line on the prose's edge, the keys on the column's far edge; quiet until wanted (the last answer's stay) */
+html.hz.coh .msg.ai>.ans-foot .mact{margin:0 calc(-1 * var(--sp-2)) 0 auto}
+html.hz.coh .msg .ans-foot .mact{opacity:0;transition:opacity var(--t-fast) linear}
+html.hz.coh .msg:hover .ans-foot .mact,html.hz.coh .msg .ans-foot .mact:focus-within,html.hz.coh .msg.ai:last-child .ans-foot .mact{opacity:1}
+@media (hover:none){html.hz.coh .msg .ans-foot .mact{opacity:1}}
+html.hz.coh .mab{color:var(--ink-3);border-radius:var(--r-ctl)}
+html.hz.coh .mab:hover{color:var(--ink-1);background:var(--hover)}
+/* THE LINE: finished work, one dim line in the UI face; it opens the steps in place */
+html.hz.coh .coh-line{display:flex;min-width:0}
+html.hz.coh .coh-tog{display:inline-flex;align-items:center;height:var(--sp-8);max-width:100%;margin-left:calc(-1 * var(--sp-2));padding:0 var(--sp-2);border:0;border-radius:var(--r-ctl);
+  background:transparent;font:var(--fw-1) var(--fs-12)/16px var(--font-ui);letter-spacing:0;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;
+  transition:background-color var(--t-fast) linear,color var(--t-fast) linear}
+html.hz.coh .coh-tog>span{flex:none}
+html.hz.coh .coh-tog>span:last-of-type{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.hz.coh .coh-tog .coh-dot::before,html.hz.coh .lin-work>span:not(.lw-stage)::before{content:"\00b7";margin:0 var(--sp-2);color:var(--ink-4)}
+html.hz.coh .coh-tog:not(:disabled):hover{background:var(--hover);color:var(--ink-2)}
+html.hz.coh .coh-tog:disabled{cursor:default}
+html.hz.coh .coh-tog:focus-visible,html.hz.coh .lin-work button:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--accent)}
+html.hz.coh .coh-chev{flex:none;margin-left:var(--sp-1);color:var(--ink-3);transition:transform var(--t-mid) var(--ease-out)}
+html.hz.coh .msg.ai.coh-open .coh-chev{transform:rotate(90deg)}
+html.hz.coh.hz-flow .msg.ai .coh-line{display:none}   /* B: the rail says it */
+/* the steps, opened in place under the foot (A, and B where the rail doesn't fit); the line already said the time and
+   where, so the steps don't say them again */
+html.hz.coh:not(.hz-flow) .msg.ai.coh-open>aside.behind{display:block;grid-column:1;grid-row:auto;order:6;position:static;margin:var(--sp-2) 0 0;padding:var(--sp-4);
+  border:1px solid var(--hair);border-radius:var(--r-card);background:var(--glass);animation:cohOpen var(--t-mid) var(--ease-out) both}
+html.hz.coh:not(.hz-flow) .msg.ai>aside.behind :is(.fl-clock,.fl-safe){display:none}
+@keyframes cohOpen{from{opacity:0;transform:translateY(calc(-1 * var(--sp-1)))}}
+html.hz.coh .msg.ai>.hz-proof,html.hz.coh .msg.ai>.hz-card{display:none}
+/* the trail's type: one size, two inks */
+html.hz.coh .fl-t{font:var(--fw-2) var(--fs-12)/16px var(--font-ui);color:var(--ink-2)}
+html.hz.coh :is(.fl-tag,.fl-meta,.fl-live,.fl-clock,.fl-safe,.fl-shownum){font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3)}
+html.hz.coh .fl-n.wait .fl-t{color:var(--ink-3)}
+html.hz.coh .fl-node{border-radius:var(--r-chip)}
+html.hz.coh .fl-src{border-radius:var(--r-chip);font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3)}
+/* the drafts, grouped; opened on request */
+html.hz.coh .fl-n:not(.sopen) .fl-chips{display:none}   /* the sources fold while it works too: "5 sources", opened on request */
+html.hz.coh .fl-kids{display:none;margin:var(--sp-2) 0 0;gap:var(--sp-2)}
+html.hz.coh aside.behind.kopen .fl-kids{display:flex}
+html.hz.coh .fl-ktog{border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:left}
+html.hz.coh .fl-ktog::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 2px var(--sp-2);border:solid var(--ink-3);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform var(--t-mid)}
+html.hz.coh aside.behind.kopen .fl-ktog::after{transform:rotate(45deg)}
+html.hz.coh .fl-foot{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-4)}
+/* THE LIVE LINE (the work box, on every answer): the stage, the sources, the clock (m:ss), and a key to the steps; no Stop
+   (the composer's send slot has it). A keeps it under the words, held just above the composer while the answer grows,
+   in the spot its finished line will take */
+html.hz.coh .msg.ai>.lin-work{background:var(--glass);border:1px solid var(--hair);border-radius:var(--r-ctl);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3);
+  height:var(--sp-8);padding:0 var(--sp-1) 0 var(--sp-2);gap:0}
+html.hz.coh .lin-work>.lw-stage{color:var(--ink-2)}
+html.hz.coh .lin-work>:is(.lw-src,.lw-time,.lw-load){color:var(--ink-3)}
+html.hz.coh .lin-work>.lw-stop,html.hz.coh-a .lin-work>.lw-load{display:none}   /* Stop is the composer's; the load figure is noise beside one quiet line (B's rail has room for it) */
+html.hz.coh .lin-work>.lw-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--sp-6);height:var(--sp-6);margin-left:var(--sp-1);padding:0;border:0;border-radius:var(--r-chip);background:none;color:inherit;cursor:pointer}
+html.hz.coh .lin-work>.lw-more .coh-chev{margin:0}
+html.hz.coh .lin-work>.lw-more:hover{background:var(--hover)}
+html.hz.coh:not(.hz-flow) .msg.ai>.lin-work{position:sticky;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:4;justify-self:start;
+  margin:var(--sp-4) 0 0 calc(-1 * var(--sp-2) - 1px);max-width:calc(100% + var(--sp-2))}
+html.hz.coh:not(.hz-flow) .msg.ai>.lin-work:first-child:not(.lw-out){animation:cohLive var(--t-mid) var(--ease-out) both}
+@keyframes cohLive{from{opacity:0}}
+/* A: no byline and no second working line (the live line says what it is doing; the finished line names the mode); a
+   stopped answer still says so */
+html.hz.coh-a .msg.ai:not(.hz-coderun)>.who,html.hz.coh-a .msg.ai:not(.hz-coderun)>.liveline:not(.stopped){display:none}
+html.hz.coh-b .msg.ai.lin-working>.who{visibility:visible}
+/* ---- B: the rail, docked 32 px right of the column at the top of each answer; the live line at its head */
+html.hz.coh-b.hz-flow .msg.ai{grid-template-columns:minmax(0,var(--col-w)) var(--coh-rail);column-gap:var(--coh-gap);margin-right:calc(-1 * (var(--coh-rail) + var(--coh-gap)))}
+html.hz.coh-b.hz-flow .msg.ai>aside.behind{top:calc(var(--sp-12) * 2 + var(--sp-2));padding-top:0}
+html.hz.coh-b.hz-flow .msg.ai>.lin-work{display:none}   /* the rail's own live node and clock are the live state: said once */
+html.hz.coh-b.hz-flow .msg.ai.lin-working>.liveline{visibility:hidden}
+html.hz.coh-b .msg.ai>.who{position:relative;font:var(--fw-2) var(--fs-12)/16px var(--font-ui);color:var(--ink-2);gap:0}
+html.hz.coh-b .msg.ai>.who :is(b,.st){font:inherit;color:inherit}
+html.hz.coh-b .msg.ai>.who .dot{position:absolute;left:calc(-1 * var(--sp-4));top:50%;margin-top:-3px;width:6px;height:6px;background:var(--accent);box-shadow:none}   /* the dot in the margin: the label never moves */
+html.hz.coh-b .fl{gap:var(--sp-3)}
+/* ---- THE COMPOSER: the same box at home and in a chat: the column's width, two rows, the mode and effort in its row */
+html.hz.coh body #main:where(.home):not(#_):not(#_) #composer-wrap{max-width:calc(var(--col-w) + 2 * var(--sp-6))}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer{max-width:var(--col-w);margin:0 auto;flex-direction:column;align-items:stretch;gap:var(--sp-2);padding:var(--sp-3)}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #crow{display:flex;gap:var(--sp-1);align-items:center}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #input{flex:0 0 auto;min-height:24px;padding:0 var(--sp-2)}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-effort:not([hidden]){display:flex}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #mic{margin-left:auto}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-effort-slot{display:none}
+/* by day the composer is the day glass at home and in a chat alike (one material; the chat keeps home's brightness in it) */
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #composer{--lin2-ink:var(--day-ink-1);--lin2-idle:var(--day-ink-2);background:var(--glass-day);border-color:var(--glass-day-edge)}
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #input{color:var(--day-ink-1);caret-color:var(--day-ink-1)}
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) :is(#attach,#mic:not(.rec),#model-chip,#hz-effort .hz-pick svg,#hz-effort .hz-elevel){color:var(--day-ink-2)}
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #input::placeholder{color:var(--day-ink-2)}
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #hz-effort .hz-pick b{color:var(--day-ink-1)}
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #send:not(.stop){color:var(--day-ink-2)}
+html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #composer.hastext #send:not(.stop){background:var(--day-ink-1);color:var(--ink-1)}
+/* a 24 px fade under the top bar */
+html.hz.coh body #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent calc(var(--sp-12) + var(--sp-4)),#000 calc(var(--sp-12) * 2 - var(--sp-2)));mask-image:linear-gradient(180deg,transparent calc(var(--sp-12) + var(--sp-4)),#000 calc(var(--sp-12) * 2 - var(--sp-2)))}
+/* ---- THE SIDEBAR: the composer's glass over the same sky, a hairline at its edge; no slab, no shadow; rows at 13; the
+   answering chat's mark a round accent dot */
+@media (min-width:761px){
+  html.hz.coh body #sidebar:not(#_){background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+    border-right:var(--chat-hw,1px) solid var(--hair);box-shadow:none}
+  html.hz.coh body:not(.hero-on) #sidebar:not(#_){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}   /* in a chat it is the chat's own ground */
+}
+html.hz.coh #sidebar .chat-item .ct{font-size:var(--fs-13)}
+html.hz.coh #sidebar .chat-item{border-radius:var(--r-ctl)}
+html.hz.coh #sidebar .chat-item .hz-ldie{width:6px;height:6px;border-radius:var(--r-full);background:var(--accent);box-shadow:none;animation:none}
+html.hz.coh #sidebar .chat-item .cdot{border-radius:var(--r-full);background:var(--accent)}
+html.hz.coh #sidebar :is(.group-label,.cgroup .fold,#sb-where){font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3);text-transform:none;letter-spacing:0}
+/* the greeting fades where it stood on the send (cohFlipPlay) */
+html.hz.coh .coh-ghost{opacity:1;transition:opacity var(--t-mid) var(--ease-out)}
+html.hz.coh .coh-ghost.coh-out{opacity:0}
+/* auto sleep's ask (srvSleepAskHtml): the risk in words, Cancel first */
+html.hz .srv-ask{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);padding:var(--sp-3);border:1px solid var(--hair-2);border-radius:var(--r-ctl);background:var(--hover)}
+html.hz .srv-ask-t{flex:1 1 240px;font:var(--fw-1) var(--fs-13)/20px var(--font-ui);color:var(--ink-1)}
+html.hz .srv-ask-k{display:flex;gap:var(--sp-2)}
+/* THE STREAM'S EDGE, CLEAN (6b777, per Patrick of the live answer's last line: "just looks sloppy"; like Claude's): no
+   mask fading the newest lines to grey (the Classic-era 2.4 em fade still applied under Horizon), no end mark trailing the
+   words (and a new word fades in without its 1 px blur: hzWordIn); everywhere, every layout */
+html.hz body .msg.ai.live .body:not(#_){-webkit-mask-image:none;mask-image:none}
+html.hz body .msg.ai .hz-star:not(#_){display:none!important}
+/* the queue (cqList): its entries over the box, on the column's edges, the line under them */
+html.hz body #chat-queued:not(#_){left:0;right:0;flex-direction:column;align-items:stretch;gap:var(--sp-1);font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3)}
+html.hz #chat-queued .cq-list{display:flex;flex-direction:column;gap:var(--sp-1)}
+html.hz #chat-queued .cq-list:empty{display:none}
+html.hz #chat-queued .cq-item{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--sp-8);padding:0 var(--sp-1) 0 var(--sp-3);border:1px solid var(--hair);border-radius:var(--r-ctl);
+  background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);pointer-events:auto}
+html.hz #chat-queued .cq-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-1) var(--fs-13)/20px var(--font-ui);color:var(--ink-1)}
+html.hz #chat-queued .cq-keys{display:flex;gap:var(--sp-1);flex:none}
+html.hz #chat-queued .cq-keys button{height:var(--sp-6);padding:0 var(--sp-2);border:0;border-radius:var(--r-chip);background:none;font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-2);cursor:pointer}
+html.hz #chat-queued .cq-keys button:hover,html.hz #chat-queued .cq-keys button:focus-visible{background:var(--hover);color:var(--ink-1);outline:0}
+html.hz #chat-queued .cq-head{display:flex;gap:var(--sp-3);align-items:baseline;padding:0 var(--sp-3)}
+html.hz #chat-queued .cq-t:empty{display:none}
+/* your servers in the mode menu: a hairline, then their rows */
+html.hz #hz-menu .hz-sep{height:1px;margin:var(--sp-1) var(--sp-2);background:var(--hair-2)}
+/* ==== COHESION-1 (6b777): end ==== */
 </style>
 </head>
 <body>
@@ -60384,6 +60558,7 @@ let genLive=null,genSeq=0;          // genLive: the answer on its way, for the q
 // (6b570) a follow-up typed while an answer is on its way is sent when it lands (sendQueued); the
 // "Answer on this Mac" key asks the next send to run here once (hereOnce: the server's name)
 let sendQueued=false,hereOnce=null;
+var cqList=[],cqOver=null,cqSeq=0;   // the queue of follow-ups (6b777): {id, text, chat}; cqOver is the entry send() is sending
 // (M9) the single-model pick in browser storage is "This computer"'s: an
 // account's page neither reads nor writes it (prefs.json holds each
 // profile's own), so a later root boot can't adopt an account's pick
@@ -61367,7 +61542,10 @@ function setAgent(name,guess){
     ?{agent:name,codeagent:name}:{agent:name};
   // "<name> Only" runs its one model and no agent (6b339): choosing an agent
   // turns the pick off, so the Code lane doesn't quietly drop it
-  if(name&&isSrvMode(tier)){tier="Fast";po.tier="Fast";}
+  // (6b777, Pat: "I can't get back to Ollama1 only") not saved: it saved Fast as the tier, so one visit to Code wrote Fast over
+  // the server pick for good; the pick is kept aside and comes back when the agent goes
+  if(name&&isSrvMode(tier)){globalThis.srvTierKeep=tier;tier="Fast";}
+  else if(!name&&globalThis.srvTierKeep&&tier==="Fast"){tier=globalThis.srvTierKeep;globalThis.srvTierKeep=null;}
   prefSet(po);
   if(name&&typeof paintModels==="function")paintModels();
   paintAgents();
@@ -62444,6 +62622,7 @@ function heroSync(){
   heroOn=on;
   const m=document.getElementById("main");if(m)m.classList.toggle("home",on);
   document.body.classList.toggle("hero-on",on);
+  if(!on&&typeof cohFlipPlay==="function")cohFlipPlay();   // COHESION-1: the composer glides to its chat place (6b777)
 }
 heroSync();
 if(window.MutationObserver)new MutationObserver(heroSync).observe(inner,{childList:true});
@@ -62590,18 +62769,19 @@ function flowRows(o){
 const FL_CHECK='<svg viewBox="0 0 12 12" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.6 6.2 2.1 2.1 4.7-4.9"/></svg>';
 function flowHTML(o){
   o=o||{};
-  const rows=flowRows(o),f=proofFacts(o),live=!!o.live&&!o.done;
+  const rows=(typeof cohOn==="function"&&cohOn())?(typeof cohRows==="function"?cohRows:r=>r)(flowRows(o),!!o.live&&!o.done):flowRows(o),f=proofFacts(o),live=!!o.live&&!o.done;   // COHESION-1: drafts grouped
   const t=o.run&&o.run.t>0?o.run.t:(o.secs>0?o.secs:0);
   const li=r=>'<li class="fl-n '+r.state+'" data-k="'+esc(r.k)+'"><i class="fl-node" aria-hidden="true">'+(r.state==="done"?FL_CHECK:"")+'</i>'
-    +'<div class="fl-b"><div class="fl-h"><span class="fl-t">'+esc(r.t)+'</span>'+(r.tag?'<span class="fl-tag">'+esc(r.tag)+'</span>':"")
+    +'<div class="fl-b"><div class="fl-h">'+(r.kids?'<button type="button" class="fl-t fl-ktog" aria-expanded="false">'+esc(r.t)+'</button>':'<span class="fl-t">'+esc(r.t)+'</span>')+(r.tag?'<span class="fl-tag">'+esc(r.tag)+'</span>':"")
     +(r.state==="live"?'<span class="fl-live"></span>':"")+(r.meta&&r.state!=="live"?(r.srcs&&r.srcs.length?'<button type="button" class="fl-meta fl-stog" aria-expanded="false">'+esc(r.meta)+'</button>':'<span class="fl-meta">'+esc(r.meta)+'</span>'):"")+'</div>'
     +(r.srcs&&r.srcs.length?'<div class="fl-chips">'+r.srcs.slice(0,6).map((s,i)=>{let d="";if(/^know:/.test(s.u||""))d=s.p?String(s.p).split(/[\\/]/).pop():"note";
       else{try{d=new URL(s.u).hostname.replace(/^www\./,"");}catch(e){d="";}}
       return d?'<span class="fl-src" title="'+esc(s.t||d)+'" style="--i:'+i+'">'+esc(d)+'</span>':"";}).join("")+(r.srcs.length>6?'<span class="fl-src">+'+(r.srcs.length-6)+'</span>':"")+'</div>':"")
     +(r.nums&&r.nums.length?'<div class="fl-num">'+r.nums.map(n=>'<span>'+esc(n)+'</span>').join("")+'</div>':"")
+    +(r.kids?'<ol class="fl fl-kids">'+r.kids.map(li).join("")+'</ol>':"")
     +'</div></li>';
   return '<ol class="fl" aria-label="How this answer is made">'+rows.map(li).join("")+'</ol>'
-    +'<div class="fl-foot">'+(live?'<span class="fl-clock">'+(t>0?esc(fmtSecs(t)):"")+'</span>':(t>0?'<span class="fl-clock">Took '+esc(fmtSecs(t))+'</span>':""))
+    +'<div class="fl-foot">'+(live?'<span class="fl-clock">'+(t>0?esc((typeof cohOn==="function"&&cohOn())?linWorkClock(t):fmtSecs(t)):"")+'</span>':(t>0?'<span class="fl-clock">'+((typeof cohOn==="function"&&cohOn())?esc(linWorkClock(t)):'Took '+esc(fmtSecs(t)))+'</span>':""))
     +(!live&&f.local?'<span class="fl-safe">'+PF_SHIELD+'Stayed on your machines</span>':"")
     +(!live&&rows.some(r=>r.nums&&r.nums.length)?'<button type="button" class="fl-shownum" aria-expanded="false">Show the numbers</button>':"")+'</div>';
 }
@@ -62614,7 +62794,7 @@ function flowTick(box,secs){
     if(k==="answer"||k==="polish"){const b=stepHost||null,tx=b?b.textContent.trim():"";const wc=tx?tx.split(/\s+/).length:0;v=wc?wc+(wc===1?" word":" words"):(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}
     else v=fmtSecs((now-box._starts[k])/1000);
     if(c.textContent!==v)c.textContent=v;});
-  const cl=box.querySelector(".fl-clock");if(cl&&box.classList.contains("live")){const v=secs>0?fmtSecs(secs):"";if(cl.textContent!==v)cl.textContent=v;}
+  const cl=box.querySelector(".fl-clock");if(cl&&box.classList.contains("live")){const v=secs>0?((typeof cohOn==="function"&&cohOn())?linWorkClock(secs):fmtSecs(secs)):"";if(cl.textContent!==v)cl.textContent=v;}
 }
 // THE SOURCES, FOLDED (6b665, per Patrick: "this still just feels clogged"): a settled flow shows "5 sources" as one quiet
 // key; pressed, the chips open in place under it (a live flow keeps them, sliding in as they are read)
@@ -62632,7 +62812,7 @@ inner.addEventListener("click",e=>{
 // the flow's width: the column beside the answer while the chat has room for it (640 + 40 + 240 and its margins),
 // else the proof line under the answer. Set once per resize, never during a run's paint, so the reading never moves.
 const HZ_FLOW_MIN=1000;
-function hzFlowFit(){const s=$("#chat-scroll");if(!s)return;const on=s.clientWidth>=HZ_FLOW_MIN;
+function hzFlowFit(){const s=$("#chat-scroll");if(!s)return;const on=(typeof cohOn==="function"&&cohOn())?((typeof cohB==="function"&&cohB())&&s.clientWidth>=cohRailMin()):s.clientWidth>=HZ_FLOW_MIN;   // COHESION-1: A never, B's rail where it fits
   if(document.documentElement.classList.contains("hz-flow")!==on)document.documentElement.classList.toggle("hz-flow",on);
   hzColFit();}
 // THE COLUMN (6b624, per Patrick: "I want this UI to be perfect"; the audit found the composer 140 px off the reading
@@ -62721,7 +62901,7 @@ function proofHTML(f,numbers){
 function proofPaint(div,o){
   if(!div||!isHz())return;
   if(runSteps(o&&o.steps).length){div.querySelectorAll(":scope>aside.behind").forEach(x=>x.remove());return;}   // a Code run: its runs say how (6b622)
-  div.querySelectorAll(":scope>.hz-proof,:scope>.hz-card").forEach(x=>x.remove());
+  div.querySelectorAll(":scope>.hz-proof,:scope>.hz-card,:scope>.ans-foot>.coh-line").forEach(x=>x.remove());
   const f=proofFacts(o);
   if(!f.where&&!f.effort&&!f.srcs.length)return;
   // the flow beside the answer, settled: rebuilt from the record; a live one takes the landing's one pass of light
@@ -62735,6 +62915,7 @@ function proofPaint(div,o){
   const numbers=(u.length||(o.steps||[]).length)?spineHTML({steps:o.steps||[],usage:u,drafts:o.drafts||[],run:o.run||null,running:[],
     live:false,secs:o.secs||0,first:o.first||0,rateS:o.rateS||0,srcs:[]}):"";
   const body=div.querySelector(":scope>.body");
+  if((typeof cohOn==="function"&&cohOn())){cohLinePaint(div,o,f);linSafeMark(div,f.local);return;}   // COHESION-1 (6b777): one quiet line, the steps on request
   const tmp=document.createElement("div");tmp.innerHTML=proofHTML(f,numbers);
   const at=body&&body.nextSibling;
   [...tmp.children].forEach(n=>div.insertBefore(n,at||null));
@@ -64429,8 +64610,7 @@ input.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey){if(e.isComposing||e.keyCode===229)return;e.preventDefault();sendSafe();}
 });
 // a queued follow-up that was cleared is not sent (6b570)
-input.addEventListener("input",()=>{if(sendQueued&&!input.value.trim()){sendQueued=false;
-  const qc=$("#composer");if(qc)qc.classList.remove("queued");}});
+// (6b777: the queue's entries are their own; clearing the box no longer un-queues anything)
 // the key is Stop only in the chat that is answering (6b627): in any other chat it is Send, and a question typed there
 // waits its turn ("Sends when the other chat's answer is done"), as Enter does
 sendBtn.addEventListener("click",()=>{ robStopHere()?abortCtl.abort():sendSafe();
@@ -64844,9 +65024,11 @@ async function send(){
   // A FOLLOW-UP WAITS ITS TURN (6b570): Enter while an answer is on its way was swallowed without a
   // word, so the next press went to the stop key and the answer was cut ("I", then nothing). The text
   // stays in the box, a line under it says it will go, and it is sent the moment the answer lands
-  if(generating&&input.value.trim()&&!pendingImages.length&&!pendingDocs.length&&uiMode!=="funnel"){
-    sendQueued=true;const qc=$("#composer");if(qc)qc.classList.add("queued");return;}
-  if((!input.value.trim()&&!pendingImages.length&&!pendingDocs.length)||generating)return;
+  // THE QUEUE (6b777, per Patrick: Claude's): each follow-up sent while an answer is on its way becomes its own entry above
+  // the box, in order, each with Send now, Edit and Remove; the box is free for the next. They go one by one as answers land.
+  if(generating&&cqOver==null&&input.value.trim()&&!pendingImages.length&&!pendingDocs.length&&uiMode!=="funnel"){
+    cqAdd(input.value.trim());return;}
+  if((!cqText().trim()&&!pendingImages.length&&!pendingDocs.length)||generating)return;
   // NOTHING CAN ANSWER YET (6b630): the text stays; the home's line says what to do
   if(typeof hzNmBlock==="function"&&hzNmBlock())return;
   // A BENCHMARK OWNS THE ENGINES (6b331): asked before anything is
@@ -64855,8 +65037,8 @@ async function send(){
   sendAsking=true;
   let benchOn=false;
   try{benchOn=await benchBusyNow();}finally{sendAsking=false;}
-  if(benchOn||generating)return;
-  const text=input.value.trim();
+  if(benchOn||generating){cqOver=null;return;}
+  const text=cqText().trim(),fromQ=cqOver!=null;cqOver=null;   // a queued entry goes as itself: the box keeps what is being typed
   if(!text&&!pendingImages.length&&!pendingDocs.length)return;
   // A PDF STILL BEING READ IS WAITED FOR (6b546); one that can't be read
   // is never sent (its chip said why)
@@ -64888,7 +65070,7 @@ async function send(){
   if(uiMode==="funnel"&&text&&!pendingImages.length&&!pendingDocs.length){
     if(fnState&&fnState.chat===curChat){
       if(!fnAnswer)return;          // stage still building — keep the text
-      input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();   /* the send key back to glass once the box is empty (6b555) */
+      if(!fromQ){input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();}   /* the send key back to glass once the box is empty (6b555) */
       if(!isHz())addMsg("user",text);   // Horizon: the stage takes it as its chosen card (6b622)
       // one line, whatever was typed: the server reads picks back out
       // of "q → label" assistant turns, and $-anchored regex can't
@@ -64897,7 +65079,7 @@ async function send(){
       return;
     }
     if(!messages.length){
-      input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();   /* the send key back to glass once the box is empty (6b555) */
+      if(!fromQ){input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();}   /* the send key back to glass once the box is empty (6b555) */
       startFunnel(text);
       return;
     }
@@ -64917,7 +65099,7 @@ async function send(){
   // in a terminal, a command it doesn't have.
   const eng=(!tier&&!advOn)?engineState[model]:null;
   if(eng&&!eng.up){
-    input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();   /* the send key back to glass once the box is empty (6b555) */
+    if(!fromQ){input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();}   /* the send key back to glass once the box is empty (6b555) */
     addMsg("user",text);
     const help="**"+model+"** isn't running ("+eng.note+"). "+
       (IS_PC?"Pick a mode, or install it in Settings > Models.":
@@ -64929,7 +65111,7 @@ async function send(){
 
   api("/api/speak",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({stop:true})});
-  input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();   /* the send key back to glass once the box is empty (6b555) */
+  if(!fromQ){input.value="";input.style.height="auto";if(hzReady&&hzS&&hzS.hasText)hzS.hasText();}   /* the send key back to glass once the box is empty (6b555) */
   const sentImages=pendingImages.slice();
   const sentDocs=pendingDocs.slice();
   pendingImages=[];pendingDocs=[];paintChips();
@@ -65544,11 +65726,8 @@ async function send(){
     const t=pendingEdit;pendingEdit=null;
     if(curChat===myChat&&!generating)editResend(t);
   }
-  // the follow-up typed meanwhile goes now (6b570)
-  if(sendQueued){
-    sendQueued=false;{const qc=$("#composer");if(qc)qc.classList.remove("queued");}
-    if(input.value.trim()&&!generating)setTimeout(sendSafe,60);
-  }
+  // the next queued follow-up goes now (6b570; one entry at a time since 6b777)
+  cqDrain();
   chatIdleKick();                  // an edit waiting for this answer to end (6b590)
 }
 
@@ -67071,6 +67250,9 @@ let palItems=[],palSel=0;
 function palActions(){
   const acts=[
     {k:"go",t:"Home",run:()=>linHome()},   // (6b768)
+    {k:"set",t:"Layout: one column",run:()=>cohSet("a")},   // COHESION-1 (6b777): the dev flag, live, until Pat picks
+    {k:"set",t:"Layout: column and rail",run:()=>cohSet("b")},
+    {k:"set",t:"Layout: as before",run:()=>cohSet("")},
     {k:"new",t:"New chat",run:()=>$("#newchat").click()},
     {k:"go",t:"Settings",run:()=>openAbout()},
     {k:"go",t:"Add models\u2026",run:()=>openModelSets()},
@@ -67179,7 +67361,7 @@ document.addEventListener("keydown",e=>{
     if(typeof sxHostEsc==="function"&&sxHostEsc()){e.preventDefault();return;}   // the host sheet (6b625)
     if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}   // a funnel stage still waiting is let go, with Try again (6b698)
     if(robStopHere()){e.preventDefault();abortCtl.abort();return;}   // only in the chat that is answering (6b627)
-    if(sendQueued){e.preventDefault();sendQueued=false;{const qc=$("#composer");if(qc)qc.classList.remove("queued");}return;}   // a follow-up waiting on the other chat is let go; its words stay in the box (6b698)
+    if(cqList.some(x=>x.chat===curChat)){e.preventDefault();cqAct((typeof cqList!=="undefined"?cqList:[]).filter(x=>x.chat===curChat).pop().id,"edit");return;}   // the newest queued follow-up comes back to the box, its words kept (6b698's Escape, on the queue: 6b777)
     // close whatever modal is open, outermost last
     if(srvSheetAt){srvSheetClose();e.preventDefault();return;}
     if(impAskRun){impAskClose(false);e.preventDefault();return;}   // the drop's ask
@@ -69747,7 +69929,7 @@ function srvSleepHtml(s,z){
     +'<span class="srv-mins"><input type="number" min="5" max="1440" step="1" inputmode="numeric" '
     +'data-a="sleepmin" data-k="smin" value="'+esc(String(v.minutes))+'"'+dis
     +' aria-label="Minutes idle before sleep"><span>minutes</span></span></div>'
-    +'<div class="srv-hint">'+esc(v.hint)+'</div>'+srvRelayHtml(s)+'</div>';
+    +'<div class="srv-hint">'+esc(v.hint)+'</div>'+(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"")+srvRelayHtml(s)+'</div>';
 }
 function srvCard(s){
   const st=s.status||{};
@@ -69892,7 +70074,13 @@ $("#srv-list").addEventListener("change",async ev=>{
   const id=c.closest(".srv").dataset.id,z=srvSleep[id];
   if(!z||z.st!=="ok")return;
   let body;
-  if(c.dataset.a==="sleepon")body={id:id,enabled:c.checked};
+  // AUTO SLEEP ONLY BY HAND (6b777, Pat's server was switched to sleep twice from his computer without his meaning to): the
+  // switch acts only on a real press of a switch he can see (never a dispatched or replayed change, never a Space that
+  // lands on a switch hidden with a closed Settings), and turning it on asks first, naming the risk
+  if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}
+  if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();
+    const y=document.querySelector('#srv-list .srv[data-id="'+id+'"] [data-a="sleepno"]');if(y)y.focus();return;}
+  if(c.dataset.a==="sleepon")body={id:id,enabled:false};
   else{
     const p=srvSleepParse(c.value);
     if(!p){c.value=z.minutes;srvMsg(id,"Whole minutes, 5 to 1440.");return;}
@@ -75355,6 +75543,18 @@ function hzMenuBuild(){
     o.setAttribute("aria-label",modeName(m)+". "+(HZ_MODE_DESC[m]||"")+(rows.length?" Uses "+rows.map(r=>r.n+" on "+r.m).join(", ")+".":""));
     o.append(b,dies,d,ms);menu.appendChild(o);
   });
+  // YOUR SERVERS IN THE MODE MENU (6b777, per Patrick: "I can't get back to Ollama1 only"): each paired server's own pick,
+  // and the server mode in use, under the modes; the same picks as More modes' flyout, a click away
+  const sv=(typeof srvList!=="undefined"?srvList:[]).filter(x=>x&&x.paired);
+  if(sv.length){const h=document.createElement("div");h.className="hz-sep";h.setAttribute("role","separator");menu.appendChild(h);}
+  sv.forEach(x=>{const base="srv:"+x.id,ts=[base].concat(t.indexOf(base+":")===0?[t]:[]);
+    ts.forEach(m=>{const off=!!(typeof tierOff!=="undefined"&&tierOff[m]),o=document.createElement("button");
+      o.type="button";o.className="hz-opt hz-srvopt"+(off?" off":"");o.setAttribute("role","menuitemradio");o.dataset.t=m;
+      o.setAttribute("aria-checked",String(m===t));if(off)o.setAttribute("aria-disabled","true");
+      const b=document.createElement("b");b.textContent=m===base?x.name+" only":tierShown(m);
+      const d=document.createElement("span");d.className="d";
+      d.textContent=off?"not answering":(typeof srvAsleep==="function"&&srvAsleep(x))?"asleep · wakes when you ask":m===base?"its strongest model":"";
+      o.setAttribute("aria-label",b.textContent+(d.textContent?". "+d.textContent:""));o.append(b,d);menu.appendChild(o);});});
 }
 // a mode looked at: its models slide out one after another, its machines light up
 function hzMenuHover(o){
@@ -75409,7 +75609,7 @@ function hzMenuWire(){
 }
 function hzPlaceEffort(){
   const eff=$("#hz-effort"),slot=$("#hz-effort-slot"),crow=$("#crow");if(!eff||!slot||!crow)return;
-  const home=!!$("#hero");
+  const home=!!$("#hero")||(typeof cohOn==="function"&&cohOn());   // COHESION-1 (6b777): one place for the mode and effort, the composer
   if(home&&eff.parentElement!==crow){crow.insertBefore(eff,$("#model-chip"));eff.classList.remove("compact");hzMenuClose(false);hzModesPaint();}
   else if(!home&&eff.parentElement!==slot){slot.appendChild(eff);eff.classList.add("compact");hzMenuClose(false);hzModesPaint();}
 }
@@ -75517,6 +75717,9 @@ function hzSidebarToggle(){
   const root=document.documentElement;
   hzTraceKill();      // the greeting moves: no trace layer may stay where it was (6b542)
   if(innerWidth<=760){document.body.classList.toggle("sbopen");return;}
+  if((typeof cohOn==="function"&&cohOn())){const hide=!root.classList.contains("sbhide");root.classList.toggle("sbhide",hide);   // COHESION-1: one state, home and chat
+    try{localStorage.setItem("millen.sbhide",hide?"1":"0");}catch(e){}
+    const sa=hzSbState();sa.auto=false;sa.keep=innerWidth<HZ_SB_AUTO;cohSbSync();hzSidebarLabel();return;}
   if($("#hero")){const open=!root.classList.contains("hz-sbopen");root.classList.toggle("hz-sbopen",open);
     // opened on purpose, it stays open in the chat picked from it (quirks-1: a sidebar shut in a chat earlier
     // vanished the moment a chat was opened from the home's)
@@ -75602,7 +75805,7 @@ function hzOnSend(){
   // Full's send: the rings, the glide and the arc. Calm's: the one ember strike (6b542)
   if(hzFxFull()){if(hzMotionOK()){hzSendPress();if(from&&from.home)hzGlide(from.comp);}
     if(from&&from.home)hzArc(from,hzS.liveChat);}
-  else hzStrike();
+  else{hzStrike();if((typeof cohOn==="function"&&cohOn())&&hzMotionOK()&&from&&from.home)hzGlide(from.comp);}   // COHESION-1: the glide at every level
 }
 // THE STING (6b542, per Patrick: "a Scorpio where I can sting"): the one moment of decision.
 // On send a 1 px ember line strikes along the composer's top edge, left to right, about
@@ -75619,10 +75822,11 @@ function hzStrike(){
 }
 function hzGlide(from){
   const c=$("#composer");if(!c||!from)return;
+  if((typeof cohOn==="function"&&cohOn()))hzBalance();   // COHESION-1: the foot's place settled first (the home's balance padding goes on the next resize pass otherwise, after this measure)
   const to=c.getBoundingClientRect(),dx=from.left-to.left,dy=from.top-to.top;
   if(Math.abs(dx)<4&&Math.abs(dy)<4)return;
   c.style.transition="none";c.style.transform="translate("+dx.toFixed(1)+"px,"+dy.toFixed(1)+"px)";void c.offsetWidth;
-  c.style.transition="transform .9s var(--hz-ease-out)";c.style.transform="";
+  c.style.transition="transform "+((typeof cohOn==="function"&&cohOn())?".42s":".9s")+" var(--hz-ease-out)";c.style.transform="";
   let over=false;const done=()=>{if(over)return;over=true;c.style.transition="";c.removeEventListener("transitionend",done);hzGlowFit();};
   c.addEventListener("transitionend",done);setTimeout(done,1200);
 }
@@ -76359,10 +76563,10 @@ function chatInit(){
   {const c=$("#composer");if(c&&!$("#chat-queued")){const q=document.createElement("div");q.id="chat-queued";q.setAttribute("aria-live","polite");
     c.appendChild(q);robQueuedPaint();
     new MutationObserver(()=>{if(c.classList.contains("queued"))robQueuedPaint();}).observe(c,{attributes:true,attributeFilter:["class"]});
-    q.addEventListener("click",e=>{   // Open it / Stop it and send (6b698)
+    q.addEventListener("click",e=>{   // Open it (6b698); an entry's Send now, Edit and Remove (6b777)
       const b=e.target.closest&&e.target.closest("button");if(!b)return;
-      if(b.classList.contains("cq-open")){if(genLive)loadChat(genLive.chat);if(isHz())input.focus({preventScroll:true});}
-      else if(b.classList.contains("cq-stop")){if(generating&&abortCtl)abortCtl.abort();}   // the follow-up in the box goes the moment it lands
+      if(b.classList.contains("cq-open")){if(genLive)loadChat(genLive.chat);if(isHz())input.focus({preventScroll:true});return;}
+      const row=b.closest(".cq-item");if(row)cqAct(row.dataset.q,b.dataset.q);
     });}}
   const comp=$("#composer");let dn=0;
   addEventListener("dragenter",e=>{if(hasFiles(e)&&comp){dn++;comp.classList.add("drop");}});
@@ -76398,8 +76602,9 @@ function robKeySync(){
   if(q&&c&&c.classList.contains("queued"))robQueuedPaint();
 }
 function robQueuedLine(){
-  return generating&&genChat!=null&&curChat!==genChat?"Sends after the other chat"
-    :"Sends when this answer is done";
+  const n=(typeof cqList!=="undefined"?cqList:[]).filter(x=>x.chat===curChat).length,w=n>1?"Send":"Sends";
+  return generating&&genChat!=null&&curChat!==genChat?w+" after the other chat"
+    :w+" when this answer is done";
 }
 // THE QUEUED LINE SAYS WHAT IT WAITS ON (6b698, per Patrick: it said "Sends when the other chat's answer is done" and
 // nothing else, for as long as that answer took, or for ever). Another chat's answer shows its live words and clock
@@ -76419,13 +76624,19 @@ function robLiveWords(){
 }
 function robQueuedPaint(){
   const q=document.getElementById("chat-queued");if(!q)return;
-  let t=q.querySelector(".cq-t");
-  if(!t){
-    q.innerHTML='<span class="cq-t"></span><span class="cq-a"><button type="button" class="cq-open">Open it</button><button type="button" class="cq-stop">Stop it and send</button></span>';
-    t=q.querySelector(".cq-t");
+  // (6b777) the queue: one row per follow-up waiting in this chat, over the one line that says what they wait on
+  let t=q.querySelector(".cq-t"),list=q.querySelector(".cq-list");
+  if(!t||!list){
+    q.innerHTML='<div class="cq-list" role="list" aria-label="Queued"></div><div class="cq-head"><span class="cq-t"></span><span class="cq-a"><button type="button" class="cq-open">Open it</button></span></div>';
+    t=q.querySelector(".cq-t");list=q.querySelector(".cq-list");
   }
+  const mine=(typeof cqList!=="undefined"?cqList:[]).filter(x=>x.chat===curChat),sig=mine.map(x=>x.id+"\u0001"+x.text).join("\u0002");
+  if(list._sig!==sig){list._sig=sig;
+    list.innerHTML=mine.map(x=>'<div class="cq-item" role="listitem" data-q="'+esc(x.id)+'"><span class="cq-text" title="'+esc(x.text)+'">'+esc(x.text.replace(/\s+/g," "))+'</span>'
+      +'<span class="cq-keys"><button type="button" data-q="now">Send now</button><button type="button" data-q="edit">Edit</button>'
+      +'<button type="button" data-q="rm" aria-label="Remove">Remove</button></span></div>').join("");}
   const other=!!(generating&&genChat!=null&&curChat!==genChat);
-  const txt=other?robQueuedLine()+" · "+robLiveWords():robQueuedLine();
+  const txt=!mine.length?"":other?robQueuedLine()+" · "+robLiveWords():robQueuedLine();
   if(t.textContent!==txt)t.textContent=txt;
   q.classList.toggle("other",other);
 }
@@ -76441,10 +76652,7 @@ function robRelease(){
   try{srvBoost=false;}catch(e){}
   try{chatSendKey(false);}catch(e){}
   try{document.querySelectorAll("#chat-inner .msg.ai.live").forEach(d=>d.classList.remove("live"));}catch(e){}
-  if(sendQueued){
-    sendQueued=false;{const qc=document.getElementById("composer");if(qc)qc.classList.remove("queued");}
-    if(input.value.trim())setTimeout(sendSafe,60);
-  }
+  cqDrain();   // (6b777: the queue)
 }
 function robOrphan(gid){if(generating&&genSeq===gid)robRelease();}
 setInterval(()=>{
@@ -76518,10 +76726,14 @@ function robLand(div,cut,fix,answered,aborted){
 function robQuietTick(div,full){
   if(!div)return;
   let q=div.querySelector(":scope>.robquiet");
-  if(full==null){if(q)q.remove();return;}
-  const n=full.length,now=performance.now();
-  if(div._robN!==n){div._robN=n;div._robT=now;if(q)q.remove();return;}
-  if(!n||now-div._robT<10000)return;
+  if(full==null){if(q)q.remove();div.classList.remove("rob-wait");return;}
+  // (6b777, Pat: "Still waiting on the model · 63 s" showed while words were still coming in, again) silence is the words
+  // received AND the words on the page standing still: the page reveals what it received at its own pace, so a long
+  // answer can arrive in a burst and keep appearing for a minute after the last byte
+  const bd=div.querySelector(":scope>.body"),shown=bd?bd.textContent.length:0,n=full.length+":"+shown,now=performance.now();
+  if(div._robN!==n){div._robN=n;div._robT=now;if(q)q.remove();div.classList.remove("rob-wait");return;}
+  if(!full.length||now-div._robT<10000)return;
+  if((typeof cohOn==="function"&&cohOn())&&div.querySelector(":scope>.lin-work")){div.classList.add("rob-wait");if(q)q.remove();return;}   // COHESION-1: said once, on the live line
   if(!q){q=document.createElement("div");q.className="robquiet";
     const b=div.querySelector(":scope>.body");if(b)b.insertAdjacentElement("afterend",q);else div.appendChild(q);}
   const t="Still waiting on the model · "+Math.round((now-div._robT)/1000)+" s";
@@ -77429,6 +77641,7 @@ function sxSrvCard(s){
     h+='<label class="sx-srow"><span>Use for answers</span><input type="checkbox" class="sx-sw" data-a="prefer"'+(s.prefer!==false?" checked":"")+'></label>';
     h+='<div class="sx-srow sx-models">'+(st==="awake"?(chips?'<div class="sx-chips">'+chips+'</div>':'<span class="sx-grey">No chat models</span>')
       :'<span class="sx-grey">Models show when it’s awake.</span>')+'</div>';
+    if(typeof srvSleepAskHtml==="function")h+=srvSleepAskHtml(s);
     if(!z.unknown&&!z.disabled)h+='<div class="sx-srow"><span class="sx-sleep">Sleeps after <input type="number" min="5" max="1440" step="1" inputmode="numeric" '
       +'data-a="sleepmin" data-k="smin" value="'+esc(String(z.minutes))+'" aria-label="Minutes idle before sleep"> min idle</span>'
       +'<input type="checkbox" class="sx-sw" data-a="sleepon" aria-label="Sleep when idle"'+(z.checked?" checked":"")+'></div>';
@@ -77713,6 +77926,7 @@ function linWorkFast(t){t=String(t||"");return t==="Fast"||/:fast$/.test(t);}
 function linWorkMulti(t){t=String(t||"");return t==="Pro"||t==="Max"||/:(pro|max)$/.test(t);}
 function linWorkDrafts(){return (stepDrafts||[]).filter(d=>d&&!/^\(no answer/.test(d.t||"")&&!/\((review|rewrite)\)$/.test(d.m||""));}
 function linWorkWants(root,el2){
+  if(isHz()&&(typeof cohOn==="function"&&cohOn())&&root&&root.classList&&!root.classList.contains("hz-coderun")&&uiMode!=="code")return true;   // COHESION-1: the one live line, on every answer
   if(!isHz()||!root||!root.classList||root.classList.contains("hz-coderun")||linWorkFast(runTier))return false;
   const S=(steps||[]).filter(Boolean);
   const council=stepPlan.indexOf("council")>=0||S.some(x=>x.id==="council");
@@ -77734,11 +77948,12 @@ function linWorkStage(){
   if(id==="verify")return "Checking";
   if(id==="fix")return "Fixing";
   if(id==="polish"||id==="draft")return linWorkDrafts().length>=2&&!answerChars?"Merging drafts":"Writing";
+  if((typeof cohOn==="function"&&cohOn())&&!cs&&stepPlan.indexOf("council")<0&&linWorkDrafts().length<1&&(stepRunning||[]).length<=1)return answerChars?"Writing":"Working";   // COHESION-1: one model, no drafts to count
   if((stepRunning||[]).length||(cs&&cs.s!=="done"))return mm&&+mm[2]>1?"Drafting "+Math.min(+mm[1],+mm[2])+" of "+mm[2]:"Drafting";
   if(answerChars)return "Writing";
   return stepPlan.indexOf("council")>=0&&!linWorkDrafts().length?"Drafting":"Working";   // between the reading and the first model
 }
-function linWorkClock(s){s=Math.max(0,Math.floor(+s||0));return s<60?s+" s":Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function linWorkClock(s){s=Math.max(0,Math.floor(+s||0));return s<60&&!(typeof cohOn==="function"&&cohOn())?s+" s":Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
 // this computer's load, only while one of its own models is running (a server's or the cloud's work is not its load)
 function linWorkLoad(){
   if(!globalThis.hzReady||!hzS||!hzS.gen||typeof hzS.gpu!=="number")return "";
@@ -77754,12 +77969,13 @@ function linWorkPaint(root,el2){
     if(!linWorkWants(root,el2))return;
     box=document.createElement("div");box.className="lin-work";box.setAttribute("role","group");box.setAttribute("aria-label","Working");
     box.innerHTML='<span class="lw-stage" aria-live="polite"></span><span class="lw-src" hidden></span><span class="lw-time" hidden></span>'
-      +'<span class="lw-load" hidden></span><button type="button" class="lw-stop">Stop</button>';
+      +'<span class="lw-load" hidden></span>'+((typeof cohOn==="function"&&cohOn())?'<button type="button" class="lw-more" aria-expanded="false" aria-label="Show the steps" title="Show the steps">'+cohChev()+'</button>':'')
+      +'<button type="button" class="lw-stop">Stop</button>';
     root.insertBefore(box,root.firstChild);root.classList.add("lin-working");
   }
   const set=(k,v)=>{const e=box.querySelector(k);if(!e)return;if(e.textContent!==v)e.textContent=v;if(e.hidden!==!v)e.hidden=!v;};
   const n=(stepSrcs||[]).length;
-  set(".lw-stage",linWorkStage());set(".lw-src",n?n+(n===1?" source":" sources"):"");
+  set(".lw-stage",root.classList.contains("rob-wait")?"Waiting on the model":linWorkStage());set(".lw-src",n?n+(n===1?" source":" sources"):"");
   set(".lw-time",linWorkClock(el2));set(".lw-load",linWorkLoad());
 }
 function linWorkFold(root){
@@ -77775,6 +77991,206 @@ inner.addEventListener("click",e=>{
   if(robStopHere())abortCtl.abort();
 });
 // ==== LINEAR-3 work box (6b773): end ====
+// ==== COHESION-1 (6b777): begin ====
+// ONE INTERFACE (6b777, per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with
+// it."; the benchmarks: Linear and the Claude desktop app). Two layouts behind a dev flag until he picks (a dev copy's ?hz=layout=a|b|off,
+// remembered as millen.layout, or the palette's Layout entries, live):
+// A, ONE COLUMN: the question, the answer and the composer on one 640 px column on the pane's axis; under each answer one
+//   quiet line ("Max · 4 drafts · polished · checked · 2:03") that opens the steps in place; while it works that line is
+//   the live status, kept in view above the composer. Stop is the composer's alone (the design rules: one status, Stop
+//   only in the send slot, one timer format, m:ss).
+// B, COLUMN AND RAIL: the same column, and a 200 px rail docked 32 px to its right at the top of each answer: the trail
+//   with the drafts grouped ("4 drafts"), the live status at its head. Where the rail doesn't fit (a pane under 1152 px)
+//   it is A's line. The machine is named once, in a tooltip, not on every row.
+// Both: the mode and effort in the composer at home and in a chat (one place), the composer the column's width at home
+// and in a chat, the sidebar on the composer's glass with one open or shut state for home and chat, spacing on 4 and 8.
+// Functions and var only (the TDZ: earlier code calls these).
+function cohRailMin(){return 1152;}   // 640 of column + 2 x (32 + 200 + 24): the rail beside a centred column
+function cohChev(){return '<svg class="coh-chev" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';}
+// one sidebar state for the home and a chat: the home's own (hz-sbopen) follows the conversation's (sbhide)
+function cohSbSync(){const r=document.documentElement;if(!cohOn()||innerWidth<=760)return;r.classList.toggle("hz-sbopen",!r.classList.contains("sbhide"));}
+// the trail, shorter: the drafts are one row ("4 drafts", their machine), opened on request; at rest the Answer row goes
+// when a Polish row already says the answer was written
+function cohRows(R,live){
+  const all=[...new Set(R.map(r=>r.tag).filter(Boolean))];
+  if(all.length===1)R=R.map(r=>Object.assign({},r,{tag:""}));   // one machine did it all: named once (the line's tooltip), not on each row
+  const d=R.filter(r=>/^d\d+$/.test(r.k));let out=R;
+  if(d.length>1){const tags=[...new Set(d.map(r=>r.tag).filter(Boolean))];
+    const g={k:"drafts",t:d.length+" drafts",tag:tags.length===1?tags[0]:(tags.length?tags.length+" machines":""),
+      state:d.some(r=>r.state==="live")?"live":"done",nums:[],kids:d};
+    const i=R.indexOf(d[0]);out=R.filter(r=>d.indexOf(r)<0);out.splice(i,0,g);}
+  if(!live&&out.length>1&&out.some(r=>r.k==="polish"))out=out.filter(r=>r.k!=="answer");
+  return out;
+}
+// the line's words: what the run did, then its time; the privacy line once a run of local answers (linSafeMark)
+function cohSummary(o,f){
+  const srcs=o.srcs||[],P=[];
+  (f.journey||[]).forEach(j=>{let m;
+    if(j==="Searched")P.push(srcs.length?srcs.length+(srcs.length===1?" source":" sources"):"searched");
+    else if(j==="Found places")P.push("places");
+    else if((m=/^Drafted ×(\d+)/.exec(j)))P.push(m[1]+" drafts");
+    else if(j==="Drafted")P.push("1 draft");
+    else if(j==="Reviewed")P.push("reviewed");
+    else if(j==="Polished")P.push("polished");
+    else if(j==="Checked")P.push("checked");
+    else if(j==="One pass")P.push("one pass");});
+  const t=o.run&&o.run.t>0?o.run.t:(o.secs>0?o.secs:0);
+  if(t>0)P.push(linWorkClock(t));
+  return P;
+}
+function cohLinePaint(div,o,f){
+  const P=cohSummary(o,f);
+  // A leads with the mode, as the byline would (A shows no byline): "Concorde Max · your server" -> "Max"
+  const who=div.querySelector(":scope>.who b"),lead=!cohB()&&who?String(who.textContent||"").replace(/^Concorde\s+/,"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
+  const parts=[lead].concat(P).filter(Boolean);
+  if(!parts.length&&!f.local)return;
+  const has=!!div.querySelector(":scope>aside.behind .fl-n");
+  const line=document.createElement("div");line.className="coh-line";
+  const tip=[f.where].filter(Boolean).join("");   // where it ran: said once, here (the rows no longer repeat it)
+  line.innerHTML='<button type="button" class="coh-tog"'+(has?' aria-expanded="false"':' disabled')+(tip?' title="'+esc(tip)+'"':'')+'>'
+    +parts.map((p,i)=>'<span'+(i?' class="coh-dot"':'')+'>'+esc(p)+'</span>').join("")
+    +(f.local?'<span class="coh-dot pf-safe">Stayed on your machines</span>':"")+(has?cohChev():"")+'</button>';
+  let foot=div.querySelector(":scope>.ans-foot");
+  if(foot)foot.insertBefore(line,foot.firstChild);
+  else{const body=div.querySelector(":scope>.body");div.insertBefore(line,body?body.nextSibling:null);}
+  div.classList.add("proofed");
+}
+// the line (or the live line's chevron) opens the steps in place; delegated, as answers are rebuilt
+inner.addEventListener("click",e=>{
+  const k=e.target.closest&&e.target.closest(".fl-ktog");
+  if(k){const a=k.closest("aside.behind");if(a){const on=!a.classList.contains("kopen");a.classList.toggle("kopen",on);
+    a.querySelectorAll(".fl-ktog").forEach(x=>x.setAttribute("aria-expanded",on?"true":"false"));}return;}
+  const b=e.target.closest&&e.target.closest(".coh-tog,.lin-work .lw-more");if(!b||b.disabled)return;
+  const m=b.closest(".msg.ai");if(!m)return;const on=!m.classList.contains("coh-open");
+  m.classList.toggle("coh-open",on);
+  m.querySelectorAll(".coh-tog,.lw-more").forEach(x=>{if(!x.disabled)x.setAttribute("aria-expanded",on?"true":"false");});
+  const a=m.querySelector(":scope>aside.behind");
+  if(on&&a&&!document.documentElement.classList.contains("hz-flow")&&typeof proofReveal==="function")setTimeout(()=>proofReveal(a),0);
+});
+// the live line stays in view: just above the composer while the answer grows under it
+function cohStickFit(){
+  const w=$("#composer-wrap"),s=$("#chat-scroll");if(!w||!s)return;
+  const over=Math.max(0,s.getBoundingClientRect().bottom-w.getBoundingClientRect().top);   // how far the composer sits over the chat
+  const v=Math.round(over+16)+"px";const r=document.documentElement;
+  if(r.style.getPropertyValue("--coh-sb")!==v)r.style.setProperty("--coh-sb",v);
+}
+// the dev flag, live: the classes, the effort's place, the flow's fit, the sidebar, and the chat on screen redrawn
+function cohSet(v){
+  const r=document.documentElement;v=v==="a"||v==="b"?v:"";
+  try{localStorage.setItem("millen.layout",v);}catch(e){}
+  r.classList.toggle("coh",!!v);r.classList.toggle("coh-a",v==="a");r.classList.toggle("coh-b",v==="b");
+  if(!v&&$("#hero")===null)r.classList.remove("hz-sbopen");
+  cohSbSync();hzPlaceEffort();hzFlowFit();cohStickFit();if(typeof robKeySync==="function")robKeySync();
+  if(curChat&&!generating){const id=curChat;curChat=null;loadChat(id);}
+}
+addEventListener("resize",()=>{cohSbSync();cohStickFit();});
+// THE SEND, ONE MOTION (6b777, per Patrick: "how the interface meshes, especially in ultra mode, like when it starts putting
+// out the query"): the home's composer is the chat's composer, the same box at the same width, so on the send it glides
+// from its place on the home to its place at the foot at every effects level (hzGlide, which only Full's send ran; 420 ms
+// here, the arrival curve) instead of jumping there, and the greeting fades where it stood (200 ms) instead of vanishing.
+// The greeting's place is read as the send starts (Enter or the send key); heroSync plays the fade once the home has
+// become the chat. Reduced motion: neither.
+var cohFlip=null;
+function cohFlipMark(){
+  if(!cohOn()||!$("#hero"))return;const c=$("#composer");if(!c)return;
+  const g=$("#hero .greet");let cs=null;if(g){const k=getComputedStyle(g);cs={};["fontFamily","fontSize","fontWeight","fontStyle","fontVariationSettings","lineHeight","letterSpacing","color","textAlign","textShadow","filter","whiteSpace"].forEach(p=>{cs[p]=k[p];});}
+  cohFlip={t:performance.now(),r:c.getBoundingClientRect(),g:g?{n:g,r:g.getBoundingClientRect(),cs:cs}:null};
+}
+function cohFlipPlay(){
+  const f=cohFlip;cohFlip=null;if(!f||!cohOn()||performance.now()-f.t>1500)return;
+  const c=$("#composer");if(!c)return;
+  const reduce=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if(f.g&&!reduce){const gh=f.g.n.cloneNode(true);gh.removeAttribute("id");gh.classList.add("coh-ghost");gh.setAttribute("aria-hidden","true");
+    gh.style.cssText="position:fixed;left:"+f.g.r.left+"px;top:"+f.g.r.top+"px;width:"+f.g.r.width+"px;margin:0;z-index:3;pointer-events:none";
+    ["fontFamily","fontSize","fontWeight","fontStyle","fontVariationSettings","lineHeight","letterSpacing","color","textAlign","textShadow","filter","whiteSpace"].forEach(k=>{gh.style[k]=f.g.cs[k];});   // its look, outside #hero's rules
+    document.body.appendChild(gh);requestAnimationFrame(()=>gh.classList.add("coh-out"));setTimeout(()=>gh.classList.add("coh-out"),20);setTimeout(()=>gh.remove(),260);}
+}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.target===input)cohFlipMark();},true);
+document.addEventListener("pointerdown",e=>{if(e.target&&e.target.closest&&e.target.closest("#send"))cohFlipMark();},true);
+if(typeof ResizeObserver==="function"&&$("#composer-wrap"))new ResizeObserver(()=>{requestAnimationFrame(cohStickFit);setTimeout(cohStickFit,50);}).observe($("#composer-wrap"));   // after the observers' round (a write inside it loops)
+// ---- THE QUEUE (6b777, per Patrick: "a Claude-style message queue"). While an answer is on its way, each follow-up sent
+// becomes its own entry above the box (this chat's only), in order, and the box is free for the next. The landing sends
+// the first (cqDrain, from send()'s end and robRelease); Send now stops the answer on its way and sends that entry
+// next; Edit puts its words back in the box; Remove drops it. An entry goes as itself (cqOver): whatever is being
+// typed stays in the box. It replaces the one line "Sends when this answer is done · Open it · Stop it and send"; the
+// line stays over the list, saying what the entries wait on (and Open it, for the other chat's answer).
+function cqText(){return cqOver!=null?cqOver:input.value;}
+function cqSync(){const c=$("#composer");if(c)c.classList.toggle("queued",cqList.some(x=>x.chat===curChat));robQueuedPaint();}
+function cqAdd(t){
+  cqList.push({id:"q"+(++cqSeq),text:t,chat:curChat});
+  input.value="";input.style.height="auto";input.dispatchEvent(new Event("input",{bubbles:true}));
+  if(hzReady&&hzS&&hzS.hasText)hzS.hasText();cqSync();
+}
+function cqDrain(){
+  cqSync();
+  if(generating||pendingImages.length||pendingDocs.length)return;   // a draft's pictures or files are its own: the entry waits for Send now
+  const i=cqList.findIndex(x=>x.chat===curChat);if(i<0)return;
+  const x=cqList.splice(i,1)[0];cqSync();
+  setTimeout(()=>{if(generating){cqList.unshift(x);cqSync();return;}cqOver=x.text;sendSafe();},60);
+}
+function cqAct(id,act){
+  const i=cqList.findIndex(x=>x.id===id);if(i<0)return;const x=cqList[i];
+  if(act==="rm"){cqList.splice(i,1);cqSync();return;}
+  if(act==="edit"){cqList.splice(i,1);const d=input.value.trim();input.value=d?x.text+"\n\n"+d:x.text;
+    input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();input.setSelectionRange(x.text.length,x.text.length);cqSync();return;}
+  if(act==="now"){cqList.splice(i,1);cqList.unshift(x);cqSync();
+    if(generating&&abortCtl)abortCtl.abort();   // the answer on its way keeps what it has; this entry goes when it has stopped
+    else cqDrain();}
+}
+// A PASTE LANDS CLEAN (6b777, Pat: a pasted shell snippet ended up stuck at "quote>"): text that stays in the box (a big
+// paste is a file, chatPaste) has its line ends made plain (\r\n and \r to \n), no-break and zero-width spaces made plain,
+// and the trailing blank lines dropped; it goes in at the caret exactly as written, the box fits it, the caret in view
+document.addEventListener("paste",e=>{
+  if(e.target!==input||e.defaultPrevented||!isHz())return;
+  const cd=e.clipboardData;if(!cd||[...(cd.items||[])].some(it=>it.type&&it.type.startsWith("image/")))return;
+  const raw=cd.getData("text/plain");if(!raw||raw.indexOf("\n")<0&&raw.indexOf("\r")<0&&!/[\u00a0\u200b\u2028\u2029\ufeff]/.test(raw))return;
+  const t=raw.replace(/\r\n?/g,"\n").replace(/[\u2028\u2029]/g,"\n").replace(/\u00a0/g," ").replace(/[\u200b\ufeff]/g,"").replace(/\s+$/,"");
+  e.preventDefault();input.focus();
+  // set as written: the editing command would run the system's text substitutions over it (straight quotes became curly
+  // ones, which no shell takes back: a pasted command then sat open at zsh's "quote>")
+  const a=input.selectionStart,z=input.selectionEnd;input.setRangeText(t,a,z,"end");input.dispatchEvent(new Event("input",{bubbles:true}));
+  requestAnimationFrame(()=>{input.scrollTop=input.scrollHeight;});setTimeout(()=>{input.scrollTop=input.scrollHeight;},30);
+});
+// ---- AUTO SLEEP ONLY BY HAND (6b777; high priority: Pat's server had auto sleep switched on from his Mac twice, from the
+// real app and from a test window, without his meaning to). Every way the page could send it was walked: the switch's
+// change event is the only sender (srvPost("sleep")); a repaint rebuilds the cards with innerHTML and dispatches nothing;
+// no code sets the switch or dispatches a change on it; but a switch keeps the keyboard focus when Settings closes over
+// it, so a Space typed afterwards (any sentence) toggles the hidden switch and saves it. Now: (1) the change counts only
+// when it is a real press (isTrusted) on a switch that is on screen, in a window that has the focus; (2) turning it on
+// asks first, inline on the card, naming the risk, and only that key sends the confirmation's word, without which the
+// app's server refuses to turn it on; (3) Settings closing takes the keys out of it, and a key aimed at a control that
+// isn't on screen is dropped.
+var srvSleepAsk={};
+function srvSleepByHand(ev,c){
+  return !!(ev&&ev.isTrusted&&c&&c.isConnected&&!c.disabled&&c.getClientRects().length>0
+    &&!c.closest("[hidden]")&&(typeof document.hasFocus!=="function"||document.hasFocus()));
+}
+function srvSleepAskHtml(s){
+  if(!srvSleepAsk[s.id])return "";
+  return '<div class="srv-ask sx-srow" role="alertdialog" aria-label="Turn on auto sleep?"><span class="srv-ask-t">Turn on auto sleep for '+esc(s.name)
+    +'? It may not wake over Wi-Fi.</span>'
+    +'<span class="srv-ask-k"><button type="button" class="about-btn slim" data-a="sleepno">Cancel</button>'
+    +'<button type="button" class="about-btn slim sx-pri" data-a="sleepyes">Turn on auto sleep</button></span></div>';
+}
+{const box=$("#srv-list");if(box)box.addEventListener("click",async ev=>{
+  const b=ev.target.closest&&ev.target.closest('button[data-a="sleepyes"],button[data-a="sleepno"]');if(!b)return;
+  ev.stopPropagation();ev.preventDefault();   // the cards' own click handler posts any other data-a as an action
+  const card=b.closest(".srv"),id=card&&card.dataset.id;if(!id)return;
+  if(b.dataset.a==="sleepno"||!srvSleepByHand(ev,b)){delete srvSleepAsk[id];paintServers();return;}
+  const z=srvSleep[id];if(!z||z.st!=="ok"){delete srvSleepAsk[id];paintServers();return;}
+  b.disabled=true;let d;
+  try{d=await srvPost("sleep",{id:id,enabled:true,confirm:"sleep-on"});}
+  catch(e){d={ok:false,kind:"offline",err:"Couldn’t reach the app. Try again."};}
+  delete srvSleepAsk[id];srvSleep[id]=srvSleepNext(z,d,true);srvMsgs[id]=d.ok?"Auto sleep is on.":(d.err||"");paintServers();
+},true);}
+// Settings closing takes the keys out of it (a focused switch kept them: the next Space toggled it unseen)
+{const v=$("#about-veil");if(v&&window.MutationObserver)new MutationObserver(()=>{if(v.hidden&&document.activeElement&&v.contains(document.activeElement)){
+  document.activeElement.blur();Object.keys(srvSleepAsk).forEach(k=>delete srvSleepAsk[k]);}}).observe(v,{attributes:true,attributeFilter:["hidden"]});}
+// a key aimed at a control that isn't on screen is dropped (a Space or Enter would press it unseen)
+document.addEventListener("keydown",e=>{const t=e.target;if(!t||t===document.body||!t.matches||!t.matches("input,button,select,[role=button],[role=switch]"))return;
+  if((e.key===" "||e.key==="Enter")&&(t.getClientRects().length===0||t.closest("[hidden]"))){e.preventDefault();e.stopImmediatePropagation();t.blur();}},true);
+if(cohOn()){cohSbSync();hzPlaceEffort();hzFlowFit();cohStickFit();}
+// ==== COHESION-1 (6b777): end ====
 </script>
 </body>
 </html>
