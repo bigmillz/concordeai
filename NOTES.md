@@ -25209,5 +25209,18 @@ Headless WebKit (wkd) and headless Chromium: every lane and every Settings pane 
 sideways scroll, Settings styled (16 px rail icons), every pane shows, closes on its x — the same as beta-9's Horizon; a window with
 `millen.look="classic"` stored opens Horizon and the key is gone after boot; each of the 39 feature starts broken in turn
 (`hzBreak`): the page stays Horizon, only that feature is in `hzFailed`, the later blocks start, Settings opens styled and closes
-(with settings-panes broken the rail draws no icons, as expected). Gauntlet: the affected sections, against the dev copy (results
-below).
+(with settings-panes broken the rail draws no icons, as expected; at 640 Settings is the full-window sheet with no corners, by design).
+
+**Gauntlet: the affected sections, not a full run** (every section holding an edited line, run on their own against the dev copy
+with the other sections' definitions loaded, no gauntlet copies). Clean: page integrity and the early UI block (256/256), the 6b526
+Horizon block with both new pins (21/21), 6b528 (10/10), 6b540-6b555 (3, 9, 2, 4, 7, 5), 6b622 with its live mutants (6/6), 6b625
+with its live mutants (11/11), 6b620 (13/13), 6b644 including the real WKWebView pass (3/3), type-2 (5/5), DETAILS-1 (7/7), 6b442
+(5/5), the servers' node checks and every mutant aggregate in the sections touched (65, 16, 24, 50, 50 mutations, all caught), the
+profile lints (2/2). The reds left are the harness's own, each also red on beta-9 in the same harness or a NameError for a namespace
+built in a section that starts a gauntlet copy (`_hm34`, `_l30_ns`, `_sv_ns`, `_SH`, `_LH`, `_tr528`): the exports calendar, LOC-9,
+the pipe-table run, ISO-10, the shell sidecar and the server-side relay, wake and pictures checks. Not run: 21822-25487 and 26016-26223
+(the servers' live blocks; Pat's laptop was overheating and the coordinator stopped local runs), the full gauntlet. Left for the
+integrator's server runner: a full run.
+
+**Follow-ups.** `millen.sky`, `millen.skyhist` and `millen.skynext` stay on KEEP_LS though nothing writes them now (gauntlet stand-ins
+use `millen.sky` as their sample kept key; dropping them is a small re-pin). The hidden telemetry cluster and "+N more" dialog above.

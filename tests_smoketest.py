@@ -40123,8 +40123,8 @@ const out={
    thinkPhrase([{id:"council",s:"run",d:"2 of 3"}],"",1),thinkPhrase([],"",0),thinkPhrase([{id:"read",s:"run",d:"4 pages"}],"",0)],
  sign:signatureHTML("Thinking","writing"),signPlain:signatureHTML("",""),
  signOd:signatureHTML("Vera Rubin","writing","ultra"),signMer:signatureHTML("Pro","","max"),signModeOnly:signatureHTML("Vera Rubin","writing")
-   ,tok:[chatTokens({messages:[{role:"user",content:"x".repeat(40)},{role:"assistant",content:"y",usage:[{i:100,o:20}]}]}),
-   chatTokens({messages:[{role:"user",content:"x".repeat(40)},{role:"assistant",content:"y".repeat(80)}]})],
+   // (6b775) a chat's token count (chatTokens) went with Classic's sidebar totals
+   ,tok:null,
  day:(()=>{const n=new Date(2026,10,8,15,0).getTime();return [dayLabel(n-3600000,n),dayLabel(n-86400000,n),dayLabel(n-3*86400000,n),dayLabel(n-9*86400000,n)];})(),
  mark:markTitle("Best GPU for home","gpu")};
 process.stdout.write(JSON.stringify(out));
@@ -40154,7 +40154,7 @@ check("the spine's pure pieces: figures, totals, the final call, a row per step 
       and _so.get("signOd") == '<i class="dot" aria-hidden="true"></i><b class="shim">Concorde</b><span class="st">writing</span>'   # a Deep answer from before (6b765)
       and _so.get("signMer") == '<i class="dot" aria-hidden="true"></i><b class="shim soft">Concorde Pro</b><span class="st"></span>'
       and _so.get("signModeOnly") == '<i class="dot" aria-hidden="true"></i><b>Concorde</b><span class="st">writing</span>'   # the mode alone never shimmers (OVERRIDE 4)
-      and _so.get("tok") == [{"n": 120, "est": False}, {"n": 30, "est": True}]
+      and "chatTokens" not in _MILLENAI_SRC
       and _so.get("day") == ["Today", "Yesterday", "This week", "Earlier"]
       and _so.get("mark") == "Best <mark>GPU</mark> for home", "%r" % (_so,))
 _som1 = _spine_out(page.replace('\'<span class="mdl">\'+(w?" · ":"")+esc(mn)+\'</span>\'', '(w?" · ":"")+esc(mn)', 1))
@@ -42446,7 +42446,7 @@ try:
 except Exception as e_:
     _lsk = repr(e_)
 check("every millen.* key the page writes to browser storage is kept by storeBoot's sweep or moved to prefs.json (the Recents range and folds outlive the second relaunch); a mutant without the range is caught",
-      _lsu == [] and _lsn >= 20 and _lsu_m == ["millen.recentsDays"] and _lsu_m2 == ["millen.wake."]
+      _lsu == [] and _lsn >= 19 and _lsu_m == ["millen.recentsDays"]   # (6b775) 19: the Look's and Classic backdrop's writes are gone and _lsu_m2 == ["millen.wake."]
       and _lsk == [True, True, False, False, False, False]
       and "lsKeys().forEach(k=>{if(k!==null&&!lsKept(k)&&!(k in PREF_OF)" in _MILLENAI_SRC
       and "KEEP_LS.includes(" not in _MILLENAI_SRC,
