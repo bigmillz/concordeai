@@ -58815,6 +58815,72 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
   transform:rotate(-45deg);margin:0 2px 0 1px;opacity:.8;transition:transform .15s var(--hz-ease-out)}
 .hz .cgroup .fold[aria-expanded="true"] .fchev{transform:translateY(-2px) rotate(45deg)}
 /* ==== PERFECT-2 (6b763): end ==== */
+/* ==== LINEAR-1 (6b768, per Patrick after beta 8: "it doesn't have that fit and finish… There's too much extra fluff, and there are quirks"): Linear's rules on the chrome ====
+   The sky and Ultra's arrival stay as approved; this is what sits on top of them. One corner radius (8 px; a segment inside a
+   2 px track 6), one accent (the ice), hairlines a device pixel, quiet hovers (a 6 % wash, 80 ms), no box on an icon key, no
+   glow, shadow or frame that only decorates. */
+html.hz{--lin-r:8px;--lin-hover:rgba(255,255,255,.06);--lin-accent:#8fb3f5;--hz-r-composer:8px}
+/* the jump home (linHome, chatFresh): nothing past 120 ms. The greeting of a later home is there at once with its still
+   afterglow (.lin-now); the dimmer behind a conversation lifts at the jump's speed */
+html.hz #hero .greet.lin-now{transition:none}
+html.hz:not(.hz-calm) #hero .greet.lin-now.aglow::before{animation:none}
+html.hz.lin-jump #hz-scrim,html.hz.lin-jump #hz-band{transition-duration:.12s!important;transition-delay:0s!important}
+html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-history,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}
+html.hz.lin-jump #hero #sx-lanehome,html.hz.lin-jump #about-veil.sx-out,html.hz.lin-jump #about-veil.sx-out #about-card{animation:none!important}
+/* the wordmark is the way home: a key, its own hover; set in the UI face at the UI's size, not 12.5 px of wide-tracked caps */
+html.hz :is(#hz-mark,#brand-row .vghost){cursor:pointer;opacity:1;outline:0;border-radius:2px;transition:background-color 80ms linear,box-shadow 80ms linear}
+html.hz :is(#hz-mark,#brand-row .vghost):hover{background:var(--lin-hover);box-shadow:0 0 0 6px var(--lin-hover)}   /* the wash past the box by a spread, so the header's fit never counts it */
+html.hz :is(#hz-mark,#brand-row .vghost) b{font:600 14px/16px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;color:var(--hz-ink)}
+html.hz :is(#hz-mark,#brand-row .vghost) b b{font:inherit;color:inherit}
+html.hz.hz-kb :is(#hz-mark,#brand-row .vghost):focus-visible{box-shadow:0 0 0 5px #0b0c10,0 0 0 6px rgba(159,192,255,.8)}
+/* icon keys: no box, no ring, one hover; Send is the one key with a face, lit while there is something to send */
+html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);transition:background-color 80ms linear,color 80ms linear}
+html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat):hover{background:var(--lin-hover);box-shadow:none;color:var(--hz-ink)}
+html.hz body #hz-settings{width:36px;height:36px}
+html.hz.hz-bal body :is(.cbtn:not(.stop):not(.rec),.hz-ib,.hz-pick,.mab,#newchat):hover{box-shadow:none}   /* a hover is a wash, not a ring */
+html.hz body #send:not(.stop){box-shadow:none;background:rgba(255,255,255,.06);color:var(--chat-ink-3);transition:background-color 80ms linear,color 80ms linear}
+html.hz body #composer.hastext #send:not(.stop){background:#eceef3;color:#0b0c10}
+html.hz body #composer.hastext #send:not(.stop):hover{background:#fff}
+/* the composer: a hairline and the one radius; no drop shadow */
+html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}
+html.hz body #composer:focus-within{box-shadow:none}
+/* the mode: a name and a chevron, no pill; More modes moves into its menu (the sliders key is gone) */
+html.hz body #hz-effort .hz-pick{border-color:transparent;background:transparent;border-radius:var(--lin-r);height:32px;padding:0 8px 0 10px;transition:background-color 80ms linear}
+html.hz body #hz-effort .hz-pick:hover,html.hz body #hz-effort .hz-pick[aria-expanded=true],html.hz body #hz-effort .hz-pick.lit{background:var(--lin-hover);box-shadow:none}
+html.hz body #model-chip{display:none}
+html.hz #hz-menu{border-radius:var(--lin-r);background:#0e1120;-webkit-backdrop-filter:none;backdrop-filter:none}   /* opaque: the greeting no longer shows through the rows */
+html.hz #hz-menu .lin-more{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;margin:4px 0 0;padding:0 12px;height:32px;
+  border:0;border-top:var(--chat-hw,1px) solid rgba(255,255,255,.08);border-radius:0 0 var(--lin-r) var(--lin-r);background:transparent;cursor:pointer;
+  font:450 12px/1 var(--hz-font-ui);color:var(--chat-ink-3,#8d8f97);text-align:left;transition:background-color 80ms linear,color 80ms linear}
+html.hz #hz-menu .lin-more:hover,html.hz #hz-menu .lin-more:focus-visible{background:var(--lin-hover);color:var(--chat-ink,#ececf1);outline:0}
+/* effort: a compact slider. A 4 px track, a round 12 px knob, the fill flat (silver; the accent at Ultra), the name beside it;
+   no bloom, halo, spark, rays or marquee on the control itself (Ultra's sky and the composer's rim still perform) */
+html.hz body #hz-effort .hz-sl{--hz-sw:112px;--hz-ph:4px;--hz-ob:12px;--hz-sr:2px;--hz-kr:6px;height:32px}
+html.hz body #hz-effort.compact .hz-sl{--hz-sw:96px;--hz-ph:4px;--hz-ob:12px;--hz-sr:2px;--hz-kr:6px}
+html.hz body #hz-effort .hz-sl-track{background:rgba(255,255,255,.12);box-shadow:none}
+html.hz body #hz-effort .hz-sl-fill{background:#c6cbd6!important;box-shadow:none!important;opacity:1}
+html.hz.hz-ultra body #hz-effort .hz-sl-fill{background:var(--lin-accent)!important}
+html.hz body #hz-effort .hz-sl-fill::after,html.hz body #hz-effort .hz-sl-fill::before{display:none!important}
+html.hz body #hz-effort :is(.hz-sl-bloom,.hz-sl-halo,.hz-sl-spark,.hz-sl-rays,.hz-sl-led,.hz-sl-dot){display:none!important}
+html.hz body #hz-effort .hz-sl-core{border:0;background:#f4f5f8!important;box-shadow:0 0 0 1px rgba(0,0,0,.35)!important;transform:none!important;animation:none!important}
+html.hz body #hz-effort .hz-sl-track,html.hz body #hz-effort .hz-sl-fill{transform:none!important}
+html.hz body #hz-effort .hz-elevel{font:500 12px var(--hz-font-ui);min-width:48px;color:var(--chat-ink-3,#8d8f97)}
+html.hz.hz-ultra body #hz-effort .hz-elevel{color:var(--lin-accent);background:none!important;-webkit-text-fill-color:currentColor!important;animation:none!important;text-shadow:none!important}
+html.hz body #hz-effort .hz-elevel *{animation:none!important}
+/* Ultra on the composer: the turning rim stays (a crisp line); its blurred copy, the corner sparks and the glow line under it go */
+html.hz body #composer>.hz-ulit>b,html.hz body #composer>.hz-ulit>em,html.hz body #composer>.hz-uline,html.hz body #composer>.hz-uglow{display:none!important}
+/* the recent chats at night Ultra: rows on the sky, no card (the day card stays: it is for reading over bright footage) */
+html.hz.hz-film:not(.hz-fday) body #hz-history{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:transparent;padding:0}
+/* the lanes: three words in one track, the one radius; no stray star on Funnels */
+html.hz #hz-lanes{border-radius:var(--lin-r)}
+html.hz #hz-lanes button,html.hz #hz-lanes .hz-seg-hi{border-radius:6px}
+html.hz #hz-lanes .hz-fstar,html.hz #hz-lanemenu .hz-fstar{display:none}
+/* the sidebar's search: a field, not a raised card */
+html.hz body #chat-q{box-shadow:none}
+/* Settings: the one radius on the sheet, its groups and its keys; the pane's restated subtitle goes */
+html.hz #about-veil #about-card,html.hz #about-veil .sx-group,html.hz #about-veil .about-btn,html.hz #palette .pbox{border-radius:var(--lin-r)}
+html.hz #about-veil .set-h+.sx-sub2{display:none}
+/* ==== LINEAR-1 (6b768): end ==== */
 </style>
 </head>
 <body>
@@ -58825,7 +58891,7 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
   <div id="sb-resize"></div>
   <div id="brand-wrap" data-tauri-drag-region>
     <div id="brand-row" data-tauri-drag-region>
-    <span class="vghost" title="MillenAI"><svg id="vmark" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span>
+    <span class="vghost" title="Home"><svg id="vmark" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span>
 <button id="newchat" title="New chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
            stroke-linecap="round" stroke-linejoin="round">
@@ -58999,7 +59065,7 @@ __CODE_ROWS__
       <button id="hz-sb" type="button" class="hz-ib" aria-label="Show chats" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       </button>
-      <span id="hz-mark" class="vghost" title="MillenAI"><svg id="hz-vmark" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="hz-vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#hz-vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span>
+      <span id="hz-mark" class="vghost" title="Home"><svg id="hz-vmark" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="hz-vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#hz-vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span>
       <span id="hz-title"></span>
     </div>
     <span class="hz-sp" data-tauri-drag-region></span>
@@ -60734,7 +60800,7 @@ function engMenuEsc(){
     if(r&&r.isConnected){detQuiet=true;r.focus();detQuiet=false;}   // back on its row, closed
     return true;}
   if(!engSub.hidden){closeEngSub();return true;}
-  if(!engMenu.hidden){closeEngMenus();hideTierPop();return true;}
+  if(!engMenu.hidden){closeEngMenus();hideTierPop();if(typeof linEngBack==="function")linEngBack();return true;}
   return false;
 }
 // beside the menu, at its row, by the pop-outs' own rules (popPlace): right if
@@ -60866,7 +60932,7 @@ function openEngMenu(){
   // fit the window (6b336): open on the side with room; when neither
   // side holds the whole list, take the roomier one and scroll
   engMenu.style.maxHeight="";
-  const r=$("#model-chip").getBoundingClientRect(),GAP=8,EDGE=10;
+  const r=linEngAnchor().getBoundingClientRect(),GAP=8,EDGE=10;
   const h=engMenu.offsetHeight;
   const roomB=innerHeight-r.bottom-GAP-EDGE,roomA=r.top-GAP-EDGE;
   const below=roomB>=h||(roomA<h&&roomB>=roomA);
@@ -61050,7 +61116,8 @@ function switchLane(m,how){
   // dialog that has it, never given to one that isn't on screen
   if(m!==from)setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0);
 }
-function laneFocus(){try{const ae=document.activeElement;
+function laneFocus(){try{if(document.activeElement===input&&input.offsetWidth===0&&input.blur)input.blur();   // the composer gone under Funnels' form lets go of the keys (6b768: they went nowhere)
+  const ae=document.activeElement;
   if(ae&&ae!==document.body&&ae!==document.documentElement)return;
   const g=$("#fn-goal"),t=uiMode==="funnel"&&g&&g.offsetWidth?g:input;
   if(t&&t.offsetWidth&&!t.disabled)t.focus({preventScroll:true});}catch(e){}
@@ -66783,6 +66850,7 @@ const palette=$("#palette"),pq=$("#pq"),presults=$("#presults");
 let palItems=[],palSel=0;
 function palActions(){
   const acts=[
+    {k:"go",t:"Home",run:()=>linHome()},   // (6b768)
     {k:"new",t:"New chat",run:()=>$("#newchat").click()},
     {k:"go",t:"Settings",run:()=>openAbout()},
     {k:"go",t:"Add models\u2026",run:()=>openModelSets()},
@@ -66880,9 +66948,11 @@ document.addEventListener("keydown",e=>{
     e.preventDefault();
     palette.hidden?palOpen():palClose();return;
   }
+  if(mod&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="h"){e.preventDefault();linHome();return;}   // home (6b768)
   if(mod&&e.key.toLowerCase()==="n"){
-    e.preventDefault();$("#newchat").click();return;
+    e.preventDefault();linLayersClose();$("#newchat").click();return;
   }
+  if(linGoKey(e,mod,typing))return;   // G then H, Linear's go-to (6b768)
   if(e.key==="Escape"){
     if(!palette.hidden){palClose();return;}
     if(srvAllClose()){e.preventDefault();return;}
@@ -66902,6 +66972,7 @@ document.addEventListener("keydown",e=>{
        if(v.id==="bmc-veil"&&typeof bmCloudClose==="function")bmCloudClose();else v.hidden=true;
        if(v.id==="gear-veil"&&typeof paintStudios==="function")paintStudios();
        return;}}
+    if(linEscHome(e))return;   // nothing left open: Esc backs out to home (6b768)
     return;
   }
   // ↑ in an empty box opens your last question in place, as Save and Cancel (6b590)
@@ -66928,6 +66999,7 @@ document.addEventListener("keydown",e=>{
 $("#newchat").addEventListener("click",()=>{chatFresh();input.focus();});
 // a fresh chat on screen: the new-chat key, and a lane with no chat of its own to open (6b628)
 function chatFresh(){
+  linJump();                        // the home lands at once (6b768)
   pendingEdit=null;                 // a new chat drops an edit that was waiting (6b343)
   // an answer on its way is NOT stopped (6b624, per Patrick: "I want this UI to be perfect"): it finishes in the
   // background and lands in its own chat, saved whole, with the unread dot on its row until it is opened; the same path
@@ -74353,12 +74425,14 @@ function hzHeadline(g,text){
 }
 async function hzHeadlineShow(g){
   if(!g||g.classList.contains("shown")||g.dataset.hzBusy)return;
+  if(linHomeSeen){linGreetNow(g);return;}   // LINEAR-1 (6b768): the trace is the arrival's, once a session; every later home is there at once
   g.dataset.hzBusy="1";
   if(hzMotionOK()&&!hzS.reduced&&!document.documentElement.classList.contains("hz-intro"))
     await hzTraceIn(g,HZ_SEEN?{margin:48,speed:980,spread:.5}:{margin:56,speed:620,spread:.9});   // a quick trace after the first launch
   g.classList.add("shown");
   if(hzFxLevel()!=="calm"&&!hzS.reduced&&!(typeof noVideo!=="undefined"&&noVideo))g.classList.add("aglow");   // the afterglow rises, then is still
   delete g.dataset.hzBusy;
+  linHomeSeen=true;
 }
 function hzHomePaint(){
   if(!hzReady||!document.documentElement.classList.contains("hz"))return;   // Classic keeps its plain greeting (integration)
@@ -74876,6 +74950,7 @@ function hzMenuBuild(){
     o.setAttribute("aria-label",modeName(m)+". "+(HZ_MODE_DESC[m]||"")+(rows.length?" Uses "+rows.map(r=>r.n+" on "+r.m).join(", ")+".":""));
     o.append(b,dies,d,ms);menu.appendChild(o);
   });
+  if(typeof linMoreRow==="function")linMoreRow(menu);   // Cloud only, your servers, Advanced: the sliders key's menu, from here (6b768)
 }
 // a mode looked at: its models slide out one after another, its machines light up
 function hzMenuHover(o){
@@ -77115,6 +77190,87 @@ function wkAdopt(list){
     const w=srvWake[s.id]={t0:t0,ph:1,state:"run",why:"",sawOff:false,mAt:0,seq:++wkSeq};
     wkChanged(true);wkLoop(s.id,w);});}
 // ==== wake-js (6b710): end ====
+// ==== LINEAR-1 home (6b768): begin ====
+// HOME, AT ONCE (6b768, per Patrick after beta 8: "If I want to go right back to the home screen, then I can't do that quickly
+// enough"). One call from anywhere: every layer closed (the palette, the menus, Settings and every sheet, find), the Chat
+// lane, a fresh chat (an answer on its way keeps going in its own chat, 6b624), the top of the page and the keyboard in the
+// composer. Reached by the wordmark (header and sidebar, a real button now), Cmd+Shift+H (Ctrl+Shift+H on a PC), G then H,
+// and Esc once nothing is left to close. Cmd+N stays the lane's own new chat, and closes what is open first. Nothing animates
+// past 120 ms: the greeting's light trace is the arrival's, once a session (hzHeadlineShow); a later home shows it with its
+// still afterglow at once, and the dimmer behind a conversation lifts at the jump's speed (html.lin-jump, the LINEAR-1 css).
+var linHomeSeen=false,linHomeT=0,linGAt=0;
+function linJump(){const r=document.documentElement;r.classList.add("lin-jump");clearTimeout(linHomeT);linHomeT=setTimeout(()=>r.classList.remove("lin-jump"),400);}
+function linGreetNow(g){
+  g.classList.add("lin-now","shown");
+  if(hzFxLevel()!=="calm"&&!hzS.reduced&&!(typeof noVideo!=="undefined"&&noVideo))g.classList.add("aglow");
+}
+function linLayersClose(){
+  linJump();   // before anything closes, so what fades as it closes fades at the jump's speed
+  const t=f=>{try{f();}catch(e){}};
+  t(()=>{if(!palette.hidden)palette.hidden=true;});
+  t(()=>hzMenuClose(false));
+  t(()=>hzLaneMenuOpen(false));
+  t(()=>engMenuEsc());
+  t(()=>srvAllClose());
+  t(()=>sxHostEsc());
+  t(()=>{if(srvSheetAt)srvSheetClose();});
+  t(()=>{if(impAskRun)impAskClose(false);});
+  t(()=>impEsc());
+  t(()=>{const f=$("#findbar");if(f&&!f.hidden)findClose();});
+  document.body.classList.remove("sbopen");   // the narrow drawer
+  document.querySelectorAll('[id$="-veil"]').forEach(v=>{if(v.hidden)return;
+    if(v.id==="bmc-veil"&&typeof bmCloudClose==="function")t(bmCloudClose);else v.hidden=true;
+    if(v.id==="gear-veil"&&typeof paintStudios==="function")t(paintStudios);});
+}
+function linHome(){
+  linJump();linLayersClose();
+  if(uiMode!=="ai")switchLane("ai","fresh");
+  if(curChat||messages.length||!$("#hero"))chatFresh();
+  scroller.scrollTop=0;
+  try{input.focus({preventScroll:true});}catch(e){}
+}
+// Esc with nothing left to close backs out of a chat, Code or Funnels to home; a draft, another field or a chat already at
+// home keeps it (the answer on its way was stopped by the Esc before this one, robStopHere)
+function linEscHome(e){
+  if(document.body.classList.contains("sbopen")){document.body.classList.remove("sbopen");e.preventDefault();return true;}   // the narrow drawer first (it had no Esc)
+  const t=e.target;
+  const fg=t&&t.id==="fn-goal"&&!String(t.value||"").trim();   // Funnels' question, empty, is the lane's composer
+  if(t&&t!==input&&!fg&&t.closest&&t.closest("input,textarea,select,[contenteditable]"))return false;
+  if(input.value.trim()||pendingImages.length||pendingDocs.length)return false;
+  if(!curChat&&!messages.length&&uiMode==="ai"&&$("#hero"))return false;
+  e.preventDefault();linHome();return true;
+}
+function linGoKey(e,mod,typing){
+  if(mod||e.altKey||typing||!palette.hidden)return false;
+  const k=(e.key||"").toLowerCase(),now=performance.now();
+  if(k==="g"){linGAt=now;return false;}
+  if(k==="h"&&now-linGAt<1200){linGAt=0;e.preventDefault();linHome();return true;}
+  return false;
+}
+{const k=(typeof IS_PC!=="undefined"&&IS_PC)?"Ctrl+Shift+H":"⌘⇧H";
+ for(const el of [$("#hz-mark"),$("#brand-row .vghost")]){if(!el)continue;
+   el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label","Home");el.title="Home ("+k+")";
+   el.addEventListener("click",linHome);
+   el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();linHome();}});}}
+// MORE MODES FROM THE MODE MENU (6b768): the sliders key beside the mode said nothing about itself; its menu (Cloud only, your
+// servers, Advanced) is the mode menu's last row now, and opens where the mode is
+function linEngAnchor(){const c=$("#model-chip");if(c&&c.offsetWidth)return c;return $("#hz-effort .hz-pick")||c||document.body;}
+// Esc on that menu hands the keys back to the mode it opened from (they were left on the page), else the composer
+function linEngBack(){const a=document.activeElement;if(a&&a!==document.body&&a.offsetWidth)return;
+  const p=$("#hz-effort .hz-pick"),c=$("#model-chip"),t=[c,p,input].find(x=>x&&x.offsetWidth);if(t)t.focus({preventScroll:true});}
+function linMoreRow(menu){
+  const b=document.createElement("button");b.type="button";b.className="lin-more";b.setAttribute("role","menuitem");
+  b.innerHTML='<span>More modes</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+  b.addEventListener("click",e=>{e.stopPropagation();hzMenuClose(false);if(typeof openEngMenu==="function")openEngMenu();
+    const f=engMenu&&engMenu.querySelector(".engrow:not([data-none])");if(f&&f.focus)f.focus({preventScroll:true});});
+  b.addEventListener("keydown",e=>{if(e.key==="ArrowUp"){e.preventDefault();const os=menu.querySelectorAll(".hz-opt");if(os.length)os[os.length-1].focus();}});
+  menu.appendChild(b);
+  if(!menu._linKeys){menu._linKeys=1;menu.addEventListener("keydown",e=>{const os=menu.querySelectorAll(".hz-opt"),mr=menu.querySelector(".lin-more");
+    if(mr&&(e.key==="End"||(e.key==="ArrowDown"&&os.length&&document.activeElement===os[os.length-1]))){e.preventDefault();e.stopImmediatePropagation();mr.focus();}},true);}
+}
+// the new-chat key leaves the keyboard in the lane's own field (Funnels' question; it was left on the page there)
+$("#newchat").addEventListener("click",()=>setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0));
+// ==== LINEAR-1 home (6b768): end ====
 </script>
 </body>
 </html>

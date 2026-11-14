@@ -54453,6 +54453,149 @@ check("6b767 the page (its STEP hooks, wkAdopt, srvFreshen and the words, in nod
       _s1_page_ok(_s1_po, page) and all(r_ is False for _, r_ in _s1_pm), "%r %r" % (_s1_po, _s1_pm))
 # ==== 6b767 server-1: end ====
 
+# ==== 6b768 linear-1: begin ====
+print("== linear-1 (6b768): home at once, the fluff cut, the quirks ==")
+# 6b768, per Patrick after beta 8: "it doesn't have that fit and finish… There's too much extra fluff, and there are quirks.
+# If I want to go right back to the home screen, then I can't do that quickly enough." (1) HOME: linHome from anywhere (the
+# wordmark, Cmd+Shift+H, G then H, Esc once nothing is left to close) closes every layer, takes the Chat lane, a fresh chat,
+# the top and the composer; nothing past 120 ms (the greeting's trace is the arrival's, once a session). In node on the block
+# itself, with a stand-in page; six mutants. (2) THE WIRING: the keys, the Esc chain, the wordmark, the palette, the
+# greeting's early return, More modes in the mode menu, the keys given back; each line taken out in turn is caught.
+# (3) THE CUTS: the LINEAR-1 rules (one radius, no boxed icon keys, the compact effort, no sliders key, no stray star, no
+# decorative glow, shadow or card, an answer's keys on the latest answer, the Settings subtitle); each changed in turn caught.
+_L768_HEAD = "// ==== LINEAR-1 home (6b768): begin ===="
+_L768_TAIL = "// ==== LINEAR-1 home (6b768): end ===="
+_L768_STUB = r'''
+const T=[];function setTimeout(f){T.push(f);return T.length;} function clearTimeout(){}
+const cls=()=>{const s=new Set();return {add:(...a)=>a.forEach(x=>s.add(x)),remove:(...a)=>a.forEach(x=>s.delete(x)),contains:x=>s.has(x),
+  toggle:(x,on)=>{((on===undefined)?!s.has(x):on)?s.add(x):s.delete(x);},has:x=>s.has(x)};};
+const mk=(id,o)=>Object.assign({id,hidden:false,classList:cls(),attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(){},
+  focus(){document.activeElement=this;},blur(){document.activeElement=document.body;},offsetWidth:100,value:"",querySelectorAll:()=>[],closest:()=>null},o||{});
+const veilA=mk("about-veil"),veilB=mk("srv-veil"),veilC=mk("bmc-veil"),veilD=mk("gone-veil",{hidden:true});
+const document={documentElement:mk("html"),body:mk("body"),activeElement:null,querySelectorAll:q=>q==='[id$="-veil"]'?[veilA,veilB,veilC,veilD]:[]};
+const palette=mk("palette"),input=mk("input"),inner=mk("chat-inner"),engMenu=mk("engmenu",{hidden:true}),scroller={scrollTop:300};
+let uiMode="code",curChat="c1",messages=[1],pendingImages=[],pendingDocs=[],srvSheetAt=null,impAskRun=false,hzS={reduced:false},noVideo=false,hero=false,NOW=1000;
+const log=[],IS_PC=false,window={},performance={now:()=>NOW};
+function hzMenuClose(){log.push("menu");} function hzLaneMenuOpen(){log.push("lanemenu");} function engMenuEsc(){log.push("eng");return false;}
+function srvAllClose(){} function sxHostEsc(){} function srvSheetClose(){} function impAskClose(){} function impEsc(){} function findClose(){}
+function bmCloudClose(){log.push("bmc");veilC.hidden=true;} function paintStudios(){} function hzFxLevel(){return "balanced";}
+function switchLane(m,how){log.push("lane:"+m+":"+how);uiMode=m;}
+function chatFresh(){log.push("fresh");curChat=null;messages=[];hero=true;}
+const els={};function $(q){if(q==="#hero")return hero?{}:null;if(q==="#findbar")return {hidden:true};return els[q]||(els[q]=mk(q));}
+'''
+_L768_RUN = r'''
+const o={};const ev=(k,t)=>({key:k,target:t||input,pd:false,preventDefault(){this.pd=true;}});
+document.body.classList.add("sbopen");palette.hidden=false;
+linHome();
+o.home=[veilA.hidden,veilB.hidden,veilC.hidden,veilD.hidden,palette.hidden,uiMode,log.includes("lane:ai:fresh"),log.includes("fresh"),scroller.scrollTop,
+  document.activeElement===input,document.documentElement.classList.contains("lin-jump"),document.body.classList.contains("sbopen"),log.includes("bmc")];
+uiMode="ai";curChat="c2";messages=[1];hero=false;log.length=0;
+input.value="draft";o.draft=linEscHome(ev("Escape"));
+input.value="";const t2=mk("chat-q",{closest:()=>({})});o.field=linEscHome(ev("Escape",t2));
+document.body.classList.add("sbopen");o.drawer=[linEscHome(ev("Escape")),document.body.classList.contains("sbopen"),log.includes("fresh")];
+const e1=ev("Escape");o.chat=[linEscHome(e1),e1.pd,log.includes("fresh"),curChat];
+o.athome=linEscHome(ev("Escape"));
+uiMode="funnel";hero=true;curChat=null;messages=[];o.lane=linEscHome(ev("Escape"));
+const fq=mk("fn-goal",{closest:()=>({})});uiMode="funnel";fq.value="studio";o.fnfull=linEscHome(ev("Escape",fq));fq.value="";o.fnempty=linEscHome(ev("Escape",fq));
+o.go=[linGoKey(ev("g"),false,false),(NOW+=500,linGoKey(ev("h"),false,false)),linGoKey(ev("g"),false,false),(NOW+=2000,linGoKey(ev("h"),false,false)),
+  linGoKey(ev("g"),false,true),linGoKey(ev("h"),false,true),linGoKey(ev("g"),true,false)];
+const g=mk("greet");linGreetNow(g);o.greet=["lin-now","shown","aglow"].map(c=>g.classList.contains(c));
+process.stdout.write(JSON.stringify(o));
+'''
+def _l768_js(pg):
+    try:
+        a_ = pg.index(_L768_HEAD); b_ = pg.index(_L768_TAIL)
+    except ValueError:
+        return None
+    return pg[a_:b_]
+def _l768_run(pg):
+    blk = _l768_js(pg)
+    if blk is None:
+        return {"err": "block missing"}
+    try:
+        return _node_json(_L768_STUB + blk + _L768_RUN, "l768.js")
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+def _l768_ok(o):
+    return bool(o.get("home") == [True, True, True, True, True, "ai", True, True, 0, True, True, False, True]
+                and o.get("draft") is False and o.get("field") is False and o.get("drawer") == [True, False, False]
+                and o.get("chat") == [True, True, True, None] and o.get("athome") is False and o.get("lane") is True
+                and o.get("fnfull") is False and o.get("fnempty") is True
+                and o.get("go") == [False, True, False, False, False, False, False] and o.get("greet") == [True, True, True])
+_l768_o = _l768_run(page)
+_L768_MUT = [
+    ("a layer left open", "  document.querySelectorAll('[id$=\"-veil\"]').forEach(v=>{if(v.hidden)return;", "  [].forEach(v=>{if(v.hidden)return;"),
+    ("the lane kept", '  if(uiMode!=="ai")switchLane("ai","fresh");\n', ""),
+    ("the keys left on the page", "  try{input.focus({preventScroll:true});}catch(e){}\n", ""),
+    ("a draft thrown away", "  if(input.value.trim()||pendingImages.length||pendingDocs.length)return false;\n", ""),
+    ("the drawer not first", '  if(document.body.classList.contains("sbopen")){document.body.classList.remove("sbopen");e.preventDefault();return true;}', ""),
+    ("G then H at any distance", "now-linGAt<1200", "now-linGAt<1e9"),
+]
+_l768_m = [(n_, _l768_ok(_l768_run(page.replace(a_, b_, 1))) if a_ in page else "anchor missing") for n_, a_, b_ in _L768_MUT]
+check("6b768 home from anywhere (in node on the block): every layer closed (Settings and every sheet, a menu's own close kept), the narrow drawer shut, the Chat lane, a fresh chat, the top, the keys in the composer, the jump class on; Esc goes home from a chat or another lane with nothing left open, keeps a draft and another field's Esc, closes the drawer first, does nothing at home; G then H within 1.2 s, never while typing or with a modifier; a later greeting shown at once; %d mutants caught" % len(_L768_MUT),
+      _l768_ok(_l768_o) and all(r_ is False for _, r_ in _l768_m), "%r %r" % (_l768_o, _l768_m))
+_L768_WIRE = [
+    '  if(mod&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="h"){e.preventDefault();linHome();return;}   // home (6b768)\n',
+    '    e.preventDefault();linLayersClose();$("#newchat").click();return;\n',
+    "  if(linGoKey(e,mod,typing))return;   // G then H, Linear's go-to (6b768)\n",
+    "    if(linEscHome(e))return;   // nothing left open: Esc backs out to home (6b768)\n    return;\n  }\n",
+    "  linJump();                        // the home lands at once (6b768)\n  pendingEdit=null;",
+    "  if(linHomeSeen){linGreetNow(g);return;}   // LINEAR-1 (6b768): the trace is the arrival's, once a session; every later home is there at once\n",
+    "  delete g.dataset.hzBusy;\n  linHomeSeen=true;\n}",
+    '<span id="hz-mark" class="vghost" title="Home">',
+    '    <span class="vghost" title="Home"><svg id="vmark"',
+    ' for(const el of [$("#hz-mark"),$("#brand-row .vghost")]){if(!el)continue;\n   el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label","Home");el.title="Home ("+k+")";\n   el.addEventListener("click",linHome);',
+    '    {k:"go",t:"Home",run:()=>linHome()},   // (6b768)\n',
+    '  if(typeof linMoreRow==="function")linMoreRow(menu);',
+    '  const r=linEngAnchor().getBoundingClientRect(),GAP=8,EDGE=10;',
+    '  if(!engMenu.hidden){closeEngMenus();hideTierPop();if(typeof linEngBack==="function")linEngBack();return true;}',
+    'function laneFocus(){try{if(document.activeElement===input&&input.offsetWidth===0&&input.blur)input.blur();',
+    '$("#newchat").addEventListener("click",()=>setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0));',
+]
+def _l768_wire_ok(pg):
+    return all(w_ in pg for w_ in _L768_WIRE) and 'title="MillenAI"' not in pg
+check("6b768 the wiring: Cmd+Shift+H and G then H go home, Cmd+N closes what is open first, Esc's last step is home, a fresh chat jumps, the greeting's trace once a session, the wordmark (header and sidebar) a Home key with its shortcut in the tooltip (no stale \"MillenAI\"), Home in the palette, More modes the mode menu's last row (the engine menu opens at the mode), Esc on it gives the keys back, Funnels' form takes the keys from a hidden composer, the new-chat key leaves them in the lane's field",
+      _l768_wire_ok(page), str([w_[:60] for w_ in _L768_WIRE if w_ not in page]))
+_l768_wm = [page.replace(w_, "", 1) for w_ in _L768_WIRE] + [page.replace('title="Home">', 'title="MillenAI">', 1)]
+check("6b768 each wiring line taken out (and the stale tooltip back) is caught", all(m_ != page and not _l768_wire_ok(m_) for m_ in _l768_wm),
+      str([i_ for i_, m_ in enumerate(_l768_wm) if m_ == page or _l768_wire_ok(m_)]))
+_L768_CSS = [
+    "html.hz{--lin-r:8px;--lin-hover:rgba(255,255,255,.06);--lin-accent:#8fb3f5;--hz-r-composer:8px}",
+    "html.hz #hero .greet.lin-now{transition:none}",
+    "html.hz:not(.hz-calm) #hero .greet.lin-now.aglow::before{animation:none}",
+    "html.hz.lin-jump #hz-scrim,html.hz.lin-jump #hz-band{transition-duration:.12s!important;transition-delay:0s!important}",
+    "html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-history,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}",
+    "html.hz :is(#hz-mark,#brand-row .vghost) b{font:600 14px/16px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;color:var(--hz-ink)}",
+    "html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);",
+    "html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}",
+    "html.hz body #hz-effort .hz-pick{border-color:transparent;background:transparent;border-radius:var(--lin-r);height:32px;",
+    "html.hz body #model-chip{display:none}",
+    "html.hz body #hz-effort .hz-sl{--hz-sw:112px;--hz-ph:4px;--hz-ob:12px;--hz-sr:2px;--hz-kr:6px;height:32px}",
+    "html.hz body #hz-effort :is(.hz-sl-bloom,.hz-sl-halo,.hz-sl-spark,.hz-sl-rays,.hz-sl-led,.hz-sl-dot){display:none!important}",
+    "html.hz.hz-ultra body #hz-effort .hz-sl-fill{background:var(--lin-accent)!important}",
+    "html.hz body #composer>.hz-ulit>b,html.hz body #composer>.hz-ulit>em,html.hz body #composer>.hz-uline,html.hz body #composer>.hz-uglow{display:none!important}",
+    "html.hz.hz-film:not(.hz-fday) body #hz-history{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:transparent;padding:0}",
+    "html.hz #hz-lanes .hz-fstar,html.hz #hz-lanemenu .hz-fstar{display:none}",
+    "html.hz #hz-menu{border-radius:var(--lin-r);background:#0e1120;-webkit-backdrop-filter:none;backdrop-filter:none}",
+    "html.hz #about-veil .set-h+.sx-sub2{display:none}",
+]
+def _l768_css_ok(pg):
+    try:
+        a_ = pg.index("/* ==== LINEAR-1 (6b768"); b_ = pg.index("/* ==== LINEAR-1 (6b768): end ==== */")
+    except ValueError:
+        return False
+    return all(r_ in pg[a_:b_] for r_ in _L768_CSS)
+check("6b768 the cuts (LINEAR-1 css): one 8 px radius and one accent, the wordmark in the UI face (14 px, the scale's own), icon keys unboxed, the composer without its drop shadow, the mode a name without a pill, the sliders key gone, a 4 px effort track with a round knob and no bloom, halo, spark, rays, marquee or notches (the accent at Ultra), Ultra's blurred rim copy, corner sparks and glow line gone, no card under the night list, no star on Funnels, the mode menu opaque, the Settings subtitle gone; the jump at 120 ms",
+      _l768_css_ok(page), str([r_[:60] for r_ in _L768_CSS if r_ not in page]))
+def _l768_chg(r_):
+    i_ = page.rindex(r_)
+    m_ = r_.replace("8px", "14px").replace("none", "block").replace(".12s", "1.2s").replace("14px", "12.5px").replace("transparent", "#fff").replace("opacity:0", "opacity:1").replace("opacity:1}", "opacity:.5}").replace("#8fb3f5", "#a78bfa").replace("#0e1120", "rgba(12,16,32,.7)").replace("112px", "220px").replace("background:var(--lin-accent)", "background:#a78bfa")
+    return page[:i_] + m_ + page[i_ + len(r_):]
+_l768_cm = [_l768_chg(r_) for r_ in _L768_CSS]
+check("6b768 each of those rules, changed in turn, is caught", all(m_ != page and not _l768_css_ok(m_) for m_ in _l768_cm),
+      str([i_ for i_, m_ in enumerate(_l768_cm) if m_ == page or _l768_css_ok(m_)]))
+# ==== 6b768 linear-1: end ====
+
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
