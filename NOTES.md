@@ -24351,6 +24351,22 @@ compiles at run time); not signed or notarized. No globe, no Earth slots, no NAS
 - **6b580's reveal mutant** wasn't caught: since 6b740 only the changed tail block is revealed, 26-35 word boxes, so the mutant
   (91-95) never passed the old 150 bound. The bound is 60 now, check and mutant (tighter, not looser).
 
+### 6b766 follow-up 2 (beta-9): details-1, linear-2 and magic-1 on beta-8, and beta-8's last five reds
+
+Merged on 92e620b in that order. Conflicts only at the CSS's tail (DETAILS-1 and LINEAR-2 both append after LINEAR-1's end;
+kept both, no selector of one sets a property of the other) and NOTES' tail; cpp/ is magic-1's alone. After the merges:
+- **6b625 live (phone)**: LINEAR-1's one 8 px radius rounded the phone sheet (Settings is the whole window under 640 px); it has
+  no corners there again.
+- **6b644 (headless and WKWebView)**: the 640 px header overlap is gone with linear-2's header. The narrow-reservation mutant
+  removed the old 96 px rule, which linear-2's 20 px header and the brand's 76 px now override, so it changed nothing; it takes
+  the brand's reservation away instead (caught: the sidebar key under the lights).
+- **magic-1's dive veil** listed `#hz-history`, gone since 6b770 (whose "gone, code and all" pin forbids the name): removed
+  from the list and from magic-1's veil pins.
+- **6b621 and 6b631** pass after the merges (6b631 on linear-2's 8 px and no rim).
+- **6b580 live's hold** (the view holds when the reader scrolls up) is flaky on beta-8 too: 1 of 8 runs there, 2 of 36 here (the
+  view either never passed 150 px or the follow's last step landed after the wheel). Not changed.
+C++: built (Release, no warnings), ctest 2/2, `sky_spike --still` draws the five scenes with magic-1's MSL (ShowU 560 bytes).
+
 ## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
 
 **What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,
