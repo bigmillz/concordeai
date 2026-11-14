@@ -24599,3 +24599,20 @@ with three mutants (the "G" back, the two formatters apart, no whole numbers fro
 the giant's ask in the roster rows ("download 290 GB", was 290.1, whole from 100), the offer card's totals (through `_sz771`, the
 rule in Python), and the node harnesses that load muGB now load sizeNum and sizeLabel with it. Ran: the 6b771 block (6/6), the
 roster rows (2/2), the offer card (5/5), 6b405 and 6b630 (14/15, the same `_pcs` runner red as before).
+**The server's sizes on the same rule (the last item).** `size_label(gb)` (beside `giant_fits_here`) mirrors the page's
+sizeLabel: MB under 1 GB, one decimal under 100 GB, whole numbers from 100; pure, no module, no file. Through it, every file or
+model size the server writes into a message or a frame: the photo model ("needs the Quick picture model (4.6 GB)"), the export
+limit, the dictation model's room ("about 3.9 GB needed", was "%.1f"), a giant's disk room ("Needs 309 GB free on C:; 100 GB
+free", "almost full (5.4 GB free)" where it truncated to 5), the picture model's offer, a giant that didn't load ("It reads 405 GB
+from disk") and "Loading X (405 GB)". Left as they are: memory and VRAM ("Needs about N GB; the limit here is N GB", "N GB free
+now" for RAM, the card's "needs 9.1 GB, has 8.0 GB free", hardware lines), the giants' tooltip (its download span is already
+whole numbers over 100), the small-file KB/MB formatter for exports and imports (it keeps KB), a server's response cap ("more than
+N MB", a protocol limit in MiB) and Funnels' product units (the user's numbers). Pins: `6b771 the server's sizes` (size_label
+against `_sz771` on 14 sizes, a mutant without whole numbers from 100, each call site); the harnesses that exec these functions by
+name now include size_label (the giant pull's, run_export's, vision_offer's; the dictation download's gets the rule as `_sz771`),
+and the "Loading X" source pin follows the new line. Ran: the 6b771 block (7/7), the dictation download (3/3), 6b628's pure checks with
+vision_offer (6/6; its four live checks need a copy); the profile lints need the earlier sections' ProfileCtx state, so they were
+not run standalone, but size_label opens, writes and starts nothing (checked), compiles with SyntaxWarning as an error, and is
+defined once; the giant pull check needs earlier sections' state in the standalone runner, so `_giant_room` was driven
+directly with stand-ins: "Needs 310 GB free on /x; 100 GB free" and "almost full (5 GB free)", the strings its pin expects.
+

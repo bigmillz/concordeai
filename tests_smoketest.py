@@ -3448,7 +3448,7 @@ _plz = dict(_LH, urllib=__import__("urllib.request"),
             MODEL_INFO=_pn["MODEL_INFO"], GIANT_GB=128, IS_WIN=False,
             MODEL_MEM_BYTES={l: i["mem"] for l, i in _pn["MODEL_INFO"].items()},
             MLX_EST_BYTES={l: int(i["gb"] * 1e9) for l, i in _pn["MODEL_INFO"].items()})
-_exec_names(_plz, {"_pull_ollama_model", "model_is_giant", "_giant_room",
+_exec_names(_plz, {"_pull_ollama_model", "model_is_giant", "_giant_room", "size_label",
                    "_ollama_models_dirs", "_ollama_models_dir", "_is_sparse",
                    "_disk_free_for", "GIANT_DISK_SPARE", "GIANT_DISK_FLOOR"})
 _pl_lines = [json.dumps(o).encode() + b"\n" for o in (
@@ -5080,7 +5080,7 @@ check("giants: never in Light or Recommended; an Ollama giant is never seated fo
       and "and answer_kind(prompt) not in (\"chat\", \"arith\", \"social\", \"personal\")   # (6b651) no reviser\n                          and not slow_giant(lbl))" in _MILLENAI_SRC   # 6b626's skip sits between (6b651's kinds too)
       # (6b334) or a model of one of the profile's own servers
       and "if (m in MODEL_ROUTES and SUPPORTED.get(m))\n                       or server_pick(m, self.ctx)[0] is not None]" in _MILLENAI_SRC
-      and 'step("draft", "Loading %s (%d GB). Can take minutes." % (' in _MILLENAI_SRC,
+      and 'step("draft", "Loading %s (%s). Can take minutes." % (' in _MILLENAI_SRC and 'lbl, size_label(MODEL_INFO[lbl]["gb"])), "run", "")' in _MILLENAI_SRC,   # (6b771) the one size rule
       "%r" % [_rec3, _max3b])
 check("cloud wiring: ranked everywhere, no 6-id cap, no 4096 wall, one render try",
       "chat[:6]" not in _MILLENAI_SRC
@@ -15153,7 +15153,7 @@ def _rv8_run(src):
         ok1 and os.path.exists(src2) and "stage-b8.mp4" in msg and d not in msg
         and not os.path.exists(os.path.join(d, "videos", "b8.mp4")))
     # an export that couldn't be saved keeps its file where the message says
-    ns, d = _rvns8(src, {"run_export", "EXPORT_KIND", "EXPORT_DIRNAME", "EXPORT_MAX_BYTES",
+    ns, d = _rvns8(src, {"run_export", "size_label", "EXPORT_KIND", "EXPORT_DIRNAME", "EXPORT_MAX_BYTES",
                          "EXPORT_NEEDS_DEPS", "x_clean", "_X_SENTINEL", "export_name",
                          "ex_text", "_sweep_exports", "export_dir", "EXPORT_KEEP_N",
                          "EXPORT_TTL_H", "drop_run_file", "_hook_delay", "x_strip_md"},
@@ -29043,7 +29043,7 @@ def _dl_ns(src=None, **over):
           "_crypto_install_blocker": lambda: "", "_crypto_install": {"state": "idle"}, "_mlx_engine": {"state": "idle"},
           "_pk_warm": lambda: log.__setitem__("warm", log["warm"] + 1), "_clean_warm": lambda: log.__setitem__("warm", log["warm"] + 10),
           "_mlx_engine_pip": lambda a, r: (True, ""), "ctx_thread": lambda target, **kw: _ty.SimpleNamespace(start=lambda: log.__setitem__("threads", log["threads"] + 1)),
-          "_snap_dir": lambda r: ""}
+          "_snap_dir": lambda r: "", "size_label": _sz771}   # (6b771) the one size rule, as the page's own size_label
     def _imp():
         if not any(a == "install" for a, _ in log["pip"]):
             raise ImportError("no parakeet_mlx")
@@ -50855,7 +50855,7 @@ def _u628_vis(src):
               "SUPPORTED": {"Qwen 3.5 Vision 9B": sup}, "model_fits_machine": lambda l, f_=fits: f_, "MODEL_INFO": {"Qwen 3.5 Vision 9B": {"gb": 6.6}},
               "NUL": "\x00", "Ctl": lambda s_: ("CTL", s_), "start_model_downloads": lambda *a: said.append(("DOWNLOAD", a))}
         try:
-            ns = _u628_exec(src, {"vision_offer"}, ns)
+            ns = _u628_exec(src, {"vision_offer", "size_label"}, ns)   # (6b771) its size through size_label
             r_ = ns["vision_offer"](said.append, keyed)
             out[tag] = [r_] + [x if isinstance(x, str) else (x[0], json.loads(x[1].strip("\x00").split(":", 1)[1])) if isinstance(x, tuple) and x[0] == "CTL" else x for x in said]
         except Exception as e_:
@@ -54786,6 +54786,33 @@ check("6b771 sizes and the Local title (Pat's follow-up): \"15.4 GB\" and \"800 
       _d771_so == _D771_SZ_WANT and all(m_ != _D771_SZ_WANT for m_ in _d771_sm) and all(w_ in page for w_ in _D771_SZW)
       and 'm.est_gb+"G"' not in page and all(page.replace(w_, "", 1) != page for w_ in _D771_SZW),
       "%r %r %r" % (_d771_so, _d771_sm, [w_[:50] for w_ in _D771_SZW if w_ not in page]))
+# (6b771, the last item) the server says sizes by the same rule: size_label mirrors the page's sizeLabel (run against
+# _sz771 on 14 sizes, a mutant without whole numbers from 100 caught) and carries every file or model size the server writes
+# into a message or a frame (each line taken out caught); memory figures keep their wording
+_D771_PYS = [0.0004, 0.2, 0.8, 0.999, 1, 1.25, 4.6, 6.6, 15.4, 23.44, 99.96, 100.4, 290.1, 404.5]
+def _d771_py(src_):
+    try:
+        i_ = src_.index("def size_label(gb) -> str:")
+        ns_ = {}
+        exec(src_[i_:src_.index("\n\n\ndef ", i_)], ns_)
+        return [ns_["size_label"](x_) for x_ in _D771_PYS]
+    except Exception as e_:
+        return ["err " + repr(e_)[:120]]
+_D771_PYW = ['"Photo editing needs the Quick picture model (%s). Add it in Settings > Models. Your photo wasn’t sent anywhere." % size_label(t.get("gb", 4.6)))',
+             'raise RuntimeError("the file is over the %s limit"\n                               % size_label(EXPORT_MAX_BYTES / 1e9))',
+             'note="Not enough free space for the faster dictation model (about %s needed)."\n                      % size_label((need * 1.25 + 1e9) / 1e9),',
+             '% (drive, size_label(free / 1e9), tail))',
+             '% (size_label((left + GIANT_DISK_SPARE) / 1e9), drive,\n                          size_label(free / 1e9), tail))',
+             "% (lab, size_label(gb), cloud))",
+             'It reads %s from disk each time." % (label, size_label(',
+             'lbl, size_label(MODEL_INFO[lbl]["gb"])), "run", "")']
+_d771_pyo = _d771_py(_MILLENAI_SRC)
+_d771_pym = _d771_py(_MILLENAI_SRC.replace("v = int(x + 0.5) if x >= 100 else int(x * 10 + 0.5) / 10", "v = int(x * 10 + 0.5) / 10", 1))
+check("6b771 the server's sizes: size_label says them as the page does (MB under 1 GB, one decimal under 100 GB, whole from 100; 14 sizes against the rule), the mutant without whole numbers from 100 caught; the photo model, the export limit, the dictation model's room, a giant's disk room and its load, the picture model's offer and a giant's \"Loading X (N GB)\" all through it, each line taken out caught",
+      _d771_pyo == [_sz771(x_) for x_ in _D771_PYS] and _d771_pym != _d771_pyo
+      and all(w_ in _MILLENAI_SRC for w_ in _D771_PYW) and all(_MILLENAI_SRC.replace(w_, "", 1) != _MILLENAI_SRC for w_ in _D771_PYW)
+      and "Loading %s (%d GB)" not in _MILLENAI_SRC and "a %s GB download.%s" not in _MILLENAI_SRC,
+      "%r %r %r" % (_d771_pyo, _d771_pym, [w_[:50] for w_ in _D771_PYW if w_ not in _MILLENAI_SRC]))
 # ==== 6b771 details-1: end ====
 
 

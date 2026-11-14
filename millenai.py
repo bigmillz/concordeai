@@ -2285,6 +2285,17 @@ def machine_budget_bytes(moe: bool = False):
     return ram
 
 
+def size_label(gb) -> str:
+    """ONE WAY TO SAY A SIZE (6b771, per Patrick), as the page's sizeLabel says it: a file's or a model's size in GB, said
+    with a space and its unit, MB below 1 GB, one decimal below 100 GB and whole numbers from 100 ("800 MB", "23.4 GB",
+    "405 GB"). Sizes on disk only: memory figures keep their own wording."""
+    x = max(0.0, float(gb or 0))     # a size is never negative: int() is the floor, and no module is needed
+    if 0 < x < 1:
+        return "%d MB" % max(1, int(x * 1000 + 0.5))
+    v = int(x + 0.5) if x >= 100 else int(x * 10 + 0.5) / 10
+    return ("%d" % v if v == int(v) else "%s" % v) + " GB"
+
+
 def giant_fits_here(label: str) -> bool:
     """A Windows giant is for WORKSTATIONS (6b315, per Patrick: "keep the
     giants workstation-only"). Ollama loads it without mmap, so system
@@ -9771,7 +9782,7 @@ def photo_edit_unavailable():
     if not _studio_engine_ok("image") or not os.path.exists(tool):
         return ("Photo editing needs image generation. Add it in Settings > Models. Your photo wasn’t sent anywhere.")
     if not _studio_model_ok("image", PE_TIER) or not _snap_dir(t["repo"]):
-        return ("Photo editing needs the Quick picture model (%s GB). Add it in Settings > Models. Your photo wasn’t sent anywhere." % t.get("gb", 4.6))
+        return ("Photo editing needs the Quick picture model (%s). Add it in Settings > Models. Your photo wasn’t sent anywhere." % size_label(t.get("gb", 4.6)))
     return ""
 
 
@@ -10838,8 +10849,8 @@ def run_export(text: str, ext: str, title: str, base,
             ex_text(text, ext, path)
         size = os.path.getsize(path)
         if size > EXPORT_MAX_BYTES:
-            raise RuntimeError("the file is over the %d MB limit"
-                               % (EXPORT_MAX_BYTES // 1_000_000))
+            raise RuntimeError("the file is over the %s limit"
+                               % size_label(EXPORT_MAX_BYTES / 1e9))
         _hook_delay("export")
         try:
             base.adopt(path, "%s/%s.%s" % (EXPORT_DIRNAME, token, suffix))
@@ -20815,8 +20826,8 @@ def _dict_dl_run(want_clean=True, pip=None, fetch=None, free=None, have_pk=None,
         base = os.path.join(os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
         room = (free or _dict_dl_free)(base)
         if need and room < need * 1.25 + 1_000_000_000:
-            st.update(state="lowdisk", pct=0, note="Not enough free space for the faster dictation model (about %.1f GB needed)."
-                      % ((need * 1.25 + 1e9) / 1e9), next=time.time() + DICT_DL_RETRY_DISK_S)
+            st.update(state="lowdisk", pct=0, note="Not enough free space for the faster dictation model (about %s needed)."
+                      % size_label((need * 1.25 + 1e9) / 1e9), next=time.time() + DICT_DL_RETRY_DISK_S)
             return
         if not pk_pkg:
             why = _crypto_install_blocker()
@@ -21221,12 +21232,12 @@ def _giant_room(layers: dict, where):
     tail = (" \u2014 make room, then press retry soon; it resumes "
             "unless Ollama restarts first")
     if free < GIANT_DISK_FLOOR:
-        return where, ("Stopped. %s is almost full (%d GB free).%s"
-                       % (drive, free // 1_000_000_000, tail))
+        return where, ("Stopped. %s is almost full (%s free).%s"
+                       % (drive, size_label(free / 1e9), tail))
     if sparse and free < left + GIANT_DISK_SPARE:
-        return where, ("Needs %d GB free on %s; %d GB free.%s"
-                       % (int((left + GIANT_DISK_SPARE) / 1e9 + 0.5), drive,
-                          free // 1_000_000_000, tail))
+        return where, ("Needs %s free on %s; %s free.%s"
+                       % (size_label((left + GIANT_DISK_SPARE) / 1e9), drive,
+                          size_label(free / 1e9), tail))
     return where, ""
 
 
@@ -29981,8 +29992,8 @@ def vision_offer(emit, keyed: bool = False) -> str:
         emit("Reading pictures needs %s, and this computer can\u2019t run it.%s" % (lab, cloud))
         return "cant"
     gb = float(MODEL_INFO[lab]["gb"])
-    emit("Reading pictures needs the picture model, %s. It\u2019s a %s GB download.%s"
-         % (lab, ("%.1f" % gb).rstrip("0").rstrip("."), cloud))
+    emit("Reading pictures needs the picture model, %s. It\u2019s a %s download.%s"
+         % (lab, size_label(gb), cloud))
     emit(Ctl(NUL + "OFFER:" + json.dumps({"pull": lab, "gb": gb}) + NUL))
     return "offer"
 # ==== THE PICTURE MODEL, ASKED FIRST (6b628): end ====
@@ -34114,7 +34125,7 @@ def run_model(label: str, messages: list, emit, thinking: bool = False,
             # Retrying would only repeat the wait: say what happened.
             if kind == "ollama" and model_is_giant(label):
                 raise RuntimeError(
-                    "%s didn’t load within an hour. It reads %d GB from disk each time." % (label, round(
+                    "%s didn’t load within an hour. It reads %s from disk each time." % (label, size_label(
                         MODEL_INFO[label]["gb"])))
             raise RuntimeError("%s stopped answering." % label)
         except (urllib.error.URLError, EngineCut) as _ue:
@@ -50140,8 +50151,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     # nothing has streamed: that is where a giant's cold
                     # load of 300-400 GB is explained (6b314)
                     if slow_giant(lbl):
-                        step("draft", "Loading %s (%d GB). Can take minutes." % (
-                                 lbl, round(MODEL_INFO[lbl]["gb"])), "run", "")
+                        step("draft", "Loading %s (%s). Can take minutes." % (
+                                 lbl, size_label(MODEL_INFO[lbl]["gb"])), "run", "")
                     else:
                         step("draft", "Writing the answer", "run", lbl)
                     engine_load_say(lbl, step)    # a cold engine: "Loading <model>", until its first words (6b627)
