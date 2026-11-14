@@ -32560,6 +32560,9 @@ def _srv_sleep_call(ctx, sid: str, method: str, obj=None) -> dict:
         return {"ok": False, "kind": se.kind, "err": str(se)}
     if st == 404 and str(js.get("code") or "") == "not_found":
         return {"ok": False, "kind": "old", "err": "Needs a newer server kit."}
+    if st == 409 and str(js.get("code") or "") == "held_awake":
+        # the server's stay-awake hold (6b785): the setting waits until the hold lets go; the page says so
+        return {"ok": False, "kind": "held", "err": "Held awake on the server"}
     if st != 200:
         return {"ok": False, "kind": "server", "err": str(_srv_fail(e, st, js))}
     v = _srv_sleep_parse(js)
@@ -32577,8 +32580,10 @@ def _srv_sleep_call(ctx, sid: str, method: str, obj=None) -> dict:
             x["quiet"] = _srv_clean_quiet(js["quiet"])
         return {"ok": True}
     _srv_update(ctx, fn)
-    return {"ok": True, "sleep": {"enabled": v["enabled"], "minutes": v["minutes"], "supported": v["supported"]},
-            "wakeable": bool(v["wake"])}
+    sl = {"enabled": v["enabled"], "minutes": v["minutes"], "supported": v["supported"]}
+    if js.get("held_awake") is True or js.get("held") is True:
+        sl["held"] = True          # held awake on the server (6b785): the page shows the switch waiting
+    return {"ok": True, "sleep": sl, "wakeable": bool(v["wake"])}
 
 
 def server_sleep_get(ctx, sid: str) -> dict:
@@ -47284,6 +47289,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     .replace("__DICT_TRACE__",
                              json.dumps("dict-trace" in TEST_HOOKS))
                     .replace("__GIANT_LABEL__", _html_escape(giant_blurb()[0]))
+                    # a server's model tags in the app's own names (6b785): the catalog's Ollama tag to its label
+                    .replace("__SRV_TAG_NAMES__", json.dumps({c[5]: c[0] for c in CATALOG if len(c) > 5 and isinstance(c[5], str) and c[5]}))
                     .replace("__GIANT_TIP__", _html_escape(giant_blurb()[1]))
                     .replace("__MEM_LABEL__", mem_label())
                     .replace("__CHANNEL_DEFAULT__", _channel_default())
@@ -61526,6 +61533,46 @@ html.hz #adv-card .adv-h{text-transform:none;letter-spacing:0;font:var(--fw-2) v
 html.hz #adv-card .adv-wait{margin:0;padding:var(--sp-2) 0;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
 html.hz #adv-card #adv-comp:empty{visibility:hidden}
 /* ==== SETTINGS-3 (6b778): end ==== */
+/* ==== SERVERS-4 (6b785, per Patrick in beta-10: "we don't have a wake button anymore… I want perfection"): a server's row, to the rules ====
+   One line a server: its name and address, a round dot and one word (the accent awake, tertiary asleep, the danger colour when it can't be
+   reached or didn't wake; never a square), and the Wake key always in the same place: primary when it can wake, quiet when it is waking or
+   awake. The models as 6 px chips by name. "Sleep when idle" with the minutes inline and the switch at the right; held awake, a quiet line. Tokens only. */
+html.hz #about-veil.sx3 .sx-srv-top:not(#_){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:var(--sp-3);min-height:var(--sp-10)}
+html.hz #about-veil.sx3 .sx-srv-st:not(#_){display:inline-flex;align-items:center;gap:var(--sp-2);font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2);white-space:nowrap}
+html.hz #about-veil.sx3 .sx-srv .sx-srv-st:not(#_)::before{content:"";flex:none;width:var(--sp-2);height:var(--sp-2);border-radius:var(--r-full);background:var(--ink-3);-webkit-mask:none;mask:none;transform:none;margin:0}
+html.hz #about-veil.sx3 .sx-srv.awake .sx-srv-st:not(#_)::before,html.hz #about-veil.sx3 .sx-srv.wkc.wk-ready .sx-srv-st:not(#_)::before,html.hz #about-veil.sx3 .sx-srv.wkc.wk-run .sx-srv-st:not(#_)::before{background:var(--accent)}
+html.hz #about-veil.sx3 .sx-srv.awake .sx-srv-st:not(#_),html.hz #about-veil.sx3 .sx-srv.wkc.wk-ready .sx-srv-st:not(#_),html.hz #about-veil.sx3 .sx-srv.wkc.wk-run .sx-srv-st:not(#_){color:var(--ink-1)}
+html.hz #about-veil.sx3 .sx-srv.unreach .sx-srv-st:not(#_)::before,html.hz #about-veil.sx3 .sx-srv.wkc.wk-fail .sx-srv-st:not(#_)::before{background:var(--danger)}
+html.hz #about-veil.sx3 .sx-srv.unreach .sx-srv-st:not(#_),html.hz #about-veil.sx3 .sx-srv.wkc.wk-fail .sx-srv-st:not(#_){color:var(--danger)}
+html.hz #about-veil.sx3 .sx-srv.wkc.wk-ready .sx-srv-st:not(#_)::after{content:none}
+html.hz #about-veil.sx3 .sx-srv.wkc.wk-run .sx-srv-st:not(#_)::before{animation:sx4Wake 1.2s ease-in-out infinite alternate}
+@keyframes sx4Wake{from{opacity:1}to{opacity:.35}}
+html.hz.hz-calm #about-veil.sx3 .sx-srv.wkc.wk-run .sx-srv-st:not(#_)::before{animation:none}
+@media (prefers-reduced-motion:reduce){html.hz #about-veil.sx3 .sx-srv.wkc.wk-run .sx-srv-st:not(#_)::before{animation:none}}
+/* the Wake key: one place, one width; primary when it can wake, quiet otherwise */
+html.hz #about-veil.sx3 .sx-srv .sx-wakeb:not(#_):not(#__){min-width:calc(var(--sp-12) * 2);justify-content:center;text-align:center}
+html.hz #about-veil.sx3 .sx-srv .sx-wakeb.sx-pri:not(#_):not(#__){background:var(--accent);color:var(--surface-1)}
+html.hz #about-veil.sx3 .sx-srv .sx-wakeb.sx-pri:not(#_):not(#__):hover{background:color-mix(in srgb,var(--accent) 86%,var(--ink-1))}
+html.hz #about-veil.sx3 .sx-srv .sx-wakeb.sx-quiet:not(#_):not(#__),html.hz #about-veil.sx3 .sx-srv .sx-wakeb:not(#_):not(#__):disabled{background:transparent;color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--hair);cursor:default}
+/* the models: names in 6 px chips, "+N" for the rest */
+html.hz #about-veil.sx3 .sx-srv .sx-chip:not(#_){border-radius:var(--r-chip);background:var(--hover);color:var(--ink-2);font:var(--fw-1) var(--fs-12)/var(--sp-6) var(--font-ui);height:var(--sp-6);padding:0 var(--sp-2);white-space:nowrap}
+html.hz #about-veil.sx3 .sx-srv .sx-chip-more:not(#_){color:var(--ink-3)}
+/* sleep when idle: the label and its minutes on the left, the switch at the right */
+html.hz #about-veil.sx3 .sx-srv .sx-sleeprow:not(#_){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-4);min-height:var(--sp-10)}
+html.hz #about-veil.sx3 .sx-srv .sx-sleep:not(#_){display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);color:var(--ink-1)}
+html.hz #about-veil.sx3 .sx-srv .sx-after:not(#_){display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--ink-2);font-size:var(--fs-12)}
+html.hz #about-veil.sx3 .sx-srv .sx-after input[type=number]:not(#_):not(#__){width:calc(var(--sp-12) + var(--sp-2));height:var(--sp-8);margin:0;padding:0 var(--sp-2);text-align:center}
+html.hz #about-veil.sx3 .sx-srv .sx-held .sx-sleepl:not(#_){color:var(--ink-2)}
+html.hz #about-veil.sx3 .sx-srv .sx-sleepnote:not(#_){margin:calc(var(--sp-1) * -1) 0 var(--sp-1);font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 .sx-srv .sx-sleeprow>.sx-grey:not(#_){grid-column:2}
+html.hz #about-veil.sx3 .sx-srv .sx-wakeb:not(#_):not(#__){align-self:center;margin:0}
+html.hz #about-veil.sx3 .sx-srv .sx-st-dot:not(#_){gap:0}
+html.hz #about-veil.sx3 .sx-srv .wk-body:not(#_){padding:0 0 var(--sp-2)}
+html.hz #about-veil.sx3 .sx-srv :is(.srv-msg,.srv-hint):not(#_){margin:var(--sp-1) 0;padding:0;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
+html.hz #about-veil.sx3 .sx-srv .srv-msg:empty:not(#_){display:none}
+html.hz #about-veil.sx3 .sx-srv .srv-msg.bad:not(#_){color:var(--danger)}
+html.hz #about-veil.sx3 .sx-srv .sx-held input:disabled:not(#_){color:var(--ink-3)}
+/* ==== SERVERS-4 (6b785): end ==== */
 </style>
 </head>
 <body>
@@ -71197,6 +71244,7 @@ function srvSleepView(z){
   else if(z.st==="off")v.hint="The server isn\u2019t answering.";
   else if(z.st==="err")v.hint=z.msg||"Couldn\u2019t read the setting.";
   else if(z.supported===false)v.hint="This server can\u2019t sleep.";
+  else if(z.held){v.held=true;v.hint="Held awake on the server";}   // the server's stay-awake hold (6b785): the switch waits
   else{
     v.disabled=false;
     v.hint="Sleeps after this long idle. Wakes when you ask."
@@ -71208,9 +71256,10 @@ function srvSleepView(z){
 // A READ that fails leaves nothing known (never the last value, never "off"); a WRITE that
 // fails keeps what the server last said, and the card's line says why it didn't take
 function srvSleepNext(prev,d,write){
-  if(d&&d.ok&&d.sleep)return {st:"ok",enabled:!!d.sleep.enabled,minutes:d.sleep.minutes,
-    supported:d.sleep.supported!==false,wakeable:!!d.wakeable};
+  if(d&&d.ok&&d.sleep){const o={st:"ok",enabled:!!d.sleep.enabled,minutes:d.sleep.minutes,
+    supported:d.sleep.supported!==false,wakeable:!!d.wakeable};if(d.sleep.held)o.held=true;return o;}   // held awake on the server (6b785)
   const k=d&&d.kind,p=prev||{},msg=(d&&d.err)||"";
+  if(k==="held")return p.st==="ok"?Object.assign({},p,{held:true,msg:""}):{st:"err",msg:"Held awake on the server"};
   if(k==="old")return {st:"old"};
   if(k==="gone")return p;
   if(write&&p.st==="ok")return Object.assign({},p,{msg:msg});
@@ -78787,7 +78836,7 @@ function sxSetSimplify(){
   // Servers: Patrick's approved copy (one line; the guide under each card's Advanced)
   const ps=g("#p-servers");
   if(ps){const h=ps.querySelector(".set-h");if(h)h.textContent="Servers";ps.querySelectorAll(":scope>.tdesc").forEach(gone);
-    const ab2=ps.querySelector(":scope>.srv-about");if(ab2)ab2.textContent="Drafts leave your machines only when a cloud model combines them.";}
+    const ab2=ps.querySelector(":scope>.srv-about");if(ab2)ab2.textContent="Drafts leave your machines only for a cloud merge.";}   // (6b785) shorter, as true
   // Local: no paragraph under the heading. Cloud: six words on the face, the whole of what leaves one click away
   const pm=g("#p-models");if(pm)pm.querySelectorAll(":scope>.tdesc").forEach(gone);
   const pc=g("#p-cloud"),td=pc&&pc.querySelector(":scope>.tdesc");
@@ -78936,29 +78985,73 @@ function sxSrvState(s){
   return "unreach";
 }
 var SX_SRV_WORD={awake:"Awake",asleep:"Asleep",unreach:"Can’t reach",unpaired:"Not paired"};
+// SERVERS, TO PERFECTION (6b785, per Patrick in beta-10: "we don't have a wake button anymore… I want perfection"): the
+// Wake key is on every paired server's row, always in the same place: asleep (or not answering) a primary "Wake" that
+// runs the wake line (wkStart: the signal, then the phases to awake, 6b710 and server-1); while it wakes a quiet
+// "Waking…"; awake a quiet "Awake" that does nothing; a wake that didn't take "Try again". The state is a round dot
+// (the accent awake, tertiary asleep, the danger colour when it can't be reached or didn't wake) and one word. The models
+// by their names ("Gemma 4 26B", not gemma4:26b-a4b-it-qat; the tag on hover), six at most and "+N". "Sleep when idle"
+// with its minutes inline and the switch at the right; held awake on the server, the switch waits and says so.
+var SRV_TAG_NAMES=__SRV_TAG_NAMES__;
+var SRV_FAMILY={"gemma4":"Gemma 4","gemma3":"Gemma 3","gpt-oss":"GPT-OSS","mimo":"MiMo","deepseek-r1":"DeepSeek R1","llama3.2":"Llama 3.2","llama3.1":"Llama 3.1","qwen3-coder":"Qwen 3 Coder","devstral-small-2":"Devstral Small 2","ministral-3":"Ministral 3","hermes3":"Hermes 3","hermes4":"Hermes 4"};
+// a server's model tag in the app's own words: the catalog's name for the tag (or its family and size), else the family
+// spelled out and the size ("mimo-v2.6:9b" is "MiMo 9B"); an unknown shape is shown as it came
+function srvModelName(tag){
+  const t=String(tag||"").trim(),names=(typeof SRV_TAG_NAMES==="object"&&SRV_TAG_NAMES)||{};if(!t)return "";
+  if(names[t])return names[t];
+  const m=/^([a-z0-9][a-z0-9.\-]*):([a-z0-9][a-z0-9.\-_]*)$/i.exec(t);if(!m)return t;
+  const fam=m[1].toLowerCase(),sz=(/^(e?\d+(?:\.\d+)?)b(?:$|[-_])/i.exec(m[2])||[])[1];
+  if(sz&&names[fam+":"+sz.toLowerCase()+"b"])return names[fam+":"+sz.toLowerCase()+"b"].replace(/ MoE$/,"");
+  const f=fam.replace(/-v\d+(\.\d+)*$/,"");
+  const word=SRV_FAMILY[fam]||SRV_FAMILY[f]||f.replace(/([a-z])(\d)/g,"$1 $2").replace(/-/g," ").replace(/\b[a-z]/g,c=>c.toUpperCase());
+  return sz?word+" "+sz.toUpperCase()+"B":word;
+}
+function srvChipsHtml(s){
+  const ms=(s.models||[]).map(m=>{const t=m&&m.name||"",w=typeof srvWhere==="function"?srvWhere(m):"";
+      return {n:srvModelName(t),tip:t+(w?" · "+w:"")+(m&&m.loaded?" · loaded":"")};});
+  const MAX=6,show=ms.length>MAX?ms.slice(0,MAX-1):ms,rest=ms.slice(show.length);
+  return show.map(c=>'<span class="sx-chip" title="'+esc(c.tip)+'">'+esc(c.n)+'</span>').join("")
+    +(rest.length?'<span class="sx-chip sx-chip-more" title="'+esc(rest.map(c=>c.n).join(", "))+'">+'+rest.length+'</span>':"")
+    +((s.gen&&s.gen.image)?'<span class="sx-chip">Images</span>':"")+((s.gen&&s.gen.video)?'<span class="sx-chip">Video</span>':"");
+}
+// the one key: what it says and does in each state
+function sxSrvWakeKey(s,st,wk){
+  if(!s.paired)return "";
+  const k=(cls,txt,dis,lab)=>'<button type="button" class="about-btn slim sx-wakeb'+(cls?" "+cls:"")+'" data-a="sxwake"'+(dis?" disabled":"")
+    +(lab?' aria-label="'+esc(lab)+'"':"")+'>'+txt+'</button>';
+  if(wk&&wk.state==="run")return k("sx-quiet","Waking…",true);
+  if(wk&&wk.state==="fail")return k("sx-pri","Try again",false,"Wake "+s.name+" again");
+  if(st==="awake"||(wk&&wk.state==="ready"))return k("sx-quiet","Awake",true,s.name+" is awake");
+  return k("sx-pri","Wake",false,"Wake "+s.name);
+}
 function sxSrvCard(s){
   const st=sxSrvState(s),open=!!sxSrvAdv[s.id],armed=srvArmed[s.id]&&Date.now()-srvArmed[s.id]<6000;
   const z=typeof srvSleepView==="function"?srvSleepView(srvSleep[s.id]):{unknown:true};
-  const chips=(s.models||[]).map(m=>'<span class="sx-chip">'+esc(m.name)+'</span>').join("")
-    +((s.gen&&s.gen.image)?'<span class="sx-chip">Images</span>':"")+((s.gen&&s.gen.video)?'<span class="sx-chip">Video</span>':"");
+  const chips=srvChipsHtml(s);
   // the wake (6b710): the page's own wake line (wkOf, below) says Sending wake signal, Starting up, Connecting, Loading
   // models, then Awake; a failure says so and offers Try again. No wake in flight: the one word as before.
   const wk=typeof wkOf==="function"?wkOf(s.id):null,waking=!!wk&&(wk.state==="ready"||st!=="awake");
   let h='<div class="srv sx-srv '+st+(waking?' wkc wk-'+wk.state:'')+'" data-id="'+esc(s.id)+'">'
     +'<div class="sx-srv-top"><div class="sx-srv-id"><b>'+esc(s.name)+'</b><span class="sx-srv-host">'+esc(s.host||"")+'</span></div>'
-    +'<span class="sx-srv-st">'+esc(waking?wk.word:SX_SRV_WORD[st])+'</span>'
-    +((st==="asleep"&&!waking)||(waking&&wk.state==="fail")?'<button type="button" class="about-btn slim sx-pri" data-a="sxwake">'+(waking?"Try again":"Wake")+'</button>':"")+'</div>'
+    // awake, the dot alone: the quiet key beside it says "Awake" (each thing once)
+    +(st==="awake"&&!waking?'<span class="sx-srv-st sx-st-dot" aria-hidden="true"></span>':'<span class="sx-srv-st">'+esc(waking?wk.word:SX_SRV_WORD[st])+'</span>')
+    +sxSrvWakeKey(s,st,waking?wk:null)+'</div>'
     +(waking&&typeof wkHtml==="function"?wkHtml(wk):"")
     +(typeof srvWakeNote==="function"?srvWakeNote(s):"");
   if(s.paired){
     h+='<label class="sx-srow"><span>Use for answers</span><input type="checkbox" class="sx-sw" data-a="prefer"'+(s.prefer!==false?" checked":"")+'></label>';
     h+='<div class="sx-srow sx-models">'+(st==="awake"?(chips?'<div class="sx-chips">'+chips+'</div>':'<span class="sx-grey">No chat models</span>')
       :'<span class="sx-grey">Models show when it’s awake.</span>')+'</div>';
-    if(typeof srvSleepAskHtml==="function")h+=srvSleepAskHtml(s);
-    if(!z.unknown&&!z.disabled)h+='<div class="sx-srow"><span class="sx-sleep">Sleeps after <input type="number" min="5" max="1440" step="1" inputmode="numeric" '
-      +'data-a="sleepmin" data-k="smin" value="'+esc(String(z.minutes))+'" aria-label="Minutes idle before sleep"> min idle</span>'
-      +'<input type="checkbox" class="sx-sw" data-a="sleepon" aria-label="Sleep when idle"'+(z.checked?" checked":"")+'></div>'
+    // sleep when idle: the minutes inline, the switch at the right; held awake on the server, the switch waits and says so;
+    // a setting the app couldn't read says why in one grey line (it was silently left out)
+    if(!z.unknown&&(!z.disabled||z.held))h+='<div class="sx-srow sx-sleeprow'+(z.held?" sx-held":"")+'"><span class="sx-sleep"><span class="sx-sleepl">Sleep when idle</span>'
+      +'<span class="sx-after">after <input type="number" min="5" max="1440" step="1" inputmode="numeric" '
+      +'data-a="sleepmin" data-k="smin" value="'+esc(String(z.minutes))+'" aria-label="Minutes idle before sleep"'+(z.held?" disabled":"")+'> min</span></span>'
+      +'<input type="checkbox" class="sx-sw" data-a="sleepon" aria-label="Sleep when idle"'+(z.checked?" checked":"")+(z.held?" disabled":"")+'></div>'
+      +(z.held?'<p class="sx-grey sx-sleepnote">Held awake on the server</p>':srvSleep[s.id]&&srvSleep[s.id].wakeable===false?'<p class="sx-grey sx-sleepnote">Needs Wake-on-LAN on the server</p>':"")
       +(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"");
+    else if(st==="awake"&&z.hint&&srvSleep[s.id]&&srvSleep[s.id].st!=="load")h+='<div class="sx-srow sx-sleeprow"><span class="sx-sleep"><span class="sx-sleepl">Sleep when idle</span></span>'
+      +'<span class="sx-grey">'+esc(z.hint)+'</span></div>';
   }
   if(!s.paired||srvPairOpen[s.id])h+='<div class="srv-pair sx-srow"><input class="srv-code" data-k="code" maxlength="20" placeholder="Code from the server’s screen" '
     +'aria-label="Pairing code" autocomplete="off" spellcheck="false" autocapitalize="characters"><button class="about-btn slim" data-a="pair">Pair</button></div>';
@@ -78972,13 +79065,16 @@ function sxSrvCard(s){
       +'<div class="sx-btns"><button class="about-btn slim" data-a="test">Test</button>'
       +(s.paired&&!srvPairOpen[s.id]?'<button class="about-btn slim" data-a="repair">Pair again</button>':"")
       +(srvTokOpen[s.id]?"":'<button class="about-btn slim" data-a="tok">Change token</button>')+'</div>'
+      +(srvTokOpen[s.id]?"":'<p class="sx-grey">Access token: '+(s.access?"saved":"none")+'</p>')   // (6b785) the old card said so
       +(srvTokOpen[s.id]?'<div class="srv-tokf"><input type="password" data-k="aid" autocomplete="off" placeholder="Access Client ID" aria-label="Access Client ID">'
         +'<input type="password" data-k="asec" autocomplete="off" placeholder="Access Client Secret" aria-label="Access Client Secret">'
-        +'<button class="about-btn slim" data-a="toksave">Save</button><button class="about-btn slim" data-a="tokcancel">Cancel</button></div>':"")
+        +'<button class="about-btn slim" data-a="toksave">Save</button><button class="about-btn slim" data-a="tokcancel">Cancel</button></div>'
+        +'<p class="sx-grey">Leave both empty to remove the token.</p>':"")
       +(s.paired?'<div class="sx-sub">Wake relay</div><div class="srv-tokf srv-relayf"><input type="text" data-k="rurl" autocomplete="off" spellcheck="false" placeholder="http://10.0.0.5:8080" aria-label="Wake relay address" value="'+esc(r.url||"")+'">'
         +'<input type="password" data-k="rtok" autocomplete="off" placeholder="'+(r.has_token?"Token saved":"Token")+'" aria-label="Wake relay token"></div>'
         +'<div class="sx-btns"><button class="about-btn slim" data-a="relaysave">Save</button><button class="about-btn slim" data-a="relayclear"'+(r.url||r.has_token?"":" disabled")+'>Clear</button>'
-        +'<button class="about-btn slim" data-a="relaytest"'+(r.url&&r.has_token?"":" disabled")+'>Test relay</button></div>':"")
+        +'<button class="about-btn slim" data-a="relaytest"'+(r.url&&r.has_token?"":" disabled")+'>Test relay</button>'
+        +(s.wakeable||r.url?'<button class="about-btn slim" data-a="waketest">Send wake signal</button>':"")+'</div>':"")   // (6b785) the old card's plain send, with what the relay said
       +(s.paired&&st==="awake"&&typeof srvSetsHtml==="function"?srvSetsHtml(s,srvSets[s.id]):"")   // the model sets only when it can answer
       +(links.length?'<div class="sx-links">'+links.map(a=>'<a href="'+esc(a.href)+'" target="_blank" rel="noopener">'+esc(a.textContent.trim())+'</a>').join("")+'</div>':"")
       +'<button type="button" class="sx-rm'+(armed?" armed":"")+'" data-a="rm">'+(armed?"Remove this server and its key? Click again.":"Remove server")+'</button>'
@@ -78993,6 +79089,7 @@ function sxSrvWire(){
     const b=ev.target.closest&&ev.target.closest('button[data-a="sxadv"],button[data-a="sxwake"]');if(!b)return;
     ev.stopImmediatePropagation();const id=b.closest(".srv").dataset.id;
     if(b.dataset.a==="sxadv"){sxSrvAdv[id]=!sxSrvAdv[id];paintServers();const nb=box.querySelector('.srv[data-id="'+id+'"] [data-a="sxadv"]');if(nb)nb.focus();return;}
+    if(b.disabled)return;   // "Waking…" and "Awake" are the key's quiet states (6b785)
     wkStart(id);   // the wake line (6b710): send, then watch it come up
   },true);
   // "Pair a server": the add form only when asked
@@ -79196,8 +79293,8 @@ function wkLimit(id){const t=wkTypical(id);return t?Math.max(90000,Math.min(2400
 function wkWord(w){return w.state==="fail"?"Didn’t wake":w.state==="ready"?"Awake":WK_NAMES[w.ph];}
 function wkOf(id){const w=srvWake[id];return w?{state:w.state,word:wkWord(w),w:w,id:id}:null;}
 function wkLine(w){
-  if(w.state==="fail")return w.why||"";
-  if(w.state==="ready")return "Ready in "+wkDur((w.tEnd-w.t0)/1000);
+  if(w.state==="fail")return (w.why||"")+(/^No answer after/.test(w.why||"")?" It may be off.":"");   // (6b785) "Didn't wake · may be off"
+  if(w.state==="ready")return "Woke in "+wkDur((w.tEnd-w.t0)/1000);   // (6b785, Pat's words; "Ready in" before)
   return wkDur((Date.now()-w.t0)/1000);}
 function wkHtml(wk){
   const w=wk.w,now=Date.now(),t=wkTypical(wk.id),run=w.state==="run";
@@ -79259,6 +79356,8 @@ async function wkStart(id){
   if(srvWake[id]!==w)return;
   const s=srvList.find(x=>x.id===id);if(s)s.lan_blocked=!!(d&&d.blocked);
   if(!(d&&d.ok)){wkFail(id,d&&d.blocked?SRV_LAN_BLOCKED:"Couldn’t send the wake signal.");return;}
+  // (6b785) the old card's rule (6b456): a relay that failed is said, away from home it is the only way in
+  {const rl=d.relay;if(rl&&!rl.ok&&typeof srvMsg==="function")srvMsg(id,"The relay didn’t answer: "+String(rl.err||"no reason given").replace(/[.\s]+$/,"")+".","warn");}
   wkSet(id,1);wkLoop(id,w);}
 async function wkLoop(id,w){
   const lim=wkLimit(id);
