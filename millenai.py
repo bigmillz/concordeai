@@ -52672,19 +52672,9 @@ mark.find-hit.cur{background:#ffd60a;color:#101013}
 /* the live approval card in the answer stream */
 .apcard{margin:0 0 12px;border-radius:12px;overflow:hidden;
   border:1px solid rgba(255,255,255,.12);background:rgba(8,9,12,.5)}
-.apcard .aptop{display:flex;align-items:center;gap:8px;padding:8px 12px;
-  border-bottom:1px solid rgba(255,255,255,.08);
-  font-family:var(--mono);font-size:11px;letter-spacing:.12em;
-  text-transform:uppercase;color:var(--faint)}
-.apcard .aprisk{margin-left:auto;padding:2px 7px;border-radius:20px;
-  font-weight:600}
-.apcard .aprisk.read{color:#9fb8e8;background:rgba(125,143,255,.14)}
-.apcard .aprisk.write{color:#f0be5a;background:rgba(240,190,90,.14)}
-.apcard .aprisk.danger{color:#ff8a75;background:rgba(226,109,90,.18)}
 .apcard pre{margin:0;padding:11px 13px;font:12px var(--mono);
   color:#dfe2e8;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
 .apcard .apfoot{display:flex;gap:8px;padding:0 12px 11px}
-.apcard .aphint{padding:0 13px 10px;font-size:12px;color:var(--dim)}
 /* (6b620) the calm lines: the kind error line's look (beta 4's .chat-err, here in its least), keys as the way on's */
 .chat-err.trustline{grid-column:1;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:10px 0 0;padding:4px 0 4px 12px;
   border-left:1px solid var(--hz-ember,#e2566c)}
@@ -53148,12 +53138,11 @@ mark.find-hit.cur{background:#ffd60a;color:#101013}
    reset: this selector is three classes deep and would otherwise beat
    .srv-acts .srv-rm's margin-left:auto, which keeps Remove at the
    right edge. */
-.ctlrow,.wkey,.srv-tokf,.srv-pair,.srv-acts,.srv-relaybtns,.srv-wakerow{
+.ctlrow,.wkey,.srv-tokf,.srv-pair{
   display:flex;align-items:center;min-width:0}
 .ctlrow[hidden]{display:none}
 .ctlrow>.about-btn.slim,.wkey>.about-btn.slim,.srv-tokf>.about-btn.slim,
-.srv-pair>.about-btn.slim,.srv-acts>.about-btn.slim,
-.srv-relaybtns>.about-btn.slim,.srv-wakerow>.about-btn.slim{
+.srv-pair>.about-btn.slim{
   width:auto;margin-top:0;flex:none;align-self:center;white-space:nowrap}
 .ctlrow>input,.ctlrow>select,.wkey>input,.srv-tokf>input,.srv-pair>input{
   height:30px;box-sizing:border-box;margin:0}
@@ -54337,62 +54326,25 @@ body.gen #chip-model{color:var(--accent)}
 #srv-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .srv{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.045);
   border:1px solid rgba(255,255,255,.08)}
-.srv-top{display:flex;align-items:baseline;gap:8px;min-width:0}
-.srv-top b{font-size:12px;font-weight:600;color:var(--text);flex:none}
-.srv-host{font-family:var(--mono);font-size:11px;color:var(--faint);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.srv-tok{font-size:11px;color:var(--faint);margin-left:auto;flex:none}
 .srv-tokf{display:flex;gap:8px;align-items:center;margin-top:9px}
 .srv-tokf input{flex:1;min-width:0;background:rgba(18,20,26,.7);color:var(--text);
   border:1px solid rgba(255,255,255,.12);border-radius:8px;font-size:12px;
   padding:6px 9px;outline:none;font-family:var(--helv)}
 .srv-tokf input:focus{border-color:rgba(143,157,255,.6)}
-.srv-relay{margin-top:8px}
-.srv-relay .srv-tokf{flex-wrap:wrap}
 /* the relay's address about twice the token's width, each a full row when narrow, and
    Save / Clear / Test relay on the row below (6b442) */
 .srv-relayf input[data-k="rurl"]{flex:2 1 220px}
 .srv-relayf input[data-k="rtok"]{flex:1 1 120px}
-.srv-relaybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.srv-st{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.45}
-.srv.ok .srv-st{color:#9fd8b4}
-.srv.warn .srv-st{color:#d9c08a}
-.srv.bad .srv-st{color:#e8907e}
-.srv-caps{display:flex;gap:5px;margin-top:6px}
-.srv-cap{font-size:11px;line-height:1;padding:3px 8px;border-radius:999px;color:var(--dim);
-  border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04)}
-.srv-ms{margin-top:7px;display:flex;flex-direction:column;gap:2px}
-.srv-m{font-family:var(--mono);font-size:11px;color:var(--dim)}
-.srv-m i{font-style:normal;color:var(--faint)}
 .srv-pair{display:flex;gap:8px;align-items:center;margin-top:9px}
 .srv .about-btn.slim,#srv-add .about-btn.slim{width:auto;flex:none}
 .srv-hint{font-size:11px;color:var(--faint);margin-top:5px;line-height:1.45}
-.srv-acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:center}
-.srv-acts .about-btn.slim{white-space:nowrap}
 /* Remove is a red cross chip at the end of the same line (per Patrick, 2026-10-02);
    armed, it spells out the question and may wrap to its own line */
-.srv-acts .srv-rm{margin-left:auto;color:#e8907e;border-color:rgba(226,109,90,.4);
-  padding:7px 11px;line-height:1}
-.srv-acts .srv-rm.armed{white-space:normal;padding:7px 14px;line-height:1.3}
-.srv-pref{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;
-  color:var(--dim);cursor:pointer}
-.srv-pref input{margin:0;flex:none}
 /* sleep when idle (6b346): the switch and the minutes box on one line */
-.srv-sleep{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
-.srv-sleep .srv-pref{margin-top:2px}
-.srv-sleep .srv-mins{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
-  font-size:12px;color:var(--dim)}
-.srv-sleep .srv-mins input{width:64px;background:rgba(255,255,255,.05);color:var(--text);
-  border:1px solid rgba(255,255,255,.12);border-radius:8px;font-size:12px;padding:5px 7px;
-  outline:none;font-family:var(--mono)}
-.srv-sleep .srv-mins input:focus{border-color:rgba(143,157,255,.6)}
-.srv-sleep input:disabled{opacity:.45;cursor:default}
-.srv-sleep .srv-row{display:flex;align-items:center;gap:10px}
 .srv-msg,#srv-note{font-size:11px;color:var(--faint);margin-top:6px;
   line-height:1.45}
 .srv-msg:empty,#srv-note:empty{display:none}
 .srv-amber{color:#d9c08a}
-.srv-wakerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* the pane's buttons one step lighter (6b442, per Patrick: "a little bit lighter colored");
    Remove keeps its red edge */
 #p-servers .about-btn.slim:not(.danger){border-color:var(--line-hi)}
@@ -54973,12 +54925,6 @@ body.gen #chip-model{color:var(--accent)}
 /* ---- the Code lane's cards */
 .hz .apcard{border-radius:var(--hz-r-md);border:1px solid var(--hz-glass-line);background:rgba(4,6,14,.5);
   -webkit-backdrop-filter:var(--hz-blur);backdrop-filter:var(--hz-blur);margin:0 0 16px}
-.hz .apcard .aptop{font-family:var(--hz-font-ui);font-size:12px;letter-spacing:0;text-transform:none;color:var(--hz-ink-3);
-  padding:8px 14px;border-bottom:1px solid var(--hz-hair)}
-.hz .apcard .aprisk{font-family:var(--hz-font-mono);font-size:11px;letter-spacing:.02em;font-weight:500}
-.hz .apcard .aprisk.read{color:var(--hz-accent);background:rgba(159,192,255,.12)}
-.hz .apcard .aprisk.write{color:var(--hz-warn);background:rgba(242,179,61,.14)}
-.hz .apcard .aprisk.danger{color:var(--hz-bad);background:rgba(255,138,122,.16)}
 .hz .apcard pre{font:12px/1.55 var(--hz-font-mono);color:#dde3f2;padding:12px 14px}
 .hz .apcard .apfoot{gap:8px;padding:0 14px 12px}
 .hz .apbtn{font:500 12px var(--hz-font-ui);border-radius:999px;padding:0 14px;height:36px}
@@ -57296,7 +57242,6 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn
 @media (prefers-reduced-motion:reduce){.hz #sx-host-veil,.hz #sx-host-sheet{animation:none}}
 /* the keys: no light blue anywhere; danger is an ember outline, its own card per command */
 .hz .apbtn.ok{background:transparent;color:var(--hz-ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}
-.hz .apcard .aprisk.read{color:var(--hz-ink-2);background:rgba(255,255,255,.06)}
 .hz .apbtn:focus-visible,.hz .fopt:focus-visible{box-shadow:inset 0 0 0 1px var(--hz-ember)}
 .hz:not(.hz-kb) .apbtn:focus-visible,.hz:not(.hz-kb) .fopt:focus-visible{box-shadow:none}
 .hz .msg .apcard.hz-ap.danger:not(.decided){border-color:rgba(232,65,90,.6)}
@@ -74280,7 +74225,7 @@ function hzStart(){
   hzS.place=hzFindPlace();
   if(!hzS.starCv)hzS.starCv=document.createElement("canvas");
   [["sidebar",hzSidebarAuto],["sky",hzSkyPaint],["wash",hzDrawWash],["home",hzHomePaint],["effort",hzPlaceEffort],
-   ["pause",hzPauseSync],["sidebar-label",hzSidebarLabel],["media",hzMediaBoot]].forEach(f=>hzTry(f[0],f[1]));
+   ["pause-sync",hzPauseSync],["sidebar-label",hzSidebarLabel],["media",hzMediaBoot]].forEach(f=>hzTry(f[0],f[1]));
   clearInterval(hzS.skyTimer);hzS.skyTimer=setInterval(()=>{if(!document.hidden)hzSkyPaint();},180000);
   if(typeof api==="function")api("/api/setup").then(r=>r.json()).then(st=>{hzS.accel=st&&st.accel||"";hzMachinesPaint();}).catch(()=>{});
 }
