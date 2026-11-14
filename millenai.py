@@ -96,6 +96,8 @@ MACHINE_STATE = frozenset((
     # retry clock, the disk's free space, the crash journal's ticker and the
     # folders it has been recovered for
     "_HW_MEMSIZE", "_search_hits", "_pending_timer", "_disk_seen",
+    # (6b781) whether the engines refuse this computer's address, and which servers lack the search route
+    "_web_state",
     # (6b627) the models found damaged, the engines' load times, the loads already said
     "_DMG_SEEN", "_LOADS", "_LOAD_SAID", "_STUB_SEEN", "_STUB_PLACES",
     # (6b650) the stand-in's recorded rows, the funnel runs' progress and their thread's run id
@@ -24575,18 +24577,27 @@ def _ddg_text(query: str, limit: int = 5, timelimit=None) -> list:
     Never raises — an empty list means every engine struck out.
     `timelimit` ('d', 'w', 'm', 'y'): the engine's own date filter (6b520)."""
     proxy = _search_proxy() if IS_WIN else None
-    for backend in _SEARCH_BACKENDS:
-        if not search_engine_ok(backend):
-            continue
-        _search_note(backend)
-        try:
-            rows = (DDGS(proxy=proxy) if proxy else DDGS()).text(
-                query, max_results=limit, backend=backend, timelimit=timelimit)
-            if rows:
-                return rows
-        except Exception:
-            continue
-    return []
+
+    def _here():
+        refused, tried = 0, 0
+        for backend in _SEARCH_BACKENDS:
+            if not search_engine_ok(backend):
+                continue
+            _search_note(backend)
+            tried += 1
+            try:
+                rows = (DDGS(proxy=proxy) if proxy else DDGS()).text(
+                    query, max_results=limit, backend=backend, timelimit=timelimit)
+                if rows:
+                    return rows, False
+            except Exception as exc:
+                refused += 1 if globals().get("web_block_exc", lambda e: False)(exc) else 0
+                continue
+        return [], bool(tried) and refused == tried
+    # (6b781) refused here, or nothing here: the person's server searches from its own address (looked up softly:
+    # a slice of the source without that block searches here only, as before)
+    _wr = globals().get("web_rows")
+    return _here()[0] if _wr is None else _wr(_here, query, "text", limit, timelimit)
 
 
 def search_results(query: str, limit: int = 5) -> list:
@@ -26707,12 +26718,16 @@ def _ddg_more(query: str, limit: int = GROUND_PER_QUERY) -> list:
     if not search_engine_ok(second):
         return []
     proxy = _search_proxy() if IS_WIN else None
-    _search_note(second)
-    try:
-        return (DDGS(proxy=proxy) if proxy else DDGS()).text(
-            query, max_results=limit, backend=second) or []
-    except Exception:
-        return []
+
+    def _here():
+        _search_note(second)
+        try:
+            return (DDGS(proxy=proxy) if proxy else DDGS()).text(
+                query, max_results=limit, backend=second) or [], False
+        except Exception as exc:
+            return [], globals().get("web_block_exc", lambda e: False)(exc)
+    _wr = globals().get("web_rows")     # (6b781), softly as in _ddg_text
+    return _here()[0] if _wr is None else _wr(_here, query, "text", limit, None, second)
 
 
 # DATE-RESTRICTED SEARCH (6b520, per Patrick). On a question about now the
@@ -26754,13 +26769,17 @@ def _ddg_news(query: str, limit: int = GROUND_PER_QUERY, timelimit=FRESH_NEWS_LI
     if not HAS_SEARCH or not search_engine_ok("duckduckgo", "news"):
         return []
     proxy = _search_proxy() if IS_WIN else None
-    _search_note("duckduckgo")
-    try:
-        rows = (DDGS(proxy=proxy) if proxy else DDGS()).news(
-            query, max_results=limit, timelimit=timelimit,
-            backend="duckduckgo") or []     # by name, never "auto" (6b620)
-    except Exception:
-        return []
+
+    def _here():
+        _search_note("duckduckgo")
+        try:
+            return (DDGS(proxy=proxy) if proxy else DDGS()).news(
+                query, max_results=limit, timelimit=timelimit,
+                backend="duckduckgo") or [], False     # by name, never "auto" (6b620)
+        except Exception as exc:
+            return [], globals().get("web_block_exc", lambda e: False)(exc)
+    _wr = globals().get("web_rows")     # (6b781), softly as in _ddg_text
+    rows = _here()[0] if _wr is None else _wr(_here, query, "news", limit, timelimit, "duckduckgo")
     out = []
     for r in rows:
         if not isinstance(r, dict):
@@ -33406,6 +33425,132 @@ def server_wake_ask(sids, ctx, status, step, skip, alive=None):
 
 
 # ==== servers: end ====
+
+# ==== 6b781 web via the server: begin ====
+# THE SERVER SEARCHES WHEN THIS COMPUTER CAN'T (6b781, per the lead: every searched turn of Patrick's on 2026-11-14 came
+# back with 0 sources; abroad, his Mac's address is the kind the engines refuse, while his server sits at home on
+# another). A search the engines refuse here (a bot page, 202, 403, 429: ddgs raises them as its errors) or that
+# finds nothing here is asked of the person's paired server (POST /v1/search, ollama1 PROTOCOL.md 5: the same two
+# engines, from the server's own address). A refusal here is remembered for WEB_BLOCK_HOLD_S, and a turn on a server
+# route starts a WEB_SRV_TURN_S window: in either, the server is asked first and this computer second. Only a paired
+# server that answered on its last check (never woken for a search); a server whose kit lacks the route (404) isn't
+# asked again for SRV_SEARCH_NONE_S. The answer never says it couldn't browse: either path's rows are sources.
+WEB_BLOCK_HOLD_S = 1800.0
+WEB_SRV_TURN_S = 300.0
+SRV_SEARCH_S = 12.0
+SRV_SEARCH_NONE_S = 6 * 3600.0
+_web_state = {"blocked_at": 0.0, "why": "", "srv_turn_at": 0.0, "no_route": {}, "asked": 0, "served": 0}
+_WEB_BLOCK_RX = re.compile(r"\b(?:202|403|429)\b|ratelimit|rate limit|too many requests|captcha|anomaly|forbidden|"
+                           r"blocked|unusual traffic", re.I)
+
+
+def web_block_exc(exc) -> bool:
+    """An engine's error that is a refusal of this address, not a failure."""
+    return bool(_WEB_BLOCK_RX.search("%s %s" % (type(exc).__name__, exc)))
+
+
+def web_note_blocked(why: str, now=None):
+    _web_state["blocked_at"] = time.time() if now is None else now
+    _web_state["why"] = str(why or "")[:120]
+
+
+def web_note_server_turn(now=None):
+    """A turn on a server route: its searches go to the server first."""
+    _web_state["srv_turn_at"] = time.time() if now is None else now
+
+
+def web_server_first(now=None) -> bool:
+    now = time.time() if now is None else now
+    return (now - _web_state["blocked_at"] < WEB_BLOCK_HOLD_S
+            or now - _web_state["srv_turn_at"] < WEB_SRV_TURN_S)
+
+
+def _srv_search_entry(ctx, now=None):
+    """The paired server to search through: answering on its last check,
+    its kit known to have the route (or not yet known not to)."""
+    now = time.time() if now is None else now
+    try:
+        entries = _srv_read(ctx)
+    except Exception:
+        return None
+    for e in entries:
+        if not _srv_paired(e):
+            continue
+        s = _srv_seen.get(e["id"]) or {}
+        if not s.get("reachable") or not s.get("auth") or s.get("err"):
+            continue
+        if now - _web_state["no_route"].get(e["id"], -1e18) < SRV_SEARCH_NONE_S:
+            continue
+        return e
+    return None
+
+
+def server_search(query: str, kind: str = "text", limit: int = 5, timelimit=None, backend: str = ""):
+    """The paired server's hits for a query, in ddgs's own row shape, or
+    None when no server could search (none answering, an older kit, an
+    error). [] is a search that ran there and found nothing."""
+    try:
+        e = _srv_search_entry(bound_ctx())
+    except Exception:
+        e = None
+    if e is None:
+        return None
+    _web_state["asked"] += 1
+    try:
+        st, js = _srv_json(e, "POST", "/v1/search",
+                           {"q": " ".join(str(query or "").split())[:300], "kind": kind,
+                            "max": max(1, min(10, int(limit or 5))), "timelimit": timelimit,
+                            "backend": backend or ""}, timeout=SRV_SEARCH_S)
+    except Exception:
+        return None
+    if st == 404:
+        _web_state["no_route"][e["id"]] = time.time()
+        return None
+    if st != 200 or not isinstance(js.get("results"), list):
+        return None
+    out = []
+    for r in js["results"]:
+        if isinstance(r, dict) and str(r.get("href") or "").startswith(("http://", "https://")):
+            row = {"title": str(r.get("title") or "")[:300], "href": str(r["href"])[:2000],
+                   "body": str(r.get("body") or "")[:2000], "source": e["name"]}
+            if r.get("date"):
+                row["date"] = str(r["date"])[:10]
+            if kind == "news":
+                row["news"] = True
+            out.append(row)
+    if out:
+        _web_state["served"] += 1
+    return out
+
+
+def web_rows(local, query: str, kind: str = "text", limit: int = 5, timelimit=None, backend: str = "") -> list:
+    """Rows for one search: `local()` is this computer's (rows, refused).
+    The server first while this address is refused or the turn runs on a
+    server; else here first, and the server when here was refused or found
+    nothing. A server that finds what this computer couldn't marks this
+    address refused. Never raises."""
+    asked = False
+    if web_server_first():
+        got = server_search(query, kind, limit, timelimit, backend)
+        asked = True
+        if got:
+            return got
+    try:
+        rows, refused = local()
+    except Exception:
+        rows, refused = [], False
+    if rows:
+        return rows
+    if refused:
+        web_note_blocked("the engines refused this address")
+    if not asked:
+        got = server_search(query, kind, limit, timelimit, backend)
+        if got:
+            if not refused:
+                web_note_blocked("nothing here, found by the server")
+            return got
+    return []
+# ==== 6b781 web via the server: end ====
 
 # ==== server pictures: begin ====
 # YOUR SERVER FIRST FOR A PICTURE OR A VIDEO (6b356). Called where the chat
@@ -49469,6 +49614,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 elif not _fu_new:
                     _g_reuse = True
 
+        if query and (_srv_lbl or any(server_label(_l) for _l in (council or []))):
+            web_note_server_turn()     # (6b781) a server's turn searches from the server's address first
         if query:
             _tl_search.rows = []   # keep-alive reuses threads — no stale rows
             _tl_search.osm = []    # ditto: last question's venues must go
