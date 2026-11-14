@@ -79504,8 +79504,8 @@ function cohSummary(o,f){
 }
 function cohLinePaint(div,o,f){
   const P=cohSummary(o,f);
-  // it leads with the mode, as the byline would (the layout shows no byline): "Concorde Max · your server" -> "Max"
-  const who=div.querySelector(":scope>.who b"),lead=who?String(who.textContent||"").replace(/^Concorde\b\s*(\u00b7\s*)?/,"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
+  // it leads with the mode, as the byline would (the layout shows no byline): SIGN_BRAND+" Max · your server" -> "Max"
+  const who=div.querySelector(":scope>.who b"),lead=who?String(who.textContent||"").replace(new RegExp("^"+SIGN_BRAND+"\\b\\s*(\\u00b7\\s*)?"),"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
   const parts=[lead].concat(P).filter(Boolean);
   if(!parts.length&&!f.local)return;
   const has=!!div.querySelector(":scope>aside.behind .fl-n");

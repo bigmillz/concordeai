@@ -5414,9 +5414,9 @@ check("settings: descriptions + Account pane + scoped forget",
 # things together, under Account.
 _nav = re.findall(r'<button class="snav[^"]*" data-pane="(p-[a-z]+)"', page)   # the rail's own buttons (beta 4: 6b625's script names panes in its selectors)
 _panes = re.findall(r'class="spane[^"]*" id="(p-[a-z]+)"', page)
-_want = ["p-about", "p-account", "p-persona", "p-know", "p-cloud", "p-models", "p-servers", "p-usage"]
+_want = ["p-about", "p-account", "p-persona", "p-know", "p-cloud", "p-models", "p-servers", "p-acts", "p-usage"]   # (beta-10) Your apps (6b779) before Usage
 # the nav lists Models' three panes as Local, Cloud, Servers (6b350); the panes keep their own order
-_want_nav = ["p-about", "p-account", "p-persona", "p-know", "p-models", "p-cloud", "p-servers", "p-usage"]
+_want_nav = ["p-about", "p-account", "p-persona", "p-know", "p-acts", "p-models", "p-cloud", "p-servers", "p-usage"]   # (beta-10) and in the served rail after Your stuff
 _gtip = page.split('id="giants-row"')[1].split('</label>')[0]
 check("the served page names the giants' real need",
       "Models for 512 GB+ systems" in page and "128 GB+" not in page
