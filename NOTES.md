@@ -24890,3 +24890,65 @@ stale-size mutant is now 512).
 - `v2-day-footage-2x-*`.
 **Not verified:** the live C++ window itself (no window could be opened); the posterizing fixes in the live window (the half-float decode can only be
 seen there).
+
+## 6b773 — linear-3: no title in the top bar, a work box while long answers work (branch linear-3, from beta-9 6621b0a; per Patrick of the conversation's heading: "no need to have this heading"; and for long answers, "a neat little work box")
+
+Measured in an offscreen WKWebView on a windowless dev copy (night, and day at Ultra over the cached shallows footage;
+1440 and 760), the answers driven by a stand-in council stream injected into the page (`/api/chat` answered in the page:
+a search with five sources, three local drafts, a review, the merge, a check; no model, no network). Shots in
+`scratchpad/lin3-shots/{before,after}` (before from 6621b0a at the same moments).
+
+**1. The title is gone from the top bar.** The conversation's name and its hairline divider (`#hz-title` and its `::before`)
+are gone in every lane and width, with everything that only served them: the markup, the eight rules (the Horizon slice,
+the conversation's display rule, the narrow media query's, the `hz-hd1` hide, the 6b555 and LINEAR-1 restyles),
+`hzTitlePaint` and its four callers (each kept the header fit it ran: `hzHeaderFit()` in their place), the title's line in
+`hzHeaderSides` (a long title used to fold the left side) and its entry in the header's ResizeObserver. Rename was never
+in the header (the sidebar row's own rename, and the palette's, stay); the window's title is the shell's fixed
+"ConcordeAI", which the page never set. A chat is named by its selected sidebar row and by the palette. linear-2's centre
+line and insets are unchanged (6b555's live cases: the gear 16-24 px from the right edge and one centre line in all 52). `hz-hd1` is still the fit's first
+step; with no title it changes nothing and the loop goes on to `hz-hd2`.
+
+**2. The work box** (the LINEAR-3 css block after LINEAR-2; `linWork*` at the end of the script). One compact card over
+the answer's first row while a long answer works:
+- the stage, from the STEP frames: "Searching", "Reading sources", "Drafting 2 of 3" (the council's i of n; "Drafting"
+  before the first model reports), "Reviewing", "Merging drafts", "Writing", "Checking", "Waking your server", "Loading the
+  model", "Finding places", "Fixing", else "Working". A review or a check wins over the writer's step that is still open
+  (the live line said "Merging 3 drafts" through the review);
+- the sources once there are any ("5 sources"); the clock in whole seconds, then m:ss ("14 s", "1:42");
+- this computer's load as one figure ("Mac 67%", "PC 67%" on Windows) only while one of its own models is running (the
+  running list or the merge's writer, by `machineKind`): the GPU reading the sky already takes from `/api/stats` every 2 s
+  (`hzS.gpu`), nothing new polled; a server's or the cloud's turn shows none, and neither does a 0 reading;
+- Stop at its right end: the composer's own path (`robStopHere()` then `abortCtl.abort()`), delegated from the chat.
+When: Pro and Max (and a server's pro or max), or any other mode's answer of more than one step (a council, a review, a
+check); never Fast, never a Code run; never before 2 s unless a second model has already started. Where: absolutely
+placed in the message grid's first area (the working line's and the byline's shared 16 + 12 px slot), its text on the
+answer's left edge, 28 px tall, 8 px radius, one 10 % hairline, a dark glass (`rgba(14,16,22,.74)`, 14 px blur) so it
+reads the same by day and by night (the conversation sits on a dimmer over the day footage); Inter 12, tabular figures.
+The working line and the byline stay in the slot under it (`visibility:hidden`), so there is one "what it is doing" line,
+and nothing moves when it comes or goes: the answer's offset in its message measured 28 px with the box and after it, in
+WebKit and Chromium. It fades in over 160 ms, updates its words in place (a text node changes only when its words do),
+and at the landing (`collapseSteps`) fades out in 160 ms and is removed at 200 ms by a timer (hidden documents don't run
+transitions). The flow beside the answer keeps the steps; the box never lists them.
+
+**Copy (new; the live line's words stay for everything the box doesn't show).** The box shows "Searching" where the line
+says "Searching the web", "Reading sources" / "Reading 5 sources", "Drafting 2 of 3" / "Drafting on this Mac", "Reviewing"
+/ "Reviewing the draft", "Merging drafts" / "Merging 3 drafts", "Writing" / "Writing the answer", "Checking" / "Checking
+the answer"; plus "5 sources", "14 s", "Mac 67%", "Stop". No brand: the byline ("Concorde Pro") is under the box while it
+shows, and the page carries no "Vera" or "Rubin" except 6b765's saved-mode migration key.
+
+**Pins (tests_smoketest.py).** 6b555: the title's CSS presence pins became "no `id="hz-title"`, no `#hz-title` rule, no
+`hz-title` or `hzTitlePaint` in the script", the title's `hzHeaderSides` line became the left side's two-element loop, the
+live "the title still shows where there is room" became "no title in any of the 52 cases" with a chat case required, and
+the existing served-page mutant (`_b3_h_mut2`) now also puts a title back in the top bar, which the live cases must see;
+a static mutant (the span back) fails the static pin. 6b590: "the title follows" reads the sidebar's selected row and
+asserts the header has no title. 6b770: the painter line re-anchored (`hzHeaderFit()` for `hzTitlePaint()`). New block
+`6b773 linear-3`: the pieces (static, with mutants: Fast's refusal, a Greek name on the page, the box in the flow); the
+words in node (Fast never even with a check and two models; Pro from 2 s; Thinking only for a council; a server's Max;
+never Code; the nine stages; the load only for a local model; the clock; mutants: no Fast refusal, the writer's step
+first); live in headless Chromium (a Pro council shows it with Stop hittable by `elementFromPoint`, the stages in order,
+the answer's offset the same with it and after it, gone at its timer; Fast never; Stop on it aborts a Max council; served
+without the Fast refusal, in the flow, with a dead Stop and a 2 s fold, each caught).
+
+**Ran:** the 6b773 block (3/3), 6b770 (5/5), 6b555's header check (1/1, 52 cases and its mutants), 6b590 (2/3: the page check's
+"flat surfaces" step is red on 6621b0a too, `compBlur` and `compBg` meeting linear-2's composer glass; its title step passes). Not the full gauntlet.
+**Not verified:** the C++ window (no window could be opened); a real council on real engines (the stand-in stream only).
