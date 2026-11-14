@@ -46184,7 +46184,7 @@ def _b4_out(pg):
 def _b4_ok(o):
     bu = o.get("burst") or {}
     return (o.get("council") == ["Sources", "First draft", "Second draft", "Third draft", "Review", "Polish", "Answer"]   # a node per real step
-            and o.get("councilTags") == ["", "Your Mac", "Your Mac", "Ollama1", "Ollama1", "Ollama1", ""]
+            and o.get("councilTags") == ["", "Your machines", "Your machines", "Ollama1", "Ollama1", "Ollama1", ""]   # 6b771: was "Your Mac"
             and o.get("one") == ["Answer"] and o.get("oneTag") == ["Ollama1"]                                           # a one-pass answer: one node
             and o.get("liveStates") == ["Sources:done", "First draft:done", "Second draft:live", "Answer:wait"]
             and o.get("numsHidden") is True and o.get("time") is True and o.get("nodes") == 7

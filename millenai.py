@@ -58881,6 +58881,48 @@ html.hz body .msg.ai.lin-same :is(.pf-safe,.fl-safe){display:none}
 html.hz #about-veil #about-card,html.hz #about-veil .sx-group,html.hz #about-veil .about-btn,html.hz #palette .pbox{border-radius:var(--lin-r)}
 html.hz #about-veil .set-h+.sx-sub2{display:none}
 /* ==== LINEAR-1 (6b768): end ==== */
+/* ==== DETAILS-1 (6b771, per Patrick after beta 8: "let's focus on getting the rest of the details right"): the conversation, the sidebar, Settings and the lanes to Linear's standard ====
+   Measured in an offscreen WKWebView (1440, 760, 640). Each rule says what it fixes. */
+/* a code card scrolls sideways in its pre: the code box's own sideways bar ate its height under a classic scrollbar, so the
+   code scrolled both ways and the last line was cut (4 lines in a 73 px box) */
+html.hz .codecard pre{overflow-x:auto;overflow-y:hidden}
+html.hz .codecard pre code{overflow:visible;flex:1 0 auto;min-width:0}
+/* your message hugs its words: text-wrap:pretty broke the first line early and left the bubble 80 px wider than its text */
+html.hz .msg.user .body{text-wrap:wrap;border-radius:var(--lin-r)}
+/* a footnote mark sits on its word (it stood 2 px off, plus the digit's side bearing) */
+html.hz .msg.ai .body sup.fnref{margin-left:0;padding:0 1px 0 0}
+/* an answer's keys: the first icon's ink on the text's left edge (its 28 px box put it 6 px in) */
+html.hz .msg.ai .mact{margin-left:-6px}
+/* the writing star waits unseen until it has words to sit after (its breath showed it at the message's corner, above the
+   "Thinking" line, for the whole wait) */
+html.hz .msg.ai .hz-star:not([style*="translate"]){animation:none;opacity:0}
+/* the sidebar: the wordmark on the rows' text edge (16; it sat at 12); "Nothing matches" in the rows' neutral grey on
+   their edge (it was the blue-grey ink at 18); the rename field keeps the title where it was (18 -> 16) under a 1 px ring
+   (a 2 px gap and a 2 px ring spilled over the next row) */
+html.hz #brand-row{padding-left:8px}
+html.hz #sidebar .cempty{color:#7c7e86;padding:8px}
+html.hz #sidebar .chat-item .crename{padding:0 4px}
+html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
+/* Settings: the rail on one 44 px pitch (Local, Cloud, Servers and Usage were 42); one radius on every card, field, menu,
+   rail row and key (10, 12 and 20 were left), the segmented keys 6 inside the 8 track */
+html.hz #about-veil #snav-models-kids{row-gap:4px}
+html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,.ros-row,#cloudkey-box,.srv-none,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}
+html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}
+/* the sidebar's row menu on the one radius */
+html.hz #sb-menu{border-radius:var(--lin-r)}
+/* Funnels: the card on the one radius; the requirements in the question's 14 px (12 beside 14); a menu says it is a menu
+   (the two selects had no chevron and read as fields); Effort is a field like the others, its name over its keys (it sat
+   in the first column with its keys in the second); a field's focus is the ice ring alone (an ember outline sat inside it) */
+html.hz #sx-fnhome #funnel-wrap{border-radius:var(--lin-r)}
+html.hz #sx-fnhome #fn-reqs{font-size:14px}
+html.hz #sx-fnhome select{background:var(--sx-s0) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238e8e8e' stroke-width='1.4' stroke-linecap='round'/></svg>") no-repeat right 12px center/10px 6px;padding-right:30px}
+html.hz #sx-fnhome #funnel-wrap>div.fq{grid-column:1/-1;align-self:auto;height:16px;margin-bottom:-6px}
+html.hz #sx-fnhome #fn-effort{grid-column:1/2}
+html.hz #sx-fnhome :is(textarea,input,select):focus{outline:0}
+/* the mode key in the Code lane's composer: the keyboard's ring is ice, as everywhere else */
+html.hz.hz-kb .hz-pick:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
+html.hz:not(.hz-kb) .hz-pick:focus-visible{box-shadow:none}
+/* ==== DETAILS-1 (6b771): end ==== */
 </style>
 </head>
 <body>
@@ -62358,7 +62400,7 @@ function srcBox(srcs){
 // one pass of light runs down the line, then rest; the foot says the total time and, only when it is true, "Stayed on
 // your machines". "Show the numbers" opens the tokens and the pace on each node. Under the flow's width (hz-flow off) the
 // column folds into the proof line under the answer. Pure: the run in, the nodes out.
-function flowTag(c){if(!c)return "";if(isCloud(c))return whereName(c.w);if(c.w==="server")return machineOf(c);return IS_PC?"Your PC":"Your Mac";}
+function flowTag(c){if(!c)return "";if(isCloud(c))return whereName(c.w);if(c.w==="server")return machineOf(c);return "Your machines";}   // (6b771: was "Your Mac" / "Your PC"; Pat's "your machines")
 function flowRows(o){
   o=o||{};
   const steps=(o.steps||[]).filter(Boolean),u=(o.usage||[]).filter(Boolean),used=new Set(),live=!!o.live,srcs=o.srcs||[];
@@ -62414,7 +62456,8 @@ function flowTick(box,secs){
   const now=performance.now();box._starts=box._starts||{};
   box.querySelectorAll(".fl-n.live").forEach(n=>{const k=n.dataset.k;if(!box._starts[k])box._starts[k]=now;
     const c=n.querySelector(".fl-live");if(!c)return;let v;
-    if(k==="answer"||k==="polish"){const b=stepHost||null,tx=b?b.textContent.trim():"";const wc=tx?tx.split(/\s+/).length:0;v=wc?wc+(wc===1?" word":" words"):fmtSecs((now-box._starts[k])/1000);}
+    // the answer counts its words, never seconds: the foot's clock already says the time (6b771: "Answer 0.4 s" over "0.4 s")
+    if(k==="answer"||k==="polish"){const b=stepHost||null,tx=b?b.textContent.trim():"";const wc=tx?tx.split(/\s+/).length:0;v=wc?wc+(wc===1?" word":" words"):(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}
     else v=fmtSecs((now-box._starts[k])/1000);
     if(c.textContent!==v)c.textContent=v;});
   const cl=box.querySelector(".fl-clock");if(cl&&box.classList.contains("live")){const v=secs>0?fmtSecs(secs):"";if(cl.textContent!==v)cl.textContent=v;}
@@ -65270,6 +65313,10 @@ async function send(){
     aiDiv.appendChild(rb);
   }
   if(isErr&&!wasAborted)chatErrPaint(aiDiv,full);   // a kind line and Try again (6b590)
+  // a flow that never settled (the stream failed before collapseSteps had a run to fold) goes with the error: it counted the
+  // error line as the answer's words and kept a live node and a clock beside it (6b771)
+  // and the 200 ms clock lets go of it (a request that never reached the stream has no streamDone to stop the clock)
+  if(isErr||!full){const lv=aiDiv.querySelector(":scope>aside.behind.live");if(lv)lv.remove();if(stepHost&&aiDiv.contains(stepHost))stepHost=null;}
   robLand(aiDiv,null,robFix,!!full&&!isErr,wasAborted);   // a damaged model's Re-download (6b627); a cut answer has 6b620's one line (trustLine)
   if(full&&!isErr){
     // THE NUMBERS LIVE BESIDE THE ANSWER NOW (6b528): the spine's final step
@@ -75973,10 +76020,12 @@ function chatInit(){
   if(window.ResizeObserver&&comp)new ResizeObserver(chatJumpPlace).observe(comp);
   addEventListener("resize",chatJumpPlace);chatJumpPlace();
 }
-// the jump key sits over the composer's centre, a whole pixel (the composer is not centred in its row in a chat)
+// the jump key sits over the composer's centre, a whole pixel (the composer is not centred in its row in a chat).
+// Its own margin-left:-16px already centres it on that left, so the left is the centre itself (6b771: a second -16 here
+// put it 16 px left of the composer's centre)
 function chatJumpPlace(){
   const b=$("#jumpdown"),c=$("#composer");if(!b||!c||!isHz())return;
-  b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2-16)+"px";
+  b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2)+"px";
 }
 chatInit();
 /* ==== the chat (6b590): script end ==== */
