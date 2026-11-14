@@ -5479,6 +5479,7 @@ _ros0 = _MILLENAI_SRC.index("const rosArmed={};")
 _dlp0 = _MILLENAI_SRC.index("function dlPct(m){")
 _rjs = (_MILLENAI_SRC[_esc0:_MILLENAI_SRC.index(";}\n", _esc0) + 3]
         + _MILLENAI_SRC[_dlp0:_MILLENAI_SRC.index("\n", _dlp0) + 1]
+        + _MILLENAI_SRC[_MILLENAI_SRC.index("function sizeLabel(x){"):_MILLENAI_SRC.index("\n", _MILLENAI_SRC.index("function sizeLabel(x){")) + 1]   # (6b771) the one size format
         + _MILLENAI_SRC[_MILLENAI_SRC.index("function nowLine(st){"):
                         _MILLENAI_SRC.index("\n}\n", _MILLENAI_SRC.index("function nowLine(st){")) + 3]
         + _MILLENAI_SRC[_ros0:_MILLENAI_SRC.index(
@@ -5523,7 +5524,7 @@ check("roster rows: a failed giant says why and offers retry",
       and 'm.pct+"%"' not in page, "%r" % _ro)
 check("giant installs ask twice; long downloads read in hours",
       'if(i.dataset.giant==="1"){' in page and "if(age<600)return;" in page
-      and '"download "+i.dataset.gb+" GB. Click again."' in page
+      and '"download "+sizeLabel(i.dataset.gb)+". Click again."' in page   # (6b771) the one size format
       # a failed download shows its reason and a retry in the list, and
       # the list follows any download in flight (6b314)
       and '<span class="rd rerr" title="\'+esc(m.note)+\'">' in page
@@ -6620,7 +6621,7 @@ check("wizard: image and video options are two short rows (the autoclean row's o
       and 'id="wiz-nolimits"' not in page and 'id="wiz-autoclean"' not in page and 'id="wiz-giants"' not in page
       and "#wiz-image,#wiz-video{display:flex;" in page
       and "#wiz-image input,#wiz-video input{margin-top:2px}" in page
-      and 'z.textContent="("+t.gb+" GB)"' in page
+      and 'z.textContent="("+sizeLabel(t.gb)+")"' in page   # (6b771) the one size format
       and "Pictures from a description, on this computer" in page)     # the studio card's own line stays
 # ==== 6b405 model sets: end ====
 # 6b408, per Patrick: the studio cards' Remove looked unfinished (a thin grey
@@ -48715,8 +48716,8 @@ wizPlan="cloud";A.push(wizGoLabel());tierInfo={"Cloud Only":{available:true}};A.
 console.log(JSON.stringify(A));'''
     got = _fr_node(js, tail)
     want = [False, False, False, True, False, True, False, True,
-            "about 2 min", "0.8 GB · about 2 min", "about 29 min", "about 7 h", "about a minute",
-            "Download Starter · 0.8 GB · about 2 min", "Download Light · 11 GB · about 29 min",
+            "about 2 min", "800 MB · about 2 min", "about 29 min", "about 7 h", "about a minute",   # (6b771) MB under 1 GB
+            "Download Starter · 800 MB · about 2 min", "Download Light · 11 GB · about 29 min",
             "Start chatting", "Add a cloud key", "Start chatting"]
     send = _jsfn(pg, "async function send(){")
     boot = pg[pg.index("// FIRST RUN opens the guided wizard (6b247)"):pg.index("/* ------------------------------------------------------ mobile drawer */")]
@@ -54652,7 +54653,8 @@ _D771_CSS = [
     "html.hz #sidebar .chat-item .crename{padding:0 4px}",
     "html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}",
     "html.hz #about-veil #snav-models-kids{row-gap:4px}",
-    "html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,.ros-row,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}",
+    "html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}",
+    "html.hz #about-veil :is(.ros-gh+.ros-row,#roster>.ros-row:first-child){border-top-left-radius:var(--lin-r);border-top-right-radius:var(--lin-r)}",
     "html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}",
     "html.hz #sb-menu{border-radius:var(--lin-r)}",
     "html.hz #sx-fnhome #funnel-wrap{border-radius:var(--lin-r)}",
@@ -54746,6 +54748,27 @@ _d771_nm = [_d771_node(page.replace('(k==="answer"?"":fmtSecs((now-box._starts[k
             _d771_node(page.replace("""      +(!st?' <i>· no key</i>':"")+'</div>'""", """      +'</div>'""", 1))]
 check("6b771 in node: the answer's live counter is its words or nothing (\"Answer 0.4 s\" over the clock's \"0.4 s\" is gone), Polish keeps its seconds; every cloud row has a mark slot, an unset one says \"no key\", resting is a drawn clock; three mutants caught",
       _d771_no == _D771_WANT and all(m_ != _D771_WANT for m_ in _d771_nm), "%r %r" % (_d771_no, _d771_nm))
+# (6b771, Pat's follow-up) the Local pane says "Local models"; every size says its unit after a space, GB from 1 GB, MB below
+# it ("15.4 GB", "800 MB"; the roster said "15.4G"): sizeLabel and muGB in node, the roster's cell, the Local title; mutants each
+_D771_SZ = r'''
+process.stdout.write(JSON.stringify([sizeLabel(15.4),sizeLabel(0.8),sizeLabel(6),sizeLabel(404.5),sizeLabel(0.0004),muGB(0.8),muGB(23.4),muGB(1.25)]));
+'''
+def _d771_sz(pg):
+    try:
+        f_ = lambda h_: pg[pg.index(h_):pg.index("\n", pg.index(h_)) + 1]
+        return _node_json(f_("function muGB(x){") + f_("function sizeLabel(x){") + _D771_SZ, "d771s.js")
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+_D771_SZ_WANT = ["15.4 GB", "800 MB", "6 GB", "404.5 GB", "1 MB", "800 MB", "23 GB", "1.3 GB"]
+_d771_so = _d771_sz(page)
+_d771_sm = [_d771_sz(page.replace('if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return (Math.round(x*10)/10)+" GB";}', 'return (Math.round(x*10)/10)+"G";}', 1)),
+            _d771_sz(page.replace('function muGB(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";', 'function muGB(x){x=+x||0;', 1))]
+_D771_SZW = ["""+'<span class="rg">'+(m.est_gb?sizeLabel(m.est_gb):"")+'</span>'""", '<section class="spane" id="p-models">\n      <div class="set-h">Local models</div>',
+             '?"download "+sizeLabel(m.est_gb)+". Click again."', '$("#mg-space").textContent=muGB(gb);']
+check("6b771 sizes and the Local title (Pat's follow-up): \"15.4 GB\" and \"800 MB\", never \"15.4G\" (sizeLabel and muGB in node, two mutants caught), the roster's size cell, the giant's prompt and the models' total through them, the Local pane titled \"Local models\"; each line taken out caught",
+      _d771_so == _D771_SZ_WANT and all(m_ != _D771_SZ_WANT for m_ in _d771_sm) and all(w_ in page for w_ in _D771_SZW)
+      and 'm.est_gb+"G"' not in page and all(page.replace(w_, "", 1) != page for w_ in _D771_SZW),
+      "%r %r %r" % (_d771_so, _d771_sm, [w_[:50] for w_ in _D771_SZW if w_ not in page]))
 # ==== 6b771 details-1: end ====
 
 

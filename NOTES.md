@@ -24563,11 +24563,10 @@ copy loaded Gemma 4 26B; it was stopped at once, and the harness now answers `/a
 **Left, and why:** the empty "Thinking" wait's light is magic-1's; home's no-model notice and the composer are linear-2's (the
 notice was not walked); the first-run wizard keeps its Michroma lockup (first-run identity, not asked); "This Mac ran out of
 memory" and the mode menu's "This Mac" tooltip name the one machine that did it; Funnels' "Include cloud models" stays 14/500
-(PERFECT-2 matched it to Settings' switch rows); the Local pane is titled "Models" under a rail item "Local" (copy, asked of Pat);
-the models' sizes read "15.4G" (copy, asked); the Usage filters stop short of the cards' right edge to clear the close key; the
+(PERFECT-2 matched it to Settings' switch rows); the Local pane's title and the models' sizes (copy, asked of Pat; done below); the Usage filters stop short of the cards' right edge to clear the close key; the
 sheet's 0.5 px hairline puts its content on half pixels (crisp at 2x). The full gauntlet was not run (another was on 9901-9903).
 
-**Copy, old to new (for Pat):** a local node's tag in the flow "Your Mac" / "Your PC" -> "Your machines"; a cloud provider with
+**Copy, old to new (Pat approved all of these on 2026-11-14):** a local node's tag in the flow "Your Mac" / "Your PC" -> "Your machines"; a cloud provider with
 no key: (its name alone) -> "Gemini · no key"; a search that found nothing: "Sources" -> "Sources · none found"; the live answer
 node before its first word: "0.4 s" -> (nothing; the foot's clock says the time); resting: the ⏳ emoji -> a drawn clock.
 
@@ -24576,3 +24575,18 @@ taken out caught, and the double offset put back), in node flowTick's answer cou
 Re-anchored, same strength: 6b580's council tags ("Your machines"); 6b590 live's bubble radius (8); 6b625 live's sheet radius
 (8, LINEAR-1's) and its groups' radius (8: the server cards, the cloud box and Usage's cards are on it now). The new block and
 6b580's section ran statement by statement against the served page; `node --check` on both served scripts; no unreplaced tokens.
+
+**6b771 follow-up (Pat's answers, via the coordinator).** The Local pane's title "Models" -> "Local models" (the rail says
+Local). Sizes say their unit after a space, GB from 1 GB and MB below it: the roster's "15.4G" / "0.8G" -> "15.4 GB" / "800 MB".
+One formatter, `sizeLabel` (one decimal), beside `muGB` (which keeps its whole numbers from 10 GB and now says MB under 1 GB); through
+them: the roster's size cell, its Remove / download prompts and the giant's second ask, the models' total (#mg-space), the
+studio rows' "installed · N GB" and tooltips, the wizard's "(9.6 GB)", and every muGB line (the downloads strip and the
+starter's key: "Get a starter model · 800 MB · about 2 min", the updates and outdated lines, the server sheets). Already
+"N GB" with a space and left: the giants' tooltip (server-built), the download progress "3.2 / 15.4 GB" (one unit for the
+fraction), memory figures, Usage (it counts tokens, not bytes); a server's model list shows names only. A first cut put
+`.ros-row` in the one-radius list and split the roster into a stack of cards; the roster is one card again, its first and last
+rows carrying 8 px corners. Pins: `6b771 sizes and the Local title` (sizeLabel and muGB in node with two mutants, the roster cell,
+the giant's prompt, the total, the title); re-anchored at the same strength: the roster rows' node harness (it now loads
+sizeLabel), the giant's ask and the wizard's size lines (through sizeLabel), 6b630's starter key ("800 MB · about 2 min"). Ran:
+the 6b771 block (6/6), the roster rows (2/2), 6b405's sets and 6b630's first run (13/14; the red one, "the sets: nested on five
+machines", raises NameError on `_pcs` in the standalone runner, a server-side helper it doesn't bring in, unrelated to this).

@@ -58907,7 +58907,10 @@ html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(
 /* Settings: the rail on one 44 px pitch (Local, Cloud, Servers and Usage were 42); one radius on every card, field, menu,
    rail row and key (10, 12 and 20 were left), the segmented keys 6 inside the 8 track */
 html.hz #about-veil #snav-models-kids{row-gap:4px}
-html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,.ros-row,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}
+html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}
+/* the roster is one card of rows: its first and last rows carry the card's corners (12 to 8), the rows between stay square */
+html.hz #about-veil :is(.ros-gh+.ros-row,#roster>.ros-row:first-child){border-top-left-radius:var(--lin-r);border-top-right-radius:var(--lin-r)}
+html.hz #about-veil :is(.ros-row:has(+.ros-gh),#roster>.ros-row:last-child){border-bottom-left-radius:var(--lin-r);border-bottom-right-radius:var(--lin-r)}
 html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}
 /* the sidebar's row menu on the one radius */
 html.hz #sb-menu{border-radius:var(--lin-r)}
@@ -59591,7 +59594,7 @@ __CODE_ROWS__
       </div>
     </section>
     <section class="spane" id="p-models">
-      <div class="set-h">Models</div>
+      <div class="set-h">Local models</div>
       <p class="tdesc">What&rsquo;s installed, what&rsquo;s loaded, and what each model is for.</p>
       <div id="roster"></div>
       <div id="roster-foot">
@@ -70649,7 +70652,7 @@ async function wizPaintPlans(){
   // the size from the studio's own default tier, as its card in Settings says it
   [["image",wi],["video",wv]].forEach(([k,el])=>{
     const s=ss[k]||{},t=(s.tiers||[]).find(x=>x.id===s.tier)||(s.tiers||[])[0];
-    const z=el&&el.querySelector(".wsz");if(z&&t&&t.gb)z.textContent="("+t.gb+" GB)";
+    const z=el&&el.querySelector(".wsz");if(z&&t&&t.gb)z.textContent="("+sizeLabel(t.gb)+")";
   });
   // the same three cards as Settings (6b405), between the Starter and the cloud
   wizSets=st.sets||{};
@@ -72038,20 +72041,20 @@ function rosRow(m,ready){
   const act=ready
       ?'<span class="rrm" data-l="'+esc(m.label)+'" data-gb="'+m.est_gb
         +'">'+(rosArmedOn("rm:"+m.label)
-          ?"Remove? Frees "+m.est_gb+" GB. Click again.":"remove")+'</span>'
+          ?"Remove? Frees "+sizeLabel(m.est_gb)+". Click again.":"remove")+'</span>'
     :going
       ?'<span class="rgo">'+(m.status==="queued"?"waiting":dlPct(m))
         +'</span>'
       :'<span class="rin" data-l="'+esc(m.label)+'" data-gb="'+m.est_gb
         +(m.giant?'" data-giant="1':'')+'">'
-        +(rosArmedOn("in:"+m.label)?"download "+m.est_gb+" GB. Click again."
+        +(rosArmedOn("in:"+m.label)?"download "+sizeLabel(m.est_gb)+". Click again."
           :failed?"retry":"install")+'</span>';
   const why=failed&&m.note
     ?'<span class="rd rerr" title="'+esc(m.note)+'">'+esc(m.note)+'</span>'
     :'<span class="rd">'+esc(ADV_USE[m.label]||"")+'</span>';
   return '<div class="ros-row">'+dot
     +'<span class="rn">'+esc(m.label)+'</span>'
-    +'<span class="rg">'+(m.est_gb?m.est_gb+"G":"")+'</span>'
+    +'<span class="rg">'+(m.est_gb?sizeLabel(m.est_gb):"")+'</span>'   // "15.4 GB", "800 MB" (6b771: was "15.4G")
     +why+act+'</div>';
 }
 /* the roster follows a download it started, Manage open or not (6b314):
@@ -72096,8 +72099,7 @@ function paintMgStats(){
   const rdy=rows.filter(m=>m.status==="ready");
   const gb=rdy.reduce((a,m)=>a+(+m.est_gb||0),0);
   $("#mg-count").textContent=rdy.length+" / "+rows.length;
-  $("#mg-space").textContent=(gb>=10?Math.round(gb):Math.round(gb*10)/10)
-    +" GB";
+  $("#mg-space").textContent=muGB(gb);   // (6b771: MB under 1 GB)
 }
 // the grid's cards before the No limits boxes, which stay put (their
 // listeners and the server's giants text live in the page) (6b405)
@@ -72128,7 +72130,7 @@ function studioHTML(key,st){
   const cur=tiers.find(t=>t.id===sel)||tiers[0]||{};
   let h='<div class="studio plan-card'+(st.ready?" on":"")+'" data-k="'+key+'">'
     +'<div class="sthead"><b>'+esc(meta.title)+'</b><em>'
-    +(st.ready?("installed \u2713"+(st.on_disk_gb?" \u00b7 "+st.on_disk_gb+" GB":""))
+    +(st.ready?("installed \u2713"+(st.on_disk_gb?" \u00b7 "+sizeLabel(st.on_disk_gb):""))
       :busy?esc((st.note||"downloading"))+" \u00b7 "+st.pct+"%"
       :st.status==="error"?("Failed. "+esc(st.note||"Try again.")):"")
     +'</em>'
@@ -72150,7 +72152,7 @@ function studioHTML(key,st){
       +'<div class="stslider"><div class="sttrack">'
       +tiers.map((t,i)=>'<button class="stnotch '+t.fit
         +(t.id===sel?" sel":"")+(t.fit==="red"?" off":"")
-        +'" data-t="'+t.id+'" title="'+esc(t.name+" \u00b7 "+t.gb+" GB")
+        +'" data-t="'+t.id+'" title="'+esc(t.name+" \u00b7 "+sizeLabel(t.gb))
         +'"><i></i><span>'+esc(t.name)+'</span></button>').join("")
       +'</div>'
       +'<div class="sttier"><b>'+esc(cur.name||"")+'</b> \u00b7 '
@@ -72302,7 +72304,7 @@ $("#studio-row").addEventListener("click",async e=>{
     if(r.dataset.sure!=="1"){
       r.dataset.sure="1";
       const gb=((lastSetup.studios||{})[key]||{}).on_disk_gb||0;
-      r.textContent="really remove?"+(gb?" frees "+gb+" GB":"");
+      r.textContent="really remove?"+(gb?" frees "+sizeLabel(gb):"");
       return;
     }
     r.disabled=true;r.textContent="removing\u2026";
@@ -72373,7 +72375,9 @@ $("#roster-manage").addEventListener("click",async()=>{
    for a 20 gigabyte download". One section, two hosts: the post-update
    card and the card the Manage pane opens. Names only on request. */
 let muPlan=null,muHost=null,muTimer=null,muSrv=[];
-function muGB(x){x=+x||0;return (x>=10?Math.round(x):Math.round(x*10)/10)+" GB";}
+function muGB(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return (x>=10?Math.round(x):Math.round(x*10)/10)+" GB";}
+// ONE WAY TO SAY A SIZE (6b771, per Patrick): a space and the unit, GB from 1 GB, MB below it ("15.4 GB", "800 MB"); one decimal
+function sizeLabel(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return (Math.round(x*10)/10)+" GB";}
 function muOffers(p){return ((p&&p.updates)||[]).filter(u=>u.new);}
 function muHas(p){return !!(p&&((p.updates||[]).length));}
 /* WHAT ELSE AN UPDATE BRINGS (6b445): newer weights of models already here
@@ -72626,7 +72630,7 @@ $("#roster").addEventListener("click",async e=>{
     const age=Date.now()-(rosArmed[k]||0);
     if(age>=15000){
       rosArmed[k]=Date.now();
-      i.textContent="download "+i.dataset.gb+" GB. Click again.";
+      i.textContent="download "+sizeLabel(i.dataset.gb)+". Click again.";
       return;
     }
     if(age<600)return;
@@ -72653,7 +72657,7 @@ $("#roster").addEventListener("click",async e=>{
   const k="rm:"+r.dataset.l,age=Date.now()-(rosArmed[k]||0);
   if(age>=15000){                    // inline two-step, like Forget Me
     rosArmed[k]=Date.now();
-    r.textContent="really remove? frees "+r.dataset.gb+" GB";
+    r.textContent="really remove? frees "+sizeLabel(r.dataset.gb);
     return;
   }
   if(age<600)return;                 // the second half of a double-click
