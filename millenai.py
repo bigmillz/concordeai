@@ -6356,6 +6356,8 @@ def needs_search(prompt: str) -> bool:
         return False         # the person's own numbers, nothing to look up (6b518)
     if answer_kind(p):
         return False         # sums, the chat itself, a plain how-to (6b626)
+    if about_app(p):
+        return False         # ConcordeAI itself: the app says how it works, the web can't (6b774)
     low = p.lower()
     if any(w in low for w in _FRESH_WORDS):
         return True
@@ -6372,6 +6374,11 @@ def needs_search(prompt: str) -> bool:
     # "translate my restaurant menu" still stays local.
     if (_VENUE_RX.search(low) or _ZIP_RX.search(low)
             or _NEARBY_RX.search(low)):
+        return True
+    # a request for facts about a named thing, however it's put (6b774:
+    # "Tell me all about Pontevedere and Gulp Energy." ended on a full stop
+    # and said "all", so it never searched), or a turn that is only names
+    if info_ask(p) or names_only(p):
         return True
     # a question mark anywhere asks (6b518: "Cheapest places to travel from
     # NYC this winter for two weeks? Flights plus living costs, not just one
@@ -7437,6 +7444,603 @@ def title_text(texts) -> str:
             return t
     return ""
 # ==== 6b626 answers: end ====
+
+# ==== 6b774 answers-2: begin ====
+# NO LAZY REFUSALS (6b774, per Patrick, of "Tell me all about Pontevedere and Gulp Energy." on Thinking on Ollama1,
+# answered in full "I don't have any information on Pontevedere or Gulp Energy.": "weak, buddy"). The chain: the
+# question never searched (needs_search knew "tell me about", not "tell me ALL about", and it ends on a full stop);
+# "me" was a cue to look through his chats, whose word lane matched "energy" in five Florianopolis chats, shown as
+# "5 sources" and fed to the model; the writer (gpt-oss:20b) refused; the review said what was missing; the final
+# writer kept the refusal. Now: a request for information about a named thing searches (info_ask, names_only); his
+# chats count only when they carry what is asked about (know_relevant, in the know section); a name the web doesn't
+# know as spelt is checked (the engines' own correction in their results, and the planner's guess), searched again
+# and said ("I think you mean Ponte Vedra Beach"); a refusal draft is written again once (REFUSAL_REDO, the server
+# first, this computer second, the cloud when allowed); and a final that shrinks a real draft into a refusal gives
+# the draft back (keep_best_draft). The rules forbid a bare "I don't have any information" (NAME_RULE).
+_INFO_ASK_RX = re.compile(
+    r"\b(?:tell|teach|show|give)\s+(?:me|us)\s+(?:[\w'’-]+\s+){0,3}?(?:about|on)\s+|"
+    r"\bwhat\s+(?:do|can|would)\s+you\s+(?:know|tell\s+me|find(?:\s+out)?)\s+(?:about|on)\s+|"
+    r"\b(?:info|information|details|background|overview|rundown|lowdown|history|facts|everything|anything)\s+"
+    r"(?:on|about|of)\s+|"
+    r"\b(?:look\s+up|find\s+out\s+about|research|dig\s+into|learn\s+about|read\s+up\s+on)\s+", re.I)
+_INFO_NOT_RX = re.compile(r"^(?:it|this|that|these|those|them|you|yourself|me|myself|us|him|her|my|our|your)\b", re.I)
+
+
+def info_ask(p: str) -> bool:
+    """A request for information about something other than the chat or
+    the app ("tell me all about Pontevedere", "what do you know about…",
+    "the history of…", "look up…"); not "tell me more about it"."""
+    m = _INFO_ASK_RX.search(str(p or ""))
+    if not m:
+        return False
+    rest = str(p)[m.end():].strip(" \"'“”")
+    return bool(rest) and not _INFO_NOT_RX.match(rest)
+
+
+def names_only(p: str) -> bool:
+    """A turn that is only names ("Pontevedere and Gulp Energy", "Ponte
+    Vedra Beach"): two names, or one of two words or more, and nothing
+    else but connectors."""
+    t = str(p or "").strip(" ?!.")
+    words = re.findall(r"[^\W_][\w'’.&-]*", t)
+    if not words or len(words) > 8:
+        return False
+    names = question_names(t)
+    named = sum(len(g) for g in names)
+    rest = [w for w in words if w.lower() in ("and", "&", "or", "vs", "vs.", "versus", "of", "de", "the")]
+    return bool(names) and named + len(rest) >= len(words) and (len(names) >= 2 or named >= 2)
+
+
+# A REFUSAL: refusal words leading a short answer. A long answer that says once what it couldn't confirm is not one.
+_REFUSAL_RX = re.compile(
+    r"\bi\s+(?:do\s+not|don['’]t)\s+have\s+(?:any\s+)?(?:specific\s+|reliable\s+|real[- ]time\s+|current\s+|enough\s+)?"
+    r"(?:information|info|details|data|knowledge|records?)\b|"
+    r"\bi\s+have\s+no\s+(?:specific\s+)?(?:information|info|details|data|knowledge|records?)\b|"
+    r"\bi(?:['’]m|\s+am)\s+(?:not\s+(?:aware\s+of|familiar\s+with|sure\s+(?:what|who|which))|"
+    r"unable\s+to\s+(?:find|provide|locate|identify))\b|"
+    r"\bi\s+(?:could(?:n['’]t|\s+not)|can(?:['’]t|not))\s+(?:find|locate|identify)\s+(?:any\s+)?"
+    r"(?:information|info|details|anything|any\s+records?|a\s+(?:company|place|person))\b|"
+    r"\bi\s+(?:do\s+not|don['’]t)\s+(?:know\s+(?:anything\s+about|of\s+any|what|who)|recogni[sz]e)\b|"
+    r"\b(?:there\s+is|there['’]s)\s+no\s+(?:information|info|record)\b|"
+    r"\bno\s+(?:information|info|details)\s+(?:is\s+)?available\b|"
+    r"\bdoesn['’]t\s+(?:appear\s+to\s+)?exist\s+in\s+your\s+(?:notes|chats|records)\b|"
+    # (6b774) "I'm sorry, but I can't take remote control of your Audio Hijack session"
+    r"\bi\s+(?:can(?:['’]t|not)|am\s+unable\s+to|(?:don['’]t|do\s+not)\s+have\s+(?:the\s+)?ability\s+to)\s+"
+    r"(?:take\s+(?:remote\s+)?control|control|access|operate|open|run|launch)\s+(?:of\s+)?(?:your|the|this)\b|"
+    r"\bi\s+(?:don['’]t|do\s+not)\s+have\s+access\s+to\s+(?:external\s+)?(?:applications|apps|your\s+)", re.I)
+
+
+_REFUSAL_ASIDE_RX = re.compile(
+    r"\b(?:could|can|would)\s+you\b|\bplease\s+(?:share|provide|clarify|tell)|\blet\s+me\s+know\b|"
+    r"\bif\s+you\s+(?:can|could|have|mean|share|provide|give|tell)|\bfeel\s+free\b|\bhappy\s+to\s+help\b|"
+    r"\b(?:more|additional|further)\s+(?:context|details|information)\b", re.I)
+
+
+def lazy_refusal(text: str) -> bool:
+    """True for an answer that is nothing (empty) or only a refusal: it
+    says it has no information, and once that sentence, a request for
+    more context and any question are set aside, fewer than 20 words are
+    left."""
+    t = re.sub("\0[^\0]*\0", "", str(text or ""))
+    t = re.sub(r"[*_`#>]+", "", t).strip()
+    if not t:
+        return True
+    if not _REFUSAL_RX.search(t):
+        return False
+    left = 0
+    for sent in re.split(r"(?<=[.!?])\s+|\n+", t):
+        sent = sent.strip()
+        if not sent or sent.endswith("?") or _REFUSAL_RX.search(sent) or _REFUSAL_ASIDE_RX.search(sent):
+            continue
+        left += len(sent.split())
+    return left < 20
+
+
+def keep_best_draft(final: str, drafts) -> str:
+    """The draft to show instead of `final` when the final writer shrank a
+    real answer into a refusal: refusal words in a final under half the
+    best non-refusing draft's length (one of 200 characters or more). ""
+    when the final stands."""
+    f = re.sub("\0[^\0]*\0", "", str(final or "")).strip()
+    best = max((str(d) for d in drafts or () if str(d or "").strip()
+                and not str(d).startswith("(no answer") and not lazy_refusal(d)), key=len, default="")
+    if len(best) < 200 or len(f) * 2 > len(best):
+        return ""
+    return best if (not f or _REFUSAL_RX.search(f)) else ""
+
+
+REFUSAL_REDO = (
+    "\n\n[YOUR FIRST DRAFT OF THIS ANSWER SAID YOU HAD NO INFORMATION, OR THAT YOU COULDN'T DO IT. That is not an "
+    "answer; the reader can't see that draft. Write it again: say what the evidence above shows, and what you reliably "
+    "know about the closest real match; when they asked you to do something on their computer, give the concrete "
+    "steps they can take in that app's own menus, shortest path first. When a name may be misspelled, say which real thing you think is meant, plainly ('I think you mean "
+    "Ponte Vedra Beach, Florida'), and answer about it. Say in one clause what you couldn't confirm. Only if you truly "
+    "can't tell what is meant, end with ONE short question that would settle it. Never answer with 'I don't have any "
+    "information'.]")
+# A NAME THE WEB DOESN'T KNOW AS SPELT: the question's names that no result carries are checked. The engines correct
+# a misspelling silently ("Pontevedere" brings back Ponte Vedra's pages), so a close name in their own results is
+# their "did you mean"; the planner (the fastest free model, as for the queries) proposes its own; each is searched
+# once more, and the writer is told what was meant.
+SPELL_S = 6.0                   # the second search's budget
+SPELL_PLAN_S = 5.0              # the planner's, for its guess
+SPELL_MIN_RATIO = 0.75          # how close a name in the results must be to the one asked
+SPELL_PLAN = (
+    "These names in a question found nothing on the web under that spelling: {names}. For each, if it is probably a "
+    "misspelling of a real place, company, product or person, write one line: <the name as written> -> <the likely "
+    "intended name>. Two lines for a name with two likely readings. <the name> -> ? when you can't tell. Nothing "
+    "else.\nQUESTION: ")
+
+
+def _a2_carries(text: str, words) -> bool:
+    low = " " + str(text or "").lower() + " "
+    return all(re.search(r"(?<![^\W_])%s(?![^\W_])" % re.escape(str(w).lower()), low) for w in words)
+
+
+def names_missing(names, rows) -> list:
+    """The names (word lists) no result's title or summary carries whole."""
+    blob = " ".join("%s %s" % (r.get("title") or "", r.get("body") or "") for r in rows or () if isinstance(r, dict))
+    return [g for g in names or () if not _a2_carries(blob, g)]
+
+
+def engine_spellings(name, rows, limit: int = 2) -> list:
+    """The names in the results closest to `name` (a word list) as the
+    engines spell them, best first: a run of one to three capitalised
+    words whose letters match the name's at SPELL_MIN_RATIO or more."""
+    import difflib
+    want = "".join(str(w) for w in name).lower()
+    if len(want) < 4:
+        return []
+    score = {}
+    for r in rows or ():
+        if not isinstance(r, dict):
+            continue
+        for fld, w8 in (("title", 2), ("body", 1)):
+            text = str(r.get(fld) or "")
+            for run in re.findall(r"[A-Z][\w'’-]*(?:[ \t]+[A-Z][\w'’-]*){0,3}", text):
+                ws = run.split()
+                for i in range(len(ws)):
+                    for j in range(i + 1, min(len(ws), i + 3) + 1):
+                        cand = " ".join(ws[i:j]).strip("'’-")
+                        c = cand.replace(" ", "").lower()
+                        # a typo keeps the first letter and about the length ("energy" is not "Gulp Energy")
+                        if c == want or c[:1] != want[:1] or abs(len(c) - len(want)) > max(2, len(want) // 4):
+                            continue
+                        ratio = difflib.SequenceMatcher(None, want, c).ratio()
+                        if ratio >= SPELL_MIN_RATIO:
+                            k = cand.lower()
+                            best = score.get(k, (0.0, 0, cand))
+                            score[k] = (max(best[0], ratio), best[1] + w8, best[2])
+    ranked = sorted(score.values(), key=lambda v: (-round(v[0], 2), -v[1], v[2]))
+    return [v[2] for v in ranked[:limit]]
+
+
+def spell_lines(text: str, names) -> list:
+    """(asked, meant) pairs from the planner's lines "<name> -> <meant>",
+    only for names asked about and never "?" or the name itself."""
+    asked = {" ".join(str(w) for w in g).lower(): " ".join(str(w) for w in g) for g in names or ()}
+    out = []
+    for ln in strip_think(str(text or "")).splitlines():
+        m = re.match(r"^[\s\-*\d.)]*[\"'“]?(.+?)[\"'”]?\s*(?:->|→|=>)\s*[\"'“]?(.+?)[\"'”]?\s*$", ln)
+        if not m:
+            continue
+        a, b = m.group(1).strip().lower(), m.group(2).strip()
+        if a in asked and b and "?" not in b and b.lower() != a and len(b) <= 60 and (asked[a], b) not in out:
+            out.append((asked[a], b))
+    return out[:4]
+
+
+def spell_queries(lead: str, fixes, names) -> list:
+    """The second search: the lead query with each name put right, and
+    each put-right name alone when the question names two or more."""
+    qs, fixed = [], lead or ""
+    for asked, meant in fixes:
+        fixed = re.sub(re.escape(asked), meant, fixed, flags=re.I)
+    if fixed and fixed.lower() != (lead or "").lower():
+        qs.append(fixed)
+    if len(names or ()) >= 2 or not qs:
+        for _a, meant in fixes:
+            if meant.lower() not in [q.lower() for q in qs]:
+                qs.append(meant)
+    return qs[:4]
+
+
+def spell_note(spell) -> str:
+    """The writer's line on what was meant (the reader can't see it)."""
+    if not spell:
+        return ""
+    found = [s for s in spell if s.get("found")]
+    lines = []
+    for asked in dict.fromkeys(s["asked"] for s in spell):
+        hit = [s["meant"] for s in found if s["asked"] == asked]
+        if hit:
+            lines.append("'%s' found nothing under that spelling; the results are for %s, which is very likely what the "
+                         "person means" % (asked, " or ".join("'%s'" % h for h in hit)))
+        else:
+            guess = [s["meant"] for s in spell if s["asked"] == asked and s.get("meant")]
+            lines.append("'%s' found nothing%s" % (asked, (", not even as %s" % " or ".join("'%s'" % g for g in guess))
+                                                   if guess else ""))
+    return ("SPELLING (the reader can't see this): " + "; ".join(lines) + ". Open by saying plainly which one you "
+            "think is meant ('I think you mean Ponte Vedra Beach, Florida'), then answer about it; when two readings "
+            "are likely, name both. For a name nothing was found for, say so in one clause and ask one short "
+            "question about it at the end.")
+
+# WHO IT IS (6b774, per Patrick: "Come on, bud. What is this?"). "Why can't we get our answers sharper?" on Ollama1
+# alone came back "I can't actually browse the web, so I don't have real-time data … static and may be a year or more
+# old": the app searches the web for its models, and a server model was never told what it is. Every route's system
+# prompt (the server's included: the drafts, the review's question and the final writer all read it) now says.
+APP_IDENTITY = (
+    "\n\nWHO YOU ARE: ConcordeAI's assistant, answering on the person's own machines (this computer and their own "
+    "server; the cloud only when they allow it). The app does the web searching for you: when a question needs the "
+    "web it searches and puts what it found above the question. So never say you can't browse, have no web or "
+    "internet access, can't get live or real-time data, or that your knowledge is old, static or 'from training'. "
+    "When a question came with no results, answer from what you know and, for a current fact, say in one clause what "
+    "to check. Never talk about your memory or the person's notes and chats as a system: no 'no record of X in your "
+    "notes', no 'this is a cold start', no 'from what I remember about you'. Never say you can't access their apps, "
+    "files, screen or computer, or can't take control or act for them: give the concrete steps they can take in that "
+    "app's own menus and settings, the shortest path first (acting on their Mac is a feature still to come: never "
+    "promise it, never apologise for it). A name you don't recognise may be a dictation slip: check it against what "
+    "you remember about them (their devices, places, people) and use the match, or ask one short question.")
+# A QUESTION ABOUT THE APP ITSELF: answered from what the app is, never searched, never looked up in old chats
+_ABOUT_APP_RX = re.compile(
+    r"\b(?:concorde(?:\s*ai)?|this\s+app|your\s+(?:answers|responses|replies|models?|search|memory)|"
+    r"our\s+(?:answers|responses|replies)|(?:the|your)\s+(?:council|compositor|reviewer)|"
+    r"(?:why|how)\s+(?:are|were|is)\s+(?:you|your\s+answers)\s+(?:so\s+)?(?:slow|wrong|vague|fuzzy|weak|bad|off))\b", re.I)
+
+
+def about_app(p: str) -> bool:
+    """A question about ConcordeAI or how it answers ("why can't we get
+    our answers sharper?", "how does your search work?")."""
+    return bool(_ABOUT_APP_RX.search(str(p or "")))
+
+
+APP_SELF_RULE = (
+    "\n\nTHIS QUESTION IS ABOUT CONCORDEAI ITSELF. Answer it concretely from how the app works, in a few short "
+    "lines, never with a disclaimer about training data or access: each answer is written by the models of the mode "
+    "the person picked (Fast: one model and a second pass; Thinking: one writer, a reviewer and a final writer, then "
+    "a fact-check; Pro: several models and a peer review; Max: every model, the cloud's too), on their server first, "
+    "this computer second, the cloud when cloud power allows it. What makes answers sharper: a stronger model (a "
+    "bigger one on the server, or a cloud key under cloud power), Pro or Max for hard questions, a higher effort, the "
+    "web search (it runs when a question needs fresh facts), and the person's own notes and chats under Your stuff. "
+    "If you don't know a detail of the app, say so in one clause.")
+
+# WHAT IS REMEMBERED, USED WITH CARE (6b774, per Patrick: a Montevideo shopping answer opened "Your neuro damage and
+# mom's restrictions might complicate shopping"). A remembered fact about health, the body, money trouble, the law,
+# faith or a family's rules is never in the prompt unless the question is about that; the rest rides as before.
+_MEM_SENSITIVE_RX = re.compile(
+    r"\b(?:neuro\w*|brain|damage[ds]?|injur\w*|diagnos\w*|disorders?|diseases?|illness\w*|conditions?|medica\w*|"
+    r"medicines?|meds|prescri\w*|therap\w*|surger\w*|disab\w*|chronic|pain|cancer|diabet\w*|adhd|autis\w*|"
+    r"depress\w*|anxiety|bipolar|ptsd|pregnan\w*|hiv|seizures?|strokes?|concussion\w*|tbi|mental|rehab\w*|addict\w*|"
+    r"sober\w*|alcohol\w*|restrict\w*|doctors?|hospital\w*|debts?|bankrupt\w*|arrest\w*|criminal|probation|"
+    r"religio\w*|sexual\w*|divorc\w*)\b", re.I)
+_MEM_ASKS_RX = re.compile(
+    r"\b(?:health|healthy|sick|ill|hurt|hurts|pain|doctor|medic\w*|symptom\w*|body|tired|exhausted|sleep|diet|"
+    r"allerg\w*|safe|safely|accessib\w*|wheelchair|walk(?:ing)?|energy|limits?|restrict\w*|can i (?:still|even)|"
+    r"my (?:mom|mother|dad|father|family|brain|head|condition))\b", re.I)
+
+
+def memory_fit(mem: str, question: str) -> str:
+    """The remembered facts (memory_text's "- fact" lines) this question
+    may see: a sensitive fact only when the question is about that kind of
+    thing (_MEM_ASKS_RX, or its own words)."""
+    q = str(question or "")
+    if _MEM_ASKS_RX.search(q):
+        return mem
+    out = []
+    for ln in str(mem or "").splitlines():
+        m = _MEM_SENSITIVE_RX.search(ln)
+        if m and m.group(0).lower() not in q.lower():
+            continue
+        out.append(ln)
+    return "\n".join(out)
+
+
+MEMORY_CARE = (
+    " Health, the body, family rules, money trouble and anything else private is never brought up unless the "
+    "question is about it; when one does matter, say it gently and briefly, after the substance. Never mention what "
+    "you remember or don't, and never talk about your memory or the person's notes.")
+
+# NO TALK ABOUT THE NOTES SYSTEM IN THE ANSWER (6b774: "(which doesn't exist in your notes)", "No record of
+# Montevideo in your notes — this is a cold start."): the sentence goes, or the aside in brackets, unless the person
+# asked about their notes or chats
+_ANS_META_RX = re.compile(
+    r"\bcold[- ]start\b|"
+    r"\b(?:no|nothing|not\s+(?:any|a))\s+(?:records?|mentions?|notes?|entr(?:y|ies)|trace|sign)\s+(?:of|about|on|for)\b"
+    r"[^.\n]{0,80}?\b(?:in|from|among)\s+your\s+(?:notes|records|chats|memory|stuff|files|history)\b|"
+    r"\b(?:isn['’]t|is\s+not|doesn['’]t\s+(?:appear|exist|show\s+up)|does\s+not\s+(?:appear|exist)|not)\s+(?:\w+\s+){0,2}"
+    r"(?:in|anywhere\s+in)\s+your\s+(?:notes|records|chats|memory|files|history)\b|"
+    r"\byour\s+(?:notes|records|chats|memory|files)\s+(?:don['’]t|do\s+not|doesn['’]t|does\s+not|never)\s+"
+    r"(?:mention|cover|say|include|contain|have|show)\b|"
+    r"\b(?:i\s+(?:have|keep)\s+no\s+(?:memory|record)|(?:from|in)\s+my\s+memory\s+of\s+you)\b", re.I)
+_ANS_META_ASKED_RX = re.compile(r"\b(?:my|our)\s+(?:notes|chats|files|records|history|memory)\b|\bremember\b|"
+                                r"\bdid\s+(?:i|we)\b|\bwhat\s+do\s+you\s+know\s+about\s+me\b", re.I)
+
+
+def answer_drop_meta(text: str, question: str = "") -> tuple:
+    """(text, n): a sentence or bracketed aside that narrates the notes or
+    memory system dropped, unless the question asked about them."""
+    t = str(text or "")
+    q = str(question or "")
+    if "PROMPT: " in q:
+        q = q.rsplit("PROMPT: ", 1)[1]          # the person's words at the end of a grounded turn
+    elif "PRIVATE CONTEXT RULES:" in q:
+        q = q.rsplit("PRIVATE CONTEXT RULES:", 1)[1].split("\n\n", 1)[-1]
+    if _ANS_META_ASKED_RX.search(q) or not _ANS_META_RX.search(t):
+        return t, 0
+    n = 0
+
+    def _paren(m):
+        nonlocal n
+        if _ANS_META_RX.search(m.group(0)):
+            n += 1
+            return ""
+        return m.group(0)
+    t = re.sub(r"\s*\([^()\n]{0,160}\)", _paren, t)
+    parts = re.split(r"(?<=[.!?])(\s+)", t)
+    keep = []
+    for i in range(0, len(parts), 2):
+        sent, gap = parts[i], parts[i + 1] if i + 1 < len(parts) else ""
+        if _ANS_META_RX.search(sent):
+            n += 1
+            continue
+        keep.append(sent + gap)
+    out = "".join(keep).strip()
+    if not out:
+        return str(text or ""), 0
+    return out, n
+
+
+# HOW ANSWERS READ (6b774, per Patrick: "how the wording comes out… like everything. We need to really tighten this
+# up", the bar the Claude app's answers set). STYLE_RULE rides every route's system prompt beside APP_IDENTITY; the
+# final writer's and the second pass's instructions carry the same lines in their own words; answer_style is the
+# deterministic lint the post-pass runs on every final (answer_polish): a preamble opener, a filler ending, bold on
+# figures mid-sentence and past a few key terms, talk about its own training or browsing, a citation mark no source
+# backs. Pat's California answer (his screenshot: a figure bolded mid-sentence everywhere) is the over-bold fixture.
+STYLE_RULE = (
+    "\n\nHOW THE ANSWER READS: lead with the answer itself, no preamble ('Great question', 'Certainly', 'Sure!', "
+    "'Here's…'). Plain, warm and confident, in the person's language and register. Short paragraphs; a heading only in "
+    "a long answer; a list only for things that really are a list, never prose chopped into bullets. Bold a few key "
+    "terms at most, never a number in the middle of a sentence. No filler ending ('Let me know if…', 'Hope this helps', "
+    "'Want a list of…?'); offer a next step only when a specific one would truly help, in one short line. Never talk "
+    "about drafts, memory, notes, training or browsing. Cite [n] only right after a fact taken from a numbered source. "
+    "Practical first: the shortest path to the result (where to click, what to set), then optional detail; no long "
+    "script to run by hand unless they asked for code. A short question gets a short answer.")
+_STY_PREAMBLE_RX = re.compile(
+    r"^\s*(?:(?:great|good|excellent|interesting|fair)\s+question[.!,]?|certainly[.!,]|absolutely[.!,]|of\s+course[.!,]|"
+    r"sure(?:\s+thing)?[.!,]|happy\s+to\s+help[.!,]?|i(?:['’]d| would)\s+be\s+happy\s+to\s+help[.!,]?|"
+    r"here(?:['’]s| is| are)\s+(?:a|an|the|my|some|what)\b[^.\n:]{0,70}[:.])[ \t]*(?:\n+|(?=\S))", re.I)
+_STY_FILLER_RX = re.compile(
+    r"^\s*(?:let\s+me\s+know\s+if|feel\s+free\s+to|(?:i\s+)?hope\s+(?:this|that)\s+helps|happy\s+to\s+help|"
+    r"if\s+you(?:['’]d|\s+would)?\s+(?:like|want|need)[^.?!\n]{0,60}\b(?:i\s+can|let\s+me\s+know|just\s+ask)|"
+    r"(?:do\s+you\s+)?want\s+(?:me\s+to|a\s+(?:list|breakdown|rundown|summary))\b[^\n]{0,120}\?|"
+    r"would\s+you\s+like\s+(?:me\s+to|a\s+(?:list|breakdown|rundown|summary|more))\b[^\n]{0,120}\?|"
+    r"shall\s+i\b[^\n]{0,120}\?|anything\s+else\b[^\n]{0,60}\?)", re.I)
+_STY_SELF_RX = re.compile(
+    r"\b(?:my|the)\s+training\s+(?:data|cutoff|cut-off)\b|\bas\s+an\s+ai\b|"
+    r"\bi\s+(?:can(?:['’]t|not)|can\s+not|don['’]t|do\s+not)\s+(?:actually\s+)?(?:browse|search|access)\s+(?:the\s+)?"
+    r"(?:web|internet|live\s+data)\b|\b(?:no|without)\s+(?:live\s+|real[- ]time\s+)?(?:web|internet)\s+access\b|"
+    r"\bi\s+(?:don['’]t|do\s+not)\s+have\s+(?:a\s+)?(?:live\s+)?(?:web[- ]browser|browsing|internet\s+access|"
+    r"real[- ]time\s+(?:data|access|information))\b|\bmy\s+(?:first\s+|earlier\s+)?draft\b|"
+    r"\bmy\s+(?:responses|answers|knowledge)\s+(?:come|comes|are\s+based)\s+(?:from|on)\b|"
+    # (6b774) "I don't have access to external applications or your local files"
+    r"\bi\s+(?:don['’]t|do\s+not)\s+have\s+access\s+to\s+(?:external\s+)?(?:applications|apps|your\s+(?:local\s+)?"
+    r"(?:files|computer|mac|screen|system|device|apps))\b|"
+    r"\bi\s+(?:can(?:['’]t|not)|am\s+unable\s+to)\s+(?:take\s+(?:remote\s+)?control|control|access|operate)\s+"
+    r"(?:of\s+)?(?:your|the)\b", re.I)
+_STY_FIGURE_RX = re.compile(
+    r"^[~≈<>]?\s*[$€£R]*\s?\d[\d,.]*(?:\s?(?:–|-|to)\s?[$€£]?\d[\d,.]*)?\s?(?:%|percent|°\s?[CF]?|million|billion|"
+    r"trillion|thousand|[kKmMbB]n?|km|mi|miles|ft|feet|m|kg|lbs?|hours?|hrs?|minutes?|days?|years?|people|residents|"
+    r"inches|in|per\s+\w+)?\.?$", re.I)
+
+
+def _sty_split_code(text: str) -> list:
+    """[(chunk, is_code)]: fenced code blocks are never touched."""
+    out, pos = [], 0
+    for m in re.finditer(r"```.*?(?:```|$)", text, re.S):
+        if m.start() > pos:
+            out.append((text[pos:m.start()], False))
+        out.append((m.group(0), True))
+        pos = m.end()
+    if pos < len(text):
+        out.append((text[pos:], False))
+    return out
+
+
+def answer_style(text: str, pack: str = "", question: str = "") -> tuple:
+    """(text, notes): the style lint on a finished answer: a preamble
+    opener dropped; a filler ending dropped; bold taken off figures
+    mid-sentence, and past STYLE_BOLD_MAX key terms (a list item's lead-in
+    stays); a sentence about its own training, browsing or drafts dropped;
+    a citation mark no numbered source in `pack` backs removed. Code is
+    left as written, and nothing is ever added."""
+    t = str(text or "")
+    notes = []
+    if not t.strip():
+        return t, notes
+    # 1. the preamble opener
+    for _i in range(3):                  # "Certainly! Here's a simple one:" is two
+        m = _STY_PREAMBLE_RX.match(t)
+        if not (m and len(t[m.end():].strip()) >= 40):
+            break
+        t = t[m.end():].lstrip()
+        t = t[:1].upper() + t[1:]
+        if "preamble dropped" not in notes:
+            notes.append("preamble dropped")
+    # 2. the filler ending: the last paragraph, or its last sentence
+    for _i in range(3):                  # "Hope this helps! Want a list of more?" is two
+        paras = re.split(r"(\n\s*\n)", t.rstrip())
+        last = paras[-1]
+        sents = re.split(r"(?<=[.!?])\s+", last.strip())
+        if not (sents and _STY_FILLER_RX.match(sents[-1]) and len(sents[-1].split()) <= 30):
+            break
+        keep = " ".join(sents[:-1]).strip()
+        rest = "".join(paras[:-1]).rstrip()
+        if not (keep or len(rest) >= 40):
+            break
+        t = (rest + ("\n\n" + keep if keep else "")) if rest else keep
+        if "filler ending dropped" not in notes:
+            notes.append("filler ending dropped")
+    # 3. bold: never on a figure mid-sentence, a few key terms at most (a list item's lead-in is structure)
+    words = max(1, len(re.findall(r"\w+", t)))
+    cap = max(2, min(6, words // 90 + 2))
+    seen = [0]
+    n_fig, n_cut = [0], [0]
+
+    def _bold(m, chunk):
+        inner = m.group(1)
+        ls = chunk.rfind("\n", 0, m.start()) + 1
+        lead = re.match(r"\s*(?:[-*+]|\d+[.)])?\s*$", chunk[ls:m.start()])
+        if lead:
+            return m.group(0)               # "- **Lucali** — cash only": the lead-in stays
+        if _STY_FIGURE_RX.match(inner.strip()) or (
+                re.match(r"[~≈<>]?\s*[$€£]?\d", inner.strip()) and len(inner.split()) <= 4):
+            n_fig[0] += 1
+            return inner
+        seen[0] += 1
+        if seen[0] > cap:
+            n_cut[0] += 1
+            return inner
+        return m.group(0)
+    parts = []
+    for chunk, code in _sty_split_code(t):
+        if code:
+            parts.append(chunk)
+            continue
+        parts.append(re.sub(r"\*\*([^*\n]{1,80})\*\*", lambda m, c=chunk: _bold(m, c), chunk))
+    t = "".join(parts)
+    if n_fig[0]:
+        notes.append("bold off %d figure%s" % (n_fig[0], "" if n_fig[0] == 1 else "s"))
+    if n_cut[0]:
+        notes.append("bold cut to %d key term%s" % (cap, "" if cap == 1 else "s"))
+    # 4. talk about itself: its training, its browsing, its drafts
+    if _STY_SELF_RX.search(t):
+        bits = re.split(r"(?<=[.!?])(\s+)", t)
+        kept, n = [], 0
+        for i in range(0, len(bits), 2):
+            s_, gap = bits[i], bits[i + 1] if i + 1 < len(bits) else ""
+            if _STY_SELF_RX.search(s_) and "```" not in s_:
+                n += 1
+                continue
+            kept.append(s_ + gap)
+        out = "".join(kept).strip()
+        if n and len(out) >= 40:
+            t = out
+            notes.append("%d sentence%s about itself dropped" % (n, "" if n == 1 else "s"))
+    # 5. a citation mark no numbered source backs
+    listed = set(re.findall(r"(?m)^\s*\[(\d{1,2})\]", str(pack or "")))
+    n_c = [0]
+
+    def _cite(m):
+        if m.group(1) in listed:
+            return m.group(0)
+        n_c[0] += 1
+        return ""
+    parts = []
+    for chunk, code in _sty_split_code(t):
+        parts.append(chunk if code else re.sub(r"(?<=\S) ?\[(\d{1,2})\](?![(\[:])", _cite, chunk))
+    t2 = "".join(parts)
+    if n_c[0]:
+        t = t2
+        notes.append("%d unbacked citation%s removed" % (n_c[0], "" if n_c[0] == 1 else "s"))
+    return t, notes
+
+
+# MAX COMPOSES WITH A STRONG MODEL (6b774, per Patrick of Max on Ollama1: "we have so many aggressive models running
+# that we can do a lot better"; the lead's approved lineup: gemma4:26b-a4b, qwen3.6:35b-a3b, gpt-oss:120b for the
+# hardest). The two MoE models carry 3-4B active weights, so the server runs them partly in its memory at a fair pace;
+# for Max's final writer only (as 6b496 allows the catalog's coders for the Code lane), one of these may be "gpu+ram"
+# where every other seat and merge stays on the card. gpt-oss:120b only for the hardest questions (max_hard).
+SRV_MAX_COMPOSERS = ("gemma4:26b-a4b", "qwen3.6:35b-a3b")
+SRV_MAX_HARD = "gpt-oss:120b"
+
+
+def max_hard(question: str, effort=None) -> bool:
+    """The hardest questions, for the largest writer: Max or Ultra effort
+    and a long or many-part ask in the person's own words."""
+    q = str(question or "")
+    q = q.rsplit("PROMPT: ", 1)[-1] if "PROMPT: " in q else q[-1200:]
+    return str(effort or "").lower() in ("max", "ultra") and (len(q) >= 300 or q.count("?") >= 3)
+
+
+def max_composer_pick(models, hard: bool = False):
+    """The Max writer among a server's listed models (rows with "name",
+    "placement"): the first of SRV_MAX_COMPOSERS it has (gpt-oss:120b
+    first for a hard question), placed on the card or partly in memory,
+    never "ram" alone. None when it has none of them."""
+    order = ((SRV_MAX_HARD,) if hard else ()) + SRV_MAX_COMPOSERS + (() if hard else (SRV_MAX_HARD,))
+    have = {}
+    for m in models or ():
+        if isinstance(m, dict) and m.get("name") and m.get("placement") in ("gpu", "gpu+ram"):
+            have.setdefault(str(m["name"]).lower().replace(":latest", ""), m)
+    for tag in order:
+        if tag == SRV_MAX_HARD and not hard:
+            continue
+        if tag in have:
+            return have[tag]
+    return None
+
+
+def max_server_composer(ctx, server_name: str = "", question: str = "", effort=None):
+    """{"label", ...} for Max's final writer on ctx's paired server (the named
+    one, else the first that is answering), from its last check; None when
+    none lists an approved writer."""
+    try:
+        entries = _srv_read(ctx)
+    except Exception:
+        return None
+    hard = max_hard(question, effort)
+    for e in entries:
+        if not _srv_paired(e) or (server_name and e.get("name") != server_name):
+            continue
+        s = _srv_seen.get(e["id"]) or {}
+        if not s.get("reachable") or s.get("err"):
+            continue
+        m = max_composer_pick(s.get("models") or [], hard)
+        if m is not None:
+            return dict(m, label=e["name"] + SERVER_SEP + m["name"], server=e["name"], sid=e["id"])
+    return None
+
+
+# A NAME FROM WHAT IS REMEMBERED (6b774: "Bathys MG", his Focal headphones, dictated "Batiste" and "Baptiste", was read
+# as a microphone): a name in the question close to one in a remembered fact is pointed out to the writer.
+def memory_name_hints(question: str, mem: str) -> str:
+    """The writer's line on names in the question that look like a
+    remembered one ("'Batiste' may be their 'Bathys MG'"), or ""."""
+    import difflib
+    names = question_names(question, keep_case=True)
+    facts = [ln.lstrip("- ").strip() for ln in str(mem or "").splitlines() if ln.strip()]
+    runs = []
+    for f in facts:
+        for r in re.findall(r"[A-Z][\w'’-]*(?:[ \t]+(?:[A-Z][\w'’-]*|\d[\w-]*))*", f):
+            runs.append((r, f))
+    out = []
+    key = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())
+    for g in names:
+        asked = " ".join(g)
+        a = key(asked)
+        if len(a) < 4:
+            continue
+        best, known = None, False
+        for r, f in runs:
+            ws = r.split()
+            for i in range(len(ws)):
+                for j in range(i + 1, min(len(ws), i + 3) + 1):
+                    c = key(" ".join(ws[i:j]))
+                    if c == a:
+                        known = True             # a name they told you, spelt the same: nothing to point out
+                    if c == a or c[:1] != a[:1] or len(c) < 4:
+                        continue
+                    ratio = difflib.SequenceMatcher(None, a, c).ratio()
+                    if ratio >= 0.6 and (best is None or ratio > best[0]):
+                        best = (ratio, " ".join(ws[i:]), f)
+        if best and not known:
+            out.append("'%s' may be their '%s' (you remember: %s)" % (asked, best[1], best[2][:120]))
+    if not out:
+        return ""
+    return ("\n\nNAMES THAT MAY BE A DICTATION SLIP (the person can't see this): " + "; ".join(out[:3]) + ". If it "
+            "fits the question, answer about that, saying so in a few words; if it still isn't clear, ask one short "
+            "question.")
+
+# ==== 6b774 answers-2: end ====
 
 
 # ------------------------------------------------------- managed engines
@@ -16008,7 +16612,10 @@ _KNOW_STOP = frozenset(
     "didn't don't doesn't was were been being just also very really get got make made like want need "
     "should may might must shall let one two all each every both other another such only own same so "
     "too not no nor but or yet if because while until although though whether of in on at to by as an "
-    "be up am".split())
+    "be up am".split()
+    # (6b774) the chat chunks' own labels ("You asked:", "The answer:") are in every chat, and "why" in every why:
+    # "Why can't we get our answers sharper?" matched 173 of his 394 passages on "answers" alone
+    + "why answer answers answered asked ask asking question questions".split())
 
 
 def know_fts_query(question: str) -> str:
@@ -16020,6 +16627,119 @@ def know_fts_query(question: str) -> str:
             continue
         words.append(w)
     return " OR ".join('"%s"' % w.replace('"', "") for w in words[:24])
+
+
+# ONLY RECORDS THAT MATCH THE QUESTION (6b774, per Patrick: "weak, buddy"). "Tell me all about Pontevedere and Gulp
+# Energy." ran the word lane on its one common word, "energy", and five old chats about Florianopolis ("a high-energy
+# metropolis", a "release valve" for pent-up energy) were cited as "5 sources" and fed to the model, which answered "I
+# don't have any information". A record now counts only when it carries what the question is about: one of the
+# question's names whole (a capitalised name, outside the sentence's first word), a meaning-lane cosine of
+# KNOW_SURE_COS, or a third of its other words (a name's words never count alone); a question that names nothing keeps
+# a meaning hit over the floor, as before. Self-contained: the gauntlet runs this section alone.
+KNOW_SURE_COS = 0.6                  # a meaning match this close stands without a shared name
+_KNOW_NAME_JOIN = frozenset("of de da do del della di du la le van von der den the y & st st.".split())
+_KNOW_NAME_SKIP = frozenset(
+    "i i'm i’m i've i’ve i'd i’d i'll i’ll ok okay dr mr mrs ms mx prof sr jr monday tuesday wednesday thursday friday saturday sunday "
+    "january february march april may june july august september october november december".split())
+_KNOW_LEADS = frozenset(
+    "what whats what's which who whom whose when where why how is are was were do does did can could should would "
+    "will may might shall tell give explain compare describe list name show keep pick make help please be any so "
+    "then also and but find look search hey hi hello yo the a an my our your i".split())
+
+
+def question_names(text: str, keep_case: bool = False) -> list:
+    """The names a question is about, each a list of its lower-case words:
+    runs of capitalised words (an acronym, a camel-cased or numbered name
+    too), a sentence's first word only when it isn't scaffolding ("Tell",
+    "What"), joined over "of", "de", "&" between two names. "Tell me all
+    about Pontevedere and Gulp Energy." [["pontevedere"], ["gulp", "energy"]]."""
+    out, cur, pend = [], [], []
+    first = True
+    for m in re.finditer(r"[^\W_](?:[\w'’&-]|\.(?=\w))*|[.!?;:]", str(text or "")):
+        tok = m.group(0)
+        if tok in ".!?;:":
+            if cur:
+                out.append(cur)
+            cur, pend, first = [], [], True
+            continue
+        t = re.sub(r"['’]s$", "", tok.strip("'’-"))     # Elin's is Elin
+        low = t.lower()
+        if cur and t.isdigit():
+            cur.extend(pend)
+            cur.append(t)                    # iPhone 17, Gemma 4: the number is the name's
+            pend, first = [], False
+            continue
+        is_name = bool(t) and low not in _KNOW_NAME_SKIP and (
+            bool(re.search(r"\d", t) and re.search(r"[A-Za-z]", t))
+            or (t.isupper() and 2 <= len(t) <= 6 and not first)
+            or bool(re.search(r"[a-z][A-Z]", t))
+            or (t[:1].isupper() and not (first and low in _KNOW_LEADS)))
+        first = False
+        if is_name:
+            cur.extend(pend)
+            cur.append(t)
+            pend = []
+        elif cur and low in _KNOW_NAME_JOIN and not pend:
+            pend = [t]
+        else:
+            if cur:
+                out.append(cur)
+            cur, pend = [], []
+    if cur:
+        out.append(cur)
+    seen, uniq = set(), []
+    for g in out:
+        if not keep_case:
+            g = [w.lower() for w in g if w.lower() not in _KNOW_NAME_JOIN] or [w.lower() for w in g]
+        k = " ".join(g).lower()
+        if k not in seen:
+            seen.add(k)
+            uniq.append(g)
+    return uniq
+
+
+def _know_has(text: str, word: str) -> bool:
+    """`word` in lower-case `text`: a short word whole (an s may follow), a
+    longer one by its stem (all but two letters, at least five: "energy"
+    finds "energetic", "pontevedere" never "ponte")."""
+    w = word.lower().strip(".'’")
+    if not w:
+        return False
+    if len(w) < 6:
+        return bool(re.search(r"(?<![^\W_])%ss?(?![^\W_])" % re.escape(w), text))
+    return bool(re.search(r"(?<![^\W_])%s" % re.escape(w[:max(5, len(w) - 2)]), text))
+
+
+def know_relevant(question: str, hit: dict) -> bool:
+    """Whether a passage carries what the question is about (see above)."""
+    text = " ".join(str(hit.get(k) or "") for k in ("title", "head", "body")).lower()
+    text = text.replace("you asked:", " ").replace("the answer:", " ")      # a chat's labels match nothing
+    cos = float(hit.get("cos") or 0.0)
+    names = question_names(question)
+    if names and (cos >= KNOW_SURE_COS or any(all(_know_has(text, w) for w in g) for g in names)):
+        return True
+    if not names and "m" in str(hit.get("lanes") or "") and cos >= KNOW_VEC_FLOOR:
+        return True
+    # the question's other words (a name's own words never count alone: "energy" is Gulp Energy's): a third of them,
+    # so "my dentist appointment in Lisbon" finds the clinic's email that never says "Lisbon"
+    in_names = {w for g in names for w in g}
+    words = [w for w in know_fts_query(question).replace('"', "").split(" OR ") if w and w not in in_names]
+    if not words:
+        return False
+    need = max(1, int(round(len(words) / 3.0)))
+    return sum(1 for w in words if _know_has(text, w)) >= need
+
+
+def _know_refused(hit: dict) -> bool:
+    """A chat passage whose answer was a refusal ("I don't have any
+    information on …"): it would only teach the next answer to refuse."""
+    body = str(hit.get("body") or "")
+    i = body.find("The answer:")
+    lr = globals().get("lazy_refusal")      # the answers' own test (6b774), looked up softly
+    if hit.get("src") != "chat" or i < 0 or lr is None:
+        return False
+    seg = body[i + 11:]
+    return bool(lr(seg[:seg.find("You asked:")] if "You asked:" in seg else seg))
 
 
 def _know_vec_rows(c, st) -> tuple:
@@ -16093,11 +16813,14 @@ def know_fuse(words: list, meaning: dict, ts_of: dict, now=None, k: int = KNOW_R
 
 
 def know_search(base, question: str, top: int = KNOW_TOP, embed: bool = True,
-                budget_s: float = 8.0) -> list:
+                budget_s: float = 8.0, skip=()) -> list:
     """The best passages for a question: FTS5 (bm25) and the vectors,
-    fused, recency-aware, at most two per document. Each hit: {"chunk",
-    "src", "key", "title", "head", "body", "ts", "score"}. [] when the
-    index is empty or off. Never raises."""
+    fused, recency-aware, at most two per document, each one that carries
+    what the question is about (know_relevant, 6b774) and isn't a refused
+    answer or a document in `skip` (the asking chat: it is in the
+    conversation already). Each hit: {"chunk", "src", "key", "title",
+    "head", "body", "ts", "score"}. [] when the index is empty or off.
+    Never raises."""
     try:
         cfg = know_settings(base)
         if not cfg["chats"] and not cfg["folders"]:
@@ -16135,11 +16858,13 @@ def know_search(base, question: str, top: int = KNOW_TOP, embed: bool = True,
             out, per_doc = [], {}
             for i, s in know_fuse(words, meaning, ts_of):
                 r = rows.get(i)
-                if not r or per_doc.get(r["doc"], 0) >= 2:
+                if not r or per_doc.get(r["doc"], 0) >= 2 or r["key"] in skip:
                     continue
-                per_doc[r["doc"]] = per_doc.get(r["doc"], 0) + 1
                 r = dict(r, score=round(s, 5), cos=round(meaning.get(i, 0.0), 3),
                          lanes=("w" if i in set(words) else "") + ("m" if i in meaning else ""))
+                if not know_relevant(question, r) or _know_refused(r):
+                    continue                 # (6b774) a passage about something else is no source
+                per_doc[r["doc"]] = per_doc.get(r["doc"], 0) + 1
                 out.append(r)
                 if len(out) >= top:
                     break
@@ -16166,6 +16891,11 @@ _KNOW_STRONG_RX = re.compile(
     r"from my|in my (notes?|files?|chats?))\b", re.I)
 
 
+_KNOW_ASK_RX = re.compile(
+    r"\b(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:tell|give|show|teach|find|get|send|let)\s+me\b|"
+    r"\b(?:can|could|would|will)\s+you\s+help\s+me\b", re.I)
+
+
 def know_wants(prompt: str) -> int:
     """0: not a question about the person; 1: a cue (words lane, and the
     meaning lane only when the embedder is already up); 2: a strong cue
@@ -16175,7 +16905,9 @@ def know_wants(prompt: str) -> int:
         return 0
     if _KNOW_STRONG_RX.search(p):
         return 2
-    return 1 if _KNOW_CUE_RX.search(p) else 0
+    # (6b774) "tell me all about Pontevedere", "can you give me", "show me": the asker addressing the app, not the
+    # asker's own life; only what is left is read for a cue
+    return 1 if _KNOW_CUE_RX.search(_KNOW_ASK_RX.sub(" ", p)) else 0
 
 
 def know_when(ts: float, today=None) -> str:
@@ -16222,9 +16954,12 @@ KNOW_RULES = (
     "- Use them where they answer the question, and cite each fact you take from "
     "them with the record's number in square brackets, like [1] or [1][3], using "
     "only the numbers above. Never cite a number that isn't listed.\n"
-    "- Where the records don't cover part of the question, say so in one plain "
-    "clause; never invent a decision, date, name or figure the records don't hold. "
-    "A record may be out of date: say when it is from where that matters.\n"
+    "- Where the records don't cover part of the question, answer that part from "
+    "the web evidence or what you reliably know; say the records are silent only "
+    "when the part is about the person's own life, in one plain clause, and never "
+    "answer with that alone. Never invent a decision, date, name or figure the "
+    "records don't hold. A record may be out of date: say when it is from where "
+    "that matters.\n"
     "- Speak to the person as yourself ('you wrote on Oct 3', 'in your notes'), "
     "never about 'the records', 'the context' or 'the retrieved passages'.\n")
 KNOW_SYSTEM = (
@@ -27610,8 +28345,9 @@ GROUND_RULES = (
 GROUND_NONE = (
     "Your web search for '{query}' found nothing usable just now; the "
     "reader can't see this.\n"
-    "Today is {today}. Your training data ends before today and is out of "
-    "date for anything current.\n"
+    "Today is {today}. What you remember can be out of date for anything "
+    "current; the app searched the web for you, so never say you can't "
+    "browse or have no web access.\n"
     "- A stable question (how a thing works, a method, a definition, a sum, "
     "a long-standing fact): answer it from what you reliably know and say "
     "nothing about the search.\n"
@@ -27625,6 +28361,14 @@ GROUND_NONE = (
     "person to a website; at most one short pointer at the very end.\n"
     "- Never mention your training data or a cutoff, and never describe "
     "your access ('I don't have access to live…').\n")
+# (6b774) NO BARE REFUSAL OF A NAME: the rule every grounded turn carries, with sources and without
+NAME_RULE = (
+    "- A name you don't recognise (a place, a company, a person, a product): never reply only that you have no "
+    "information on it. Give what the evidence or your own knowledge says about the closest real match (a likely "
+    "misspelling: 'I think you mean Ponte Vedra Beach, in Florida'), say in one clause what you couldn't confirm, "
+    "and ask ONE short question at the end only when you truly can't tell what is meant.\n")
+GROUND_RULES += NAME_RULE
+GROUND_NONE += NAME_RULE
 # DATING EVERY FIGURE (6b520, per Patrick): round 2's judges marked fresh
 # answers down for current figures with no date ("$2.27 a dozen", "3.75%")
 # and for stale ones stated as now. The writer dates each current figure
@@ -27845,6 +28589,7 @@ class Grounding:
         # a follow-up's earlier question: its words ride this one's parts
         self.topic = (prior.queries[0] if prior is not None and prior.queries else "")
         self.hits, self.sources, self.pack, self.photos = 0, [], "", []
+        self.spell, self.spell_queries = [], []     # names put right, and their search (6b774)
         self.n_read, self.n_passages, self.dropped = 0, 0, 0
         self.phase, self.timed_out, self.error, self.t = "plan", False, "", {}
         self.done = threading.Event()
@@ -27899,7 +28644,7 @@ class Grounding:
     def _adopt(self, other):
         for k in ("queries", "model_queries", "terms", "hits", "sources",
                   "pack", "photos", "n_read", "n_passages", "dropped", "t",
-                  "hint_queries", "primary"):
+                  "hint_queries", "primary", "spell", "spell_queries"):
             setattr(self, k, copy.deepcopy(getattr(other, k)))
         self.cached = True
 
@@ -27913,6 +28658,8 @@ class Grounding:
         end = time.time() + timeout
         last = None
         while True:
+            if self.phase == "spell" and last != "spell":
+                end += SPELL_S + SPELL_PLAN_S       # (6b774) the spelling's second search is waited for
             if self.phase != last:
                 last = self.phase
                 if on_phase is not None:
@@ -27926,6 +28673,78 @@ class Grounding:
             self._tick.clear()
         self.timed_out = not self.done.is_set()
         return self
+
+    def _spell(self, q, rows, timed):
+        """(rows, words) after the spelling check (6b774): the question's
+        names no result carries are put right from the engines' own
+        results and the planner's guess, searched once more (SPELL_S),
+        and recorded in self.spell; words are the put-right names' words,
+        for the ranking. Nothing to put right: (rows, [])."""
+        import concurrent.futures as _cf
+        names = question_names(q, keep_case=True)
+        miss = names_missing(names, rows)
+        if not miss or "spell" in quality_ablate():
+            return rows, []
+        self._set_phase("spell")
+        fixes, how = [], {}
+        for g in miss:
+            for c in engine_spellings(g, rows):
+                k = (" ".join(g), c)
+                if k not in fixes:
+                    fixes.append(k)
+                    how[k] = "engine"
+        if self.planner is not None:
+            box = []
+            prompt = SPELL_PLAN.format(names="; ".join(" ".join(g) for g in miss)) + q[:600]
+            pt = ctx_thread(target=lambda: box.append(self.planner(prompt)), daemon=True)
+            pt.start()
+            pt.join(timeout=SPELL_PLAN_S)
+            for k in spell_lines(box[0] if box else "", miss):
+                if k not in fixes and k[1].lower() not in [f[1].lower() for f in fixes if f[0] == k[0]]:
+                    fixes.append(k)
+                    how[k] = "model"
+        if not fixes:
+            self.spell = [{"asked": " ".join(g), "meant": "", "how": "", "found": False} for g in miss]
+            return rows, []
+        # one reading per name in the lead query; every reading alone when the question names two or more
+        firsts = []
+        for g in miss:
+            f = next((x for x in fixes if x[0] == " ".join(g)), None)
+            if f:
+                firsts.append(f)
+        qs = spell_queries(self.queries[0] if self.queries else q, firsts, names)
+        for f in fixes:
+            if f not in firsts and f[1].lower() not in [x.lower() for x in qs] and len(qs) < 4:
+                qs.append(f[1])
+        ex = ctx_executor(2 * len(qs))
+        futs = {}
+        for s_ in qs:
+            futs[ex.submit(timed, s_)] = s_
+            futs[ex.submit(timed, s_, True)] = s_
+        new = []
+        try:
+            for f in _cf.as_completed(futs, timeout=SPELL_S):
+                try:
+                    new.extend(f.result() or [])
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        ex.shutdown(wait=False, cancel_futures=True)
+        self.spell_queries = qs
+        self.queries += [s_ for s_ in qs if s_ not in self.queries]
+        allr = list(rows) + new
+        blob = " ".join("%s %s" % (r.get("title") or "", r.get("body") or "") for r in allr if isinstance(r, dict))
+        self.spell = [{"asked": a, "meant": b, "how": how[(a, b)],
+                       "found": _a2_carries(blob, b.split())} for a, b in fixes]
+        for g in miss:
+            if not any(x["asked"] == " ".join(g) for x in self.spell):
+                self.spell.append({"asked": " ".join(g), "meant": "", "how": "", "found": False})
+        words = []
+        for x in self.spell:
+            if x["found"]:
+                words += [w for w in x["meant"].split() if len(w) >= 3]
+        return allr, words
 
     def _run(self):
         import concurrent.futures as _cf
@@ -28067,8 +28886,19 @@ class Grounding:
             except Exception:
                 pass
             ex.shutdown(wait=False, cancel_futures=True)
-            self.hits = len(rows)
             self.t["search"] = round(time.time() - t0, 2)
+            # A NAME THE WEB DOESN'T KNOW AS SPELT (6b774): checked, searched again, and its fix joins the terms
+            try:
+                rows, _fix = self._spell(q, rows, _timed)
+                for _w in _fix:
+                    if _w.lower() not in [x.lower() for x in terms]:
+                        terms.append(_w)
+                    if _w.lower() not in [x.lower() for x in ents]:
+                        ents.append(_w)
+                self.terms = terms
+            except Exception:
+                pass
+            self.hits = len(rows)
             # a few spare candidates: a page that turns out to be a farm
             # or empty when read gives its place to the next one
             cands = rank_sources(rows, terms, ents, nowish, self.today,
@@ -37508,7 +38338,15 @@ SYNTH_INSTRUCTION = (
     "STRICT RULE: your reply must read as a direct answer to the question "
     "and nothing else — never use the words 'draft', 'version', 'model', "
     "or 'answer 1/2/3', never compare or evaluate the drafts, never "
-    "explain what you merged."
+    "explain what you merged.\n"
+    # (6b774, per Patrick: "how the wording comes out… we need to really tighten this up")
+    "STYLE, enforced: the answer first, no preamble; plain, warm, confident, in "
+    "the person's register; short paragraphs; a heading only in a long answer, "
+    "a list only for list-like content; bold a few key terms, never a figure "
+    "mid-sentence; no filler ending or offer unless a specific next step truly "
+    "helps; nothing about drafts, memory, notes, training or browsing; [n] only "
+    "after a fact from a numbered source. Never pad: no longer than the "
+    "substance needs."
 )
 
 
@@ -37615,6 +38453,12 @@ def _stream_guarded(label: str, msgs: list, emit, status,
             run_model(label, msgs, guarded, **(run_kw or {}))
             if _looks_degenerate("".join(seen)):
                 raise _Degenerate
+            if fallback and keep_best_draft(strip_think("".join(seen)), [fallback]):
+                # (6b774) a merge or a second pass that shrank the draft into a refusal: the draft is the answer
+                emit(Ctl(f"{NUL}RESET{NUL}"))
+                status(f"{label} said less than the draft \u2014 {note}")
+                emit(fallback)
+                return False
             rate_frame(emit, _t_first[0], sum(len(c) for c in seen))
             return True
         except _Degenerate:
@@ -37698,7 +38542,13 @@ REVISE_INSTRUCTION = (
     "filler. If the draft has NO such line, never add one.\n"
     "Output ONLY the improved answer itself. Never begin with a preamble "
     "like 'Here is the improved answer' or 'Here's a rewritten version' — "
-    "start directly with the substance.\n\n")
+    "start directly with the substance.\n"
+    # (6b774) the style, enforced by the second pass too, which never pads
+    "STYLE, enforced: no preamble; short paragraphs; a list only for list-like "
+    "content; bold a few key terms, never a figure mid-sentence; no filler "
+    "ending; nothing about drafts, memory, notes, training or browsing; [n] only "
+    "after a fact from a numbered source. Never pad: the rewrite is never longer "
+    "than the substance needs, and a short draft stays short.\n\n")
 
 _GREETING_RE = re.compile(
     r"^(hi|hey|hello|yo|sup|thanks|thank you|ok|okay|cool|nice|lol|"
@@ -38400,6 +39250,59 @@ def run_council(labels: list, messages: list, emit, status,
     if not good:
         raise RuntimeError("None of the selected models answered.")
 
+    # A REFUSAL IS WRITTEN AGAIN, ONCE (6b774, per Patrick: "weak, buddy"). Every draft said it had no information
+    # ("I don't have any information on Pontevedere or Gulp Energy."): the writer is asked again with the sources it
+    # already holds and REFUSAL_REDO, then one stronger rung, Patrick's order: his server first, this computer second,
+    # the cloud only when cloud_allowed() says so. A mode on one server alone stays there (its next seat); Cloud Only
+    # drafts in the cloud and is left as it is. The first answer that isn't a refusal takes the draft's place.
+    _redo_by = ""
+    if (not _hurried() and not cloud_only and messages
+            and messages[-1].get("role") == "user"
+            and all(lazy_refusal(t) for _l, t in good)):
+        _rq = dict(messages[-1])
+        _rq["content"] = str(_rq.get("content") or "") + REFUSAL_REDO
+        _rmsgs = list(messages[:-1]) + [_rq]
+        _rw = good[0][0]
+        _rungs = [("model", _rw)] if (server_label(_rw) or _rw in MODEL_ROUTES) else []
+        if srv_only:
+            _alt = critic_lbl or (_unasked[0] if _unasked else "")
+            if _alt and _alt != _rw:
+                _rungs.append(("model", _alt))
+        else:
+            _loc = merge_pref_label() or next(
+                (l for l in MERGE_RANK if model_cached(l) and model_fits_memory(l)), "")
+            if server_label(_rw) and _loc and _loc != _rw:
+                _rungs.append(("model", _loc))
+            elif cloud_allowed():
+                _rungs += [("cloud", c) for c in compositor_ladder()[:1]]
+        for _rk, _rwho in _rungs[:2]:
+            _rnm = _rwho if _rk == "model" else str(_rwho.get("name") or "the cloud")
+            status("%s is writing it again" % _rnm)
+            _step_frame("redo", "Writing it again", "run", _rnm)
+            usage_role("draft")
+            _rtxt = ""
+            try:
+                if _rk == "model":
+                    _rparts = []
+                    _capped(_rwho, lambda _w=_rwho, _p=_rparts: run_model(_w, _rmsgs, _p.append))
+                    _rtxt = strip_think("".join(_rparts))
+                else:
+                    _rtxt = strip_think(cloud_text(_rwho, _rmsgs, timeout=60, max_tokens=2000, quiet=True) or "")
+            except (StaleProfile, BrokenPipeError, ConnectionResetError):
+                raise
+            except Exception:
+                _rtxt = ""
+            if _rtxt and not _looks_degenerate(_rtxt) and not lazy_refusal(_rtxt):
+                good = [(_rnm, _rtxt)]
+                _redo_by = _rnm
+                try:
+                    emit(Ctl(NUL + "DRAFT:" + json.dumps({"m": _rnm + " (again)", "t": _rtxt[:1200]}) + NUL))
+                except Exception:
+                    pass
+                break
+        _step_frame("redo", "Wrote it again" if _redo_by else "Tried writing it again", "done",
+                    _redo_by or "it still had no answer")
+
     # THE FACT-CHECK READS WHAT WAS SHOWN (6b515): from here on, every
     # emit is tapped, so the final text (what follows the last RESET) is
     # known when the stage ends, and each way out of the stage goes
@@ -38432,7 +39335,7 @@ def run_council(labels: list, messages: list, emit, status,
         report = {}
     report.update(material=[t for _l, t in good], critic=critic_lbl,
                   question=messages[-1]["content"] if messages else "",
-                  craft=bool(craft), hurried=_hurried(), merged=False)
+                  craft=bool(craft), hurried=_hurried(), merged=False, redo=_redo_by)
 
     def _done():
         report["hurried"] = _hurried()
@@ -38446,6 +39349,20 @@ def run_council(labels: list, messages: list, emit, status,
             except Exception:
                 pass
         _final = "".join(_shown).strip()
+        # THE FINAL NEVER SHRINKS A REAL DRAFT INTO A REFUSAL (6b774): refusal words in a final under half the best
+        # draft's length, and that draft is the answer (a cloud pen's too, which _stream_guarded doesn't watch)
+        _kb = keep_best_draft(_final, [t for _l, t in good])
+        if _kb:
+            try:
+                emit(Ctl(NUL + "RESET" + NUL))
+                emit(_kb)
+                _final = "".join(_shown).strip()
+                report["kept_draft"] = True
+                _step_frame("kept", "Kept the fuller draft", "done", "the final said less")
+            except (StaleProfile, BrokenPipeError, ConnectionResetError):
+                raise
+            except Exception:
+                pass
         # THE CORRECTIONS, CHECKED (6b518): the quoted wrong words still in
         # the answer are what the writer didn't take; the fact-check gets
         # them as known errors, and the card says how many stuck
@@ -38584,6 +39501,17 @@ def run_council(labels: list, messages: list, emit, status,
                 if srv_only else server_compositor(bound_ctx(), _srv_used))
         except Exception:
             _merge_srv = None
+    if (max_mode and srv_merge and not cloud_only and _pen_kind not in ("server", "local")
+            and comp not in MODEL_ROUTES):
+        # (6b774) Max's final writer: an approved strong model of the server (SRV_MAX_COMPOSERS), not its strongest
+        # card-sized one; a mode on one server alone uses that server's
+        try:
+            _mxc = max_server_composer(bound_ctx(), labels[0].split(SERVER_SEP, 1)[0] if srv_only else "",
+                                       messages[-1]["content"] if messages else "", _eff)
+        except Exception:
+            _mxc = None
+        if _mxc is not None:
+            _merge_srv = _mxc
     if _pen_kind == "server":
         _merge_srv = _pen              # the person's pick on the server (6b442)
     if srv_only and _merge_srv is None and _pen_kind != "cloud":
@@ -39766,6 +40694,15 @@ def answer_polish(text: str, pack: str = "", question: str = "") -> tuple:
     t, n = answer_drop_noise(t)           # (6b626) "…though they mention film titles"
     if n:
         notes.append("%d search aside%s dropped" % (n, "" if n == 1 else "s"))
+    _dm = globals().get("answer_drop_meta")    # (6b774) looked up softly: a slice without it runs as before
+    if _dm is not None:
+        t, n = _dm(t, question)
+        if n:
+            notes.append("%d aside%s about the notes dropped" % (n, "" if n == 1 else "s"))
+    _st = globals().get("answer_style")        # (6b774) the style lint, the same way
+    if _st is not None:
+        t, _sn = _st(t, pack, question)
+        notes += _sn
     m = None if _ANS_FORM_ASK_RX.search(asked) else re.match(r"\s*#{1,4} [^\n]{1,100}\n+", t)
     if m:
         t = t[m.end():]
@@ -48822,6 +49759,13 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             "different weekday, date or hour, even if your own clock "
             "disagrees: yours may be in another timezone; the user's "
             "is not.")
+        if not ag_system:
+            # (6b774) what it is, on every route: it never claims it can't reach the web; a question about the app
+            # gets the app's own account of itself
+            dated_system["content"] += APP_IDENTITY
+            dated_system["content"] += STYLE_RULE         # (6b774) how the answer reads, on every route
+            if about_app(prompt):
+                dated_system["content"] += APP_SELF_RULE
         if tier == "Thinking" and messages:
             messages[-1] = dict(messages[-1])
             _think_tail = "\n\n" + THINK_HINT
@@ -48837,7 +49781,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 messages[-1]["content"] = (
                     wsx + "\n\nQUESTION: " + str(messages[-1]["content"]))
         user_base = self.ctx      # whose memory/persona this is
-        mem = memory_text(user_base)
+        mem = memory_fit(memory_text(user_base), prompt)    # (6b774) nothing private the question isn't about
+        _mn_hint = memory_name_hints(prompt, mem) if mem else ""     # (6b774) "Batiste" may be his "Bathys MG"
         if mem:
             dated_system["content"] += (
                 "\n\nFrom earlier conversations you remember these facts "
@@ -48860,7 +49805,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 "don't contain. At most ONE remembered fact per "
                 "answer, and only when it changes the advice; a "
                 "framing the user states in the question ('like I'm "
-                "not an engineer') overrides anything remembered.")
+                "not an engineer') overrides anything remembered."
+                + MEMORY_CARE + _mn_hint)
         # standing preferences the user wrote themselves (About panel) — they
         # outrank remembered facts, which are extracted guesses
         _prefs = user_prefs(user_base)
@@ -49529,6 +50475,10 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     status("Searching the web\u2026")
                     step("search", "Searching the web", "run",
                          "%d quer%s" % (nq, "y" if nq == 1 else "ies"))
+                elif ph == "spell":
+                    # (6b774) a name the web doesn't know as spelt
+                    status("Checking the spelling\u2026")
+                    step("spell", "Checking the spelling", "run", "")
                 elif ph == "read":
                     n = len(g.sources)
                     step("search", "Searched the web", "done",
@@ -49561,7 +50511,16 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                                         "" if _ground.search else " \u00b7 nothing new to look up"))
             _fu_note = (GROUND_FOLLOWUP if (_g_reuse and not _oai_note
                                             and "followup" not in quality_ablate()) else "")
-            _gturn = grounded_turn(query, _gpack, note=_oai_note or _fu_note)
+            # (6b774) what a misspelt name very likely meant, for the writer and on the card
+            _sp = list(getattr(_ground, "spell", None) or [])
+            _sp_note = spell_note(_sp)
+            if _sp:
+                _sp_ok = [x for x in _sp if x.get("found")]
+                step("spell", "Checked the spelling", "done",
+                     ", ".join(dict.fromkeys("%s \u2192 %s" % (x["asked"], x["meant"]) for x in _sp_ok))
+                     or "no other spelling found")
+            _gturn = grounded_turn(query, _gpack, note="\n\n".join(
+                x for x in (_oai_note or _fu_note, _sp_note) if x))
             if not _gsrc and net_offline():
                 _offline, _gturn = "web", offline_turn(query, "web")   # (6b626)
             if getattr(_tl_search, "photos", None) and _WANTS_IMAGES.search(prompt):
@@ -49687,6 +50646,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             # chats only when they ask for them ("remind me", "what did I…"), never for an old breakfast to cite
             if _kn_want == 1 and answer_kind(prompt) in ("social", "personal", "arith"):
                 _kn_want = 0
+            if _kn_want == 1 and about_app(prompt):
+                _kn_want = 0          # (6b774) "our answers" is the app, not the person's old chats
             if _kn_want:
                 _kn_cfg = know_settings(user_base)
                 _kn_away = bool(cloud_only or _max_bench)     # bound for the cloud
@@ -49698,7 +50659,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     _kn_hits = know_search(
                         user_base, prompt,
                         embed=(_kn_want == 2 or know_embedder_alive()
-                               or know_embed_kind() != "mlx"))
+                               or know_embed_kind() != "mlx"),
+                        skip=(("chat:" + _cid,) if _cid else ()))    # (6b774) the asking chat is in the turn already
             if _kn_hits:
                 _kn_web = list(getattr(_tl_search, "rows", []) or [])
                 _kn_web = (_kn_web[:GROUND_SOURCES] if query
@@ -50018,12 +50980,14 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                         status("Cloud: " + _nm)
                         _run_lbl([_nm])
                         if cloud_stream_conf(_fc, full_messages, memit):
+                            _single_polish()      # (6b774) the cloud's answer reads by the same rules
                             hb_stop.set()
                             return
                         # a refusal gets one more Claude try (6b308)
                         _rc = claude_refusal_conf(_fc)
                         if _rc and cloud_stream_conf(_rc, full_messages,
                                                      memit):
+                            _single_polish()
                             hb_stop.set()
                             return
                     status("Cloud unavailable. Answering here.")
@@ -65098,6 +66062,7 @@ async function send(){
     let swapHold=false,swapAt=0;   // a RESET over shown prose: the old text holds until the new has words (6b539)
     const paintStream=txt=>{
       if(dripOff)return;             // a landed answer is never repainted from the drip (integration)
+      aiDiv._robPaint=performance.now();   // words still landing on screen: no silence to count (6b774)
       // the tree owns the narration; the bare status line is only for
       // the moment before any step exists
       // the step card is KEPT, not re-parsed from its outerHTML (6b462):
@@ -76470,12 +77435,15 @@ function robLand(div,cut,fix,answered,aborted){
 }
 // A LONG SILENCE MID-ANSWER IS SAID: words were coming, then nothing for 10 s (an engine swapping, a slow step): one
 // meta line under them counts the wait, and goes as soon as words come again. null clears it.
+// (6b774, per Patrick: "Still waiting on the model · 12 s" sat under an answer whose words were still landing) the
+// silence counts from the last word PAINTED, not the last byte: a writer that sends its answer in one burst is still
+// dripping onto the screen for many seconds, and that is no wait
 function robQuietTick(div,full){
   if(!div)return;
   let q=div.querySelector(":scope>.robquiet");
   if(full==null){if(q)q.remove();return;}
-  const n=full.length,now=performance.now();
-  if(div._robN!==n){div._robN=n;div._robT=now;if(q)q.remove();return;}
+  const n=full.length,now=performance.now(),painted=div._robPaint||0;
+  if(div._robN!==n||painted>(div._robT||0)){div._robN=n;div._robT=Math.max(now,painted);if(q)q.remove();return;}
   if(!n||now-div._robT<10000)return;
   if(!q){q=document.createElement("div");q.className="robquiet";
     const b=div.querySelector(":scope>.body");if(b)b.insertAdjacentElement("afterend",q);else div.appendChild(q);}

@@ -12232,6 +12232,8 @@ check("one cloud gate: an Advanced list narrows but never opens it; Cloud Only o
 _rc26 = dict(_LH)
 # the answer craft's helpers go with run_council (6b515)
 _CRAFT_NAMES = {"ANSWER_BRIEF", "_BRIEF_MARK", "_brief_today", "answer_brief", "brief_system",
+                # (6b774) run_council redoes a refusal and keeps a draft a final shrank into one
+                "lazy_refusal", "_REFUSAL_RX", "_REFUSAL_ASIDE_RX", "keep_best_draft", "REFUSAL_REDO",
                 "_EVIDENCE_HEAD", "final_prompt", "CRITIC_INSTRUCTION", "critic_prompt", "critic_notes",
                 "VERIFY_BUDGET_S", "VERIFY_CLOUD_S", "VERIFY_MIN_CHARS", "VERIFY_SYSTEM",
                 "VERIFY_INSTRUCTION", "_CLAIM_RX", "_SENT_RX", "_FIX_META_RX", "claim_count",
@@ -22502,6 +22504,8 @@ def _p2_council(src, run_model, **over):
     ns.update(over)
     exec(src[src.index("def ground_clip("):src.index("def _ground_key(")], ns)   # the checker's cut (6b516)
     exec(rc, ns)
+    if "# ==== 6b774 answers-2: begin ====" in src:     # (6b774) the refusal test and the draft kept, which run_council reads
+        exec(src[src.index("# ==== 6b774 answers-2: begin ===="):src.index("# ==== 6b774 answers-2: end ====")], ns)
     ns["_downs"] = downs
     return ns, calls
 
@@ -39437,7 +39441,10 @@ _exec_names(_g18, {"_SC_SPLIT_RX", "_SC_NUM_RX", "_SC_ASK_RX", "_SC_WORLD_RX", "
                    # (6b640) the person's own day; (6b651) how they feel, a bite to eat, a unit conversion
                    "_AK_SOCIAL_RX", "_AK_SOCIAL_NOT_RX", "_ak_personal", "_AK_FEEL_RX", "_AK_FOOD_RX", "_AK_CUISINE",
                    "_AK_UNIT", "_AK_CONVERT_RX", "_REL_WORDS", "place_anchor", "_PA_RX", "_PA_STOP_RX", "_PA_NOT",
-                   "_PA_LANDMARK", "_PLACE_FILLER"})
+                   "_PA_LANDMARK", "_PLACE_FILLER",
+                   # (6b774) a request for facts about a named thing, or only names, searches
+                   "info_ask", "names_only", "_INFO_ASK_RX", "_INFO_NOT_RX", "question_names", "_KNOW_NAME_JOIN",
+                   "_KNOW_NAME_SKIP", "_KNOW_LEADS", "about_app", "_ABOUT_APP_RX"})
 _g18["server_label"] = lambda l: isinstance(l, str) and " · " in l
 _g18["SERVER_SEP"] = " · "
 _Q27 = ("A flight+hotel package is $2,400. Booking separately: flight $1,350 and the hotel $95 a night for 11 "
@@ -39531,7 +39538,8 @@ check("the earlier turn's evidence is found by the person's words and reused wit
 check("the handler carries a follow-up's evidence, searches only what it adds, and passes the notes",
       "_g_prior = ground_prior(messages)" in _hs14 and "prior=_g_prior, search=not _g_reuse" in _hs14
       and "turn_key=_ground_key(prompt)" in _hs14 and "_g_reuse = not _fu_new" in _hs14
-      and "grounded_turn(query, _gpack, note=_oai_note or _fu_note)" in _hs14   # 6b523: the follow-up note
+      # 6b523: the follow-up note (6b774: beside the spelling's)
+      and "_gturn = grounded_turn(query, _gpack, note=\"\\n\\n\".join(\n                x for x in (_oai_note or _fu_note, _sp_note) if x))" in _hs14
       and "SC_HINT if self_contained_reasoning(strip_greeting(prompt))" in _hs14, "")
 # the critic, the corrections
 _c18 = {"re": re, "json": json, "time": time, "threading": threading, "os": os, "DEV_HOME": "",
@@ -43212,7 +43220,7 @@ def _c523_all(src):
     out["a follow-up with nothing new to look up tells the writer what a follow-up is for"] = (
         '_fu_note = (GROUND_FOLLOWUP if (_g_reuse and not _oai_note\n' in src
         and '"followup" not in quality_ablate()) else "")' in src
-        and "_gturn = grounded_turn(query, _gpack, note=_oai_note or _fu_note)" in src)
+        and "_gturn = grounded_turn(query, _gpack, note=\"\\n\\n\".join(\n                x for x in (_oai_note or _fu_note, _sp_note) if x))" in src)   # (6b774 re-pin)
     return out
 
 
@@ -43257,7 +43265,7 @@ _C523_MUT = [
     ("the council's final not post-passed", '            _trim, report["polish"] = answer_polish(_trim, report.get("question") or "",\n'
      '                                                    report.get("question") or "")',
      '            report["polish"] = []'),
-    ("the follow-up note never passed", "            _gturn = grounded_turn(query, _gpack, note=_oai_note or _fu_note)", "            _gturn = grounded_turn(query, _gpack, note=_oai_note)"),
+    ("the follow-up note never passed", "                x for x in (_oai_note or _fu_note, _sp_note) if x))", "                x for x in (_oai_note, _sp_note) if x))"),   # (6b774 re-pin)
 ]
 _c523_caught = []
 for _mn, _ma, _mb in _C523_MUT:
@@ -49893,7 +49901,10 @@ _N626 = {"_VENUE_RX", "_ZIP_RX", "_NEARBY_RX", "_FRESH_WORDS", "_REL_WORDS", "_F
          "_entity_thin", "_PLACE_FILLER", "_place_terms", "needs_search", "_NO_SEARCH", "_WORLDLY_RX",
          "_SELF_CONTAINED", "_LISTINGS_RX", "_CHAT_WORD", "_CHAT_RE", "_CHAT_LEAD_RE", "_CHAT_NOT_RE", "turn_triage",
          "_is_substantive", "_GREETING_RE", "_thread_terms", "_FUNNEL_PICK_RX", "place_search", "_host_score",
-         "_GOOD_HOSTS", "_JUNK_HOSTS", "_stash_sources"} | _POLISH523
+         "_GOOD_HOSTS", "_JUNK_HOSTS", "_stash_sources",
+         # (6b774) needs_search asks info_ask and names_only, which read the know section's question_names
+         "info_ask", "names_only", "_INFO_ASK_RX", "_INFO_NOT_RX", "question_names", "_KNOW_NAME_JOIN",
+         "_KNOW_NAME_SKIP", "_KNOW_LEADS", "about_app", "_ABOUT_APP_RX"} | _POLISH523
 
 
 def _ns626(src):
@@ -55808,6 +55819,586 @@ check("6b769 follow-up: the day footage without posterizing: a sub-step of noise
       and not _m769_post(_hz_js.replace('+"earth=mix(earth,min(earth,.82+.18*(1.-exp(-max(earth-.82,0.)/.18))),orb2.x);"', '+""'), _m769_m, _m769_h)     # the highlights clipping flat again
       and not _m769_post(_hz_js, _m769_m, _m769_h.replace("kCVPixelFormatType_64RGBAHalf", "kCVPixelFormatType_32BGRA")), "")                              # 8-bit RGB before the lift
 # ==== 6b769 magic-1: end ====
+
+# ==== 6b774 answers-2: begin ====
+# NO LAZY REFUSALS (6b774, per Patrick, "weak, buddy"): "Tell me all about Pontevedere and Gulp Energy." on Thinking on
+# Ollama1 (gpt-oss:20b writing, ministral-3:14b reviewing) came back, whole, "I don't have any information on
+# Pontevedere or Gulp Energy." The chain, from his saved chat, quality.jsonl, usage.jsonl and his index (read only):
+# no web search (needs_search knew "tell me about", not "tell me ALL about", on a full stop); "me" a cue to look
+# through his chats, whose word lane matched only "energy" in five Florianopolis chats ("5 sources"); the writer
+# refused (102 tokens); the review listed what was missing; the final kept the refusal. Each rule below runs out of
+# the source in process (the know index for real on a temp profile, the grounded search and run_council on stand-in
+# engines and models); the replay is his case end to end; each rule has a mutant; one live ask on the copy.
+print("== answers-2: no lazy refusals; his chats only when they match; a misspelt name checked (6b774) ==")
+_Q774 = "Tell me all about Pontevedere and Gulp Energy."
+_A774 = ("I think you mean **Ponte Vedra Beach**, the oceanfront community in St. Johns County, Florida, just south of "
+         "Jacksonville [1]. It is best known as home to the PGA Tour's headquarters and TPC Sawgrass, where The Players "
+         "Championship is played every March [1]. For Gulp Energy I found nothing under that spelling; the closest "
+         "match is Gulf Energy, a Florida power company [3]. Did you mean that one, or a smaller firm called Gulp Energy?")
+_REFUSE774 = "I don’t have any information on Pontevedere or Gulp Energy."
+# stand-ins for his chats: what the word lane matched ("high-energy", "pent-up ... energy"), none of them on the subject
+_FLORIPA774 = [
+    ("c" + "f" * 26, "Choosing a South American City", "Which city should I move to?",
+     "What living environment scale best suits your personality? High-energy metropolis or a calm beach town."),
+    ("c" + "g" * 26, "Living Ideas in Florianopolis", "Where should I live in Florianopolis?",
+     "Jurere Internacional provides a high-energy, modern urban vibe within a gated-community style district."),
+    ("c" + "h" * 26, "Best Florianopolis Neighborhoods", "Best neighborhoods in Floripa?",
+     "Near the bridge is where the green energy lives, the most vibrant spots for meeting people."),
+    ("c" + "i" * 26, "Relaxing and letting off steam", "How do I let off steam?",
+     "You are looking for a release valve for pent-up stress or energy so you don't hit a breaking point."),
+    # the asking chat itself, and an older chat whose answer was the same refusal
+    ("c" + "j" * 26, "Pontevedere Gulp Energy Overview", _Q774, ""),       # saved on arrival: the question alone
+    ("c" + "k" * 26, "Gulp Energy question", "What is Gulp Energy and who runs Pontevedere?", _REFUSE774),
+    # a chat that IS about one of the names: it stays a source
+    ("c" + "m" * 26, "Ponte Vedra golf weekend", "Tee times at TPC Sawgrass in Ponte Vedra?",
+     "Ponte Vedra Beach: TPC Sawgrass Stadium Course, book 30 days out."),
+    # case 2's sources: why-questions and every chat's "The answer:" label matched "Why can't we get our answers sharper?"
+    ("c" + "n" * 26, "Reason for blue sky", "Why is the sky blue?", "Rayleigh scattering: short blue wavelengths scatter most."),
+    ("c" + "p" * 26, "Causes of autumn leaf color", "Why do leaves change color?", "Chlorophyll breaks down and carotenoids show."),
+    ("c" + "q" * 26, "Airbnb review and pricing analysis", "Can you check my Airbnb listing answers?",
+     "Your listing answers guests fast; price it 10% under the block."),
+]
+_Q774B = "Why can't we get our answers sharper?"
+_MEM774 = "- Lives in Bushwick\n- Has neuro damage from an accident\n- Mom has restrictions on what he can do\n- Works in IT ops"
+_MONTE774 = ("You meant **Montevideo**, the capital of Uruguay (which doesn\u2019t exist in your notes). The Rambla runs 22 km "
+             "along the river. No record of Montevideo in your notes \u2014 this is a cold start.")
+# HOW ANSWERS READ (6b774, per Patrick: "how the wording comes out… we need to really tighten this up"). The over-bold
+# fixture stands in for his California screenshot (a figure bolded mid-sentence everywhere; the screenshot itself was
+# not in his saved chats, so this is its shape, not its words)
+_CAL774 = ("Great question! California is the most populous state in the U.S., with about **39 million** residents as of "
+           "**2025** [1]. Its economy is roughly **$4.1 trillion**, which would make it the **4th largest** economy in the "
+           "world if it were a country [2]. The state covers **163,696 square miles** and has **58 counties** [1]. Its "
+           "capital is **Sacramento**, while its largest city is **Los Angeles**, home to about **3.8 million** people. "
+           "**Silicon Valley**, **Hollywood** and the **Central Valley** drive much of the economy, and **agriculture** "
+           "alone brings in about **$59 billion** a year [3].\n\nLet me know if you'd like a breakdown by region!")
+_STRETCH774 = ("Certainly! Here's a simple one:\n\nThe **knee-to-chest stretch**: lie on your back, pull one knee toward your "
+               "chest and hold for **20-30 seconds**, then switch. Do it **2-3 times** a day [1].\n\nHope this helps! Want "
+               "a list of more stretches?")
+_SELF774 = ("I can't actually browse the web [4], so I don't have **real-time data**. My responses come from the data "
+            "stored in the system. Answers get sharper with a stronger model on your server, or Pro for a hard question.")
+_LIST774 = ("Three that are worth the trip:\n\n- **Lucali**: cash only, expect an hour's wait.\n- **Di Fara**: the "
+            "classic slice, since 1965.\n- **L'Industrie**: the burrata slice.\n\n```python\nprint(\"**3** [1]\")\n```")
+# case 4/5 (Max on Ollama1, the Audio Hijack questions): "Bathys MG", his Focal headphones, dictated "Batiste" and read
+# as a microphone; "I don't have access to external applications or your local files"; "Yeah, pull remote control" got
+# "I'm sorry, but I can't take remote control of your Audio Hijack session"
+_REMOTE774 = "I\u2019m sorry, but I can\u2019t take remote control of your Audio Hijack session."
+_AH774 = ("In Audio Hijack, open your session and click the **Output Device** block: pick the Bathys MG. Add an EQ block "
+          "between the source and the output from the block library, then raise the low shelf about 2 dB and pull 3 kHz "
+          "down 1 dB, the Bathys' bright spot. Press Run, play a track you know, and adjust from there.")
+_MEMAH774 = "- Lives in Bushwick\n- Uses Focal Bathys MG headphones with Audio Hijack\n- Works in IT ops"
+_QUIET774_JS = r"""
+let NOW=0;const performance={now:()=>NOW};
+const document={createElement:()=>({className:"",textContent:"",remove(){D._q=null;}})};
+const D={_q:null,querySelector(sel){return sel.indexOf("robquiet")>=0?D._q:null;},appendChild(c){D._q=c;}};
+""" + "__FN__" + r"""
+const full="The answer arrived in one burst.";const out={};
+robQuietTick(D,full);
+for(NOW=0;NOW<=12000;NOW+=100){D._robPaint=NOW;if(NOW%500===0)robQuietTick(D,full);}   // words still landing on screen
+out.during=D._q?D._q.textContent:null;
+for(;NOW<=23000;NOW+=500)robQuietTick(D,full);                                       // then nothing at all
+out.after=D._q?D._q.textContent:null;
+robQuietTick(D,null);out.cleared=D._q===null;
+process.stdout.write(JSON.stringify(out));"""
+
+
+def _a774_quiet(src):
+    try:
+        js = _QUIET774_JS.replace("__FN__", _jsfn(src, "function robQuietTick(div,full){"))
+        d_ = tempfile.mkdtemp(dir=_SMOKE_TMP)
+        open(os.path.join(d_, "q.js"), "w").write(js)
+        r_ = subprocess.run(["node", os.path.join(d_, "q.js")], capture_output=True, text=True, timeout=30)
+        return json.loads(r_.stdout)
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+
+
+def _a774_know(src):
+    """The know section of src on a temp profile with the stand-in chats indexed: (ns, ctx)."""
+    ns, ctx, _d = _k530_ns(src)
+    if "# ==== 6b774 answers-2: begin ====" in src:
+        ns.setdefault("strip_think", lambda t: t)
+        exec(src[src.index("# ==== 6b774 answers-2: begin ===="):src.index("# ==== 6b774 answers-2: end ====")], ns)
+    now = int(time.time() * 1000)
+    ns["_write_json"]("chats.v2.json", {"v": 2, "chats": [
+        {"id": i, "title": t, "ts": now - (n + 1) * 86400000,
+         "messages": [{"role": "user", "content": q}] + ([{"role": "assistant", "content": a}] if a else [])}
+        for n, (i, t, q, a) in enumerate(_FLORIPA774)], "gone": []}, ctx)
+    ns["know_pass"](ctx)
+    return ns, ctx
+
+
+def _a774_ksearch(ns, ctx, q, skip=()):
+    try:
+        return ns["know_search"](ctx, q, skip=skip)
+    except TypeError:
+        return ns["know_search"](ctx, q)        # a source before 6b774 has no skip
+
+
+def _a774_grounding(src, spell_reply="Pontevedere -> Ponte Vedra Beach\nGulp Energy -> Gulf Energy", g=None):
+    """The grounded search of src on a stand-in web: the engines correct "Pontevedere" silently (their results are
+    Ponte Vedra's), know nothing of "Gulp Energy", and answer "Gulf Energy" and "Ponte Vedra" when asked so; the
+    planner plans nothing and, asked about spelling, proposes `spell_reply`. (grounding, queries asked, plans asked)"""
+    if g is None:
+        g = _ns520(src)
+        if "# ==== 6b774 answers-2: begin ====" in src:
+            exec(src[src.index("# ==== 6b774 answers-2: begin ===="):src.index("# ==== 6b774 answers-2: end ====")], g)
+            _exec_names(g, {"question_names", "_KNOW_NAME_JOIN", "_KNOW_NAME_SKIP", "_KNOW_LEADS"})
+    asked, plans = [], []
+    pv = [{"title": "Ponte Vedra Beach, Florida - Wikipedia", "href": "https://en.wikipedia.org/wiki/Ponte_Vedra_Beach",
+           "body": "Ponte Vedra Beach is an affluent seaside community in St. Johns County, Florida, home of the PGA Tour."},
+          {"title": "Visit Ponte Vedra | TPC Sawgrass and the beaches", "href": "https://www.visitpontevedra.example/guide",
+           "body": "Ponte Vedra Beach golf, the Players Championship and twenty miles of beaches."}]
+    gu = [{"title": "Gulf Energy | Florida electric utility", "href": "https://www.gulfenergy.example/about",
+           "body": "Gulf Energy serves customers across northwest Florida."}]
+
+    def _web(q, limit=8, timelimit=None):
+        asked.append(q)
+        low = q.lower()
+        out = []
+        if "pontevedere" in low or "ponte vedra" in low:
+            out += [dict(r) for r in pv]
+        if "gulf energy" in low:
+            out += [dict(r) for r in gu]
+        return out
+    g["_ddg_text"] = _web
+    g["_ddg_more"] = lambda q, limit=8: _web(q)
+    g["_ddg_news"] = lambda q, limit=8, timelimit="m": []
+
+    def _planner(prompt):
+        plans.append(prompt)
+        return spell_reply if "found nothing on the web under that spelling" in prompt else ""
+    gr = g["Grounding"](_Q774, planner=_planner).start()
+    gr.wait(timeout=30)
+    return g, gr, asked, plans
+
+
+def _a774_council(src, script, guarded=True, max_mode=False, labels=None, server_rows=None):
+    """run_council of src, craft on one server alone (Thinking on Ollama1): gpt-oss:20b writes, ministral-3:14b
+    reviews, gpt-oss:20b writes the final through the real _stream_guarded (guarded False: a writer nothing watches,
+    as a cloud pen's). `script(role, prompt, label)` is each model's answer. (final text after the last RESET,
+    frames, the models asked with their role and whether told it refused, the report)"""
+    asked, frames, out = [], [], []
+
+    def rm(label, msgs, emit, thinking=False, **kw):
+        c = str(msgs[-1].get("content", ""))
+        role = "critic" if c.startswith("CRITIC") else "final" if c.startswith("FINAL") else "draft"
+        asked.append((label, role, "YOUR FIRST DRAFT OF THIS ANSWER SAID" in c))
+        emit(script(role, c, label))
+    ns, _calls = _p2_council(src, rm)
+    exec(_p2_fn(src, "_stream_guarded"), ns)
+    exec(_p2_fn(src, "_detruncate"), ns)
+    ns.update(_Degenerate=type("_Degenerate", (RuntimeError,), {}), rate_frame=lambda e, t, n: None,
+              critic_prompt=lambda q, d, now=None, persona="": [{"role": "user", "content": "CRITIC " + q}],
+              critic_notes=lambda t: t, critic_filter=lambda n, c, y="": (n, []), critic_corrections=lambda n, q, d: [],
+              final_prompt=lambda s, q, d, notes="", cut=6000, now=None, corrections=(): [
+                  {"role": "system", "content": "s"}, {"role": "user", "content": "FINAL " + q}],
+              final_think_level=lambda: "", trim_recap=lambda t: t, answer_polish=lambda t, p="", q="": (t, []),
+              verify_pass=lambda *a, **k: None, corrections_stuck=lambda a, c: [],
+              server_only_named=lambda ctx, name: [],
+              server_compositor=lambda ctx, drafted=(), cands=None: {"label": "Ollama1 · gpt-oss:20b"},
+              merge_pref_label=lambda: "Gemma 4 26B", MERGE_RANK=["Gemma 4 26B"],
+              compositor_ladder=lambda: [{"name": "Claude", "model": "x"}], cloud_allowed=lambda: True)
+    if "# ==== 6b774 answers-2: begin ====" in src:
+        exec(src[src.index("# ==== 6b774 answers-2: begin ===="):src.index("# ==== 6b774 answers-2: end ====")], ns)
+    if not guarded:
+        ns["_stream_guarded"] = lambda label, msgs, emit, status, fb, note, run_kw=None: (
+            rm(label, msgs, emit), True)[1]
+    if server_rows is not None:
+        # (6b774) Max's writer reads the server's last check: Ollama1, answering, with these models
+        ns.update(_srv_read=lambda ctx: [{"id": "s1", "name": "Ollama1"}], _srv_paired=lambda e: True,
+                  _srv_seen={"s1": {"reachable": True, "models": server_rows}})
+    rep = {}
+
+    def emit(c):
+        if isinstance(c, _RcCtl):
+            frames.append(str(c))
+            if str(c) == "\0RESET\0":
+                del out[:]
+        else:
+            out.append(str(c))
+    ns["run_council"](labels or ["Ollama1 · gpt-oss:20b", "Ollama1 · ministral-3:14b"],
+                      [{"role": "system", "content": "sys"}, {"role": "user", "content": "PROMPT: " + _Q774}],
+                      emit, [].append, srv_only=True, craft=not max_mode, max_mode=max_mode, srv_merge=True, report=rep)
+    return "".join(out).strip(), frames, asked, rep
+
+
+def _a774_guard(src, said):
+    """_stream_guarded of src on its own: the writer says `said`, the draft behind it is the real answer. (returned,
+    the text after the last RESET)"""
+    out = []
+    ns = {"re": re, "time": time, "json": json, "Ctl": _RcCtl, "NUL": "\0", "strip_think": lambda t: t,
+          "_looks_degenerate": lambda t: False, "rate_frame": lambda e, t, n: None,
+          "_Degenerate": type("_Degenerate", (RuntimeError,), {}),
+          "run_model": lambda label, msgs, emit, **kw: emit(said)}
+    exec(_p2_fn(src, "_stream_guarded"), ns)
+    exec(_p2_fn(src, "_detruncate"), ns)
+    if "# ==== 6b774 answers-2: begin ====" in src:
+        exec(src[src.index("# ==== 6b774 answers-2: begin ===="):src.index("# ==== 6b774 answers-2: end ====")], ns)
+
+    def emit(c):
+        if isinstance(c, _RcCtl):
+            if str(c) == "\0RESET\0":
+                del out[:]
+        else:
+            out.append(str(c))
+    ok = ns["_stream_guarded"]("Ollama1 \u00b7 gpt-oss:20b", [{"role": "user", "content": "q"}], emit, [].append,
+                               _A774, "showing the best single answer")
+    return ok, "".join(out)
+
+
+def _a774_run(src):
+    r = {}
+    g = None
+    try:
+        g = _ns626(src)          # one namespace for the routing, the app rules and the grounded search (parsing is slow)
+        if "# ==== 6b774 answers-2: begin ====" in src:
+            exec(src[src.index("# ==== 6b774 answers-2: begin ===="):src.index("# ==== 6b774 answers-2: end ====")], g)
+        if "info_ask" not in g and "def info_ask(" in src:
+            raise RuntimeError("info_ask not brought")
+        NS = g["needs_search"]
+        r["search"] = {q: NS(q) for q in (_Q774, "Pontevedere and Gulp Energy", "What do you know about Ponte Vedra Beach",
+                                          "Give me some background on Gulf Energy.", "tell me everything about Avicii",
+                                          "Ponte Vedra Beach")}
+        r["nosearch"] = {q: NS(q) for q in ("tell me more about it", "tell me a joke", "I love New York in June",
+                                            "Hello Claude", "tell me everything about my move", "I'm tired")}
+    except Exception as e_:
+        r["err_search"] = repr(e_)[:300]
+    try:
+        kn, kc = _a774_know(src)
+        r["want"] = (kn["know_wants"](_Q774), kn["know_wants"]("tell me what I decided about the lawyer"),
+                     kn["know_wants"]("tell me about my lawyer"))
+        r["names"] = kn["question_names"](_Q774) if "question_names" in kn else None
+        r["hits"] = [h["title"] for h in _a774_ksearch(kn, kc, _Q774, skip=("chat:c" + "j" * 26,))]
+        r["hits_pv"] = [h["title"] for h in _a774_ksearch(kn, kc, "What do you know about Ponte Vedra?")]
+        r["hits_noskip"] = [h["title"] for h in _a774_ksearch(kn, kc, "Tell me about Pontevedere")]
+        r["hits_plain"] = [h["title"] for h in _a774_ksearch(kn, kc, "where can I let off some pent-up stress?")]
+        r["rules"] = kn["KNOW_RULES"]
+        r["why_hits"] = [h["title"] for h in _a774_ksearch(kn, kc, _Q774B)]
+    except Exception as e_:
+        r["err_know"] = repr(e_)[:300]
+    try:
+        r["app"] = (g["about_app"](_Q774B) if "about_app" in g else False, g["needs_search"](_Q774B),
+                    g["needs_search"]("What are the best shops in Montevideo?"))
+        r["identity"] = g.get("APP_IDENTITY", "")
+        r["mem"] = (g["memory_fit"](_MEM774, "What are the best shops in Montevideo?"),
+                    g["memory_fit"](_MEM774, "my head hurts, what can I do?")) if "memory_fit" in g else (_MEM774, _MEM774)
+        r["meta"] = (g["answer_drop_meta"](_MONTE774, "I'm saying Monte Video.")[0],
+                     g["answer_drop_meta"](_MONTE774, "what's in my notes about Montevideo?")[0]) if "answer_drop_meta" in g else (_MONTE774, _MONTE774)
+        r["gnone"] = g["grounded_turn"](_Q774B, "")
+    except Exception as e_:
+        r["err_app"] = repr(e_)[:300]
+    r["quiet"] = _a774_quiet(src)
+    try:
+        S = g["answer_style"] if g is not None and "answer_style" in g else (lambda t, p="", q="": (t, []))
+        r["style"] = {"cal": S(_CAL774, "[1] census.gov\n[2] bea.gov\n[3] cdfa.ca.gov", "Tell me about California.")[0],
+                      "stretch": S(_STRETCH774, "", "What's a good stretch for lower back pain?")[0],
+                      "self": S(_SELF774, "", _Q774B)[0],
+                      "list": S(_LIST774, "", "best pizza in Brooklyn?")[0],
+                      "clean": S(_A774, "[1] wikipedia\n[2] visit\n[3] gulfenergy", _Q774)[0]}
+        r["style_rule"] = g.get("STYLE_RULE", "") if g is not None else ""
+        r["ah"] = {"access": S("I don\u2019t have access to external applications or your local files. " + _AH774, "", "")[0],
+                   "refuse": g["lazy_refusal"](_REMOTE774) if "lazy_refusal" in g else False,
+                   "hint": g["memory_name_hints"]("How do I tune Audio Hijack for my Batiste?", _MEMAH774)
+                   if "memory_name_hints" in g else "",
+                   "nohint": g["memory_name_hints"]("How do I tune Audio Hijack for my Bathys MG?", _MEMAH774)
+                   if "memory_name_hints" in g else "x",
+                   "pick": [(g["max_composer_pick"](rows_, hard_) or {}).get("name") for rows_, hard_ in (
+                       ([{"name": "gpt-oss:20b", "placement": "gpu"}, {"name": "qwen3.6:35b-a3b", "placement": "gpu+ram"},
+                         {"name": "gemma4:26b-a4b", "placement": "gpu+ram"}, {"name": "gpt-oss:120b", "placement": "gpu+ram"}], False),
+                       ([{"name": "gpt-oss:20b", "placement": "gpu"}, {"name": "qwen3.6:35b-a3b", "placement": "gpu+ram"},
+                         {"name": "gpt-oss:120b", "placement": "gpu+ram"}], True),
+                       ([{"name": "gpt-oss:20b", "placement": "gpu"}, {"name": "gpt-oss:120b", "placement": "gpu+ram"}], False),
+                       ([{"name": "gemma4:26b-a4b", "placement": "ram"}], False))] if "max_composer_pick" in g else []}
+    except Exception as e_:
+        r["err_style"] = repr(e_)[:300]
+    try:
+        r["guard"] = (_a774_guard(src, _REFUSE774), _a774_guard(src, "FINAL: " + _A774))
+    except Exception as e_:
+        r["err_guard"] = repr(e_)[:300]
+    try:
+        g2, gr, asked, plans = _a774_grounding(src, g=g)
+        r["spell"] = list(getattr(gr, "spell", []) or [])
+        r["sources"] = [s.get("title") for s in gr.sources]
+        r["asked"] = asked
+        r["plans"] = len([p for p in plans if "under that spelling" in p])
+        r["turn"] = g2["grounded_turn"](_Q774, gr.pack, note=g2["spell_note"](r["spell"]) if "spell_note" in g2 else "")
+        r["none"] = g2["grounded_turn"](_Q774, "")
+        if "lazy_refusal" in g2:
+            L, KB = g2["lazy_refusal"], g2["keep_best_draft"]
+            r["lazy"] = [L(_REFUSE774), L(""), L("I’m not familiar with a company called Gulp Energy. Could you share "
+                                                  "more details?"), L(_A774), L("Paris."),
+                         L("I couldn’t find anything on Pontevedere. " + _A774)]
+            r["keep"] = [bool(KB(_REFUSE774, [_A774])), bool(KB(_A774[:260], [_A774])), bool(KB("Short, right: Canberra.", [_A774])),
+                         bool(KB(_REFUSE774, [_REFUSE774]))]
+    except Exception as e_:
+        r["err_ground"] = repr(e_)[:300]
+    try:
+        # his case: the writer refuses unless told it did; the review lists what's missing; the final collapses
+        def s1(role, c, label):
+            if role == "critic":
+                return "- MISSING: Gulp Energy (a product, company, or service)"
+            if role == "final":
+                return _REFUSE774
+            return _A774 if "YOUR FIRST DRAFT OF THIS ANSWER SAID" in c else _REFUSE774
+        r["c1"] = _a774_council(src, s1)
+        # a real draft the final shrinks into a refusal: the draft stands, through the merge's guard and, for a
+        # writer nothing watches, the stage's own
+        s2 = lambda role, c, label: "No problems found." if role == "critic" else _REFUSE774 if role == "final" else _A774
+        r["c2"] = _a774_council(src, s2)
+        r["c4"] = _a774_council(src, s2, guarded=False)
+        # a sound final stands
+        r["c3"] = _a774_council(src, lambda role, c, label: "No problems found." if role == "critic"
+                                else "FINAL ANSWER: " + _A774 if role == "final" else _A774)
+        # case 4 (Max on Ollama1): four small drafts; the final is written by an approved strong model of the server
+        _rows774 = [{"name": n, "placement": p} for n, p in (
+            ("gemma4:12b", "gpu"), ("ministral-3:14b", "gpu"), ("gpt-oss:20b", "gpu"), ("llama3.2:1b", "gpu"),
+            ("gemma4:26b-a4b", "gpu+ram"), ("qwen3.6:35b-a3b", "gpu+ram"), ("gpt-oss:120b", "gpu+ram"))]
+        r["c6"] = _a774_council(src, lambda role, c, label: ("FINAL by " + label + ": " + _A774) if role == "final"
+                                else "Draft from %s: %s" % (label, _A774), max_mode=True, server_rows=_rows774,
+                                labels=["Ollama1 \u00b7 gemma4:12b", "Ollama1 \u00b7 ministral-3:14b",
+                                        "Ollama1 \u00b7 gpt-oss:20b", "Ollama1 \u00b7 llama3.2:1b"])
+        # case 5: "Yeah, pull remote control" refused; told, the writer gives the steps
+        r["c7"] = _a774_council(src, lambda role, c, label: "No problems found." if role == "critic"
+                                else _AH774 if (role == "final" or "YOUR FIRST DRAFT OF THIS ANSWER SAID" in c)
+                                else _REMOTE774)
+        # the writer refuses even when told: the next rung is the server's next seat, never this computer
+        r["c5"] = _a774_council(src, lambda role, c, label: "No problems found." if role == "critic"
+                                else _A774 if role == "final" else
+                                (_A774 if ("ministral" in label and "YOUR FIRST DRAFT OF THIS ANSWER SAID" in c)
+                                 else _REFUSE774))
+    except Exception as e_:
+        r["err_council"] = repr(e_)[:300]
+    return r
+
+
+def _a774_ok(r, src):
+    out = {}
+    for k in ("err_search", "err_know", "err_ground", "err_council", "err_app", "err_guard", "err_style"):
+        if r.get(k):
+            out["the rules run (%s): %s" % (k, r[k])] = False
+    if out:
+        return out
+    out["a request for facts about a named thing searches, however it's put (his question among them)"] = all(r["search"].values())
+    out["'tell me more about it', a joke, a remark, a greeting, the person's own move and a feeling still don't"] = (
+        not any(r["nosearch"].values()))
+    out["'tell me' is the asker addressing the app, not a cue to read their chats; 'what I decided' still is"] = (
+        r["want"][0] == 0 and r["want"][1] == 2 and r["want"][2] == 1)
+    out["the question's names: Pontevedere, and Gulp Energy whole"] = r["names"] == [["pontevedere"], ["gulp", "energy"]]
+    out["his question finds none of the Florianopolis chats, nor the asking chat, nor an old refusal"] = r["hits"] == []
+    out["a chat about the name asked is still found; one that only answered with a refusal never is"] = (
+        r["hits_pv"][:1] == ["Ponte Vedra golf weekend"] and "Gulp Energy question" not in r["hits_noskip"])
+    out["a question that names nothing still finds the chat its words point at"] = (
+        r["hits_plain"][:1] == ["Relaxing and letting off steam"])
+    out["the records' rule: their silence is said only about the person's own life, never as the answer"] = (
+        "say the records are silent only when the part is about the person's own life" in r["rules"]
+        and "never answer with that alone" in r["rules"])
+    sp = {(x["asked"], x["meant"]): x for x in r["spell"]}
+    out["the spelling: the engines' own correction (Ponte Vedra, from their results) and the planner's (Gulf Energy), "
+        "each searched again and found"] = (
+        ("Pontevedere", "Ponte Vedra") in sp and sp[("Pontevedere", "Ponte Vedra")]["how"] == "engine"
+        and sp[("Pontevedere", "Ponte Vedra")]["found"]
+        and ("Gulp Energy", "Gulf Energy") in sp and sp[("Gulp Energy", "Gulf Energy")]["how"] == "model"
+        and sp[("Gulp Energy", "Gulf Energy")]["found"] and r["plans"] == 1
+        and any("gulf energy" in q.lower() for q in r["asked"]))
+    out["the second search's pages are sources, and the writer is told what was meant"] = (
+        any("Gulf Energy" in (t or "") for t in r["sources"]) and any("Ponte Vedra" in (t or "") for t in r["sources"])
+        and "SPELLING (the reader can't see this): 'Pontevedere' found nothing under that spelling" in r["turn"]
+        and "I think you mean Ponte Vedra Beach" in r["turn"])
+    out["no bare 'I don't have any information' in the rules, with sources or none"] = (
+        "never reply only that you have no information on it" in r["turn"]
+        and "never reply only that you have no information on it" in r["none"])
+    out["a refusal is a refusal (and nothing is nothing); an answer that says once what it couldn't confirm is not"] = (
+        r.get("lazy") == [True, True, True, False, False, False])
+    out["a final under half the draft with refusal words gives the draft back; a short sound final or a refusing "
+        "draft doesn't"] = r.get("keep") == [True, False, False, False]
+    f1, fr1, ask1, rp1 = r["c1"]
+    out["his case on the stand-in models: the refusal is written again on his server, the review and the final "
+        "follow, and the answer is the real one, never the refusal"] = (
+        f1 == _A774 and rp1.get("redo") == "Ollama1 · gpt-oss:20b"
+        and [a for a in ask1 if a[1] == "draft"] == [("Ollama1 · gpt-oss:20b", "draft", False),
+                                                    ("Ollama1 · gpt-oss:20b", "draft", True)]
+        and any('"id": "redo"' in f and "Wrote it again" in f for f in fr1))
+    out["on one server alone nothing runs on this computer or in the cloud, the redo included"] = all(
+        a[0].startswith("Ollama1 · ") for a in ask1)
+    f2, fr2, ask2, rp2 = r["c2"]
+    out["a final that shrinks a real draft into a refusal: the draft is the answer (the merge's guard)"] = f2 == _A774
+    out["... and when the writer is one nothing watches (a cloud pen), the stage's own check gives the draft back"] = (
+        r["c4"][0] == _A774 and r["c4"][3].get("kept_draft") is True)
+    out["a second pass or a merge that comes back a refusal hands the draft back (and says it didn't stand); one "
+        "that answers stands"] = (r["guard"][0] == (False, _A774) and r["guard"][1] == (True, "FINAL: " + _A774))
+    f5, _fr5, ask5, rp5 = r["c5"]
+    out["a writer that refuses again: the server's next seat writes it, and nothing leaves the server"] = (
+        rp5.get("redo") == "Ollama1 \u00b7 ministral-3:14b" and f5 == _A774
+        and all(a[0].startswith("Ollama1 \u00b7 ") for a in ask5))
+    f3, _fr3, ask3, rp3 = r["c3"]
+    out["a sound final stands, and a sound draft is never written again"] = (
+        f3 == "FINAL ANSWER: " + _A774 and not rp3.get("redo") and len([a for a in ask3 if a[1] == "draft"]) == 1)
+    out["case 2: why-questions and every chat's 'The answer:' label no longer make old chats sources"] = r["why_hits"] == []
+    out["case 2: a question about ConcordeAI itself is answered from what the app is, not searched; a shopping "
+        "question still searches"] = r["app"] == (True, False, True)
+    out["case 2: who it is, on every route: never 'I can't browse', never old or 'from training', never the notes "
+        "as a system; the no-results turn says it searched"] = (
+        "ConcordeAI's assistant, answering on the person's own machines" in r["identity"]
+        and "never say you can't browse, have no web or internet access" in r["identity"]
+        and "no 'this is a cold start'" in r["identity"]
+        and "never say you can't browse or have no web access" in r["gnone"]
+        and "Your training data ends before today" not in r["gnone"])
+    out["case 2: 'Still waiting on the model' never shows while words are still landing, only after real silence"] = (
+        r["quiet"].get("during") is None and bool(re.match(r"Still waiting on the model \u00b7 1\d s$", r["quiet"].get("after") or ""))
+        and r["quiet"].get("cleared") is True)
+    out["case 3: a health detail and a family's rules stay out of a shopping question, and come in for a health one"] = (
+        "neuro" not in r["mem"][0] and "restrictions" not in r["mem"][0] and "Bushwick" in r["mem"][0]
+        and "IT ops" in r["mem"][0] and r["mem"][1] == _MEM774)
+    out["case 3: no talk about the notes system ('which doesn't exist in your notes', 'a cold start'), unless they "
+        "asked about their notes"] = (
+        r["meta"][0] == "You meant **Montevideo**, the capital of Uruguay. The Rambla runs 22 km along the river."
+        and r["meta"][1] == _MONTE774)
+    st = r["style"]
+    out["style: the over-bold answer (his California): no figure in bold, the preamble and the filler ending gone, "
+        "a few key terms left bold, its citations kept"] = (
+        st["cal"].startswith("California is the most populous state") and "Let me know" not in st["cal"]
+        and not re.search(r"\*\*[~$]?\d", st["cal"]) and 1 <= st["cal"].count("**") // 2 <= 3
+        and st["cal"].count("[1]") == 2 and "[3]" in st["cal"])
+    out["style: two preambles and two filler endings go, an unbacked citation goes, the answer stays"] = (
+        st["stretch"].startswith("The **knee-to-chest stretch**: lie on your back")
+        and st["stretch"].endswith("Do it 2-3 times a day.") and "[1]" not in st["stretch"])
+    out["style: nothing about its own browsing or training survives"] = (
+        st["self"] == "Answers get sharper with a stronger model on your server, or Pro for a hard question.")
+    out["style: a list's bold lead-ins and code are left as they are; a clean answer is untouched"] = (
+        st["list"] == _LIST774 and st["clean"] == _A774)
+    out["style: the rule rides every route's system prompt, the final writer's and the second pass's "
+        "instructions, and the post-pass on every answer (the cloud's quick answer too)"] = (
+        "lead with the answer itself, no preamble" in r["style_rule"] and "never a number in the middle of a sentence" in r["style_rule"]
+        and src.count("STYLE, enforced:") == 2
+        and '            dated_system["content"] += STYLE_RULE' in src
+        and '    _st = globals().get("answer_style")' in src
+        and src.count("_single_polish()      # (6b774) the cloud's answer reads by the same rules") == 1)
+    ah = r["ah"]
+    out["case 4: Max on one server: the four small drafts are written up by an approved strong model of that server "
+        "(gemma4:26b-a4b, partly in its memory), gpt-oss:120b only for the hardest, never a model held in memory alone"] = (
+        [a for a in r["c6"][2] if a[1] == "final"] == [("Ollama1 \u00b7 gemma4:26b-a4b", "final", False)]
+        and r["c6"][0].startswith("FINAL by Ollama1 \u00b7 gemma4:26b-a4b")
+        and ah["pick"] == ["gemma4:26b-a4b", "gpt-oss:120b", None, None])
+    out["case 4: a name like a remembered one is pointed out ('Batiste' may be his 'Bathys MG'); one spelt as remembered "
+        "isn't"] = ("'Batiste' may be their 'Bathys MG'" in ah["hint"] and ah["nohint"] == "")
+    out["case 4: 'I don't have access to external applications or your local files' never reaches him; the steps do"] = (
+        ah["access"] == _AH774)
+    out["case 5: 'I can't take remote control of your Audio Hijack session' is a refusal: written again, as steps in "
+        "the app's own UI"] = (ah["refuse"] is True and r["c7"][0] == _AH774 and bool(r["c7"][3].get("redo")))
+    out["cases 4-5: who it is: never 'I can't access your apps' or 'I can't take control', the steps instead; a name "
+        "checked against what is remembered; practical first"] = (
+        "Never say you can't access their apps" in r["identity"] and "the shortest path first" in r["identity"]
+        and "may be a dictation slip" in r["identity"] and "Practical first: the shortest path to the result" in r["style_rule"]
+        and "OR THAT YOU COULDN'T DO IT" in src and "+ MEMORY_CARE + _mn_hint)" in src)
+    h = src[src.index("def do_POST(self)"):]
+    out["the handler: who it is on every route but an agent's own, the app's own account for a question about it, "
+        "the private facts filtered, no old chats for 'our answers'; the post-pass drops the notes aside"] = (
+        "        if not ag_system:\n            # (6b774)" in h and "            dated_system[\"content\"] += APP_IDENTITY\n" in h
+        and "            if about_app(prompt):\n                dated_system[\"content\"] += APP_SELF_RULE" in h
+        and "        mem = memory_fit(memory_text(user_base), prompt)" in h and "+ MEMORY_CARE + _mn_hint)" in h
+        and "            if _kn_want == 1 and about_app(prompt):\n                _kn_want = 0" in h
+        and h.index("dated_system[\"content\"] += APP_IDENTITY") < h.index("full_messages = [dated_system] + messages")
+        and '    _dm = globals().get("answer_drop_meta")' in src)
+    out["the handler: the asking chat is never its own source; the spelling's note reaches the grounded turn and "
+        "the card; the search is decided before the chats are looked through"] = (
+        'skip=(("chat:" + _cid,) if _cid else ()))' in h
+        and '_gturn = grounded_turn(query, _gpack, note="\\n\\n".join(\n                x for x in (_oai_note or _fu_note, _sp_note) if x))' in h
+        and 'step("spell", "Checked the spelling", "done",' in h
+        and h.index("needs_search(prompt)") < h.index("_kn_want = know_wants(prompt)"))
+    return out
+
+
+_r774 = _a774_run(_MILLENAI_SRC)
+for _n774, _o774 in _a774_ok(_r774, _MILLENAI_SRC).items():
+    check("6b774 answers-2 — " + _n774, _o774, "%r" % {k: v for k, v in _r774.items() if k not in ("rules", "turn", "none", "c1", "c2", "c3")})
+# THE REPLAY, BEFORE AND AFTER: his exact case on beta-9's source (the code he runs as 7.0 beta 6) and on this one
+try:
+    _b9 = subprocess.run(["git", "show", "3fbdd69:millenai.py"], capture_output=True, text=True, timeout=60).stdout
+except Exception:
+    _b9 = ""
+if _b9:
+    _rb = _a774_run(_b9)
+    _bk = _a774_ok(_rb, _b9)
+    check("6b774 the replay on beta-9 (3fbdd69) fails as he saw it: no search, the Florianopolis chats as sources, the "
+          "refusal as the answer",
+          _rb.get("search", {}).get(_Q774) is False and len(_rb.get("hits", [])) >= 3
+          and (_rb.get("c1") or ("",))[0] == _REFUSE774 and not all(_bk.values()),
+          "%r" % {k: (v if k != "c1" else v[0]) for k, v in _rb.items() if k in ("search", "hits", "c1", "err_council")})
+_C774_MUT = [
+    ("a named request never searched", "    if info_ask(p) or names_only(p):\n        return True\n", ""),
+    ("only names never searched", "    return bool(names) and named + len(rest) >= len(words) and (len(names) >= 2 or named >= 2)",
+     "    return False"),
+    ("'tell me' a cue again", "    return 1 if _KNOW_CUE_RX.search(_KNOW_ASK_RX.sub(\" \", p)) else 0",
+     "    return 1 if _KNOW_CUE_RX.search(p) else 0"),
+    ("every passage a source", "                if not know_relevant(question, r) or _know_refused(r):\n                    continue",
+     "                if False:\n                    continue"),
+    ("a name's own word counted alone", "if w and w not in in_names]", "if w]"),
+    ("the asking chat its own source", 'per_doc.get(r["doc"], 0) >= 2 or r["key"] in skip:', 'per_doc.get(r["doc"], 0) >= 2:'),
+    ("an old refusal a source", "    return bool(lr(seg[:seg.find(\"You asked:\")] if \"You asked:\" in seg else seg))", "    return False"),
+    ("no refusal ever seen", "    return left < 20", "    return False"),
+    ("the refusal never written again", "            and all(lazy_refusal(t) for _l, t in good)):", "            and False):"),
+    ("written again without being told", '        _rq["content"] = str(_rq.get("content") or "") + REFUSAL_REDO',
+     '        _rq["content"] = str(_rq.get("content") or "")'),
+    ("one server's redo leaves it", "        if srv_only:\n            _alt = critic_lbl", "        if False:\n            _alt = critic_lbl"),
+    ("the final's refusal kept", "        _kb = keep_best_draft(_final, [t for _l, t in good])", "        _kb = \"\""),
+    ("the merge's refusal kept", "            if fallback and keep_best_draft(strip_think(\"\".join(seen)), [fallback]):",
+     "            if False:"),
+    ("no spelling check", "        miss = names_missing(names, rows)\n        if not miss", "        miss = []\n        if not miss"),
+    ("the engines' correction ignored", "    ranked = sorted(score.values(), key=lambda v: (-round(v[0], 2), -v[1], v[2]))\n    return [v[2] for v in ranked[:limit]]",
+     "    return []"),
+    ("the planner's guess ignored", "            for k in spell_lines(box[0] if box else \"\", miss):", "            for k in []:"),
+    ("the writer never told what was meant", "    return (\"SPELLING (the reader can't see this): \"", "    return \"\" and (\"SPELLING (the reader can't see this): \""),
+    ("a bare refusal allowed with no results", "GROUND_NONE += NAME_RULE", "GROUND_NONE += \"\""),
+    ("'why' and 'answers' match every chat", '+ "why answer answers answered asked ask asking question questions".split())', "+ [])"),
+    ("a question about the app searched", "    if about_app(p):\n        return False", "    if False:\n        return False"),
+    ("the model never told what it is", '    "\\n\\nWHO YOU ARE: ConcordeAI\'s assistant', '    "\\n\\nWHO YOU ARE: an assistant'),
+    ("the no-results turn without the search", "the app searched the web for you, so never say you can't",
+     "so never mind, you can't"),
+    ("the private facts in every prompt", "    if _MEM_ASKS_RX.search(q):\n        return mem", "    if True:\n        return mem"),
+    ("the notes system narrated", "    if _ANS_META_ASKED_RX.search(q) or not _ANS_META_RX.search(t):", "    if True:"),
+    ("the silence counted from the last byte", "if(div._robN!==n||painted>(div._robT||0)){", "if(div._robN!==n){"),
+    ("a preamble kept", "        if not (m and len(t[m.end():].strip()) >= 40):\n            break\n        t = t[m.end():].lstrip()",
+     "        if True:\n            break\n        t = t[m.end():].lstrip()"),
+    ("a filler ending kept", "        if not (sents and _STY_FILLER_RX.match(sents[-1]) and len(sents[-1].split()) <= 30):",
+     "        if True:"),
+    ("a figure bolded mid-sentence", "            n_fig[0] += 1\n            return inner", "            n_fig[0] += 1\n            return m.group(0)"),
+    ("bold on everything", "        if seen[0] > cap:", "        if False:"),
+    ("a list's lead-in unbolded", "        if lead:\n            return m.group(0)", "        if False:\n            return m.group(0)"),
+    ("talk about its browsing kept", "            if _STY_SELF_RX.search(s_) and \"```\" not in s_:", "            if False:"),
+    ("an unbacked citation kept", "        if m.group(1) in listed:\n            return m.group(0)", "        if True:\n            return m.group(0)"),
+    ("the style never in the system prompt", '            dated_system["content"] += STYLE_RULE ', '            pass  # '),
+    ("the cloud's quick answer unpolished", "                            _single_polish()      # (6b774) the cloud's answer reads by the same rules",
+     "                            pass"),
+    ("Max written up by the strongest card-sized model", "        if _mxc is not None:\n            _merge_srv = _mxc",
+     "        if False:\n            _merge_srv = _mxc"),
+    ("gpt-oss:120b for every Max answer", "    order = ((SRV_MAX_HARD,) if hard else ()) + SRV_MAX_COMPOSERS + (() if hard else (SRV_MAX_HARD,))",
+     "    order = (SRV_MAX_HARD,) + SRV_MAX_COMPOSERS\n    hard = True"),
+    ("a model held in memory alone", 'm.get("placement") in ("gpu", "gpu+ram"):\n            have.setdefault(', 'True:\n            have.setdefault('),
+    ("no name checked against memory", "        if best and not known:", "        if False:"),
+    ("'I can't take remote control' taken as an answer", '    r"(?:take\\s+(?:remote\\s+)?control|control|access|operate|open|run|launch)\\s+(?:of\\s+)?(?:your|the|this)\\b|"',
+     '    r"(?:xyzzy)\\b|"'),
+    ("'no access to your apps' left in",
+     '    r"\\bi\\s+(?:don[\'’]t|do\\s+not)\\s+have\\s+access\\s+to\\s+(?:external\\s+)?(?:applications|apps|your\\s+(?:local\\s+)?"',
+     '    r"\\bxyzzy(?:"'),
+    ("the model may say it can't act", "Never say you can't access their apps, ", "Say you can't access their apps, "),
+    ("the server's models never told what they are", '            dated_system["content"] += APP_IDENTITY\n', "            pass\n"),
+]
+_c774_caught = []
+for _mn, _ma, _mb in _C774_MUT:
+    _ms = _MILLENAI_SRC.replace(_ma, _mb, 1)
+    if _ms == _MILLENAI_SRC:
+        _c774_caught.append((_mn, "anchor missing"))
+        continue
+    if all(_a774_ok(_a774_run(_ms), _ms).values()):
+        _c774_caught.append((_mn, "not caught"))
+check("6b774's rules each break a check when broken (%d mutants)" % len(_C774_MUT), not _c774_caught, "%r" % _c774_caught)
+# live, on the copy (Cloud Only, no keys, the empty stand-in web): his question now searches
+_s774, _hd774, _b774 = req("/api/chat", "POST", {"messages": [{"role": "user", "content": _Q774}], "tier": "Cloud Only"},
+                           cookie=K, timeout=90)
+check("6b774 live: \"Tell me all about Pontevedere and Gulp Energy.\" searches the web on the copy",
+      _s774 == 200 and {k.lower(): v for k, v in _hd774.items()}.get("x-web-search") == "1",
+      "%r %r" % (_s774, {k.lower(): v for k, v in _hd774.items()}.get("x-web-search")))
+# ==== 6b774 answers-2: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
