@@ -91,12 +91,15 @@ struct ShowU {
   simd_float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
   simd_float4 orb, orb2;   // the orbital sunrise
   simd_float4 pcam, pcm2, film, pan;   // the film moment (6b730)
+  simd_float4 utr, utr2;   // the level change (6b769)
+  simd_float4 cps, liv, lv2;   // the cloud pass, the living ripple, the conversation's edges (6b769)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim, nx, nxm, nxp1, nxp2;
 };
 struct AurU {
   simd_float4 grt;
+  simd_float4 arv;   // the night arrival (6b769)
   float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, c3, c4, pad2;
 };
 struct FeedU {
@@ -108,8 +111,8 @@ struct BlurU {
   simd_float2 stp, pad;
 };
 static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
-static_assert(sizeof(ShowU) == 480, "ShowU must match sky_msl.hpp");
-static_assert(sizeof(AurU) == 112, "AurU must match sky_msl.hpp");
+static_assert(sizeof(ShowU) == 560, "ShowU must match sky_msl.hpp");
+static_assert(sizeof(AurU) == 128, "AurU must match sky_msl.hpp");
 
 struct Fld {
   const char* name;
@@ -121,7 +124,7 @@ static const Fld SHOW_F[] = {
     SF(ShowU, vmap, 4), SF(ShowU, mrect, 4), SF(ShowU, mw0, 4), SF(ShowU, mw1, 4), SF(ShowU, marr, 4),
     SF(ShowU, skyTop, 3), SF(ShowU, skyMid, 3), SF(ShowU, skyLow, 3), SF(ShowU, gS, 3), SF(ShowU, gM, 3),
     SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, orb, 4), SF(ShowU, orb2, 4), SF(ShowU, pcam, 4), SF(ShowU, pcm2, 4), SF(ShowU, film, 4),
-    SF(ShowU, pan, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
+    SF(ShowU, pan, 4), SF(ShowU, utr, 4), SF(ShowU, utr2, 4), SF(ShowU, cps, 4), SF(ShowU, liv, 4), SF(ShowU, lv2, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
     SF(ShowU, mpos, 2), SF(ShowU, ctw, 2), SF(ShowU, cam, 2), SF(ShowU, mup, 2),
     SF(ShowU, mon, 1), SF(ShowU, time, 1), SF(ShowU, boost, 1), SF(ShowU, expo, 1), SF(ShowU, moon, 1),
     SF(ShowU, mrad, 1), SF(ShowU, dscale, 1), SF(ShowU, foot, 1), SF(ShowU, rise, 1), SF(ShowU, calm, 1),
@@ -129,7 +132,7 @@ static const Fld SHOW_F[] = {
     SF(ShowU, glint, 1), SF(ShowU, wa, 1), SF(ShowU, ww, 1), SF(ShowU, vg, 1), SF(ShowU, hiT, 1),
     SF(ShowU, hmix, 1), SF(ShowU, lim, 1), SF(ShowU, starsOn, 1), SF(ShowU, dbl, 1), SF(ShowU, blim, 1)};
 static const Fld AUR_F[] = {
-    SF(AurU, grt, 4), SF(AurU, time, 1), SF(AurU, asp, 1), SF(AurU, neon, 1), SF(AurU, c2, 1), SF(AurU, rich, 1),
+    SF(AurU, grt, 4), SF(AurU, arv, 4), SF(AurU, time, 1), SF(AurU, asp, 1), SF(AurU, neon, 1), SF(AurU, c2, 1), SF(AurU, rich, 1),
     SF(AurU, cool, 1), SF(AurU, acx, 1), SF(AurU, awd, 1), SF(AurU, tph, 1), SF(AurU, tam, 1), SF(AurU, spl, 1),
     SF(AurU, lt, 1), SF(AurU, hb, 1), SF(AurU, rch, 1), SF(AurU, flo, 1), SF(AurU, wam, 1), SF(AurU, ft, 1),
     SF(AurU, fa, 1), SF(AurU, tws, 1), SF(AurU, sgx, 1), SF(AurU, sga, 1), SF(AurU, c3, 1), SF(AurU, c4, 1)};
@@ -196,6 +199,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   std::atomic<bool> _ready;
   double _restartAt;               // the loop seam: the held frame dissolves into the new start over 1.4 s
   bool _hold;
+  id<MTLTexture> _tSnap;   // the level change (6b769): the frame kept when the page asks (a new utr2.x), blitted from the target
+  float _snapId;
   id<MTLRenderPipelineState> _pPfx, _pShowE, _pPfxE;   // the same two for an EDR (rgba16Float) target
   BOOL _edr;                      // EDR highlights (6b731, behind SKY_EDR=1): the layer is float16 and may exceed 1 where the sun, the glints and the city peaks are
   float _edrMax, _edrK;
@@ -324,6 +329,12 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.orb2 = {0, 0, 0, 0};
   _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b730)
   _show.pcm2 = {0, 0, 0, 1};
+  _show.cps = {0, 0, 0, 0};   // no cloud pass until the page asks (6b769)
+  _show.liv = {0, 0, 0, 1};   // no ripple
+  _show.lv2 = {0, 0, 0, 0};   // no conversation's edges
+  _show.utr = {1, 1, 0, 0};   // no level change running
+  _show.utr2 = {0, 0, 0, 0};
+  _aur.arv = {0, 0, 0, 0};   // the curtain at rest
   _aur.asp = 1.6f;
   _aur.neon = .1f;
   _aur.acx = .5f;
@@ -357,7 +368,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _layer.colorspace = srgb;
   CGColorSpaceRelease(srgb);
   _layer.opaque = YES;                  // the sky is the bottom of the stack: no blending in the compositor
-  _layer.framebufferOnly = YES;
+  _layer.framebufferOnly = NO;   // the level change blits the last frame into _tSnap (6b769)
   _layer.maximumDrawableCount = 3;
   _layer.magnificationFilter = kCAFilterLinear;
   _layer.contentsGravity = kCAGravityResize;
@@ -445,6 +456,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   if ([st[@"dt"] isKindOfClass:NSNumber.class]) _dtOverride = [st[@"dt"] doubleValue];
   if ([st[@"frames"] isKindOfClass:NSNumber.class]) _stillFrames = [st[@"frames"] intValue];
   if ([st[@"vidImage"] isKindOfClass:NSString.class]) _tVid = [self textureFromImage:st[@"vidImage"]];
+  if ([st[@"snapImage"] isKindOfClass:NSString.class]) { _tSnap = [self textureFromImage:st[@"snapImage"]]; _snapId = _show.utr2.x; }   // the harness: the kept frame of a level change
   if ([st[@"scale"] isKindOfClass:NSNumber.class]) [self setRenderScale:[st[@"scale"] floatValue]];
 }
 
@@ -463,7 +475,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     AVURLAsset* a = [AVURLAsset URLAssetWithURL:url options:o];
     AVPlayerItem* it = [AVPlayerItem playerItemWithAsset:a];
     self->_vout = [[AVPlayerItemVideoOutput alloc] initWithPixelBufferAttributes:@{
-      (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA),
+      (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_64RGBAHalf),   // half-float RGB (6b769): the decoder's YUV to RGB is not rounded to 8 bits before the grade lifts it
       (id)kCVPixelBufferMetalCompatibilityKey : @YES}];
     [it addOutput:self->_vout];
     self->_player = [AVPlayer playerWithPlayerItem:it];
@@ -495,7 +507,8 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   if (!pb) return;
   if (!_tcache) CVMetalTextureCacheCreate(kCFAllocatorDefault, nullptr, _dev, nullptr, &_tcache);
   CVMetalTextureRef ct = nullptr;
-  if (CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, _tcache, pb, nullptr, MTLPixelFormatBGRA8Unorm,
+  const MTLPixelFormat vf = CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_64RGBAHalf ? MTLPixelFormatRGBA16Float : MTLPixelFormatBGRA8Unorm;
+  if (CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, _tcache, pb, nullptr, vf,
         CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), 0, &ct) == kCVReturnSuccess && ct) {
     _cvIdx = (_cvIdx + 1) % 3;
     if (_cvTex[_cvIdx]) CFRelease(_cvTex[_cvIdx]);
@@ -507,8 +520,8 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
     AVPlayerItem* it = _player.currentItem;
     double dur = CMTimeGetSeconds(it.duration), cur = CMTimeGetSeconds(t);
     if (dur > 0 && dur - cur < 1.0) {
-      if (!_tHold || _tHold.width != _tVid.width || _tHold.height != _tVid.height) {
-        MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+      if (!_tHold || _tHold.width != _tVid.width || _tHold.height != _tVid.height || _tHold.pixelFormat != _tVid.pixelFormat) {
+        MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:_tVid.pixelFormat
                                                                                        width:_tVid.width height:_tVid.height mipmapped:NO];
         td.usage = MTLTextureUsageShaderRead;
         td.storageMode = MTLStorageModePrivate;
@@ -766,6 +779,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   ShowU su;
   AurU au;
   std::vector<float> pvLocal;
+  float snapReq = 0;
   {
     std::lock_guard<std::mutex> g(_stMu);
     su = _show;
@@ -776,7 +790,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
-    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 63.f; su.nxm = msk;
+    snapReq = _havePkt ? _toShow.utr2.x : _show.utr2.x;   // the page's newest frame id: a new one asks for this frame to be kept
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 63.f; su.nxm = msk; if (rich) su.cps.w = 1.f;   // the cloud pass at this sky's quality (6b769): five octaves, the lit gradient, the shadows on the sea; the page's under SKY_PARITY=1
       // the EDR headroom, ramped in over ~.25 s (never a flash): only on a float16 layer, only at Ultra
       if (_edr && su.nx > .5f) { double nw = now_s(); float dtp = (float)std::min(.1, std::max(0., nw - _edrAt)); _edrAt = nw; _edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f)); }
       else if (_edr) { _edrK *= .9f; }
@@ -796,6 +811,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
     }
   }
   int W = (int)tex.width, H = (int)tex.height;
+  if (su.cps.w > .5f && (double)W * H > 3.0e6) su.cps.w = 0.f;   // past 3 MP (a big window at Full's 1.5 scale) the page's lighter pass, so the dive stays inside the frame at 120 Hz (6b769)
   su.res = {(float)W, (float)H};
   su.px = {1.f / W, 1.f / H};
   au.asp = (float)W / H;
@@ -891,8 +907,8 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
   const BOOL half = tex.pixelFormat == MTLPixelFormatRGBA16Float;
   [en setRenderPipelineState:half ? _pShowE : _pShow];
   [en setFragmentBytes:&su length:sizeof su atIndex:0];
-  id<MTLTexture> texs[8] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars};
-  for (int i = 0; i < 8; i++) [en setFragmentTexture:texs[i] atIndex:i];
+  id<MTLTexture> texs[9] = {vid, _feedOn ? _tB : _tClear, _blurOn ? _tV1 : _tClear, _blurOn ? _tV2 : _tClear, _blurOn ? _tSk : _tClear, aurOn ? _tAur : _tClear, _tHold ? _tHold : vid, _tStars, _tSnap ? _tSnap : _tClear};
+  for (int i = 0; i < 9; i++) [en setFragmentTexture:texs[i] atIndex:i];
   [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
   if (!pvLocal.empty() && _css.x > 0) {   // the particles, additive, over the sky
     [en setRenderPipelineState:half ? _pPfxE : _pPfx];
@@ -902,6 +918,18 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
     [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:pvLocal.size() / 9];
   }
   [en endEncoding];
+  if (snapReq != _snapId) {   // the level change (6b769): keep this frame (still the old scene: the page sends the new one only after it asked)
+    if (!_tSnap || _tSnap.width != tex.width || _tSnap.height != tex.height || _tSnap.pixelFormat != tex.pixelFormat) {
+      MTLTextureDescriptor* sd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:tex.pixelFormat width:tex.width height:tex.height mipmapped:NO];
+      sd.usage = MTLTextureUsageShaderRead;
+      sd.storageMode = MTLStorageModePrivate;
+      _tSnap = [_dev newTextureWithDescriptor:sd];
+    }
+    id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+    [bl copyFromTexture:tex toTexture:_tSnap];
+    [bl endEncoding];
+    _snapId = snapReq;
+  }
   if (_feedOn) std::swap(_tA, _tB);   // the newest trail becomes the next frame's prev
 }
 

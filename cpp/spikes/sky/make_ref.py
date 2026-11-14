@@ -11,6 +11,8 @@ h1=src.index('// the sky\'s colours and the footage\'s grade by the local hour')
 helpers=src[h0:h1]
 p0=src.index('const HZ_PFX_VS=');p1=src.index('const hzHexRGB');helpers+=src[p0:p1]
 scj=json.load(open(scene))
+if scj.get('snapImage'):
+    scj['snapData']='data:image/png;base64,'+base64.b64encode(open(scj['snapImage'],'rb').read()).decode()   # the level change's kept frame (6b769)
 if scj.get('vidImage'):
     scj['vidData']='data:image/png;base64,'+base64.b64encode(open(scj['vidImage'],'rb').read()).decode()
 sc=json.dumps(scj)
@@ -26,8 +28,8 @@ function run(){
  const pS=hzProgram(gl,SHOW),pA=hzProgram(gl,AUR),pF=hzProgram(gl,FEED),pB=hzProgram(gl,HZ_BLUR_FS),quad=hzQuad(gl);
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
  const black=(t,r,g,b,a)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([r,g,b,a]));};
- const T=[];for(let i=0;i<8;i++){T.push(hzTex(gl));}
- black(T[0],0,0,0,255);black(T[6],0,0,0,255);[1,2,3,4,7].forEach(i=>black(T[i],0,0,0,0));
+ const T=[];for(let i=0;i<9;i++){T.push(hzTex(gl));}
+ black(T[0],0,0,0,255);black(T[8],0,0,0,255);black(T[6],0,0,0,255);[1,2,3,4,7].forEach(i=>black(T[i],0,0,0,0));
  const vtex=T[0];let vw=1,vh=1;
  const frames=SC.frames||1,dt=SC.dt||1/60;
  const run2=()=>{
@@ -49,6 +51,7 @@ function run(){
   const names=['vid','trail','bl1','bl2','stk','aur','hold','stars'];
   const tex=[vtex,SC.feed?B.t:T[1],SC.blur?v1.t:T[2],SC.blur?v2.t:T[3],SC.blur?sk.t:T[4],au.t,vtex,T[7]];
   for(let i=0;i<8;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i]);gl.uniform1i(pS.U[names[i]],i);}
+  gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,T[8]);if(pS.U.snap!==undefined)gl.uniform1i(pS.U.snap,8);gl.activeTexture(gl.TEXTURE0);
   setU(pS,SC.show);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(SC.pfxSt){const pf=hzPfxProgram(gl);for(let i=0;i+8<=SC.pfxSt.length;i+=8){const a=SC.pfxSt;pf.star(a[i],a[i+1],a[i+2],[a[i+3],a[i+4],a[i+5]],a[i+6],a[i+7]);}
    for(let i=0;i+10<=SC.pfxLn.length;i+=10){const a=SC.pfxLn;pf.line(a[i],a[i+1],a[i+2],a[i+3],a[i+4],[a[i+5],a[i+6],a[i+7]],a[i+8],a[i+9]);}
@@ -57,7 +60,8 @@ function run(){
  }
  const c2=document.createElement('canvas');c2.width=W;c2.height=H;const x=c2.getContext('2d');x.drawImage(cv,0,0);
  document.getElementById('o').textContent=c2.toDataURL('image/png');};
- if(SC.vidData){const im=new Image();im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,vtex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);vw=im.width;vh=im.height;run2();};im.src=SC.vidData;}else run2();
+ const go=()=>{if(SC.vidData){const im=new Image();im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,vtex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);vw=im.width;vh=im.height;run2();};im.src=SC.vidData;}else run2();};
+ if(SC.snapData){const sm=new Image();sm.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,T[8]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sm);go();};sm.src=SC.snapData;}else go();
 }
 try{run();}catch(e){document.getElementById('o').textContent='ERR '+e.message;}
 </script>""" % (helpers, sc, W, H, block)
