@@ -153,6 +153,7 @@ MACHINE_STATE = frozenset((
     # model) pairs that refused one, the context each server model was last
     # loaded with and the thread's "reuse it" flag: engine facts, nothing personal
     "_srv_think", "_srv_think_refused", "_srv_ctx_seen", "_srv_sticky",
+    "_srv_par",          # (6b782) a council take's pinned num_ctx and sampling, on its own thread
     # (6b560) the (server, model) pairs that refused think:false
     "_srv_nothink_refused",
     # (6b522) the tokenizers loaded for documents and each model's context and
@@ -29885,6 +29886,10 @@ SRV_DOWN_S = 60                 # a server that just failed a mode is skipped th
 
 
 _srv_think = threading.local()
+# SEVERAL TAKES ON ONE MODEL AT ONCE (6b782): a council's concurrent drafts of one server model pin one num_ctx (the
+# gateway shares a loaded model only among requests that ask the same) and vary their sampling; set on the take's
+# own thread by run_council, read by server_stream
+_srv_par = threading.local()
 # THE FINAL WRITER THINKS HARDER (6b518, per Patrick): gpt-oss takes a
 # reasoning level ("low", "medium", "high") through Ollama's `think`, which
 # the gateway passes through (ollama1 PROTOCOL.md: chat's known fields).
@@ -30648,11 +30653,16 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
         if _was is not None and (_was or SRV_CTX_DEFAULT) >= (_ctx or SRV_CTX_DEFAULT):
             _ctx = _was
     _srv_ctx_seen[(e.get("id"), model)] = _ctx
+    # (6b782) one of a council's concurrent takes on this model: the num_ctx every take asks, and its own sampling
+    _pin = getattr(_srv_par, "ctx", None)
+    if _pin is not None:
+        _ctx = int(_pin)
+    _samp = dict(getattr(_srv_par, "opts", None) or {})
 
     def _body(ctx):
         d = {"model": model, "messages": _srv_messages(messages),
              "stream": True,
-             "options": dict({"temperature": 0.75},
+             "options": dict(dict({"temperature": 0.75}, **_samp),
                              **({"num_predict": int(max_tokens)} if max_tokens else {}),
                              **({"num_ctx": int(ctx)} if ctx else {}))}
         if _think_box[0] is not None:
@@ -31801,6 +31811,30 @@ def _srv_models(e, js: dict, ps=None) -> list:
     return sorted(out, key=lambda x: x["name"])
 
 
+def srv_parallel_of(info, prev=1) -> int:
+    """How many requests the server's gateway lets share one loaded model
+    (6b782, ollama1 PROTOCOL.md: /v1/info's "parallel", 2 to 8): `prev` when
+    /v1/info wasn't read, 1 when it doesn't say (an older kit)."""
+    if not isinstance(info, dict):
+        try:
+            return max(1, min(8, int(prev or 1)))
+        except (TypeError, ValueError):
+            return 1
+    n = info.get("parallel")
+    return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 8 else 1
+
+
+def server_parallel(label: str) -> int:
+    """The parallel count of the server a label's model is on, from its last check."""
+    try:
+        e, _m = server_pick(label, bound_ctx())
+    except Exception:
+        return 1
+    if e is None:
+        return 1
+    return srv_parallel_of(None, (_srv_seen.get(e["id"]) or {}).get("parallel", 1))
+
+
 def server_check(e, limit=None) -> dict:
     """Test the connection: whoami (signed when paired; unsigned it proves
     the address and the Access token), then the models, what's loaded and
@@ -31862,13 +31896,18 @@ def _srv_check(e, limit=None) -> dict:
             # (the gateway adds `gpu` to /api/version or a /v1/info); none
             # said, none shown: never a guess (6b334)
             gpu = _srv_gpu(ver if st4 == 200 else {}) or _srv_gpu(js)
+            _info = None
             if gpu is None and time.monotonic() < end - 1:
                 try:
                     st5, info = _srv_json(e, "GET", "/v1/info", timeout=left())
                     gpu = _srv_gpu(info) if st5 == 200 else None
+                    _info = info if st5 == 200 else None
                 except ServerError:
                     gpu = None
             seen["gpu"] = gpu
+            # (6b782) how many requests the gateway lets share one loaded model (/v1/info's "parallel": 2-8);
+            # not asked this time, the last check's; never said, one
+            seen["parallel"] = srv_parallel_of(_info, (_srv_seen.get(e["id"]) or {}).get("parallel", 1))
         elif not paired and st == 401 and js.get("code") == "unsigned":
             seen["reachable"] = True         # through Access; not paired yet
         else:
@@ -31879,7 +31918,7 @@ def _srv_check(e, limit=None) -> dict:
             # SIGNED IN, THEN SLOW (server-1): the signed whoami proved it is up and paired; the check's deadline or a
             # dropped line after it (a chat's 5 s check over a slow network is four round trips) is not a sleeping
             # server, which would be woken and waited for. What it didn't list this time is the last check's.
-            for k in ("models", "gpu"):
+            for k in ("models", "gpu", "parallel"):
                 if not seen.get(k) and prev.get(k):
                     seen[k] = prev[k]
         else:
@@ -38993,6 +39032,7 @@ def run_council(labels: list, messages: list, emit, status,
             pass
 
     drafts = []
+    _take_of = {}            # a take's shown name -> its model's label (6b782)
     _srv_used = []           # the server models this council used, in order (6b344)
     _srv_errs = []           # your own servers' refusals (6b334)
     _model_fail = set()      # seats whose model can't run there (fit, missing: 6b516)
@@ -39031,7 +39071,7 @@ def run_council(labels: list, messages: list, emit, status,
         modes, and until now its only visible trace was a status line."""
         drafts.append((label, text))
         if server_label(label) and not text.startswith("(no answer"):
-            _srv_used.append(label)
+            _srv_used.append(_take_of.get(label, label))    # a take is its model's (6b782)
         try:
             emit(Ctl(NUL + "DRAFT:" +
                      json.dumps({"m": label, "t": text[:1200]}) + NUL))
@@ -39201,21 +39241,26 @@ def run_council(labels: list, messages: list, emit, status,
         except Exception:
             pass
 
-    def _draft_one(i, label, deadline, on_server=False):
+    def _draft_one(i, label, deadline, on_server=False, take=0, msgs=None, par=None):
         """One model's draft. i counts within its own loop: the first
-        model of each loop always commits."""
+        model of each loop always commits. take (6b782): one of several
+        concurrent drafts of the same server model, with its own prompt
+        (msgs) and the pinned context and sampling every take shares (par)."""
+        shown = label if not take else "%s (take %d)" % (label, take + 1)
+        if take:
+            _take_of[shown] = label
         # free RAM drops as each engine loads — re-check before committing
         if i > 1 and not on_server and not model_fits_memory(label):
-            took_part(label, "(no answer — low memory)")
+            took_part(shown, "(no answer — low memory)")
             return
         _left = deadline - time.time()
         if i > 1 and _left < 15:
-            took_part(label, "(no answer — out of time)")
+            took_part(shown, "(no answer — out of time)")
             return
         # the first model always gets to commit — a hurry with zero
         # drafts would otherwise starve the run into the RuntimeError
         if i > 1 and _hurried() and _have_draft():
-            took_part(label, "(no answer — hurried)")
+            took_part(shown, "(no answer — hurried)")
             return
         with _run_lock:
             _started[0] += 1
@@ -39232,7 +39277,7 @@ def run_council(labels: list, messages: list, emit, status,
         # nothing stopped it: its stream stayed open and it generated on,
         # taking the CPU from the drafts after it. Now its next token
         # closes the stream, and Ollama stops.
-        def _collect(chunk, _p=parts, _s=_stop, _l=label):
+        def _collect(chunk, _p=parts, _s=_stop, _l=shown):
             if _s.is_set():
                 raise _DraftAbandoned()
             _p.append(chunk)
@@ -39240,6 +39285,8 @@ def run_council(labels: list, messages: list, emit, status,
 
         def _draft_local(_lbl=label, _c=_collect, _e=_err):
             usage_role("draft")           # the page's ledger row (6b528)
+            if par is not None:           # (6b782) this take's pinned num_ctx and its own sampling
+                _srv_par.ctx, _srv_par.opts = par
             try:
                 # a mode's server seat gives up on a first word early
                 with server_first_deadline(srv_first_s if server_label(_lbl)
@@ -39247,7 +39294,7 @@ def run_council(labels: list, messages: list, emit, status,
                     # a Muse row's draft reasons by the effort (6b533,
                     # muse_draft_level: Max and Ultra "high", else "low"; no
                     # effort "high"); the review and merge passes ask for "low"
-                    run_model(_lbl, messages, _c,
+                    run_model(_lbl, msgs or messages, _c,
                               thinking=((reflect and _lbl.startswith("Qwen"))
                                         or (muse_draft_level(_eff)
                                             if _lbl.startswith("Muse") else False)))
@@ -39274,7 +39321,7 @@ def run_council(labels: list, messages: list, emit, status,
             if on_server:
                 server_mark_down(bound_ctx(), label.split(SERVER_SEP, 1)[0],
                                  "a server draft was too slow")
-            took_part(label, _partial if len(_partial) > 200
+            took_part(shown, _partial if len(_partial) > 200
                       else "(no answer — too slow)")
             return
         if _err:
@@ -39294,7 +39341,7 @@ def run_council(labels: list, messages: list, emit, status,
                 else:
                     server_mark_down(bound_ctx(), label.split(SERVER_SEP, 1)[0],
                                      str(_err[0]))
-            took_part(label, f"(no answer — {type(_err[0]).__name__})")
+            took_part(shown, f"(no answer — {type(_err[0]).__name__})")
             return
         # the merger gets answers, never the reasoning that produced them
         text = strip_think("".join(parts))
@@ -39306,14 +39353,14 @@ def run_council(labels: list, messages: list, emit, status,
                 # answered"): the critic's seat writes, once, as for a hiccup
                 _craft_retry.append(label)
                 _model_fail.add(label)
-            took_part(label, "(no answer: repeating)")
+            took_part(shown, "(no answer: repeating)")
             return
         if text:
-            took_part(label, text)
+            took_part(shown, text)
         else:
             # an engine that returns NOTHING is left out of the blend, but
             # recorded — the contributor count must never lie
-            took_part(label, "(no answer — empty)")
+            took_part(shown, "(no answer — empty)")
 
     _groups = {}
     for _l in labels:
@@ -39325,7 +39372,26 @@ def run_council(labels: list, messages: list, emit, status,
     _srv_deadline = max(_local_deadline, time.time() + SRV_DRAFT_S
                         * max((len(_g) for _g in _groups.values()), default=0))
 
+    # SEVERAL TAKES AT ONCE ON ONE SERVER MODEL (6b782, per Patrick via the lead): the gateway lets up to its
+    # "parallel" requests share one loaded model when they come from this device with one num_ctx (ollama1
+    # PROTOCOL.md). In Pro and Max a server model writes srv_takes(...) drafts at once, each its own prompt (a
+    # different angle) and sampling (seed, temperature), all with one num_ctx; models still go one after another.
+    # Pro asks fewer models for the same number of drafts (fewer loads: the time it saves); Max still asks every
+    # model, its first with the extra takes.
+    _par_mode = "" if (craft or cloud_only) else ("Max" if max_mode else "Pro" if peer else "")
+
+    def _takes_of(_g, _j, _lbl):
+        _sp = globals().get("server_parallel")     # looked up softly: a namespace without it drafts one take
+        if not _par_mode or _hurried() or _sp is None:
+            return 1
+        return srv_takes(_par_mode, _sp(_lbl), _j)
+
     def _run_group(_g):
+        if _par_mode == "Pro" and _g:
+            _keep = srv_pro_models(len(_g), _takes_of(_g, 1, _g[0]))
+            for _lbl in _g[_keep:]:
+                took_part(_lbl, "(no answer: not asked. %s wrote its drafts as takes)" % _g[0])
+            _g = _g[:_keep]
         for _j, _lbl in enumerate(_g, 1):
             # a server that failed its first draft (it stalled, or said no)
             # is marked down: its other seats are not asked, or each would
@@ -39333,7 +39399,21 @@ def run_council(labels: list, messages: list, emit, status,
             if _j > 1 and server_label_down(bound_ctx(), _lbl):
                 took_part(_lbl, "(no answer \u2014 server down)")
                 continue
-            _draft_one(_j, _lbl, _srv_deadline, True)
+            _nt = _takes_of(_g, _j, _lbl)
+            if _nt <= 1:
+                _draft_one(_j, _lbl, _srv_deadline, True)
+                continue
+            _vm = [srv_take_messages(messages, _k) for _k in range(_nt)]
+            _pin = max(srv_ctx_for(_m) for _m in _vm)          # one num_ctx for every take
+            _ths = []
+            for _k in range(_nt):
+                _th = ctx_thread(target=_draft_one, args=(_j, _lbl, _srv_deadline, True),
+                                 kwargs={"take": _k, "msgs": _vm[_k], "par": (_pin, srv_take_opts(_k))},
+                                 daemon=True)
+                _th.start()
+                _ths.append(_th)
+            for _th in _ths:      # each take keeps its own per-draft cap inside _draft_one
+                _th.join(timeout=max(1.0, _srv_deadline - time.time() + 20))
     _gthreads = []
     for _g in _groups.values():
         _gt = ctx_thread(target=_run_group, args=(_g,), daemon=True)
@@ -39563,12 +39643,12 @@ def run_council(labels: list, messages: list, emit, status,
                              for n, (_l, t) in enumerate(good[:5], 1))
         reviews = []
         for i, (label, _t) in enumerate(good, 1):
-            if not model_fits_memory(label):
+            if not model_fits_memory(_take_of.get(label, label)):
                 continue
             status(f"peer review: {label} rewriting · {i} of {len(good)}")
             parts = []
             try:
-                _capped(label, lambda _l=label, _p=parts: run_model(
+                _capped(label, lambda _l=_take_of.get(label, label), _p=parts: run_model(
                     _l, [messages[0],
                          {"role": "user",
                           "content": PEER_INSTRUCTION
@@ -40019,6 +40099,53 @@ def run_council(labels: list, messages: list, emit, status,
             except Exception:
                 pass
     return _done()
+
+
+# ---- several takes at once on one server model (6b782; used by run_council's _run_group)
+SRV_PAR_TAKES = 4            # the most concurrent drafts of one model, whatever the server allows
+SRV_TAKE_NOTES = (
+    "",
+    "\n\n[Your own take: open from a different angle than the obvious one.]",
+    "\n\n[Your own take: lead with the concrete specifics, the names and numbers you are sure of.]",
+    "\n\n[Your own take: say what people usually get wrong or miss about this.]")
+SRV_TAKE_TEMPS = (0.75, 0.9, 0.6, 1.0)
+
+
+def srv_takes(mode: str, parallel: int, j: int) -> int:
+    """How many concurrent drafts the j-th model (1-based) of a server's
+    group writes: Pro every model, Max its first only, up to the server's
+    parallel count and SRV_PAR_TAKES; one otherwise."""
+    p = max(1, min(int(parallel or 1), SRV_PAR_TAKES))
+    if p < 2:
+        return 1
+    if mode == "Pro":
+        return p
+    if mode == "Max":
+        return p if j == 1 else 1
+    return 1
+
+
+def srv_pro_models(n_models: int, takes: int) -> int:
+    """Pro's models on one server when each writes `takes` drafts: as many
+    as keep its number of drafts (fewer loads), at least two when it has two."""
+    if takes <= 1:
+        return n_models
+    return min(n_models, max(2 if n_models >= 2 else 1, -(-n_models // takes)))
+
+
+def srv_take_messages(messages: list, k: int) -> list:
+    """Take k's messages: the question as it is for the first, an angle
+    note on the last user turn for the others (the reader never sees it)."""
+    if not k or not messages:
+        return messages
+    m = dict(messages[-1])
+    m["content"] = str(m.get("content") or "") + SRV_TAKE_NOTES[k % len(SRV_TAKE_NOTES)]
+    return list(messages[:-1]) + [m]
+
+
+def srv_take_opts(k: int) -> dict:
+    """Take k's sampling: its own seed and temperature."""
+    return {"seed": 1000 + k, "temperature": SRV_TAKE_TEMPS[k % len(SRV_TAKE_TEMPS)]}
 
 
 # ===================================== the answer craft (6b515, per Patrick)

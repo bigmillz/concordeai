@@ -8901,9 +8901,9 @@ _plr = _pl["model_sets"]()
 check("plans count a shared download once; an abandoned council draft stops and writes nowhere else",
       "Qwen 3.5 9B" in _plr["recommended"] and "Qwen 3.5 Vision 9B" not in _plr["recommended"]
       and "Qwen 3.5 Vision 9B" not in _plr["everything"]
-      and "def _collect(chunk, _p=parts, _s=_stop, _l=label):" in _M   # the live draft (6b570)
+      and "def _collect(chunk, _p=parts, _s=_stop, _l=shown):" in _M   # the live draft (6b570; 6b782: a take's own name)
       and "def _draft_local(_lbl=label, _c=_collect, _e=_err):" in _M
-      and "                run_model(_lbl, messages, _c," in _M
+      and "                run_model(_lbl, msgs or messages, _c," in _M     # (6b782) a take's own prompt
       and "                _e.append(exc)" in _M
       and "                run_model(_lbl, messages, parts.append," not in _M
       and "            _stop.set()\n" in _M
@@ -20780,8 +20780,8 @@ _SV_MUT = [
     ("an error line read as text", '                if obj.get("error"):\n                    # a failure after the 200 is the stream\'s last line\n                    raise _srv_fail(e, 0, obj, model)',
      '                if False:\n                    raise _srv_fail(e, 0, obj, model)'),
     ("the whole turn sent", '        t = {"role": m["role"], "content": str(m.get("content") or "")}', '        t = dict(m)'),
-    ("keep_alive sent", '"stream": True,\n             "options": dict({"temperature": 0.75},',
-     '"stream": True, "keep_alive": "45s",\n             "options": dict({"temperature": 0.75},'),
+    ("keep_alive sent", '"stream": True,\n             "options": dict(dict({"temperature": 0.75}, **_samp),',
+     '"stream": True, "keep_alive": "45s",\n             "options": dict(dict({"temperature": 0.75}, **_samp),'),   # (6b782 re-pin)
     ("counted as local", 'usage_note(label, "server", messages, sent[0], last, t0,', 'usage_note(label, "local", messages, sent[0], last, t0,'),
     ("a guess for an unknown placement", '"placement": pl if pl in ("gpu", "gpu+ram") else "unknown",', '"placement": pl if pl in ("gpu", "gpu+ram") else "gpu",'),
     ("embeddings offered", ' or "embed" in n.lower() \\\n', ' \\\n'),
@@ -22869,7 +22869,7 @@ def _p2c_pins(src):
             "                            craft=(tier == \"Thinking\" or (\n"
             "                                _srv_only and _so_mode == \"Thinking\")),\n"
             "                            srv_merge=(tier in TIERS and not cloud_only))" in ch,
-        "council caps": "                _capped(label, lambda _l=label, _p=parts: run_model(" in rc
+        "council caps": "                _capped(label, lambda _l=_take_of.get(label, label), _p=parts: run_model(" in rc   # (6b782)
         and "            _capped(merger, lambda: run_model(merger, [" in rc
         and "        with server_first_deadline(srv_first_s if server_label(merger)\n                                   else None):" in rc
         and "            if on_server:\n                server_mark_down(bound_ctx(), label.split(SERVER_SEP, 1)[0]," in rc
@@ -23761,7 +23761,8 @@ _P2_MUT = [
      '            if True:\n                run_model(srv["label"]'),
     ("a funnel's failing server not marked down", '            server_mark_down(bound_ctx(), srv["server"], str(exc))', '            pass'),
     ("the ledger read with no server", '    if not cands:\n        return None           # no server, no ledger read\n', ''),
-    ("a council's peer review uncapped", '                _capped(label, lambda _l=label, _p=parts: run_model(', '                (lambda f: f())(lambda _l=label, _p=parts: run_model('),
+    ("a council's peer review uncapped", '                _capped(label, lambda _l=_take_of.get(label, label), _p=parts: run_model(',
+     '                (lambda f: f())(lambda _l=_take_of.get(label, label), _p=parts: run_model('),   # (6b782 re-pin)
     ("a council's reflection uncapped", '            _capped(merger, lambda: run_model(merger, [', '            (lambda f: f())(lambda: run_model(merger, ['),
     ("a server merge with no deadline", '        with server_first_deadline(srv_first_s if server_label(merger)\n                                   else None):', '        if True:'),
     ("a seat's draft with no deadline", '                with server_first_deadline(srv_first_s if server_label(_lbl)\n                                           else None):', '                if True:'),
@@ -23801,7 +23802,8 @@ _P2_MUT = [
     ("a resident model ignored", '    resident = [m for m in ranked if m["label"] in last or m.get("loaded")]', '    resident = []'),
     ("a much smaller resident pen", '        if p is not None and tp is not None and p >= 0.7 * tp:', '        if True:'),
     ("a peer review not counted as the server's last use", '                if server_label(label):\n                    _srv_used.append(label)\n', ''),
-    ("a failed draft counted as held", '        if server_label(label) and not text.startswith("(no answer"):\n            _srv_used.append(label)', '        if server_label(label):\n            _srv_used.append(label)'),
+    ("a failed draft counted as held", '        if server_label(label) and not text.startswith("(no answer"):\n            _srv_used.append(_take_of.get(label, label))',
+     '        if server_label(label):\n            _srv_used.append(_take_of.get(label, label))'),   # (6b782 re-pin)
     ("every drafter counted resident",'    last = [l for l in drafted if server_label(l)][-2:]', '    last = [l for l in drafted if server_label(l)]'),
     ("a distill writing the merge", '    if f["reason"] and role in ("fast", "funnel", "compose"):', '    if f["reason"] and role in ("fast", "funnel"):'),
     ("a merge on a server that can't hold it", '    cands = server_mode_candidates(ctx)\n    if not cands:\n        return None\n    ranked = srv_rank(cands, "compose"',
@@ -56558,6 +56560,134 @@ for _mn, _ma, _mb in _C781_MUT:
         _c781.append((_mn, "not caught"))
 check("6b781's rules each break a check when broken (%d mutants)" % len(_C781_MUT), not _c781, "%r" % _c781)
 # ==== 6b781 web via the server: end ====
+
+# ==== 6b782 parallel takes: begin ====
+# SEVERAL TAKES AT ONCE ON ONE SERVER MODEL (6b782, per Patrick via the lead): the gateway lets up to /v1/info's
+# "parallel" requests share one loaded model, from one device with one options.num_ctx (ollama1 PROTOCOL.md, 6b778).
+# In Pro and Max, a server model writes several drafts at once, each with its own prompt and sampling and all with one
+# num_ctx; models still go one after another; Pro asks fewer models for as many drafts; Thinking, this computer's
+# engines and the cloud are as before. In process: run_council on a stand-in gateway that records what runs at once.
+print("== parallel takes: one server model, several drafts at once, one num_ctx (6b782) ==")
+import threading as _t782
+
+
+def _g782(src, labels, parallel=4, **kw):
+    """run_council of src on a stand-in gateway: each call holds 0.25 s; it records, per model, how many run at once,
+    the num_ctx and sampling each asked, and whether two models ever overlapped."""
+    lock = _t782.Lock()
+    live, peak, calls, overlap = {}, {}, [], [False]
+
+    def rm(label, msgs, emit, thinking=False, **k):
+        c = str(msgs[-1].get("content", ""))
+        role = "peer" if c.startswith("P") else "draft"
+        par = ns.get("_srv_par")
+        with lock:
+            if role == "draft" and any(n for m, n in live.items() if m != label):
+                overlap[0] = True
+            live[label] = live.get(label, 0) + 1
+            peak[label] = max(peak.get(label, 0), live[label])
+            calls.append((label, role, getattr(par, "ctx", None), dict(getattr(par, "opts", None) or {}), c[-60:]))
+        time.sleep(0.25)
+        with lock:
+            live[label] -= 1
+        emit("A draft from %s, long enough to merge." % label)
+    ns, _c = _p2_council(src, rm)
+    ns["_srv_par"] = _t782.local()
+    ns["server_parallel"] = lambda l: parallel
+    ns["srv_ctx_for"] = lambda msgs, max_tokens=0: 4096 * (1 + len(str(msgs[-1].get("content", ""))) // 40)
+    out = []
+    ns["run_council"](labels, [{"role": "user", "content": "q: what is the best way to cache this?"}],
+                      lambda x: out.append(x), [].append, srv_only=True, srv_merge=True, **kw)
+    drafts = [c for c in calls if c[1] == "draft"]
+    return {"peak": peak, "drafts": drafts, "overlap": overlap[0],
+            "frames": [x for x in out if isinstance(x, _RcCtl) and "DRAFT" in x]}
+
+
+_S782 = ["Ollama1 · gpt-oss:20b", "Ollama1 · ministral-3:14b", "Ollama1 · gemma4:12b",
+         "Ollama1 · mimo-v2.6:9b", "Ollama1 · gemma4:e2b"]
+
+
+def _r782(src):
+    r = {}
+    try:
+        r["max"] = _g782(src, _S782[:3], max_mode=True)
+        r["pro"] = _g782(src, list(_S782), peer=True)
+        r["think"] = _g782(src, _S782[:2], craft=True)
+        r["old_kit"] = _g782(src, _S782[:3], parallel=1, max_mode=True)
+        g = {}
+        if "def srv_parallel_of(" in src:
+            exec(_p2_fn(src, "srv_parallel_of"), g)
+            P = g["srv_parallel_of"]
+            r["parse"] = [P({"parallel": 4}), P({}), P({"parallel": True}), P({"parallel": 12}), P(None, 3), P(None, None)]
+        else:
+            r["parse"] = []
+    except Exception as e_:
+        r["err"] = repr(e_)[:300]
+    return r
+
+
+def _ok782(r, src):
+    if r.get("err"):
+        return {"run_council runs: " + r["err"]: False}
+    out = {}
+    m = r["max"]
+    top = [d for d in m["drafts"] if d[0] == _S782[0]]
+    out["Max on one server: its first model writes four takes at once (the server's parallel), the others one each, "
+        "and two models never run at the same time"] = (
+        m["peak"].get(_S782[0]) == 4 and len(top) == 4 and m["peak"].get(_S782[1]) == 1 and m["peak"].get(_S782[2]) == 1
+        and not m["overlap"])
+    out["every take asks the same num_ctx (the largest any take needs), and its own seed, temperature and angle"] = (
+        len({d[2] for d in top}) == 1 and top[0][2] is not None and top[0][2] == max(
+            4096 * (1 + len("q: what is the best way to cache this?" + n) // 40)
+            for n in ("\n\n[Your own take: open from a different angle than the obvious one.]",
+                      "\n\n[Your own take: lead with the concrete specifics, the names and numbers you are sure of.]",
+                      "\n\n[Your own take: say what people usually get wrong or miss about this.]", ""))
+        and len({d[3].get("seed") for d in top}) == 4 and len({d[4] for d in top}) == 4
+        and len([f for f in m["frames"] if "(take " in f]) == 3)
+    p = r["pro"]
+    pro_models = {d[0] for d in p["drafts"]}
+    out["Pro on one server: two models, four takes each (eight drafts, two loads instead of five), never two models "
+        "at once, the rest said as not asked"] = (
+        pro_models == set(_S782[:2]) and p["peak"].get(_S782[0]) == 4 and p["peak"].get(_S782[1]) == 4
+        and len(p["drafts"]) == 8 and not p["overlap"]
+        and sum(1 for f in p["frames"] if "wrote its drafts as takes" in f) == 3)
+    out["Thinking (one writer, a critic) and an older kit (no parallel) draft one at a time, as before"] = (
+        max(r["think"]["peak"].values() or [0]) == 1 and max(r["old_kit"]["peak"].values()) == 1
+        and len(r["old_kit"]["drafts"]) == 3 and all(d[2] is None for d in r["old_kit"]["drafts"]))
+    out["the server's parallel count: /v1/info's 2-8, else the last check's, else one"] = r["parse"] == [4, 1, 1, 1, 3, 1]
+    ss = src[src.index("def server_stream("):src.index("def _srv_reads_pictures(")]
+    sc = src[src.index("def server_check("):src.index("def server_check(") + 9000]
+    out["server_stream asks a take's pinned num_ctx and its sampling; server_check keeps the count"] = (
+        '    _pin = getattr(_srv_par, "ctx", None)\n    if _pin is not None:\n        _ctx = int(_pin)' in ss
+        and '"options": dict(dict({"temperature": 0.75}, **_samp),' in ss
+        and 'seen["parallel"] = srv_parallel_of(_info, (_srv_seen.get(e["id"]) or {}).get("parallel", 1))' in sc)
+    return out
+
+
+for _n782, _o782 in _ok782(_r782(_MILLENAI_SRC), _MILLENAI_SRC).items():
+    check("6b782 parallel takes — " + _n782, _o782, "" if _o782 else "%r" % (_r782(_MILLENAI_SRC),))
+_C782_MUT = [
+    ("no takes", "    if p < 2:\n        return 1\n    if mode == \"Pro\":", "    if True:\n        return 1\n    if mode == \"Pro\":"),
+    ("each take its own num_ctx", "            _pin = max(srv_ctx_for(_m) for _m in _vm)          # one num_ctx for every take",
+     "            _pin = None"),
+    ("Pro asks every model", "            _g = _g[:_keep]", "            pass"),
+    ("Max's takes on every model", "        return p if j == 1 else 1", "        return p"),
+    ("one prompt for every take", '    m["content"] = str(m.get("content") or "") + SRV_TAKE_NOTES[k % len(SRV_TAKE_NOTES)]',
+     '    m["content"] = str(m.get("content") or "")'),
+    ("the pin never reaches the gateway", "    if _pin is not None:\n        _ctx = int(_pin)", "    if False:\n        _ctx = int(_pin)"),
+    ("takes on Thinking", '    _par_mode = "" if (craft or cloud_only) else', '    _par_mode = "Pro" if craft else "" if cloud_only else'),
+    ("a newer kit's count ignored", "    return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 8 else 1", "    return 1"),
+]
+_c782 = []
+for _mn, _ma, _mb in _C782_MUT:
+    _ms = _MILLENAI_SRC.replace(_ma, _mb, 1)
+    if _ms == _MILLENAI_SRC:
+        _c782.append((_mn, "anchor missing"))
+        continue
+    if all(_ok782(_r782(_ms), _ms).values()):
+        _c782.append((_mn, "not caught"))
+check("6b782's rules each break a check when broken (%d mutants)" % len(_C782_MUT), not _c782, "%r" % _c782)
+# ==== 6b782 parallel takes: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

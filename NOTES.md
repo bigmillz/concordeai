@@ -25336,3 +25336,35 @@ StaleProfile, and the know index was written into A's folder after the switch) w
 runner. The kit's `test_search` (13) and `TestWebSearch` (4) passed; the fixtures were then renamed to made-up places
 (the kit is public: no real town near the maintainer's) and only compiled since; the kit's whole suite was stopped
 before it finished. Static: both files compile, the page script is unchanged.
+
+## 6b782 — several takes at once on one server model (branch answers-2; per Patrick via the lead: the gateway's 6b778 lets requests share one loaded model)
+
+**The contract** (ollama1 PROTOCOL.md 1, server-2): `GET /v1/info` says `"parallel": N` (2 to 8); up to N `/api/chat`
+calls from one device, for one model with one `options.num_ctx`, stream at once (the first loads, the rest are held
+until it has); another model, another num_ctx or a 'ram' model waits for the card.
+
+**What changed.**
+- `server_check` keeps `/v1/info`'s count (`srv_parallel_of`: 2-8, else the last check's, else 1) in `_srv_seen`;
+  `server_parallel(label)` reads it for a label's server.
+- In run_council's server groups (`_run_group`), Pro and Max give a server model `srv_takes(...)` drafts at once, up to
+  the server's count and `SRV_PAR_TAKES` (4): Pro every model, Max its first. Each take is its own thread through
+  `_draft_one` (its own per-draft cap and the group's deadline as before), its own prompt (`srv_take_messages`: the
+  question as it is, then "open from a different angle", "lead with the concrete specifics", "what people usually get
+  wrong"), its own sampling (`srv_take_opts`: seed 1000+k, temperature 0.75/0.9/0.6/1.0), and **one num_ctx for all**
+  (the largest any take needs, pinned on the take's thread in `_srv_par` and asked by `server_stream`, so the gateway
+  shares the load). Models still go one after another.
+- **Pro asks fewer models for as many drafts** (`srv_pro_models`: five models at four takes become two models, eight
+  drafts, two loads instead of five; the rest are said in the ledger as "not asked. <model> wrote its drafts as
+  takes"). **Max still asks every model** (Max = all), its first with the extra takes: more strong drafts in the same
+  wall time, not a shorter one. Thinking (one writer, a critic), this computer's MLX engines (one at a time) and the cloud
+  (parallel threads) are as they were. A take is shown as "<model> (take 2)"; peer review rewrites it on its model.
+- `_takes_of` looks `server_parallel` up softly: a namespace (or an older kit, parallel 1) drafts one take, as before.
+
+**Checks.** A 6b782 block on a stand-in gateway that records what runs at once (in process, run_council's real code):
+Max's first model at four at once, the others one each, no two models ever overlapping; every take the same num_ctx
+(the largest) with its own seed and prompt, three "(take n)" drafts shown; Pro two models at four each, eight drafts,
+three said as not asked; Thinking and an older kit one at a time; the count parsed; server_stream's pin and
+server_check's count pinned. 8 mutants, each caught. One niced run, no copy of the app started (the laptop's load
+limits): 7/7. Re-pinned: 6b570's live-draft pins (`_l=shown`, `msgs or messages`), 6b339's council-caps pin and its
+peer-review, failed-draft and keep_alive mutants. Not run: the rest of the gauntlet, and a real gateway (Ollama1's
+`parallel`, its speed with four takes on gpt-oss:20b at Pat's num_ctx).
