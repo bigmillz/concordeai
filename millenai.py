@@ -68008,6 +68008,7 @@ const DICT_VAD_MIN=0.012;        // RMS a chunk must pass to be speech (and 4x t
 const DICT_VAD_PRIOR=0.003;     // the room's level until 1.5 s of it has been heard
 const dictV={win:[],speech:false,loudMs:0,lastAt:0,quietAt:0,startAt:0,partAt:0};
 let dictPre="",dictSuf="",dictNat=null,dictRef=null,dictLast=null;   // dictRef, dictLast: the refinement (6b693)
+let dictPttOn=false,dictPttDrop=false;   // the shell's Control hold (6b772)
 function dictLang(){
   const v=typeof P==="object"&&P?P.dict_lang:"";
   return typeof v==="string"&&/^([A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8}){0,3})?$/.test(v)?v:"";
@@ -68052,10 +68053,24 @@ function dictAuto(now){
   return "";
 }
 // what the composer held at the start, split at the caret: the words go between
+// WHERE THE WORDS GO (6b772): the lane's composer, or Funnels' question box when that is the one on
+// screen; a press from anywhere in the window puts the focus there, the caret at the end
+let dictTgt=null;
+function dictEl(){return dictTgt||input;}
+function dictPick(){
+  const g=typeof document!=="undefined"&&document.getElementById?document.getElementById("fn-goal"):null;
+  const el=typeof uiMode!=="undefined"&&uiMode==="funnel"&&g&&g.offsetWidth?g:input;
+  dictTgt=el;
+  if(typeof document!=="undefined"&&document.activeElement!==undefined&&document.activeElement!==el&&typeof el.focus==="function"){
+    try{el.focus({preventScroll:true});const n=String(el.value||"").length;el.setSelectionRange(n,n);}catch(e){}
+  }
+  return el;
+}
 function dictAnchor(){
-  const v=String(input.value||"");
-  const a=typeof input.selectionStart==="number"?input.selectionStart:v.length;
-  const b=typeof input.selectionEnd==="number"?input.selectionEnd:a;
+  const el=dictPick();
+  const v=String(el.value||"");
+  const a=typeof el.selectionStart==="number"?el.selectionStart:v.length;
+  const b=typeof el.selectionEnd==="number"?el.selectionEnd:a;
   let pre=v.slice(0,a),suf=v.slice(b);
   if(pre&&!/\s$/.test(pre))pre+=" ";
   if(suf&&!/^\s/.test(suf))suf=" "+suf;
@@ -68075,6 +68090,7 @@ function micChunk(e){
 // started counts; a level is the meter and the pause, a partial is the whole
 // utterance so far, the final and done end a stop
 function dictNatEv(ev){
+  if(ev&&ev.ev==="ptt")return dictPtt(ev.state);        // the shell's Control hold (6b772)
   if(ev&&ev.ev==="refined")return dictRefinedEv(ev);   // after the stop, when dictNat is already let go (6b693)
   const n=dictNat;
   if(!ev||!n||ev.u!==n.u)return;
@@ -68142,11 +68158,12 @@ function dictShow(text,final){
   dictPartial=final?"":text;
   const t=String(text||"").trim();
   input.style.transition=final?"":"none";   // the box grows with the words, not .15 s after them (6b693)
-  input.value=t?dictPre+t+dictSuf:(dictPre+dictSuf).trim()?dictPre.replace(/\s$/,"")+dictSuf:"";
-  if(typeof input.setSelectionRange==="function"){
-    const c=(dictPre+t).length;try{input.setSelectionRange(c,c);}catch(e){}}
+  const el=dictEl();
+  el.value=t?dictPre+t+dictSuf:(dictPre+dictSuf).trim()?dictPre.replace(/\s$/,"")+dictSuf:"";
+  if(typeof el.setSelectionRange==="function"){
+    const c=(dictPre+t).length;try{el.setSelectionRange(c,c);}catch(e){}}
   input.classList.toggle("dictating",!final);
-  input.dispatchEvent(new Event("input"));
+  el.dispatchEvent(new Event("input"));
   if(!final&&text)dictTrace("partial");
 }
 // the session is let go: cancelled on the server if it began, nothing kept here
@@ -68288,7 +68305,7 @@ async function dictNatStop(){
   dictTrace("final");
   if(voiceChat&&text)text=await dictRefineWait(text);   // a voice chat sends at once: it waits for the better words
   dictLand(text);
-  if(!voiceChat)dictLast={u:n.u,apple:text,pre:dictPre,suf:dictSuf,value:input.value};
+  if(!voiceChat)dictLast={u:n.u,apple:text,pre:dictPre,suf:dictSuf,value:dictEl().value,el:dictEl()};
   if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();
 }
 // THE REFINEMENT (6b693, per Patrick: dictation "gets words wrong"). At the
@@ -68337,22 +68354,23 @@ function dictApplyRefined(){
   const l=dictLast,r=dictRef;
   dictLast=null;
   if(!l||!r)return;
-  if(input.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;   // typed over, or no better
+  const el=l.el||input;
+  if(el.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;   // typed over, or no better
   const val=l.pre+r.text+l.suf,pos=(l.pre+r.text).length;
   input.placeholder="Ask anything";
   input.style.transition="none";
   const a=dictWords(l.apple),b=dictWords(r.text);
   const calm=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   let ops=null;
-  if(!calm&&a.length&&a.length<=150&&b.length<=150&&typeof input.animate==="function"&&input.parentElement)ops=dictDiff(a,b);
+  if(!calm&&el===input&&a.length&&a.length<=150&&b.length<=150&&typeof input.animate==="function"&&input.parentElement)ops=dictDiff(a,b);
   if(!ops||ops.every(x=>x.eq!==undefined)){   // no motion to show, or nothing changed but spacing
-    input.value=val;
+    el.value=val;
   }else{
     input.value=val;
     dictCrossfade(l,ops,val);
   }
-  try{input.setSelectionRange(pos,pos);}catch(e){}
-  input.dispatchEvent(new Event("input"));
+  try{el.setSelectionRange(pos,pos);}catch(e){}
+  el.dispatchEvent(new Event("input"));
   input.style.transition="";
 }
 // a ghost of the composer's text lies over it for a moment: the unchanged
@@ -68401,7 +68419,7 @@ function dictCrossfade(l,ops,val){
 // the native start, the same rules as dictStart's: lit at once, a second
 // ask while it is under way is a stop, a failed start resets the hotkey
 async function dictStartNat(){
-  dictStarting=true;dictPend=false;dictLast=null;   // a new dictation: the last one's second reading is no longer ours
+  dictStarting=true;dictPend=false;dictPttDrop=false;dictLast=null;   // a new dictation: the last one's second reading is no longer ours
   dictTrace("down");dictAnchor();dictVadReset(Date.now());
   dictLit(true);dictTrace("lit");
   let nat=null;
@@ -68409,6 +68427,7 @@ async function dictStartNat(){
   if(nat===null){if(!dictPend)return dictStart(true);dictLit(false);}   // no recognizer in the shell: the server's
   if(nat!==true){dictPend=false;dictKey({type:"end"},0);return;}
   recording=true;recPaint();
+  if(dictPttDrop)return dictPttCancel();   // a hold that became a shortcut while starting (6b772)
   if(dictPend){dictPend=false;return stopRec();}
 }
 // the shell's start: true listening, false refused (its words are on the
@@ -68423,6 +68442,39 @@ async function dictNatStart(){
   if(!r||r.code==="no-engine")return null;
   dictLit(false);input.placeholder=dictNatMsg(r.code);
   return false;
+}
+
+// CMD+D FROM THE SHELL'S MENU (6b772, per Patrick: "kind of like Claude, where it's just... command D, and it
+// starts"): a press starts, the next stops. The page's own Cmd+D key (6b338) does the same when it sees the press
+function dictMenuKey(){
+  if(recording){dictAct("stop");return;}
+  if(dictStarting){dictPend=true;return;}
+  if(dictModal())return;                 // no start from inside a dialog, as the key
+  dictStart();
+}
+// HOLD CONTROL TO TALK (6b772): the C++ shell sends "down" once Control alone has been held 250 ms, "up" at
+// its release (the words kept), "cancel" when it turned out to be a shortcut (Ctrl+C, a Ctrl-click...):
+// the session dropped, the composer as it was before. The microphone opens only at "down"
+function dictPtt(st){
+  if(st==="down"){
+    if(recording||dictStarting||dictModal())return;
+    dictPttOn=true;dictPttDrop=false;
+    dictStart();
+    dictSt.mode="hold";dictSt.t=Date.now();dictSt.rep=false;   // a hold: no pause ends it, the release does
+    return;
+  }
+  if(!dictPttOn)return;
+  dictPttOn=false;
+  if(st==="up"){dictAct("stop");return;}
+  if(dictStarting){dictPttDrop=true;dictPend=true;return;}   // cancelled before it was listening
+  if(recording)dictPttCancel();
+}
+function dictPttCancel(){
+  dictPttDrop=false;recording=false;dictPend=false;
+  dictKey({type:"end"},0);
+  dictDrop();                            // the shell's session cancelled: nothing more for it
+  dictShow("",true);                     // the composer as it was before the hold
+  dictLit(false);input.placeholder="Ask anything";
 }
 
 // Settings, Advanced, the palette, the first-run and update dialogs:
@@ -68495,6 +68547,9 @@ function micGone(){micClose();}        // a new chat, a profile change
 // mic button's own path
 micBtn.title="Dictate. Hold "+DICT_KEY
   +" to talk, or tap to keep listening";
+// the C++ window has both keys (6b772): Cmd+D starts and stops, holding Control talks
+function micTip(){if(dictNative())micBtn.title="Dictate ("+DICT_KEY+", or hold Control)";}
+micTip();setTimeout(micTip,1500);
 micBtn.addEventListener("click",()=>{
   if(recording){stopRec();return;}
   dictStart();

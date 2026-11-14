@@ -24662,3 +24662,33 @@ microphone**, not the system's default input. (3) Do the next step: `AVAudioSink
   orange dot). Nothing is taken. With the Mac's own microphone, the headset isn't involved.
 - Parakeet stays loaded while he uses the window (the focus warm), ~1.1 GB, let go after ten idle minutes as before.
 - Copy, new: Settings > General > Microphone: "Microphone" / "This Mac" / "System default". Nothing else changed on screen.
+
+**6b772 addendum 2 (Patrick, after trying a6ec639 on his real microphone: "seemed to work a lot better"; then: "let's get it kind of
+like Claude, where it's just a control or Apple D or command D, and it starts pulling as far as words").**
+- **Cmd+D toggles, from anywhere in the window.** The shell's Edit menu has **Dictate** with Cmd+D (`menuDictate:`, a held key's
+  repeats ignored) calling the page's `dictMenuKey()`: listening, it stops; starting, the stop waits for the start; in a dialog,
+  nothing; else it starts. The page's own Cmd+D key (6b338: a tap toggles, a long hold stops at the release) does the same when it
+  sees the press first; whichever sees it acts and the other never gets it. Nothing else in the page, the shell or WKWebView takes
+  Cmd+D (checked: the menus bind , e h q z x c v a \ f r m; WKWebView has no Cmd+D of its own). macOS's own "Start Dictation…" is kept
+  out of the Edit menu (`NSDisabledDictationMenuItem`); its fn-fn shortcut is the system's and not Cmd+D.
+- **Where the words go:** the lane's composer, or Funnels' question box when that is the one on screen (`dictPick`); a press with the
+  focus elsewhere puts it there with the caret at the end. (Funnels' box gets the words; the "Listening…" prompt and the mic key are the
+  composer's.)
+- **Hold Control to talk** (`app.mm`, `ptt:`, a local monitor of flagsChanged, key down, mouse down and scroll): Control ALONE held
+  **250 ms** sends `{ev:"ptt",state:"down"}` through the voice bridge's event function; its release sends `up` (stop, the words kept);
+  another modifier, a key, a click or a scroll while it is down is a shortcut: `cancel` if it had started (the session dropped, the
+  composer put back as it was, also when the cancel beats the start's answer), nothing if it hadn't, and that press of Control can't
+  start it again. Only when the window is key. The shell never opens the microphone itself: the page's `dictPtt("down")` starts the same
+  native start a click makes (the ready window and the pre-warm apply), with the hold's rules (no pause ends it, the release does).
+- **Esc** while listening ends it, the words kept (6b641's rule, unchanged).
+- **Copy, new:** the mic key's hover text in the C++ window **"Dictate (⌘D, or hold Control)"** (elsewhere unchanged), and the Edit
+  menu item **"Dictate"**. The listening prompt for a hold is the existing "Listening. Release to finish."
+- **Gauntlet**, 6b772 block +5: the shell's keys (the menu item and its repeat guard, macOS's item out, the monitor's mask, 250 ms, Control
+  alone, cancel on a chord and no re-arm, the release, no microphone in the watcher) with anchors; a node scenario (Cmd+D starts then stops
+  and keeps the words; a hold listens from `down` and keeps them at `up`; `cancel` drops and restores, also before the start answered; a stray
+  `up`/`cancel` with no hold does nothing, even during a Cmd+D dictation) with 6 mutants; the hover text. Moved anchors: 6b641's caret mutant
+  (`el.value=` now), 6b693's skip and fresh mutants (the box the words landed in; the hold's flag reset in the start). Headless Chromium on a
+  dev copy (the bridge stubbed): the hover text, `dictMenuKey()` with the focus on the body lights the mic key, focuses the composer, shows
+  the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
+- **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
+  monitor): only Patrick's keyboard in the C++ window shows them.

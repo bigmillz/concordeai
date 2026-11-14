@@ -27991,7 +27991,7 @@ _DP_MUT = [
     ("natauto", '  if(now-v.startAt<1500)floor=Math.min(floor,DICT_VAD_PRIOR);\n', ''),   # words from the first chunk
     ("nospeech", 'if(!v.speech&&v.startAt&&now-v.startAt>=DICT_NOSPEECH_MS)return "stop";', ''),
     ("caret", '  if(!srv){dictTrace("down");dictAnchor();}\n', '  if(!srv){dictTrace("down");}\n'),
-    ("caret", 'input.value=t?dictPre+t+dictSuf:', 'input.value=t?t:'),
+    ("caret", 'el.value=t?dictPre+t+dictSuf:', 'el.value=t?t:'),   # 6b772: the box the words go to
     ("caret", 'input.placeholder=text?"Ask anything":"Didn’t catch that. Try again.";', 'input.placeholder="Ask anything";'),
     ("native", 'if(!srv&&dictNative())return dictStartNat();', ''),
     ("native", '  if(!ev||!n||ev.u!==n.u)return;', '  if(!ev||!n)return;'),
@@ -28593,7 +28593,7 @@ check("dictation refined (page): it works whichever lands first; a voice chat ho
       "the equal words and pairs the changed ones; the composer's box doesn't ease under dictation; a new dictation drops the old (node)",
       _rfp("early", "voice", "diff", "instant", "fresh"), "%r" % _RF_PG)
 _RF_PMUT = [
-    ("skip", '  if(input.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),
+    ("skip", '  if(el.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),   # 6b772: the box it landed in
     ("skip", '  return r>0&&(cleaned?r*2>=a:r*10>=a*7);', '  return r>0;'),
     ("skip", '  if(!r||r.u!==ev.u)return;\n  r.done=true;', '  if(!r)return;\n  r.done=true;'),
     ("early", '  if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();\n}', '}'),
@@ -28602,7 +28602,7 @@ _RF_PMUT = [
     ("voice", '  const pick=()=>dictRefineOk(apple,r.text,r.cleaned)?r.text:apple;', '  const pick=()=>r.text||apple;'),
     ("diff", '    if(i<n&&j<m&&a[i]===b[j]){flush();ops.push({eq:a[i]});i++;j++;}', '    if(false){}'),
     ("instant", '  input.style.transition=final?"":"none";', ''),
-    ("fresh", 'dictStarting=true;dictPend=false;dictLast=null;', 'dictStarting=true;dictPend=false;'),
+    ("fresh", 'dictPttDrop=false;dictLast=null;', 'dictPttDrop=false;'),   # 6b772: the hold's flag sits between
     ("swap", '  input.placeholder="Ask anything";\n  input.style.transition="none";', '  input.style.transition="none";'),
     ("swap", '  input.style.transition="";\n}\n// a ghost', '  input.style.transition="none";\n}\n// a ghost'),
     ("swap", '  if(ev&&ev.ev==="refined")return dictRefinedEv(ev);', ''),
@@ -29500,6 +29500,103 @@ for _nm, _a, _b in _LV_PMUT:
     if _lv_page(_FS_GLUE.replace(_a, _b)).get(_nm) is not False:
         _lv_pbad.append("%s survived" % _nm)
 check("dictation fluid (page): every mutation breaks the scenario aimed at it (%d mutants, node)" % len(_LV_PMUT), not _lv_pbad, "%r" % _lv_pbad)
+
+# ---- Cmd+D and holding Control (6b772, per Patrick: "kind of like Claude, where it's just a control or ... command D, and it starts")
+_AM = open("cpp/src/mac/app.mm", encoding="utf-8").read()
+_am_ptt = _AM[_AM.index("- (void)ptt:(NSEvent*)e {"):_AM.index("- (void)menuSettings:(id)s {")]
+_lk_sh = {
+    "menu": '[edit addItem:item(@"Dictate", @selector(menuDictate:), @"d", self)];' in _AM
+            and "if (NSApp.currentEvent.type == NSEventTypeKeyDown && NSApp.currentEvent.isARepeat) return;" in _AM
+            and "typeof dictMenuKey==='function'&&dictMenuKey()" in _AM,
+    "nosysdict": '@"NSDisabledDictationMenuItem" : @YES' in _AM,
+    "monitor": "NSEventMaskFlagsChanged | NSEventMaskKeyDown | NSEventMaskLeftMouseDown" in _AM and "NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown | NSEventMaskScrollWheel" in _AM,
+    "hold": "static const int64_t kPttHoldMs = 250;" in _AM and "if (e.type == NSEventTypeFlagsChanged && f == NSEventModifierFlagControl) {" in _AM
+            and "([NSEvent modifierFlags] & mods) != NSEventModifierFlagControl" in _AM and "!s.window.isKeyWindow" in _AM,
+    "chord": "self.pttDirty = YES;" in _am_ptt and "if (was) [self pttSend:@\"cancel\"];" in _am_ptt
+             and "if (self.pttArmed || self.pttOn || self.pttDirty) return;" in _am_ptt,
+    "release": "if (was) [self pttSend:@\"up\"];" in _am_ptt,
+    "nomic": not any(w_ in _am_ptt for w_ in ("voice handle", "act", "AVAudio", "inputNode", "start:")),
+}
+check("dictation keys (shell): Edit > Dictate is Cmd+D (a held key's repeats ignored) and calls the page's toggle; macOS's own Start Dictation item is "
+      "kept out; Control alone held 250 ms sends 'down', its release 'up'; another modifier, a key, a click or a scroll while it is down makes it a shortcut "
+      "('cancel', and that press can't start it again); the shell's watcher never touches the microphone itself", all(_lk_sh.values()), "%r" % _lk_sh)
+_lk_shm = [("hold", "static const int64_t kPttHoldMs = 250;"), ("chord", "  self.pttDirty = YES;\n"), ("menu", '@selector(menuDictate:), @"d", self)'),
+           ("eq", "if (e.type == NSEventTypeFlagsChanged && f == NSEventModifierFlagControl) {")]
+_lk_shbad = [n_ for n_, a_ in _lk_shm if _AM.count(a_) != 1]
+check("dictation keys (shell): the pieces each exist exactly once to be mutated (%d)" % len(_lk_shm), not _lk_shbad, "%r" % _lk_shbad)
+
+_LK_SCEN = _DP_SCEN.split("(async()=>{")[0].replace("dictNat=null;\n  delete window.pywebview;", "dictNat=null;dictRef=null;dictLast=null;dictPttOn=false;dictPttDrop=false;\n  delete window.pywebview;") + r"""
+globalThis.$=globalThis.$||(()=>null);
+globalThis.document=globalThis.document||{getElementById:()=>null,querySelectorAll:()=>[]};
+(async()=>{
+const R=(ev)=>window.__concordeVoice(ev);
+const race=(q)=>Promise.race([q,new Promise(r=>realST(r,60))]);
+const fin=async(text)=>{await tick();R({ev:"final",u:7,text});R({ev:"done",u:7});await tick();await tick();};
+await sec("menu",async()=>{
+  reset();natOn();dictMenuKey();await tick();
+  const a=natCalls.some(c=>c.act==="start")&&recording===true;
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"hello there"});NOW+=1000;
+  dictMenuKey();await fin("Hello there.");
+  o.menu=a&&natCalls.some(c=>c.act==="stop")&&recording===false&&input.value==="Hello there.";
+});
+await sec("ptt",async()=>{
+  reset();natOn();input.value="so ";R({ev:"ptt",state:"down"});await tick();
+  const a=natCalls.some(c=>c.act==="start")&&dictSt.mode==="hold";
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"one two"});NOW+=1000;
+  const live=input.value==="so one two";
+  R({ev:"ptt",state:"up"});await fin("one two");
+  o.ptt=a&&live&&natCalls.some(c=>c.act==="stop")&&input.value==="so one two"&&recording===false;
+});
+await sec("pttcancel",async()=>{
+  reset();natOn();input.value="keep";R({ev:"ptt",state:"down"});await tick();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"oops"});
+  R({ev:"ptt",state:"cancel"});await tick();
+  o.pttcancel=natCalls.some(c=>c.act==="cancel")&&!natCalls.some(c=>c.act==="stop")&&input.value==="keep"&&recording===false&&dictNat===null;
+});
+await sec("pttearly",async()=>{
+  reset();natOn();input.value="keep";R({ev:"ptt",state:"down"});R({ev:"ptt",state:"cancel"});await tick();await tick();
+  o.pttearly=natCalls.some(c=>c.act==="cancel")&&!natCalls.some(c=>c.act==="stop")&&input.value==="keep"&&recording===false&&input.placeholder==="Ask anything";
+});
+await sec("pttidle",async()=>{
+  reset();natOn();R({ev:"ptt",state:"up"});R({ev:"ptt",state:"cancel"});await tick();
+  const none=natCalls.length===0&&recording===false;
+  reset();natOn();dictMenuKey();await tick();natCalls.length=0;   // a Cmd+D dictation: a stray release or cancel is not its end
+  R({ev:"ptt",state:"up"});R({ev:"ptt",state:"cancel"});await tick();
+  o.pttidle=none&&recording===true&&natCalls.length===0;
+});
+process.stdout.write(JSON.stringify(o));
+})();"""
+
+
+def _lk_page(js):
+    try:
+        return _node_json(js + _LK_SCEN, "keys772.js")
+    except Exception as _e:
+        return {"err": str(_e)}
+
+
+_LK_PG = _lk_page(_FS_GLUE)
+check("dictation keys (page): the shell's Cmd+D starts and then stops a dictation; a Control hold listens from 'down' and keeps the words at 'up'; a "
+      "'cancel' (a shortcut after all) drops the session and puts the composer back as it was, also when it comes before the start answered; "
+      "'up' or 'cancel' with no hold does nothing, so nothing is ever captured before the press or the hold (node)",
+      all(_LK_PG.get(n_) is True for n_ in ("menu", "ptt", "pttcancel", "pttearly", "pttidle")), "%r" % _LK_PG)
+_LK_MUT = [("ptt", '  if(ev&&ev.ev==="ptt")return dictPtt(ev.state);        // the shell\'s Control hold (6b772)\n', ""),
+           ("ptt", '  if(st==="up"){dictAct("stop");return;}\n', ""),
+           ("pttcancel", '  dictDrop();                            // the shell\'s session cancelled: nothing more for it\n', ""),
+           ("pttearly", "  if(dictPttDrop)return dictPttCancel();   // a hold that became a shortcut while starting (6b772)\n", ""),
+           ("pttidle", "  if(!dictPttOn)return;\n  dictPttOn=false;\n", "  dictPttOn=false;\n"),
+           ("menu", '  if(recording){dictAct("stop");return;}\n  if(dictStarting){dictPend=true;return;}\n  if(dictModal())return;', '  if(dictModal())return;')]
+_lk_bad = []
+for _nm, _a, _b in _LK_MUT:
+    if _FS_GLUE.count(_a) != 1:
+        _lk_bad.append("anchor %r x%d" % (_a[:40], _FS_GLUE.count(_a)))
+        continue
+    if _lk_page(_FS_GLUE.replace(_a, _b)).get(_nm) is not False:
+        _lk_bad.append("%s survived" % _nm)
+check("dictation keys (page): every mutation breaks the scenario aimed at it (%d mutants, node)" % len(_LK_MUT), not _lk_bad, "%r" % _lk_bad)
+check("dictation keys (page): the mic key says both in the C++ window: 'Dictate (" + "\N{PLACE OF INTEREST SIGN}" + "D, or hold Control)'",
+      'function micTip(){if(dictNative())micBtn.title="Dictate ("+DICT_KEY+", or hold Control)";}' in _MILLENAI_SRC
+      and 'const DICT_KEY=IS_PC?"Ctrl+D":"\\u2318D";' in _MILLENAI_SRC, "")
 # ==== 6b772 dictation fluid: end ====
 
 
