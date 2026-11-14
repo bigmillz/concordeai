@@ -91,6 +91,7 @@ struct ShowU {
   simd_float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
   simd_float4 orb, orb2;   // the orbital sunrise
   simd_float4 pcam, pcm2, film, pan;   // the film moment (6b730)
+  simd_float4 dvc;   // the dive (6b776)
   simd_float4 utr, utr2;   // the level change (6b769)
   simd_float4 cps, liv, lv2;   // the cloud pass, the living ripple, the conversation's edges (6b769)
   simd_float2 px, res, mpos, ctw, cam, mup;
@@ -111,7 +112,7 @@ struct BlurU {
   simd_float2 stp, pad;
 };
 static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
-static_assert(sizeof(ShowU) == 560, "ShowU must match sky_msl.hpp");
+static_assert(sizeof(ShowU) == 576, "ShowU must match sky_msl.hpp");
 static_assert(sizeof(AurU) == 128, "AurU must match sky_msl.hpp");
 
 struct Fld {
@@ -124,7 +125,7 @@ static const Fld SHOW_F[] = {
     SF(ShowU, vmap, 4), SF(ShowU, mrect, 4), SF(ShowU, mw0, 4), SF(ShowU, mw1, 4), SF(ShowU, marr, 4),
     SF(ShowU, skyTop, 3), SF(ShowU, skyMid, 3), SF(ShowU, skyLow, 3), SF(ShowU, gS, 3), SF(ShowU, gM, 3),
     SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, orb, 4), SF(ShowU, orb2, 4), SF(ShowU, pcam, 4), SF(ShowU, pcm2, 4), SF(ShowU, film, 4),
-    SF(ShowU, pan, 4), SF(ShowU, utr, 4), SF(ShowU, utr2, 4), SF(ShowU, cps, 4), SF(ShowU, liv, 4), SF(ShowU, lv2, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
+    SF(ShowU, pan, 4), SF(ShowU, dvc, 4), SF(ShowU, utr, 4), SF(ShowU, utr2, 4), SF(ShowU, cps, 4), SF(ShowU, liv, 4), SF(ShowU, lv2, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
     SF(ShowU, mpos, 2), SF(ShowU, ctw, 2), SF(ShowU, cam, 2), SF(ShowU, mup, 2),
     SF(ShowU, mon, 1), SF(ShowU, time, 1), SF(ShowU, boost, 1), SF(ShowU, expo, 1), SF(ShowU, moon, 1),
     SF(ShowU, mrad, 1), SF(ShowU, dscale, 1), SF(ShowU, foot, 1), SF(ShowU, rise, 1), SF(ShowU, calm, 1),
@@ -334,6 +335,7 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.lv2 = {0, 0, 0, 0};   // no conversation's edges
   _show.utr = {1, 1, 0, 0};   // no level change running
   _show.utr2 = {0, 0, 0, 0};
+  _show.dvc = {0, 0, .625f, 0};   // the dive at rest: level, at the clip's own height (1/1.6), off
   _aur.arv = {0, 0, 0, 0};   // the curtain at rest
   _aur.asp = 1.6f;
   _aur.neon = .1f;

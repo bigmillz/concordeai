@@ -57261,6 +57261,14 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
    behind the letters (a wide 28 px falloff and a tight 2 px one) so they read over the sun and the shallows; the glow system is left alone, the shadow is the element's own
    filter. Calm, reduced motion and below Ultra: none (hz-film is absent). */
 .hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}
+/* ---- MAGIC-2 (6b776, per Patrick: "Looks muddy", "cleaner and tighter"): the greeting's shadow as small as reading allows, cool not brown (a tight
+   2 px and a faint 10-12 px, no 28 px smudge), the top bar's shade a whisper over the day's clean frame; the greeting's afterglow quieter at Ultra
+   by night so the curtain glows against a clean dark sky (no grey patch behind the letters). Ultra only (hz-film / hz-uday), as before. */
+.hz.hz-film #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,6,14,.55)) drop-shadow(0 0 10px rgba(0,6,14,.22))}
+.hz.hz-film.hz-fday #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,34,44,.45)) drop-shadow(0 0 12px rgba(0,36,46,.28))}
+.hz.hz-uday #hz-top::before{height:88px;background:linear-gradient(180deg,rgba(0,26,34,.24),transparent)}
+.hz.hz-ultra.hz-full.hz-film:not(.hz-calm):not(.hz-fday) #hero .greet{--hz-ag-rest:.3;--hz-ag-close:.2}
+/* ---- magic-2: end */
 /* ---- THE LIVING ULTRA (6b553, per Patrick: "Give Ultra a little more effect"): the steady state after the arrival,
    Balanced and Full, tasteful; ice, violet and white; no circles or ovals; nothing new loops on text; transform and
    opacity only; everything pauses with the page (hz-pause: hidden, or a minute unfocused).
@@ -74586,7 +74594,8 @@ function hzSkyBoot(){
     +"gl_FragColor=vec4(max(lit,p.rgb*decay-1.5/255.),max(e,p.a*edecay-2./255.));}";
   const SHOW=HEAD+"uniform sampler2D vid,trail,bl1,bl2,stk,aur,hold,stars;uniform vec2 px,res,mpos,ctw,cam,mup;uniform vec4 mrect,mw0,mw1,marr;"
     +"uniform float mon,time,boost,expo,moon,mrad,dscale,foot,rise,calm,fw,tw,twist,arc,starB,glint,wa,ww,vg,hiT,hmix,lim,starsOn,dbl,blim;uniform vec3 gS,gM,gH,gx,skyTop,skyMid,skyLow,wv;uniform vec4 pcam,pcm2,film,pan,orb,orb2;"
-    +"uniform vec4 cps,liv,lv2,utr,utr2;uniform sampler2D snap;"   // utr/utr2/snap: the level change (6b769): progress, direction, the knob; the id, on; the frame kept   // 6b769: cps the cloud pass (amount, the camera's height in the deck, the sun's rays, quality), liv the living ripple (front y, lift, glow, width)
+    +"uniform vec4 cps,liv,lv2,utr,utr2;uniform sampler2D snap;"
+    +"uniform vec4 dvc;"   // 6b776 the dive: the camera's pitch and roll (rad), its height over the water, on   // utr/utr2/snap: the level change (6b769): progress, direction, the knob; the id, on; the frame kept   // 6b769: cps the cloud pass (amount, the camera's height in the deck, the sun's rays, quality), liv the living ripple (front y, lift, glow, width)
     // the edge tint at Ultra: ice to violet only
     +"vec3 spec(float t){t=fract(t)*4.;vec3 a=vec3(.86,.91,1.),b=vec3(.56,.72,1.),c=vec3(.65,.55,1.),d=vec3(.78,.8,1.);"
     +"if(t<1.)return mix(a,b,t);if(t<2.)return mix(b,c,t-1.);if(t<3.)return mix(c,d,t-2.);return mix(d,a,t-3.);}"
@@ -74626,9 +74635,21 @@ function hzSkyBoot(){
     +"for(int o=0;o<6;o++){if(float(o)>=n)break;float nv=vn(p),wg=a*min(1.,n-float(o));v+=wg*nv;sm+=wg;if(o<4&&L>.5){lo+=a*nv;le+=a*vn(pe);s3+=a;}"
     +"p=vec2(1.6*p.x-1.2*p.y,1.2*p.x+1.6*p.y)+vec2(3.1,1.7);pe=vec2(1.6*pe.x-1.2*pe.y,1.2*pe.x+1.6*pe.y)+vec2(3.1,1.7);a*=.5;}return vec2(v/sm,L>.5?(lo-le)/s3:0.);}"
     +"vec2 cDeck(vec2 uc,float h,float i,float cz,float t){return uc*(h*7.+.1)+vec2(.30,.12)*(cz+.3)*3.+vec2(i*3.7+t*.010*(1.+i*.4),i*1.9-t*.006);}"
+    // THE DIVE (6b776, per Patrick of an Avicii "Heaven" tribute: "have this dive in effect on Ultra", "the dive, the bend, everything"): the shipped
+    // aerial is a top-down shot; here it is the sea below a camera that comes out of the haze looking ahead at the horizon and bends down onto it,
+    // banking as it goes. Each footage coordinate is the point of the water plane the camera's ray meets (pitch toward the horizon, roll about the
+    // view, height over the water; a 1.6 wider field so the horizon shows), mirrored past the clip's edges and, beyond the clip's own square (1.05 to 1.9
+    // of its half-widths, square, never a round island), it gives way to a luminous aqua sea-haze that pales to a warm white at the horizon under a
+    // clear blue sky: the mirror never shows as a repeat. At rest (pitch 0, roll 0, height 1/1.6) it is exactly the clip as it was.
+    +"vec2 diveUV(vec2 u,out float dsk,out vec3 dsc,out float dsh){float asp=res.x/res.y,k=1.6,cp=cos(dvc.x),sp=sin(dvc.x),cr=cos(dvc.y),sr=sin(dvc.y);"
+    +"vec2 q=(u-.5)*vec2(asp,1.);q=vec2(cr*q.x-sr*q.y,sr*q.x+cr*q.y)*k;vec3 r=vec3(q.x,q.y*cp+sp,q.y*sp-cp);float el=r.z/length(r),t=dvc.z/max(-r.z,.02);"
+    +"vec2 w=.5+t*r.xy/vec2(asp,1.),wa=abs(w-.5)*2.;float far=smoothstep(1.05,1.9,max(wa.x,wa.y)),hz=smoothstep(-.07,.01,el);dsk=max(far,hz);"
+    +"dsc=mix(mix(vec3(.52,.80,.80),vec3(.97,.97,.94),smoothstep(-.35,-.01,el)),mix(vec3(.97,.97,.94),vec3(.45,.70,.95),smoothstep(0.,.3,el)),hz);"
+    +"dsh=1.;"
+    +"return 1.-abs(1.-mod(w,2.));}"
     +"vec3 cloudPass(vec2 pc,vec3 col,vec3 earth){vec2 CS=res/dscale;float Q=cps.w,A=cps.x,cz=cps.y,N=4.,no=4.+2.*Q,t=time,dn=orb2.w;"
     +"vec2 uc=(pc-CS*.5)/CS.y,S=vec2(-.18,-.30)*CS;float sd=length(pc-S)/CS.x;"
-    +"vec3 sea=mix(earth,mix(vec3(.64,.78,.91),vec3(.46,.62,.78),smoothstep(.3,1.5,sd)),.78-.5*clamp(cz,0.,1.));"   // the sea far below, through the sunlit air's haze
+    +"vec3 sea=mix(earth,mix(vec3(.58,.80,.95),vec3(.38,.62,.84),smoothstep(.3,1.5,sd)),.62-.4*clamp(cz,0.,1.));"   // the sea far below, through the sunlit air's haze
     +"vec2 Ls=normalize(vec2(-.62,-.48));"
     +"if(Q>.5){float hb=(N-.5)/N-cz;if(hb>0.)sea*=1.-.32*smoothstep(.50,.68,cDen(cDeck(uc,hb,N-1.,cz,t)-Ls*.25,N-1.,3.,t))*(1.-.78+.5*clamp(cz,0.,1.));}"   // the lowest deck's shadows on the sea
     +"col=mix(col,sea,A*orb.w);"
@@ -74676,7 +74697,7 @@ function hzSkyBoot(){
     +"float r=length(pF-mpos)/mrad;vec4 mg=moonRamp(r);float an=atan(pF.y-mpos.y,pF.x-mpos.x);"
     +"float shafts=(.55+.45*sin(an*17.+time*.013)*sin(an*29.-time*.009))*exp(-r*1.7)*.08;"
     +"vec3 moonL=(mg.rgb*mg.a+vec3(.86,.86,.88)*shafts*(1.-calm))*moon*mix(1.,.75,calm);"
-    +"vec2 pV=camP(pc,pcam.w,.3)+pan.xy,uV=vec2((pV.x-cam.x)/(res.x/dscale),1.-(pV.y-cam.y)/(res.y/dscale));vec4 tc=texture2D(trail,uV);"
+    +"vec2 pV=camP(pc,pcam.w,.3)+pan.xy,uV=vec2((pV.x-cam.x)/(res.x/dscale),1.-(pV.y-cam.y)/(res.y/dscale));float dsk=0.,dsh=1.;vec3 dsc=vec3(0.);if(dvc.w>.001)uV=diveUV(uV,dsk,dsc,dsh);vec4 tc=texture2D(trail,uV);"
     // NO FLASHES: the footage's lights may not rise faster than the trails' attack limiter; the loop seam dissolves
     // from the held last frame into the new start (hmix); the highlights roll off at a knee
     +"vec3 raw=pow(mix(texture2D(hold,V(uV)).rgb,texture2D(vid,V(uV)).rgb,hmix),vec3(1.12))*expo;raw+=(fract(52.9829189*fract(dot(floor(uv*res)+floor(fract(time*7.)*64.)*vec2(5.588238),vec2(.06711056,.00583715))))-.5)*(1.5/255.)*expo*orb2.x;float rh=smoothstep(hiT,hiT+.54,L(raw));vec3 rawHi=raw*rh;"
@@ -74694,14 +74715,27 @@ function hzSkyBoot(){
     // NO POSTERIZING (6b769, Pat's capture of the day at rest: flat islands in the foam, bands in the mid-tones): the hero grade lifts the 8-bit clip about 2x
     // (exposure, gain, saturation) and clipped its highlights flat; a sub-step of noise before the lift (the source's own steps dissolve) and a soft
     // shoulder above .82 instead of the clip at 1 (each channel rolls into white, never a plateau), both only where the hero footage is full-bleed
-    +"earth=mix(earth,min(earth,.82+.18*(1.-exp(-max(earth-.82,0.)/.18))),orb2.x);"   // by day at Ultra the footage leans warm and comes up (6b730, film.w: up to +60 %): the reference's apricot light
+    +"earth=mix(earth,min(earth,.82+.18*(1.-exp(-max(earth-.82,0.)/.18))),orb2.x);"
+    // THE CLEAN GRADE (6b776, per Patrick at day Ultra: "Looks muddy", "cleaner and tighter and just as brilliant", "basically, just make it so
+    // pretty", the Avicii "Heaven" feel: sunlit, airy, a clean natural palette, deep clear colour, bright highlights, nothing grey). Where the shipped
+    // aerial is full-bleed (orb2.x) the scene is the clip itself, graded once, instead of the layered night grade (the hour's map, the 1.12 gamma, the
+    // knee at .45, the trails' glow and their edges, the moonlight and the sky screened over it, which lifted its floor to a milky .33): the clip's
+    // own lifted floor (.22) back to a clean black point and its foam (.88) to white, the mids lifted (.75) for air, a filmic S (.35), clarity over a wide
+    // radius (14 css px, .45: the water's shape, not the encode's blocks), green leaning to teal, the colour vivid (1.02, the Heaven reference's teal),
+    // sunlit highlights, a soft shoulder above .88 (whites bright, never a plateau) and a gentle bloom on the highlights only (the feed's)
+    +"vec3 clean=vec3(0.);if(orb2.x>.001){vec2 csz=res/dscale,ox=vec2(14./csz.x,0.),oy=vec2(0.,14./csz.y);vec3 cv=mix(texture2D(hold,V(uV)).rgb,texture2D(vid,V(uV)).rgb,hmix);vec3 lw7=vec3(.2126,.7152,.0722);"
+    +"float l0=dot(cv,lw7),lb=.25*dot(texture2D(vid,V(uV+ox)).rgb+texture2D(vid,V(uV-ox)).rgb+texture2D(vid,V(uV+oy)).rgb+texture2D(vid,V(uV-oy)).rgb,lw7);"
+    +"vec3 x=pow(clamp((cv-.22)/.66,0.,1.),vec3(.75));x+=(x*x*(3.-2.*x)-x)*.35;x+=(l0-lb)*.45;x.g-=.06*max(x.g-max(x.r,x.b),0.);"
+    +"float lx=dot(x,lw7);x=lx+(x-lx)*1.02;x*=1.+vec3(.025,.005,-.03)*clamp((lx-.55)*2.2,0.,1.);"
+    +"x=min(x,.88+.12*(1.-exp(-max(x-.88,0.)/.12)));clean=screen(clamp(x,0.,1.),(g1*.35+g2*.5)*.3)*min(1.,2.*foot*fw);clean=mix(clean*mix(1.,dsh,dvc.w),dsc,dsk*dvc.w);}"   // foot: the footage's own strength (easing in and out; behind a conversation twice the night grade's 12 %, so the edges keep their colour), without the night grade's fade toward the top   // by day at Ultra the footage leans warm and comes up (6b730, film.w: up to +60 %): the reference's apricot light
 
     +"vec2 pA=camP(pc,pcm2.w,.5);vec2 uA=vec2((pA.x-cam.x)/(res.x/dscale),1.-(pA.y-cam.y)/(res.y/dscale));vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),texture2D(aur,uA).rgb*(1.-orb.x*(1.-orb.y))*(1.-.85*pan.w*orb2.w));"
+    +"col=mix(col,clean,orb2.x);"   // the clean grade replaces the layered one where the aerial is full-bleed (no moon, aurora or night sky screened over the day)
     +"if(wr>.001){vec3 wc=mix(vec3(.98,.99,1.),mix(vec3(.56,.72,1.),vec3(.65,.55,1.),uv.x),smoothstep(.2*ww,1.4*ww,abs(dw)));col=screen(col,wc*wr*.6);}"
     +"if(vg>.001){vec2 e=(uv-.5)*2.;float ed=smoothstep(.78,1.,max(abs(e.x),abs(e.y)));col=screen(col,spec(atan(e.y,e.x)*.159+time*.03)*ed*vg);}"
     // THE HIGH SKY of the day arrival (6b731 follow-up 13; the orbital Earth is gone, Pat rejected the globe on 2026-11-13): orb.w is its share; by day the arrival opens in a bright sky the clouds sink through
     +"if(orb.w>.001){float sv=clamp(pc.y/(res.y/dscale),0.,1.);col=mix(col,mix(mix(vec3(.34,.56,.90),vec3(.80,.89,.98),sv*sv),vec3(.93,.96,1.),.65*orb.y),orb.w);}"
-    +"if(cps.x>.001)col=cloudPass(pc,col,earth);"   // the cloud pass (6b769), over the high sky, under the water, the glitter and the haze
+    +"if(cps.x>.001)col=cloudPass(pc,col,mix(earth,clean,orb2.x));"   // the cloud pass (6b769), over the high sky, under the water, the glitter and the haze
     // THE DAY VARIANT, the WebGL fallback (6b731): the shallows without the native sky's caustics net or its per-pixel glitter: depth colour from
     // pale aqua over sand to deep teal from two noise octaves, and a sparse glitter (about one cell in 130, a few hundred on screen). One pass, 60 fps.
     // THE SUN'S GLITTER on the aerial footage, the fallback's: the sea only (blue-green over red in the graded footage, and bright enough), one cell in 140 (a few hundred on screen), strongest on the right
@@ -74797,6 +74831,7 @@ function hzSkyBoot(){
     +"float gc=(grt.y+grt.w)*.5,gh=(grt.w-grt.y)*.5,gb=grt.z>grt.x?1.-smoothstep(gh,gh+.22,abs(uv.y-gc)):0.,cu=min(cool,1.);"
     +"col=lean*(l0*(1.+.2*cu*(1.-gb))/max(dot(lean,lw),1e-4));"
     +"col*=1.-.3*gb;"
+    +"if(arv.y>.001){float lv=dot(col,lw);col=max(lv+(col-lv)*(1.+arv.y),0.)*(1.+.25*arv.y);}"   // night at Ultra (6b776): the curtain vivid against a clean dark sky (arv.y)
     +"gl_FragColor=vec4(col*neon,1.);}";
   let pF,pS,pA,pB;
   try{pF=hzProgram(gl,FEED);pS=hzProgram(gl,SHOW);pA=hzProgram(gl,AUR);pB=hzProgram(gl,HZ_BLUR_FS);}
@@ -74935,6 +74970,15 @@ function hzSkyBoot(){
     if(jd){const mj=nowT-pbAt;FS.cZ=-.3+1.3*ss5(cl(mj/CJ.FALL));FS.cA=ae*dm*(1-ss5(cl((mj-CJ.OUT0)/CJ.OUT)));FS.cR=FS.cA*ss5(cl((mj-CJ.R0)/CJ.RIN))*(1-ss5(cl((mj-CJ.R1)/CJ.ROUT)));FS.vig*=1-.75*FS.cA;}   // the vignette lifts while the decks are up: sunlit white to the corners
     else if(pbAt){const mn=nowT-pbAt;FS.cZ=-.1-1.05*ss5(cl(mn/CJ.NFALL));FS.cA=ae*(1-dm)*CJ.NMIST*(1-ss5(cl((mn-CJ.NOUT0)/CJ.NOUT)));
       FS.az=1.5*ss5(cl((mn-120)/CJ.REV));FS.ax=nbAt>0&&neon>nbAt?(1-nbAt/neon)*(1-ss5(cl((mn-CJ.REV+800)/1400))):0;FS.aw=p;}
+    // THE DIVE (6b776, Patrick's "Heaven" reference: "the dive, the bend, everything"): by day the camera comes out of the clouds looking ahead
+    // at the sea and its horizon (pitched 72 deg, banked -7 deg; the high sky's haze gives way to it from 1.1 s), descends the whole journey (from 2.4x the clip's height) and from 1.8 s bends down
+    // onto the water over 2.1 s on the smootherstep, banking through +11 deg and levelling as it lands on the clip as it was (pitch 0, roll 0);
+    // the level change into Ultra by day plays a shorter one inside its opening front (40 deg, a 9 deg bank, 1.2 s). Hero clips only; Calm and reduced
+    // motion none (no journey, no level change)
+    FS.dP=0;FS.dR=0;FS.dH=.625;FS.dA=0;
+    if(jd&&FS.hero){const mj=nowT-pbAt,u=cl((mj-1800)/2100),ud=cl(mj/3900);FS.dP=1.26*(1-ss5(u));FS.dR=-.12*(1-ss5(u))+.19*Math.sin(Math.PI*u)*(1-.25*u);FS.dH=(1+1.4*(1-ss5(ud)))/1.6;FS.dA=dm*ae;FS.sk*=1-ss5(cl((mj-1100)/700));}
+    else if(TR.on&&TR.dir>0&&dm>.5&&FS.hero){const u=TR.p;FS.dP=.7*(1-ss5(u));FS.dR=.16*Math.sin(Math.PI*u);FS.dH=(1+.6*(1-ss5(u)))/1.6;FS.dA=1;}
+    FS.vig*=1-.7*FS.hero*dm;FS.grain*=1-.65*FS.hero*dm;   // the day's own clean frame (6b776): a whisper of vignette, a third of the grain, over the shipped aerial
     liveState(nowT,dt,still);
     PC.z=FS.zN;PC.roll=FS.roll;PC.rise=FS.rise;return FS;}
   function liveState(nowT,dt,still){
@@ -75258,7 +75302,7 @@ function hzSkyBoot(){
       gl.uniform1f(pA.U.time,auT);gl.uniform1f(pA.U.asp,S.W/S.H);gl.uniform1f(pA.U.neon,neon);gl.uniform1f(pA.U.c2,Math.max(c2E,skyMode==="bal"?rich:0));gl.uniform1f(pA.U.c3,skyMode==="full"?.5*c2E:0);gl.uniform1f(pA.U.c4,skyMode==="full"?.38*c2E:0);gl.uniform1f(pA.U.rich,rich);gl.uniform1f(pA.U.cool,Math.min(1.3,ultraE*(1+.3*surgeNow)));   // the extra folds: Full only (6b731); rich and cool were swallowed by this comment until follow-up 14
       gl.uniform1f(pA.U.acx,AW.cx);gl.uniform1f(pA.U.awd,AW.w*(1+.3*ultraE*(1-FS.dm)));gl.uniform1f(pA.U.tph,AW.tph+aTw[1]);gl.uniform1f(pA.U.tam,AW.tam*aTw[0]);gl.uniform1f(pA.U.tws,aTw[2]);gl.uniform1f(pA.U.sgx,AW.sgX);gl.uniform1f(pA.U.sga,AW.sga);gl.uniform1f(pA.U.spl,AW.spl);gl.uniform1f(pA.U.lt,AW.lt);
       gl.uniform1f(pA.U.hb,AW.hb*(1+.22*surgeNow)*(1+.3*(lift()?ultraE:0)));gl.uniform1f(pA.U.rch,AW.rch);gl.uniform1f(pA.U.ft,AW.ft);gl.uniform1f(pA.U.fa,AW.fa);gl.uniform1f(pA.U.wam,skyMode==="full"&&!hzS.reduced?1:.5);gl.uniform1f(pA.U.flo,aurFlo);
-      gl.uniform4f(pA.U.grt,aurGr[0],aurGr[1],aurGr[2],aurGr[3]);gl.uniform4f(pA.U.arv,FS.ax||0,0,FS.az||0,FS.aw||0);   // the night's reveal and the folds' parallax (6b769)
+      gl.uniform4f(pA.U.grt,aurGr[0],aurGr[1],aurGr[2],aurGr[3]);gl.uniform4f(pA.U.arv,FS.ax||0,still?0:.6*ultraE*(1-FS.dm),FS.az||0,FS.aw||0);   // the night's reveal and the folds' parallax (6b769)
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
     lastAur=neon;
     gl.useProgram(pS);quad(pS);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);
@@ -75289,7 +75333,7 @@ function hzSkyBoot(){
     FS.hero=hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above")?1:0;   // the two shipped clips are already graded: at Ultra by day the app's hour grade keeps all of their own colour
     const fm=filmState(nowT,dt,still,hr),gxw=gp[3].slice();gxw[0]+=((FS.hero?1:.86)-gxw[0])*dayK(hr)*(still?0:ultraE);   // by day at Ultra more of the footage's own colour is kept
     gl.uniform3fv(pS.U.gS,gp[0]);gl.uniform3fv(pS.U.gM,gp[1]);gl.uniform3fv(pS.U.gH,gp[2]);gl.uniform3fv(pS.U.gx,gxw);
-    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,hzS.clip&&hzS.clip.t==="Breaking surf from above"?.2:1,still?0:ultraE*FS.fvis);gl.uniform4f(pS.U.orb,0,fm.oe,0,fm.sk);gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);gl.uniform4f(pS.U.cps,fm.cA,fm.cZ,fm.cR,0);gl.uniform4f(pS.U.liv,LV.u[0],LV.u[1],LV.u[2],LV.u[3]);gl.uniform4f(pS.U.lv2,LV.u2[0],LV.u2[1],LV.u2[2],LV.u2[3]);gl.uniform4f(pS.U.utr,TR.p,TR.dir,TR.ox,TR.oy);gl.uniform4f(pS.U.utr2,TR.id,TR.on?1:0,0,0);gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,snapTex);gl.uniform1i(pS.U.snap,8);gl.activeTexture(gl.TEXTURE0);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
+    gl.uniform4f(pS.U.pcam,fm.zN,fm.zM,fm.zF,fm.zV);gl.uniform4f(pS.U.pcm2,fm.roll,fm.rise,fm.haze,fm.zA);gl.uniform4f(pS.U.film,fm.grain,fm.vig,fm.warm,fm.gain);gl.uniform4f(pS.U.pan,fm.px,fm.py,hzS.clip&&hzS.clip.t==="Breaking surf from above"?.2:1,still?0:ultraE*FS.fvis);gl.uniform4f(pS.U.orb,0,fm.oe,0,fm.sk);gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);gl.uniform4f(pS.U.cps,fm.cA,fm.cZ,fm.cR,0);gl.uniform4f(pS.U.dvc,fm.dP,fm.dR,fm.dH,fm.dA);gl.uniform4f(pS.U.liv,LV.u[0],LV.u[1],LV.u[2],LV.u[3]);gl.uniform4f(pS.U.lv2,LV.u2[0],LV.u2[1],LV.u2[2],LV.u2[3]);gl.uniform1f(pS.U.moon,(.08+.62*lit)*(1-.55*(still?0:ultraE)*(1-FS.dm)));gl.uniform4f(pS.U.utr,TR.p,TR.dir,TR.ox,TR.oy);gl.uniform4f(pS.U.utr2,TR.id,TR.on?1:0,0,0);gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,snapTex);gl.uniform1i(pS.U.snap,8);gl.activeTexture(gl.TEXTURE0);   // z: the procedural shallows (no clip on disk); w: the day (the Earth gives way to the footage or the shallows)   // the film moment (6b730)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);S.draws=(S.draws||0)+1;   // the frames the GPU sky drew (6b621: proof it runs)
     skyFx(nowT,t,dt);PC.on=false;
     if(warm&&pfx){pfx.clear();pfx.star(-60,-60,1,[0,0,0],.01,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,S.W,S.H);pfx.draw(innerWidth,innerHeight,true);}   // the stars' program draws once on the first frame, so the first Ultra never stalls
