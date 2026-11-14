@@ -44438,14 +44438,16 @@ def _c49_notary(f):
 
 
 def _c49_plists(f):
-    """The entitlements are exactly audio-input (no JIT, no library validation off: WebKit's JIT is its own
+    """The entitlements are exactly audio-input and (6b779) apple-events (no JIT, no library validation off: WebKit's JIT is its own
     process's, and nothing foreign loads into the shell); the Info.plist asks for the microphone and speech
     recognition in short words that say the voice stays on the computer."""
     ent = _pl548.loads(f["ent"].encode())
     ipl = _pl548.loads(f["ipl"].encode())
     mic, sp = ipl.get("NSMicrophoneUsageDescription", ""), ipl.get("NSSpeechRecognitionUsageDescription", "")
     out = {
-        "exactly audio-input": ent == {"com.apple.security.device.audio-input": True},
+        # (6b779) and apple-events: Your apps' approved steps are this app's to TCC
+        "exactly audio-input and apple-events": ent == {"com.apple.security.device.audio-input": True,
+                                                        "com.apple.security.automation.apple-events": True},
         "both usage strings, short, on your computer": (0 < len(mic) <= 90 and 0 < len(sp) <= 90
                                                         and "your computer" in mic and "your computer" in sp
                                                         and "Mac" not in mic + sp and "NSLocalNetworkUsageDescription" in ipl),
@@ -44478,7 +44480,7 @@ _C49_CHECKS = [("6b549 signing modes, run: ad hoc as before with no identity, a 
                 "under the runtime, the usage strings", _c49_sign),
                ("6b549 notarized and stapled twice (the app, then the image), Gatekeeper asked about both, a refusal "
                 "stops with Apple's log, the verdict reader", _c49_notary),
-               ("6b549 entitlements exactly audio-input; microphone and speech usage strings", _c49_plists),
+               ("6b549 entitlements exactly audio-input (and 6b779's apple-events); microphone and speech usage strings", _c49_plists),
                ("6b549 release.sh says how it was signed, the DMG's first-open help follows the ticket, the owner's steps", _c49_ship)]
 
 
@@ -55808,6 +55810,426 @@ check("6b769 follow-up: the day footage without posterizing: a sub-step of noise
       and not _m769_post(_hz_js.replace('+"earth=mix(earth,min(earth,.82+.18*(1.-exp(-max(earth-.82,0.)/.18))),orb2.x);"', '+""'), _m769_m, _m769_h)     # the highlights clipping flat again
       and not _m769_post(_hz_js, _m769_m, _m769_h.replace("kCVPixelFormatType_64RGBAHalf", "kCVPixelFormatType_32BGRA")), "")                              # 8-bit RGB before the lift
 # ==== 6b769 magic-1: end ====
+
+# ==== 6b779 actions-1: begin ====
+# YOUR APPS (6b779, per Patrick: "I want the ability for remote control too"). The actions section runs here out of
+# the source (the classifier, the approvals, the allow-list, OSC, the routing, the loop with a stand-in planner and a
+# stand-in runner), each rule with a mutant; then live: the routes on A, and a copy of its own (9903, "ACT") whose
+# planner is a stand-in, running a real `return 1+1` and an OSC message to a listener of this run's own. Nothing here
+# touches a real app: a dev copy refuses any step that would (proved below), and Audio Hijack is never opened.
+def _a779_ns(src):
+    sec = src[src.index("# ==== actions: begin ===="):src.index("# ==== actions: end ====")]
+    jo = src[src.index("def _json_objects("):src.index("def _parse_action(")]
+    ns = {"re": re, "json": json, "os": os, "socket": socket, "time": time, "subprocess": subprocess,
+          "urllib": urllib, "IS_MAC": sys.platform == "darwin", "DEV_HOME": "", "TEST_HOOKS": frozenset(),
+          "AppText": str, "StaleProfile": RuntimeError, "NoProfile": LookupError,
+          "_fence_output": lambda o, n=0: "<out>%s</out>" % o}
+    exec(jo, ns)
+    exec(sec, ns)
+    return ns
+
+
+_A779_APPS = [{"name": "Audio Hijack", "on": True}, {"name": "Music", "on": True}, {"name": "Mail", "on": False},
+              {"name": "1Password", "on": True}, {"name": "Terminal", "on": True}, {"name": "Sound", "on": True},
+              {"name": "Shortcuts", "on": True}, {"name": "Stand-in", "on": True, "osc": 9999}]
+_A779_CASES = [   # (lang, script, risk, refused?)
+    ("applescript", "return 1+1", "read", False),
+    ("applescript", "name of current application", "read", False),
+    ("applescript", 'tell application "Music" to get name of current track', "read", False),
+    ("applescript", 'set x to 3\nreturn x * 2', "read", False),
+    ("applescript", 'tell application "Music"\n  playpause\nend tell', "write", False),
+    ("applescript", 'tell application "Music" to set sound volume to 40', "write", False),
+    ("applescript", 'tell application "Music"\n  backtrack\nend tell', "write", False),   # a command no list names
+    ("applescript", 'tell application "Music" to set name to "x"', "write", False),
+    ("applescript", "set volume output volume 30", "write", False),
+    ("applescript", 'tell application "Music" to quit', "danger", False),
+    ("applescript", 'tell application "Music" to delete (every track whose rating is 20)', "danger", False),
+    ("applescript", 'do shell script "ls"', "danger", True),
+    ("applescript", 'tell application "System Events" to keystroke "a"', "danger", True),
+    ("applescript", 'tell application "Terminal" to activate', "danger", True),
+    ("applescript", 'tell application "1Password" to activate', "danger", True),
+    ("applescript", 'tell application "Mail" to get count of messages of inbox', "danger", True),
+    ("applescript", 'tell application "Safari" to get URL of front document', "danger", True),
+    ("applescript", "tell application appName to quit", "danger", True),
+    ("applescript", "the clipboard", "danger", True),
+    ("applescript", 'read POSIX file "/etc/hosts"', "danger", True),
+    ("applescript", '«event sysoexec» "ls"', "danger", True),
+    ("applescript", 'run script "return 1"', "danger", True),
+    ("jxa", "Application('Music').currentTrack.name()", "read", False),
+    ("jxa", "Application('Music').playpause()", "write", False),
+    ("jxa", "var m = Application('Music'); m.soundVolume = 20", "write", False),
+    ("jxa", "Application('Music').quit()", "danger", False),
+    ("jxa", "var a = Application.currentApplication(); a.includeStandardAdditions = true; a.doShellScript('ls')", "danger", True),
+    ("jxa", "ObjC.import('Foundation')", "danger", True),
+    ("jxa", "Application(x).quit()", "danger", True),
+]
+
+
+def _a779_classify(ns):
+    apps = ns["act_apps_norm"](_A779_APPS)
+    bad = []
+    for lang, sc, risk, ref in _A779_CASES:
+        c = ns["act_classify_script"](sc, lang, apps)
+        if c["risk"] != risk or bool(c["refuse"]) != ref:
+            bad.append([sc[:50], c])
+    return bad
+
+
+def _a779_norm(ns):
+    a = ns["act_apps_norm"](_A779_APPS)
+    names = [x["name"] for x in a]
+    return (names[:2] == ["Audio Hijack", "Sound"] and "1Password" not in names and "Terminal" not in names
+            and ns["act_apps_norm"]([])[0] == {"name": "Audio Hijack", "id": "com.rogueamoeba.audiohijack", "builtin": True,
+                                               "on": False}
+            and all(not x["on"] for x in ns["act_apps_norm"]([]))
+            and ns["act_apps_norm"]([{"name": "X", "on": "yes"}])[2]["on"] is False
+            and "osc" not in ns["act_apps_norm"]([{"name": "X", "on": True, "osc": 80}])[2])
+
+
+def _a779_levels(ns):
+    f = ns["act_needs_ok"]
+    want = {("manual", "read"): True, ("manual", "write"): True, ("manual", "danger"): True,
+            ("auto", "read"): False, ("auto", "write"): True, ("auto", "danger"): True,
+            ("full", "read"): False, ("full", "write"): False, ("full", "danger"): True,
+            ("bogus", "read"): True}
+    return {k: f(k[1], k[0]) for k in want if f(k[1], k[0]) != want[k]}
+
+
+def _a779_plans(ns):
+    apps = ns["act_apps_norm"](_A779_APPS)
+    P = lambda d: ns["act_plan"](d, apps)
+    out = {}
+    out["ah sessions read"] = P({"kind": "audiohijack", "op": "sessions"})["risk"] == "read"
+    s = P({"kind": "audiohijack", "op": "start", "session": 'Bath"ys'})
+    out["ah start write, session as a JSON string"] = (s["risk"] == "write" and not s["refuse"]
+                                                       and 'NAME = "Bath\\"ys"' in s["script"]
+                                                       and s["say"] == "Start the “Bath\"ys” session")
+    out["ah unknown op refused"] = bool(P({"kind": "audiohijack", "op": "quit"})["refuse"])
+    off = ns["act_apps_norm"]([{"name": "Audio Hijack", "on": False}])
+    out["ah off refused"] = "off in Your apps" in ns["act_plan"]({"kind": "audiohijack", "op": "sessions"}, off)["refuse"]
+    out["volume"] = (P({"kind": "volume", "op": "set", "level": 35})["script"] == "set volume output volume 35"
+                     and P({"kind": "volume", "op": "get"})["risk"] == "read"
+                     and bool(P({"kind": "volume", "op": "set", "level": 140})["refuse"]))
+    out["osc risk"] = (P({"kind": "osc", "app": "Stand-in", "address": "/a/b", "args": [1]})["risk"] == "write"
+                       and P({"kind": "osc", "app": "Stand-in", "address": "/status/get"})["risk"] == "read"
+                       and P({"kind": "osc", "app": "Stand-in", "address": "/app/quit"})["risk"] == "danger"
+                       and "no OSC port" in P({"kind": "osc", "app": "Music", "address": "/x"})["refuse"])
+    out["open"] = (not P({"kind": "open", "url": "https://rogueamoeba.com/audiohijack/"})["refuse"]
+                   and bool(P({"kind": "open", "url": "file:///etc/hosts"})["refuse"])
+                   and bool(P({"kind": "open", "url": "https://user:pw@example.test/"})["refuse"])
+                   and "off in Your apps" in P({"kind": "open", "app": "Mail"})["refuse"]
+                   and "isn’t in Your apps" in P({"kind": "open", "app": "Keychain Access"})["refuse"])
+    out["shortcut"] = (P({"kind": "shortcut", "name": "Delete old photos"})["risk"] == "danger"
+                       and P({"kind": "shortcut", "name": "Lights on"})["risk"] == "write"
+                       and P({"kind": "shortcut", "list": True})["risk"] == "read"
+                       and bool(P({"kind": "shortcut", "name": "Fill", "input": "my password is x"})["refuse"]))
+    out["no shell kind"] = bool(P({"kind": "shell", "cmd": "ls"})["refuse"])
+    return {k: v for k, v in out.items() if not v}
+
+
+def _a779_osc(ns):
+    import struct as _st
+    pk = ns["osc_encode"]("/track/1/volume", [0.5, 3, "hi", True, None])
+    want = (b"/track/1/volume\0" + b",fisTN\0\0" + _st.pack(">f", 0.5) + _st.pack(">i", 3) + b"hi\0\0")
+    rt = ns["osc_decode"](pk)
+    bad = []
+    for a, args in (("no slash", []), ("/a b", []), ("/x", [{"k": 1}]), ("/x", [2 ** 40])):
+        try:
+            ns["osc_encode"](a, args)
+            bad.append(a)
+        except ValueError:
+            pass
+    return (pk == want and len(pk) % 4 == 0 and rt == {"address": "/track/1/volume", "args": [0.5, 3, "hi", True, None]}
+            and ns["osc_encode"]("/x") == b"/x\0\0,\0\0\0" and not bad and ns["osc_decode"](b"junk") == {}), [pk, rt, bad]
+
+
+_A779_HIST = [{"role": "user", "content": "How do I tune Audio Hijack for my Focal Bathys?"},
+              {"role": "assistant", "content": "In Audio Hijack, add an EQ block after the source..."}]
+
+
+def _a779_route(ns):
+    on = ns["act_apps_norm"]([{"name": "Audio Hijack", "on": True}, {"name": "Sound", "on": True}])
+    off = ns["act_apps_norm"]([])
+    R = lambda p, apps, h=_A779_HIST: (lambda r: r and (r[0], [a["name"] for a in r[1]]))(
+        ns["act_route"](p, list(h) + [{"role": "user", "content": p}], apps))
+    got = {
+        "Yeah, pull remote control|on": R("Yeah, pull remote control", on),
+        "Yeah, pull remote control|off": R("Yeah, pull remote control", off),
+        "Start my Bathys session in Audio Hijack|on": R("Start my Bathys session in Audio Hijack", on),
+        "Start my Bathys session in Audio Hijack|off": R("Start my Bathys session in Audio Hijack", off),
+        "What is Audio Hijack?|on": R("What is Audio Hijack?", on),
+        "set up Audio Hijack for my headphones|on": R("set up Audio Hijack for my headphones", on),
+        "turn the volume down|off": R("turn the volume down", off),
+        "turn the volume down|on": R("turn the volume down", on),
+        "can you control my mac?|off": R("can you control my mac?", off, []),
+        "/search audio hijack remote control|on": R("/search audio hijack remote control", on),
+    }
+    want = {
+        "Yeah, pull remote control|on": ("run", ["Audio Hijack"]),
+        "Yeah, pull remote control|off": ("enable", ["Audio Hijack"]),
+        "Start my Bathys session in Audio Hijack|on": ("run", ["Audio Hijack"]),
+        "Start my Bathys session in Audio Hijack|off": None,
+        "What is Audio Hijack?|on": None,
+        "set up Audio Hijack for my headphones|on": None,
+        "turn the volume down|off": None,
+        "turn the volume down|on": ("run", ["Sound"]),
+        "can you control my mac?|off": ("enable", []),
+        "/search audio hijack remote control|on": None,
+    }
+    lines = (ns["act_enable_line"]([{"name": "Audio Hijack"}]) == "To let me control Audio Hijack, turn it on in Settings > Your apps."
+             and ns["act_enable_line"]([]) == "To let me control your apps, turn one on in Settings > Your apps.")
+    return {k: got[k] for k in want if got[k] != want[k]}, lines
+
+
+def _a779_loop(ns, autonomy, turns, answers=(), runner_out=None, apps=None):
+    apps = ns["act_apps_norm"](apps if apps is not None else _A779_APPS)
+    q, a = [json.dumps(t) if not isinstance(t, str) else t for t in turns], list(answers)
+    frames, said, asked, ran, convos = [], [], [], [], []
+
+    def turn(convo, budget):
+        convos.append(list(convo))
+        return q.pop(0) if q else ""
+
+    def runner(p):
+        ran.append(p["say"])
+        return runner_out(p) if runner_out else (True, "2", "")
+
+    def ap(p):
+        asked.append([p["say"], p["risk"]])
+        return a.pop(0) if a else True
+    try:
+        ns["run_actions_agent"]([{"role": "user", "content": "go"}], apps, autonomy, said.append, lambda *_: None,
+                                lambda *x: frames.append(list(x[:4])), ap, turn=turn, runner=runner)
+    except Exception as e:
+        return {"err": repr(e)}
+    last = {}
+    for i_, l_, s_, d_ in frames:
+        last[i_] = [s_, d_]
+    return {"asked": asked, "ran": ran, "last": last, "said": said, "convos": convos}
+
+
+_A779_T = [{"steps": [{"kind": "applescript", "say": "Add one and one", "script": "return 1+1"},
+                      {"kind": "audiohijack", "op": "start", "session": "Bathys"},
+                      {"kind": "applescript", "script": 'tell application "Music" to quit'}]},
+           {"done": True, "summary": "Started Bathys."}]
+
+
+def _a779_loop_ok(ns):
+    au = _a779_loop(ns, "auto", _A779_T)
+    ma = _a779_loop(ns, "manual", _A779_T)
+    fu = _a779_loop(ns, "full", _A779_T)
+    no = _a779_loop(ns, "auto", _A779_T, answers=[False])
+    ex = _a779_loop(ns, "auto", _A779_T, answers=["expired"])
+    rf = _a779_loop(ns, "full", [{"steps": [{"kind": "applescript", "script": 'do shell script "rm -rf ~"'},
+                                            {"kind": "volume", "op": "get"}]}, {"done": True, "summary": "ok"}])
+    pm = _a779_loop(ns, "full", [{"steps": [{"kind": "applescript", "script": 'tell application "Music" to get name'}]}],
+                    runner_out=lambda p: (False, "execution error: Not authorized to send Apple events to Music. (-1743)", "perm"))
+    cap = _a779_loop(ns, "full", [{"steps": [{"kind": "volume", "op": "get"}] * 4}] * 5)
+    nap = _a779_loop(ns, "auto", _A779_T, apps=[])
+    out = {
+        "auto: a read runs, writes and danger ask": [r for _s, r in au.get("asked", [])] == ["write", "danger"]
+                                                    and au.get("asked", [[""]])[0][0] == "Start the “Bathys” session"
+                                                    and len(au.get("ran", [])) == 3 and au.get("said") == ["Started Bathys."],
+        "manual: every step asks": [r for _s, r in ma.get("asked", [])] == ["read", "write", "danger"],
+        "full: only danger asks": [r for _s, r in fu.get("asked", [])] == ["danger"] and len(fu.get("ran", [])) == 3,
+        "a no stops the batch and tells the planner": no.get("ran") == ["Add one and one"]
+                                                      and no.get("last", {}).get("act2") == ["skip", "Skipped"]
+                                                      and "DECLINED" in no.get("convos", [[]])[-1][-1]["content"],
+        "no answer pauses, nothing more runs": ex.get("ran") == ["Add one and one"]
+                                               and ex.get("last", {}).get("act2") == ["skip", "No answer. Nothing ran."]
+                                               and any("Paused after 10 minutes" in s for s in ex.get("said", [])),
+        "a refused step never runs, the rest of the batch waits": rf.get("ran") == [] and rf.get("asked") == []
+                                                                   and rf.get("last", {}).get("act1", [""])[0] == "skip"
+                                                                   and "act2" not in rf.get("last", {}),
+        "macOS's refusal says how to allow it": any("Privacy & Security > Automation" in s for s in pm.get("said", []))
+                                                 and pm.get("last", {}).get("act1") == ["fail", "macOS blocked it"],
+        "the cap": len(cap.get("ran", [])) == 12 and any("12-step limit" in s for s in cap.get("said", [])),
+        "no app on: one line, no planner": nap.get("said") == ["To let me control your apps, turn one on in Settings > Your apps."]
+                                           and nap.get("convos") == [],
+        "the planner is told the apps and the kinds": bool(au.get("convos")) and "- Audio Hijack: use audiohijack steps" in au["convos"][0][0]["content"]
+                                                      and "Mail" not in au["convos"][0][0]["content"].split("Respond with")[0]
+                                                      and "Do not refuse" in au["convos"][0][0]["content"],
+    }
+    return all(out.values()), {k: v for k, v in out.items() if not v}, [au, no, rf]
+
+
+_a779 = _a779_ns(_MILLENAI_SRC)
+_a779_c = _a779_classify(_a779)
+check("6b779 Your apps: the step classifier (AppleScript and JXA): reads, writes and danger as the brief has them; a shell, "
+      "System Events, keystrokes, the clipboard, files, raw events, another script, an app not on (or off, or not named "
+      "plainly), and banking, password, security or command apps are refused before anything runs",
+      not _a779_c, json.dumps(_a779_c)[:900])
+_a779_mut = [
+    ("do shell script let through", '    (r"\\bdo\\s+shell\\s+script\\b", "it runs shell commands"),\n', ""),
+    ("an app that is off acted on", '        if not a.get("on"):\n            return {"risk": "danger", "refuse": "%s is off in Your apps"',
+     '        if False:\n            return {"risk": "danger", "refuse": "%s is off in Your apps"'),
+    ("an unknown command read as a read", "        return False\n    return True\n\n\ndef act_classify_script(",
+     "        continue\n    return True\n\n\ndef act_classify_script("),
+    ("quit read as a write", '    "quit", "delete",', '    "delete",'),
+]
+_a779_mc = []
+for _n, _f, _t in _a779_mut:
+    _s = _MILLENAI_SRC.replace(_f, _t, 1)
+    _a779_mc.append([_n, _s != _MILLENAI_SRC and bool(_a779_classify(_a779_ns(_s)))])
+check("6b779 Your apps: the classifier's mutants are caught (a shell let through, an app that is off acted on, an unknown "
+      "command read as a read, quit read as a write)", all(x[1] for x in _a779_mc), json.dumps(_a779_mc))
+check("6b779 Your apps: the allow-list: Audio Hijack and Sound always listed first and off until turned on, a blocked "
+      "app never kept, on only when it is true, OSC ports 1024-65535 only", _a779_norm(_a779))
+_a779_l = _a779_levels(_a779)
+_a779_lm = _a779_levels(_a779_ns(_MILLENAI_SRC.replace(
+    '    return autonomy == "manual" or risk == "danger" or (autonomy == "auto" and risk != "read")',
+    '    return autonomy == "manual" or (autonomy == "auto" and risk != "read")', 1)))
+check("6b779 Your apps: approvals: Manual asks for every step, Auto for writes and danger, Full only for danger, an "
+      "unknown level asks; a mutant where Full runs danger is caught", not _a779_l and bool(_a779_lm), repr([_a779_l, _a779_lm]))
+_a779_p = _a779_plans(_a779)
+check("6b779 Your apps: each kind's step is built by the app: Audio Hijack's ops (the session a JSON string in the fixed "
+      "template, an unknown op refused, off refused), the volume, OSC's risk by address, web links only (no file:, no "
+      "credentials), apps off or missing refused, shortcuts' risk by name and no secrets, no shell kind", not _a779_p, repr(_a779_p))
+_a779_o = _a779_osc(_a779)
+check("6b779 Your apps: OSC 1.0 encoding byte for byte (address, type tags, float32, int32, string, true, nil, each padded "
+      "to 4), decoded back; a bad address or argument is refused", _a779_o[0], repr(_a779_o[1]))
+_a779_r, _a779_rl = _a779_route(_a779)
+check("6b779 Your apps: routing: \"Yeah, pull remote control\" after an Audio Hijack question runs the steps when it is on "
+      "and says how to turn it on when it is off; a question about the app, \"set up\" advice and /search stay normal "
+      "answers; the volume only when Sound is on", not _a779_r and _a779_rl, repr(_a779_r))
+_a779_lp = _a779_loop_ok(_a779)
+check("6b779 Your apps: the loop with a stand-in planner and runner: Auto runs reads and asks the rest, Manual asks every "
+      "step, Full only danger; a no stops the batch and tells the planner, no answer pauses, a refused step never runs, "
+      "macOS's refusal says how to allow it, the 12-step cap, no app on is one line; the planner sees only the apps that are on",
+      _a779_lp[0], json.dumps(_a779_lp[1:])[:1500])
+_a779_lpm = _a779_loop_ok(_a779_ns(_MILLENAI_SRC.replace('                if ok is not True:\n                    step(sid, p["say"], "skip", "Skipped", ex)',
+                                                          '                if ok is False:\n                    step(sid, p["say"], "skip", "Skipped", ex)', 1)
+                                     .replace('                if ok == "expired":\n                    step(sid, p["say"], "skip", "No answer. Nothing ran.", ex)',
+                                              '                if False:\n                    step(sid, p["say"], "skip", "No answer. Nothing ran.", ex)', 1)))[0]
+check("6b779 Your apps: the loop's mutant (an expired approval read as a yes) is caught", not _a779_lpm)
+
+# live on A: the routes
+_s779, _h779, _b779 = req("/api/actions")
+_v779 = json.loads(_b779 or b"{}")
+_, _, _b779a = req("/api/actions", method="POST", data={"op": "add", "name": "1Password"})
+_, _, _b779t = req("/api/actions", method="POST", data={"op": "add", "name": "Terminal"})
+_, _, _b779p = req("/api/prefs", method="POST", data={"act_apps": [{"name": "Music", "on": True}], "act_autonomy": "full"})
+_, _, _b779g = req("/api/actions")
+_, _, _b779c = req("/api/actions/classify?step=" + _uq(json.dumps({"kind": "applescript", "script": 'tell application "Terminal" to do script "ls"'})))
+check("6b779 Your apps, live: /api/actions lists Audio Hijack and Sound, both off, Auto by default; a banking, password, "
+      "security or command app can't be added; /api/prefs can't write the list or the level; /api/actions/classify refuses "
+      "a Terminal script",
+      _s779 == 200 and [(a["name"], a["on"]) for a in _v779.get("apps", [])] == [("Audio Hijack", False), ("Sound", False)]
+      and _v779.get("autonomy") == "auto"
+      and json.loads(_b779a).get("err") == "ConcordeAI never controls banking, password, security or command apps."
+      and json.loads(_b779t).get("err") == json.loads(_b779a).get("err")
+      and sorted(json.loads(_b779p).get("ignored", [])) == ["act_apps", "act_autonomy"]
+      and [a["name"] for a in json.loads(_b779g)["apps"]] == ["Audio Hijack", "Sound"] and json.loads(_b779g)["autonomy"] == "auto"
+      and json.loads(_b779c).get("refuse") == "it runs code inside another app",
+      repr([_v779, _b779a[:120], _b779p[:200], _b779c[:300]]))
+_, _, _b779l = req("/api/actions", method="POST", data={"op": "level", "v": "manual"})
+_, _, _b779x = req("/api/actions", method="POST", data={"op": "remove", "name": "Audio Hijack"})
+_, _, _b779y = req("/api/actions", method="POST", data={"op": "level", "v": "auto"})
+check("6b779 Your apps, live: the level changes through /api/actions only to Manual, Auto or Full; Audio Hijack can't be removed",
+      json.loads(_b779l)["autonomy"] == "manual" and "stays on the list" in json.loads(_b779x).get("err", "")
+      and json.loads(_b779y)["autonomy"] == "auto", repr([_b779l[:200], _b779x[:200]]))
+
+# live on a copy of its own: the stand-in planner, a real `return 1+1`, OSC to this run's listener, a refused step, and
+# a step that would open a real app, refused by the dev copy
+_a779_so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+_a779_so.bind(("127.0.0.1", 0))
+_a779_so.settimeout(0.2)
+_a779_port = _a779_so.getsockname()[1]
+_a779_got = []
+_a779_run = [True]
+
+
+def _a779_listen():
+    while _a779_run[0]:
+        try:
+            d_, a_ = _a779_so.recvfrom(65535)
+        except (socket.timeout, OSError):
+            continue
+        _a779_got.append(d_)
+        _a779_so.sendto(b"/ack\0\0\0\0,s\0\0ok\0\0", a_)
+
+
+import threading as _thr779
+_thr779.Thread(target=_a779_listen, daemon=True).start()
+_a779_turns = os.path.join(_SMOKE_TMP, "act-standin.json")
+with open(_a779_turns, "w") as _f779:
+    json.dump([{"steps": [{"kind": "applescript", "say": "Add one and one", "script": "return 1+1"}]},
+               {"steps": [{"kind": "osc", "app": "Stand-in", "address": "/session/start", "args": [1, 0.5, "Bathys"]}]},
+               {"steps": [{"kind": "applescript", "say": "List files", "script": 'do shell script "ls"'}]},
+               {"steps": [{"kind": "open", "app": "Stand-in"}]},
+               {"done": True, "summary": "Stand-in run complete."}], _f779)
+_a779_hf = os.path.join(_SMOKE_TMP, "act-hf")
+os.makedirs(_a779_hf, exist_ok=True)
+_ACT = Instance(9903, "ACT", env={"MILLENAI_TEST_HOOKS": "act-osc,no-ollama,no-downloads,know-off,act-standin=" + _a779_turns,
+                                  "HF_HOME": _a779_hf}).start()
+for _o779 in ({"op": "add", "name": "Stand-in"}, {"op": "osc", "name": "Stand-in", "port": _a779_port},
+              {"op": "set", "name": "Stand-in", "on": True}):
+    _ireq(_ACT, "/api/actions", method="POST", data=json.dumps(_o779).encode(), headers={"Content-Type": "application/json"})
+_a779_buf, _a779_ap = "", []
+try:
+    _r779 = urllib.request.urlopen(urllib.request.Request(
+        _ACT.base + "/api/chat", data=json.dumps({"messages": [{"role": "user", "content": "Start my Bathys session with the Stand-in"}],
+                                                  "tier": "Fast", "model": "", "models": [], "agent": "", "auto_web": True}).encode(),
+        headers=dict(_ACT.headers, **{"Content-Type": "application/json"})), timeout=180)
+    while True:
+        _c779 = _r779.read(256)
+        if not _c779:
+            break
+        _a779_buf += _c779.decode("utf-8", "replace")
+        for _m779 in re.finditer("\0APPROVE:(.*?)\0", _a779_buf):
+            _j779 = json.loads(_m779.group(1))
+            if _j779["jid"] not in [x["jid"] for x in _a779_ap]:
+                _a779_ap.append(_j779)
+                _ireq(_ACT, "/api/remote/approve", method="POST", data=json.dumps({"jid": _j779["jid"], "ok": True}).encode(),
+                      headers={"Content-Type": "application/json"})
+except Exception as _e779:
+    _a779_buf += "\n<<%r>>" % _e779
+_a779_run[0] = False
+_ACT.stop()
+_a779_st = {}
+for _m779 in re.finditer("\0STEP:(.*?)\0", _a779_buf):
+    _s779 = json.loads(_m779.group(1))
+    if str(_s779.get("id", "")).startswith("act"):
+        _a779_st[_s779["id"]] = [_s779["s"], _s779["d"], _s779.get("r"), _s779.get("x", "")[:40]]
+_a779_txt = re.sub("\0[A-Z0-9]+(:.*?)?\0", "", _a779_buf, flags=re.S).strip()
+_a779_mac = sys.platform == "darwin"
+check("6b779 Your apps, live on a copy with a stand-in planner: `return 1+1` runs through osascript and reads back 2 with no "
+      "approval (Auto, a read); the OSC step asks once (the APPROVE frame says act, the plain words, the exact script) and "
+      "reaches this run's listener byte for byte, its reply read back; `do shell script` is refused; a step that would open "
+      "a real app is refused by the dev copy; the summary lands",
+      (_a779_st.get("act1") == ["done", "2", "read", "return 1+1"] or not _a779_mac)
+      and _a779_st.get("act2", [""])[0:3] == ["done", "Sent, it replied", "write"]
+      and [(x["risk"], x["say"], x.get("act"), x["cmd"][:11]) for x in _a779_ap] == [("write", "Send Stand-in /session/start", 1, "OSC to 127.")]
+      and _a779_got == [b"/session/start\0\0,ifs\0\0\0\0" + b"\0\0\0\x01" + b"?\0\0\0" + b"Bathys\0\0"]
+      and _a779_st.get("act3", [""])[0:2] == ["skip", "Not allowed: it runs shell commands"]
+      and _a779_st.get("act4", [""])[0] == "skip" and "dev copy" in _a779_st.get("act4", ["", ""])[1]
+      and _a779_txt.endswith("Stand-in run complete."),
+      json.dumps([_a779_st, _a779_ap, [x.hex() for x in _a779_got], _a779_txt[-300:]])[:1500])
+
+# the page and the shells
+_, _, _b779pg = req("/", token=False)
+_pg779 = _b779pg.decode("utf-8", "replace")
+_bridge779 = open(os.path.join("cpp", "src", "mac", "scripts.hpp")).read()
+import plistlib as _pl779
+_ent779 = _pl779.loads(open(os.path.join("shell", "src-tauri", "entitlements.plist"), "rb").read())
+_ipl779 = _pl779.loads(open(os.path.join("shell", "src-tauri", "Info.plist"), "rb").read())
+_cpl779 = open(os.path.join("cpp", "src", "mac", "Info.plist.in")).read()
+_ae779 = _ipl779.get("NSAppleEventsUsageDescription", "")
+check("6b779 Your apps, the page and the shells: Settings > Your apps (the rail key, the level, the list, Add); a step's row "
+      "(act<i> in RUN_RX, its risk, its plain words, Show script) and its one-line approval card; the shells ask macOS for "
+      "Automation in ConcordeAI's name (the usage string in both Info.plists, the apple-events entitlement) and the page "
+      "gets no way to run a script (the bridge has no such op)",
+      'data-pane="p-acts">Your apps</button>' in _pg779 and '<section class="spane" id="p-acts"' in _pg779
+      and 'id="acts-level"' in _pg779 and 'id="acts-list"' in _pg779 and 'placeholder="Add an app, like Music"' in _pg779
+      and "var RUN_RX=/^(conn|cmd\\d+(?:_\\d+)?|reboot\\d+|act\\d+)$/;" in _pg779
+      and "function actRow(s,x){" in _pg779 and 'class="hz-actx" aria-expanded="false">Show script</button>' in _pg779
+      and "act=!!d.act" in _pg779 and ".hz .msg .apcard.hz-ap.act:not(.decided){flex-direction:row;" in _pg779
+      and _ent779 == {"com.apple.security.device.audio-input": True, "com.apple.security.automation.apple-events": True}
+      and 0 < len(_ae779) <= 90 and "only the apps you turn on" in _ae779 and _ae779 in _cpl779
+      and "osascript" not in _bridge779 and "applescript" not in _bridge779.lower(),
+      repr([_ae779, _ent779]))
+# ==== 6b779 actions-1: end ====
+
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

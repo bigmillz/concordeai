@@ -211,11 +211,14 @@ if [[ "$SIGN_MODE" != "adhoc" ]]; then
   (( NMACHO >= 3 )) || { echo "✗ expected the main binary and two helpers, found $NMACHO Mach-O files" >&2; exit 1; }
   codesign -d --entitlements - --xml "$BUNDLE" 2>/dev/null | grep -q "com.apple.security.device.audio-input" \
     || { echo "✗ the main binary lacks the audio-input entitlement" >&2; exit 1; }
+  # Your apps (6b779): the approved steps' Apple events are this app's to TCC
+  codesign -d --entitlements - --xml "$BUNDLE" 2>/dev/null | grep -q "com.apple.security.automation.apple-events" \
+    || { echo "✗ the main binary lacks the apple-events entitlement" >&2; exit 1; }
   for h in concorde-dictate concorde-pdftext; do
     [[ -z "$(codesign -d --entitlements - --xml "$BUNDLE/Contents/Resources/$h" 2>/dev/null)" ]] \
       || { echo "✗ $h carries entitlements it doesn't need" >&2; exit 1; }
   done
-  echo "  hardened runtime on all $NMACHO Mach-O files; the bundle's entitlement: audio-input"
+  echo "  hardened runtime on all $NMACHO Mach-O files; the bundle's entitlements: audio-input, apple-events"
 fi
 case "$SIGN_MODE" in
   adhoc) echo "  signed ad hoc" ;;
@@ -234,7 +237,7 @@ GOT_EXE="$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST")"
 [[ "$GOT_EXE" == "ConcordeAI" ]] || { echo "executable is $GOT_EXE"; exit 1; }
 # the words macOS shows when it asks for the microphone and for speech
 # recognition: a request without its string is a crash, not a prompt
-for k in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
+for k in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSAppleEventsUsageDescription; do
   /usr/libexec/PlistBuddy -c "Print :$k" "$PLIST" >/dev/null 2>&1 || { echo "Info.plist has no $k"; exit 1; }
 done
 for f in millenai.py launch.sh crypto-requirements.txt engine-requirements.txt fonts vfx concorde-dictate concorde-pdftext; do
