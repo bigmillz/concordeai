@@ -25141,3 +25141,164 @@ like Claude, where it's just a control or Apple D or command D, and it starts pu
   the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
 - **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
   monitor): only Patrick's keyboard in the C++ window shows them.
+
+## 6b777 — cohesion-1: one layout system (two options behind a flag), the tokens, auto sleep by hand only, the queue, the stream's edge (branch cohesion-1, from beta-9 3fbdd69; per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with it."; then "Claude and Astra just feel so much more perfect"; then "how the wording comes out and how the interface meshes, especially in ultra mode")
+
+The benchmarks are Linear and Claude's desktop app; the design rules of 2026-11-14 (a fresh-eyes critique: one column, controls
+that don't move, tokens only, say each thing once) are the yardstick. Everything was walked in an offscreen WKWebView (a wkd
+build with a `burst` command for frame captures) on a windowless dev copy (9974) seeded with Pat's chat (a four-draft council
+on a server, "Try harder."), with a stand-in council stream injected into the page, chat saves stubbed so captures change
+nothing; 1440, 1920 and 760; night Balanced, day Ultra (the shallows) and night Ultra.
+
+**1. The audit (the screen as it was, measured).**
+- *Every element on its own x.* The answer's prose was 548 px (66ch) inside a 640 column, so the bubble's and the composer's
+  right edges (640) hung 92 px past the prose; the reading group (640 + 40 + 240 of flow) was centred, so the column sat 140 px
+  left of the lanes' centre (1920, sidebar open: prose 624–1172, bubble to 1264, composer 624–1264, flow 1304–1544).
+- *The trail.* A four-draft council took seven rows and two foot lines ("Ollama1" on six of them), taller than most answers.
+- *Status said three ways, two Stops.* The working line, the work box (6b773) and the flow's live node and clock, plus "Still
+  waiting on the model" while words were still appearing (it counted bytes received, not words shown); the work box's Stop
+  and the composer's stop key at once.
+- *Controls that move.* The mode and effort were in the composer at home and moved into the header in a chat
+  (`hzPlaceEffort`); the composer itself was 800 wide in two rows at home and 640 in one row in a chat.
+- *Three materials.* The sidebar an opaque #141416 slab, the chat's dimmer a gradient lighter at the window's sides, the
+  composer a glass. The home hid the sidebar (`hz-sbopen`) while a chat showed it (`sbhide`): it came and went with the send.
+- *The send.* At Balanced and Calm the composer jumped from mid-page to the foot in one frame (the glide was Full's only,
+  and it measured its target before the home's balance padding let go, so it moved 2 px); the greeting vanished.
+- *The stream's edge.* Classic's 2.4 em mask still applied under Horizon (the newest lines faded to grey), a 4 px end mark
+  breathed after the words, and each new word arrived through a 1 px blur.
+- *Off the grid.* The question to the answer 72 px (28 + 28 + 16), the byline's 22 px top, the foot's 12/30.
+- *Tokens.* 13 text greys, 38 font sizes, about 25 radii; six overlapping token families.
+
+**2. The tokens** (the TOKENS block, first in the page's style; committed alone as ef447be so settings-3 could merge it). Four
+text greys (#ECECEE, #A0A0A6, #76767D, #4E4E54), one accent (#8FB3F5, day and night), the ground and the raised surface plus
+one glass (and its day recipe with dark ink), hairlines and the hover wash, radii 6 / 10 / 14 / full, type 12 / 13 / 15 / 17 and
+the display, weights 400 / 560, the UI face, the reading serif and the mono, 4 px steps, the column's 640, the three durations.
+The older Horizon families (`--hz-font-*`, `--hz-ink*`, `--chat-ink*`, `--hz-r-*`, `--lin-r`, `--radius`, `--sans`, `--mono`,
+`--hz-t-*`, `--hz-s*`, `--hz-accent`, `--hz-hair*`) are names for it through `html.hz:root` (a selector that outranks their own
+definitions wherever those are); Classic keeps its own until trim-2 removes it. So the blue-grey inks became neutral greys,
+the warm hairlines neutral, LINEAR-1's one 8 px radius is 10 (controls, rows, bubbles, the status line) and the composer,
+menus, cards and sheets are 14 (the COHESION block names them). `--hz-read-w` stays the column fit's own (written inline).
+**The token lint** (gauntlet, 6b777): every literal colour, corner radius and font size in the page's style outside a token
+definition or a mask, counted, against `tests_tokens_allow.json` (the literals as they are today: 1575 colours, 437 radii,
+851 sizes, 555 distinct): a new literal or one more of an old one fails; the list only shrinks. The TOKENS and COHESION
+blocks must have none at all (both have none).
+
+**3. The two layouts** (the COHESION-1 css block after LINEAR-3, the script block after LINEAR-3's work box). Behind
+`html.coh` + `coh-a` / `coh-b`: a dev copy's `?hz=layout=a|b|off` (read before the first paint, kept as `millen.layout`), or
+the ⌘K palette's "Layout: one column", "Layout: column and rail", "Layout: as before", which switch it live (cohSet redraws
+the chat on screen). With neither, the page is as before. Both options:
+- *One column*: 640 on the pane's axis (the lanes', the greeting's), the prose filling it (the answer 17/28 in the serif,
+  the question and the composer 15/24 in the UI face, one size), the bubble on its right edge, the composer on both.
+- *The composer the same box at home and in a chat*: 640, two rows, the mode, effort and More modes in its row
+  (`hzPlaceEffort` keeps them there; the header's effort slot is empty). On the send it glides from its home place to the
+  foot at every effects level (`hzGlide`, Full's only before; 420 ms here; its target is measured after `hzBalance` lets the
+  home's padding go, which is why it used to move 2 px), and the greeting fades where it stood (200 ms) instead of vanishing.
+- *One Stop*, the composer's (the design rules: Stop only in the send slot). The work box (6b773) is on every answer in the
+  layouts as the one live status line: stage, sources, the clock in m:ss, and a key that opens the steps; no Stop, no load
+  figure in A.
+- *One surface*: the sidebar on the composer's glass at home; in a chat it is transparent over the chat's own ground, and
+  the chat's dimmer is one even tone (it was lighter at the window's sides, which made the sidebar read as a slab). One
+  sidebar state for home and chat (`cohSbSync`: the home's `hz-sbopen` follows `sbhide`), so it no longer comes and goes
+  with the send. The answering chat's row has a round accent dot (was a maker-coloured square); rows at 13.
+- *Rhythm*: 32 from the question to the answer, 48 between turns, the foot 16 under the prose; the question's keys float
+  under it on hover (no reserved row); the answer's keys sit on the column's far edge, quiet until hovered (the last
+  answer's stay); a 24 px fade under the top bar.
+**A, one column.** No byline and no working line: the live line is under the words, held just above the composer while the
+answer grows (sticky, `--coh-sb` from the composer's place), and at the landing the finished line takes its spot: "Max · 4
+drafts · polished · checked · 2:03 · Stayed on your machines ›" (the mode, what the run did, the time; where it ran is the
+tooltip; the privacy line once a run, 6b768). It opens the steps in place, in a glass card under the foot (the flow, with
+its time and privacy lines hidden: the line said them).
+**B, column and rail.** The same column; the trail in a 200 px rail docked 32 px right of the column at the top of each
+answer (sticky), from 1152 px of pane (else A's line). The rail is the live state (its live node and clock; the work box
+is hidden there): said once. The byline stays, its live dot in the margin so the label never moves.
+**Both trails, shorter** (`cohRows`): the drafts are one row ("4 drafts", opened on request), the machine named once (not
+"Ollama1" on six rows), the Answer row gone at rest when a Polish row said it, the sources folded while it works too, the
+foot's "Took 2 min 3 s" as "2:03".
+
+**4. Pat's follow-ups (all layouts, as before included).**
+- **Auto sleep only by hand (high priority).** Every way the page could send it was walked: the switch's change event is
+  the only sender (`srvPost("sleep")`, the classic card and the Settings card share it); a repaint rebuilds the cards with
+  innerHTML and dispatches nothing; no code sets the switch or dispatches a change on it; the app's server writes the
+  gateway's answer into servers.json, so the test window's file said "on" because the server was on. The likeliest
+  accident is a keyboard press landing on the switch (WebKit blurs a hidden switch, so a closed Settings is less likely
+  than a Space while the open card's switch has the focus); not proven. Closed anyway, three ways: the change counts only
+  when it is a real press (`isTrusted`) on a switch that is on screen in a focused window (`srvSleepByHand`); turning it on
+  never saves from the switch: the card asks first, "Turn on auto sleep for Ollama1? It may not wake over Wi-Fi.", Cancel
+  first, and only its "Turn on auto sleep" key sends the confirmation's word; the app's server refuses `enabled: true`
+  without it ("Turning on auto sleep needs your OK in Settings › Models › Servers.") before anything reaches the server.
+  Off and the minutes need no word. Settings closing takes the keys out of it, and a Space or Enter aimed at a control that
+  isn't on screen is dropped.
+- **The queue** (Claude's): a follow-up sent while an answer is on its way is its own entry above the box (Send now, Edit,
+  Remove), the box free for the next; the landing (and a released flag, 6b698) sends the next one as itself (`cqOver`: the
+  box keeps what is being typed; an entry waits while the draft has pictures or files); Send now stops the answer on its way
+  and sends that entry next; Escape brings the newest back into the box. It replaces "Sends when this answer is done · Open
+  it · Stop it and send"; the line stays over the entries ("Send after the other chat · Writing 0:42", Open it).
+- **A paste lands as written**: line ends plain (\r\n and \r to \n), no-break and zero-width spaces plain, trailing blank
+  lines dropped, inserted with `setRangeText` (the editing command ran the system's text substitutions: straight quotes
+  became curly ones, which no shell closes, the likely "quote>"), the box fitted to it.
+- **The stream's edge**: no mask on live text (Classic's 2.4 em fade applied under Horizon), no end mark trailing the words,
+  and `hzWordIn` is an opacity fade with no blur.
+- **The waiting line**: silence is the bytes received and the words on the page standing still (the page reveals at its own
+  pace, so a burst kept appearing long after the last byte); in the layouts it is the live line's stage ("Waiting on the
+  model"), not a row of its own.
+- **"Ollama1 only"**: 6b442 made the server's flyout Fast, Thinking, Pro and Max, so the plain "<name> only" pick had no row
+  anywhere; and choosing an agent (any visit to Code) saved Fast over a server pick. Now each paired server's own pick
+  ("Ollama1 only", "its strongest model") and the server mode in use are rows of the mode menu under a hairline, and the
+  Code lane's agent keeps the pick aside (not saved) and gives it back when the agent goes. The flyout is as 6b442 pinned it.
+- A reopened chat's run of local answers says "Stayed on your machines" once too (`linSafeMark` ran before the answer had
+  a place in the chat, so every reopened answer said it).
+
+**5. The send, one motion** (recorded: every frame the WebKit view would give, about 60 to 80 ms apart, and every animation
+frame's layout facts in the page; Ultra by day and by night, now / A / B, a one-model answer and a council's landing, A at
+Calm). In the layouts: Enter, the question leaves the box (the box is the chat's own: same element, same width), the
+greeting fades where it stood (200 ms), the composer glides from mid-page to the foot (420 ms, the arrival curve, at every
+effects level; reduced motion none), the question appears at the top of the column, the live line fades in under it (200
+ms), the words arrive in place (opacity only), and at the landing the live line steps out of the flow as it fades while the
+finished line fades in in its spot. Measured: the answer's top never moved while it wrote (0 jumps over every frame, all
+films), the finished line never moved after it appeared (it jumped 48 px 200 ms later before the fix), the composer's path
+538 → 706 → 767 → 783 → 789 by day, 577 → 737 → 775 → 789 by night, and at Calm. Two bugs found on the way: `hzGlide`
+measured its target while the page was still the home (by day the send ran before the chat's first message), so it moved
+2 px; and its `transitionend` listener took any transition that bubbled from a child as its own end and cut the glide short
+(Full's glide had the same bug). Now it waits for the chat (`cohGlideFrom`, played by heroSync) and ends only on its own
+transform. The sky's own reactions (magic-1's ripple, breath and settle) are untouched. Left: the question's bubble rises 4 px
+as it appears (its entry, in every layout); by day the composer changes from the home's light glass to the chat's dark glass
+as it leaves (a gradient can't be crossfaded; the chat's dimmed ground is magic-2's sky grade to brighten if Pat wants the
+light glass in the chat too: tried, it read as a grey slab over the dimmed chat).
+
+**6. Copy, old to new** (for Pat): the layouts' live line "Drafting" for one model → "Working", then "Writing"; "Still waiting
+on the model · 63 s" (its own row) → the live line's stage "Waiting on the model" (the row stays in the old layout); the
+clock "14 s" → "0:14", the trail's foot "Took 2 min 3 s" → "2:03"; the trail's "First draft Ollama1 … Fourth draft Ollama1"
+→ "4 drafts"; A's new finished line "Max · 4 drafts · polished · checked · 2:03 · Stayed on your machines" (tooltip "Made on
+Ollama1"); the queue "Sends when this answer is done · Open it · Stop it and send" → entries with "Send now", "Edit",
+"Remove" under "Sends when this answer is done" (one) / "Send when this answer is done" (several); auto sleep's new ask
+"Turn on auto sleep for Ollama1? It may not wake over Wi-Fi." with "Cancel" and "Turn on auto sleep", then "Auto sleep is
+on."; the app's refusal "Turning on auto sleep needs your OK in Settings › Models › Servers."; the mode menu's new rows
+"Ollama1 only" ("its strongest model"; "asleep · wakes when you ask", "not answering") and the server mode in use; the
+palette's "Layout: one column", "Layout: column and rail", "Layout: as before" (dev, until Pat picks).
+
+**7. Pins (tests_smoketest.py).** New block `6b777 cohesion-1` (7 checks): the tokens (the set, the aliases, the ratchet
+lint against `tests_tokens_allow.json`, both new blocks literal-free, three mutants); the flag and the layouts' key rules;
+the trail in node (grouping, the machine once, the Answer row, the line's words, m:ss; three mutants); auto sleep (live on
+the A copy: "on" refused without the word or with a wrong one; `srvSleepByHand` in node: an untrusted change, a switch off
+screen, one under [hidden] all refused; the ask, its one sender, the Settings blur and the dropped key); the queue and the
+paste; the stream's edge and the waiting line; the server picks. Re-anchored at the same strength or stronger: 6b570's
+"the follow-up swallowed" mutant (cqAdd); 6b720's pins, page run and mutants (Send now for Stop it and send, four keys
+hittable, Escape brings the follow-up back with its words, the two mutants on the new lines); 6b339's setAgent harness (no
+tier saved; the pick back when the agent goes) and its mutant; 6b346's live round trip (three refused "on"s first, then the
+confirmed one; the gateway sees only the confirmed call) and its wiring pin (only a press by hand; off from the switch, on
+only from the ask); 6b331's send ordering pins and two mutants (`cqOver`); 6b542's gating pin (the glide at every level in
+the layouts); 6b580's ink (no blur now; the "softer blur" mutant became "the haze back").
+**Ran:** the 6b777 block against a dev copy's served page (7/7); the setAgent harness and the ink check in node and Python
+statically; `node --check` on both served scripts; no unreplaced tokens; every re-anchored string present once. **Not run:**
+the full gauntlet. A run was started and stopped at the coordinator's word (Pat's laptop at load 31 and 92 °C); the live
+page runs (6b570, 6b627, 6b720, 6b773 in Chromium) and the radius and colour pins that read computed styles will move with the
+tokens (8 → 10 px rows and bubbles, 14 px composer and cards, neutral greys) and need the remote runner.
+
+**8. Shots** in `scratchpad/coh1-shots/`: 69 sheets, each "Now | A · one column | B · column + rail", named
+`<look>-<width>-<state>.jpg` (looks night (Balanced, Medium), dayultra, nightultra; 1440, 1920, 760; home and chat with the
+sidebar open and shut, A's line opened (B: the drafts opened), mid-run (search, drafting, writing) and landed); the raw
+frames in `coh1-shots/raw/`. The motion in `coh1-shots/film/`: side-by-side videos `night-now-A-B-fast-balanced-a.mp4`,
+`day-now-A-B-fast-balanced-a.mp4`, `night-now-A-B-council-balanced-b.mp4` (the landing), and a frame strip and video per
+layout (`<tod>-<layout>-<kind>-<fx>-a|b.jpg/.mp4`, each frame's time on it), A at Calm (`night-a-fast-calm-a`).
+**Not verified:** the C++ window (WKWebView's own, but not the shell); a real council on real engines; the auto sleep
+root cause (closed, not reproduced).

@@ -59129,8 +59129,8 @@ html.hz.coh .coh-line{display:flex;min-width:0}
 html.hz.coh .coh-tog{display:inline-flex;align-items:center;height:var(--sp-8);max-width:100%;margin-left:calc(-1 * var(--sp-2));padding:0 var(--sp-2);border:0;border-radius:var(--r-ctl);
   background:transparent;font:var(--fw-1) var(--fs-12)/16px var(--font-ui);letter-spacing:0;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;
   transition:background-color var(--t-fast) linear,color var(--t-fast) linear}
+html.hz.coh .coh-tog{overflow:hidden}
 html.hz.coh .coh-tog>span{flex:none}
-html.hz.coh .coh-tog>span:last-of-type{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 html.hz.coh .coh-tog .coh-dot::before,html.hz.coh .lin-work>span:not(.lw-stage)::before{content:"\00b7";margin:0 var(--sp-2);color:var(--ink-4)}
 html.hz.coh .coh-tog:not(:disabled):hover{background:var(--hover);color:var(--ink-2)}
 html.hz.coh .coh-tog:disabled{cursor:default}
@@ -59196,14 +59196,8 @@ html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #input{flex:0 0 auto;m
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-effort:not([hidden]){display:flex}
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #mic{margin-left:auto}
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-effort-slot{display:none}
-/* by day the composer is the day glass at home and in a chat alike (one material; the chat keeps home's brightness in it) */
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #composer{--lin2-ink:var(--day-ink-1);--lin2-idle:var(--day-ink-2);background:var(--glass-day);border-color:var(--glass-day-edge)}
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #input{color:var(--day-ink-1);caret-color:var(--day-ink-1)}
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) :is(#attach,#mic:not(.rec),#model-chip,#hz-effort .hz-pick svg,#hz-effort .hz-elevel){color:var(--day-ink-2)}
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #input::placeholder{color:var(--day-ink-2)}
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #hz-effort .hz-pick b{color:var(--day-ink-1)}
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #send:not(.stop){color:var(--day-ink-2)}
-html.hz.coh.hz-fday body #main:not(:where(.home)):not(#_):not(#_) #composer.hastext #send:not(.stop){background:var(--day-ink-1);color:var(--ink-1)}
+/* by day a chat keeps the dark glass: its ground is dimmed, and the light glass over it read as a grey slab (measured;
+   the home keeps LINEAR-2's light glass over the bright footage) */
 /* a 24 px fade under the top bar */
 html.hz.coh body #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent calc(var(--sp-12) + var(--sp-4)),#000 calc(var(--sp-12) * 2 - var(--sp-2)));mask-image:linear-gradient(180deg,transparent calc(var(--sp-12) + var(--sp-4)),#000 calc(var(--sp-12) * 2 - var(--sp-2)))}
 /* ---- THE SIDEBAR: the composer's glass over the same sky, a hairline at its edge; no slab, no shadow; rows at 13; the
@@ -59212,6 +59206,8 @@ html.hz.coh body #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-
   html.hz.coh body #sidebar:not(#_){background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
     border-right:var(--chat-hw,1px) solid var(--hair);box-shadow:none}
   html.hz.coh body:not(.hero-on) #sidebar:not(#_){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}   /* in a chat it is the chat's own ground */
+  /* the chat's ground one even tone, edge to edge (the dimmer was lighter at the window's sides, so the sidebar over it read as a slab) */
+  html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-scrim{background:var(--surface-1)}
 }
 html.hz.coh #sidebar .chat-item .ct{font-size:var(--fs-13)}
 html.hz.coh #sidebar .chat-item{border-radius:var(--r-ctl)}
@@ -59244,6 +59240,10 @@ html.hz #chat-queued .cq-head{display:flex;gap:var(--sp-3);align-items:baseline;
 html.hz #chat-queued .cq-t:empty{display:none}
 /* your servers in the mode menu: a hairline, then their rows */
 html.hz #hz-menu .hz-sep{height:1px;margin:var(--sp-1) var(--sp-2);background:var(--hair-2)}
+/* the landing: the live line steps out of the flow as it fades (the finished line takes its place at once, no 48 px jump
+   200 ms later), and the finished line fades in where it was */
+html.hz.coh:not(.hz-flow) .msg.ai>.lin-work.lw-out{margin-bottom:calc(-1 * (var(--sp-8) + var(--sp-4)))}
+html.hz.coh .msg.ai.landing .coh-line{animation:cohLive var(--t-mid) var(--ease-out) both}
 /* ==== COHESION-1 (6b777): end ==== */
 </style>
 </head>
@@ -64563,6 +64563,7 @@ function addMsg(role,text,drafts,srcs,mapd,ph,places,loc,extra,by,model){
   if(role!=="user"&&m.role&&isHz()&&runSteps(m.steps).length){div.classList.add("hz-coderun");runsPaint(div,{steps:m.steps,rest:true});}   // 6b622
   if(role!=="user"&&m.role&&text&&!m.stopped)proofPaint(div,{steps:m.steps,usage:m.usage,drafts:drafts,run:m.run,rateS:(m.rate&&m.rate.s)||0,srcs:srcs||[]});   // 6b580
   inner.appendChild(div);
+  if(div.classList.contains("lin-local"))linSafeMark(div,true);   // (6b777) a reopened chat's run of local answers says it once too: marked before it had a place
   // a new message, a send above all, re-pins the view to the end (6b425)
   chatPin(true);
   return div;
@@ -75822,12 +75823,15 @@ function hzStrike(){
 }
 function hzGlide(from){
   const c=$("#composer");if(!c||!from)return;
+  // COHESION-1: the send can come before the home has become the chat (the order of the send and the chat's first
+  // message varies): the glide waits for that (heroSync plays it), so its target is the foot, not the home's own place
+  if((typeof cohOn==="function"&&cohOn())&&$("#main")&&$("#main").classList.contains("home")){globalThis.cohGlideFrom=from;return;}
   if((typeof cohOn==="function"&&cohOn()))hzBalance();   // COHESION-1: the foot's place settled first (the home's balance padding goes on the next resize pass otherwise, after this measure)
   const to=c.getBoundingClientRect(),dx=from.left-to.left,dy=from.top-to.top;
   if(Math.abs(dx)<4&&Math.abs(dy)<4)return;
   c.style.transition="none";c.style.transform="translate("+dx.toFixed(1)+"px,"+dy.toFixed(1)+"px)";void c.offsetWidth;
   c.style.transition="transform "+((typeof cohOn==="function"&&cohOn())?".42s":".9s")+" var(--hz-ease-out)";c.style.transform="";
-  let over=false;const done=()=>{if(over)return;over=true;c.style.transition="";c.removeEventListener("transitionend",done);hzGlowFit();};
+  let over=false;const done=e=>{if(over||e&&(e.target!==c||e.propertyName!=="transform"))return;over=true;c.style.transition="";c.removeEventListener("transitionend",done);hzGlowFit();};   // (6b777) only its own end: a child's transition ending bubbled here and cut the glide short
   c.addEventListener("transitionend",done);setTimeout(done,1200);
 }
 // the question's arc: from where it was typed to its row (or to the chats button)
@@ -78041,7 +78045,7 @@ function cohSummary(o,f){
 function cohLinePaint(div,o,f){
   const P=cohSummary(o,f);
   // A leads with the mode, as the byline would (A shows no byline): "Concorde Max · your server" -> "Max"
-  const who=div.querySelector(":scope>.who b"),lead=!cohB()&&who?String(who.textContent||"").replace(/^Concorde\s+/,"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
+  const who=div.querySelector(":scope>.who b"),lead=!cohB()&&who?String(who.textContent||"").replace(/^Concorde\b\s*(\u00b7\s*)?/,"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
   const parts=[lead].concat(P).filter(Boolean);
   if(!parts.length&&!f.local)return;
   const has=!!div.querySelector(":scope>aside.behind .fl-n");
@@ -78097,6 +78101,7 @@ function cohFlipMark(){
   cohFlip={t:performance.now(),r:c.getBoundingClientRect(),g:g?{n:g,r:g.getBoundingClientRect(),cs:cs}:null};
 }
 function cohFlipPlay(){
+  if(globalThis.cohGlideFrom){const g=globalThis.cohGlideFrom;globalThis.cohGlideFrom=null;Promise.resolve().then(()=>hzGlide(g));}   // the glide that waited for the chat
   const f=cohFlip;cohFlip=null;if(!f||!cohOn()||performance.now()-f.t>1500)return;
   const c=$("#composer");if(!c)return;
   const reduce=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
