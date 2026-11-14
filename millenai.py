@@ -51688,15 +51688,13 @@ HTML_CONTENT = r"""<!DOCTYPE html>
    intro runs once per launch (sessionStorage), never with Visual effects
    off or reduced motion. */
 function cohOn(){return document.documentElement.classList.contains("coh");}   // COHESION-1 (6b777)
-function cohB(){return document.documentElement.classList.contains("coh-b");}
 var hzLook="horizon";
 try{hzLook=localStorage.getItem("millen.look")==="classic"?"classic":"horizon";}catch(e){}
 if(hzLook==="horizon"){
   document.documentElement.classList.add("hz");
-  // COHESION-1 (6b777): the conversation's layout while Pat chooses: A one column, B column and rail, else as before
-  // (a dev copy's ?hz=layout=a|b|off, remembered as millen.layout; the palette's Layout entries switch it live)
-  try{var cohQ=/[?&,]layout=(a|b|off)(?:[&,]|$)/.exec(decodeURIComponent(location.search));if(cohQ)localStorage.setItem("millen.layout",cohQ[1]==="off"?"":cohQ[1]);
-    var cohL=localStorage.getItem("millen.layout")||"";if(cohL==="a"||cohL==="b")document.documentElement.classList.add("coh","coh-"+cohL);}catch(e){}
+  // COHESION-1 (6b777): the one-column layout, Horizon's only one (Pat chose it, option A, on 2026-11-14): html.coh
+  document.documentElement.classList.add("coh");
+  try{localStorage.removeItem("millen.layout");}catch(e){}   // the trial's flag (a build before the pick kept it)
   var hzFxOff=false,hzIntroDone=false,hzReduced=false;
   try{hzFxOff=localStorage.getItem("millen.video")==="0"
     ||(localStorage.getItem("millen.video")===null&&localStorage.getItem("millen.perf")==="1");}catch(e){}
@@ -59088,19 +59086,19 @@ html.hz.hz-film.hz-fday body #hero .greet::before{display:none}
 /* ==== LINEAR-3 (6b773): end ==== */
 /* ==== COHESION-1 (6b777, per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with it."): one layout system ====
    The design rules of 2026-11-14 (benchmarks: Claude's desktop app, Linear), on the TOKENS block. Every value here is a
-   token. Behind the dev flag html.coh until he picks: A (coh-a) one column; B (coh-b) the column and a rail. Both: one
-   640 px column on the pane's axis (the lanes', the composer's, the greeting's) holding the question, the answer, the live
+   token. html.coh, the one-column layout (Pat chose it, option A, on 2026-11-14; option B, a rail beside the column, went):
+   one 640 px column on the pane's axis (the lanes', the composer's, the greeting's) holding the question, the answer, the live
    line and the composer, edge to edge; Stop only in the composer's send slot; the mode and effort in the composer, home
    and chat; the composer the same box at home and in a chat; the sidebar on the composer's glass; spacing on 4 px. */
-html.hz.coh{--coh-rail:200px;--coh-gap:var(--sp-8);--coh-sb:var(--sp-4)}
+html.hz.coh{--coh-sb:var(--sp-4)}
 /* ---- the radii, everywhere (the one radius of LINEAR-1 is now three): the composer, menus, cards and sheets 14 */
 html.hz body :is(#composer,#hz-menu,#sb-menu,#palette .pbox,#about-veil #about-card,#undobar,#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#clean-card,#setup-card,#task-card,#wiz-card,#new-veil #about-card,#update-veil #about-card,#sx-host-sheet,#imp-sheet):not(#_){border-radius:var(--r-card)}
 @media (max-width:640px){html.hz body #about-veil #about-card:not(#_){border-radius:0}}
 html.hz body #hz-lanes:not(#_){border-radius:var(--r-ctl)}
 /* ---- the column: the reading fills it (66ch left a ragged 92 px between the prose and everything aligned to the column) */
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner{max-width:calc(var(--col-w) + 2 * var(--sp-10))}
-html.hz.coh .msg.ai,html.hz.coh.hz-flow .msg.ai{grid-template-columns:minmax(0,var(--col-w));column-gap:0}
-html.hz.coh .msg.user,html.hz.coh.hz-flow .msg.user{max-width:var(--col-w)}
+html.hz.coh .msg.ai{grid-template-columns:minmax(0,var(--col-w));column-gap:0}
+html.hz.coh .msg.user{max-width:var(--col-w)}
 /* the type: the answer in the reading serif at 17 on 28, the question and the composer at 15 on 24 (one size), the meta at 12;
    weights 400 and 560 */
 html.hz.coh .msg.ai .body{max-width:none;font:var(--fw-1) var(--fs-17)/28px var(--font-read);letter-spacing:0;color:var(--ink-1)}
@@ -59137,12 +59135,11 @@ html.hz.coh .coh-tog:disabled{cursor:default}
 html.hz.coh .coh-tog:focus-visible,html.hz.coh .lin-work button:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--accent)}
 html.hz.coh .coh-chev{flex:none;margin-left:var(--sp-1);color:var(--ink-3);transition:transform var(--t-mid) var(--ease-out)}
 html.hz.coh .msg.ai.coh-open .coh-chev{transform:rotate(90deg)}
-html.hz.coh.hz-flow .msg.ai .coh-line{display:none}   /* B: the rail says it */
-/* the steps, opened in place under the foot (A, and B where the rail doesn't fit); the line already said the time and
+/* the steps, opened in place under the foot; the line already said the time and
    where, so the steps don't say them again */
-html.hz.coh:not(.hz-flow) .msg.ai.coh-open>aside.behind{display:block;grid-column:1;grid-row:auto;order:6;position:static;margin:var(--sp-2) 0 0;padding:var(--sp-4);
+html.hz.coh .msg.ai.coh-open>aside.behind{display:block;grid-column:1;grid-row:auto;order:6;position:static;margin:var(--sp-2) 0 0;padding:var(--sp-4);
   border:1px solid var(--hair);border-radius:var(--r-card);background:var(--glass);animation:cohOpen var(--t-mid) var(--ease-out) both}
-html.hz.coh:not(.hz-flow) .msg.ai>aside.behind :is(.fl-clock,.fl-safe){display:none}
+html.hz.coh .msg.ai>aside.behind :is(.fl-clock,.fl-safe){display:none}
 @keyframes cohOpen{from{opacity:0;transform:translateY(calc(-1 * var(--sp-1)))}}
 html.hz.coh .msg.ai>.hz-proof,html.hz.coh .msg.ai>.hz-card{display:none}
 /* the trail's type: one size, two inks */
@@ -59160,34 +59157,24 @@ html.hz.coh .fl-ktog::after{content:"";display:inline-block;width:5px;height:5px
 html.hz.coh aside.behind.kopen .fl-ktog::after{transform:rotate(45deg)}
 html.hz.coh .fl-foot{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-4)}
 /* THE LIVE LINE (the work box, on every answer): the stage, the sources, the clock (m:ss), and a key to the steps; no Stop
-   (the composer's send slot has it). A keeps it under the words, held just above the composer while the answer grows,
+   (the composer's send slot has it). It sits under the words, held just above the composer while the answer grows,
    in the spot its finished line will take */
 html.hz.coh .msg.ai>.lin-work{background:var(--glass);border:1px solid var(--hair);border-radius:var(--r-ctl);
   -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3);
   height:var(--sp-8);padding:0 var(--sp-1) 0 var(--sp-2);gap:0}
 html.hz.coh .lin-work>.lw-stage{color:var(--ink-2)}
 html.hz.coh .lin-work>:is(.lw-src,.lw-time,.lw-load){color:var(--ink-3)}
-html.hz.coh .lin-work>.lw-stop,html.hz.coh-a .lin-work>.lw-load{display:none}   /* Stop is the composer's; the load figure is noise beside one quiet line (B's rail has room for it) */
+html.hz.coh .lin-work>.lw-stop,html.hz.coh .lin-work>.lw-load{display:none}   /* Stop is the composer's; the load figure is noise beside one quiet line */
 html.hz.coh .lin-work>.lw-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--sp-6);height:var(--sp-6);margin-left:var(--sp-1);padding:0;border:0;border-radius:var(--r-chip);background:none;color:inherit;cursor:pointer}
 html.hz.coh .lin-work>.lw-more .coh-chev{margin:0}
 html.hz.coh .lin-work>.lw-more:hover{background:var(--hover)}
-html.hz.coh:not(.hz-flow) .msg.ai>.lin-work{position:sticky;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:4;justify-self:start;
+html.hz.coh .msg.ai>.lin-work{position:sticky;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:4;justify-self:start;
   margin:var(--sp-4) 0 0 calc(-1 * var(--sp-2) - 1px);max-width:calc(100% + var(--sp-2))}
-html.hz.coh:not(.hz-flow) .msg.ai>.lin-work:first-child:not(.lw-out){animation:cohLive var(--t-mid) var(--ease-out) both}
+html.hz.coh .msg.ai>.lin-work:first-child:not(.lw-out){animation:cohLive var(--t-mid) var(--ease-out) both}
 @keyframes cohLive{from{opacity:0}}
-/* A: no byline and no second working line (the live line says what it is doing; the finished line names the mode); a
+/* no byline and no second working line (the live line says what it is doing; the finished line names the mode); a
    stopped answer still says so */
-html.hz.coh-a .msg.ai:not(.hz-coderun)>.who,html.hz.coh-a .msg.ai:not(.hz-coderun)>.liveline:not(.stopped){display:none}
-html.hz.coh-b .msg.ai.lin-working>.who{visibility:visible}
-/* ---- B: the rail, docked 32 px right of the column at the top of each answer; the live line at its head */
-html.hz.coh-b.hz-flow .msg.ai{grid-template-columns:minmax(0,var(--col-w)) var(--coh-rail);column-gap:var(--coh-gap);margin-right:calc(-1 * (var(--coh-rail) + var(--coh-gap)))}
-html.hz.coh-b.hz-flow .msg.ai>aside.behind{top:calc(var(--sp-12) * 2 + var(--sp-2));padding-top:0}
-html.hz.coh-b.hz-flow .msg.ai>.lin-work{display:none}   /* the rail's own live node and clock are the live state: said once */
-html.hz.coh-b.hz-flow .msg.ai.lin-working>.liveline{visibility:hidden}
-html.hz.coh-b .msg.ai>.who{position:relative;font:var(--fw-2) var(--fs-12)/16px var(--font-ui);color:var(--ink-2);gap:0}
-html.hz.coh-b .msg.ai>.who :is(b,.st){font:inherit;color:inherit}
-html.hz.coh-b .msg.ai>.who .dot{position:absolute;left:calc(-1 * var(--sp-4));top:50%;margin-top:-3px;width:6px;height:6px;background:var(--accent);box-shadow:none}   /* the dot in the margin: the label never moves */
-html.hz.coh-b .fl{gap:var(--sp-3)}
+html.hz.coh .msg.ai:not(.hz-coderun)>.who,html.hz.coh .msg.ai:not(.hz-coderun)>.liveline:not(.stopped){display:none}
 /* ---- THE COMPOSER: the same box at home and in a chat: the column's width, two rows, the mode and effort in its row */
 html.hz.coh body #main:where(.home):not(#_):not(#_) #composer-wrap{max-width:calc(var(--col-w) + 2 * var(--sp-6))}
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer{max-width:var(--col-w);margin:0 auto;flex-direction:column;align-items:stretch;gap:var(--sp-2);padding:var(--sp-3)}
@@ -59198,8 +59185,13 @@ html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #mic{margin-left:auto}
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-effort-slot{display:none}
 /* by day a chat keeps the dark glass: its ground is dimmed, and the light glass over it read as a grey slab (measured;
    the home keeps LINEAR-2's light glass over the bright footage) */
-/* a 24 px fade under the top bar */
-html.hz.coh body #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent calc(var(--sp-12) + var(--sp-4)),#000 calc(var(--sp-12) * 2 - var(--sp-2)));mask-image:linear-gradient(180deg,transparent calc(var(--sp-12) + var(--sp-4)),#000 calc(var(--sp-12) * 2 - var(--sp-2)))}
+/* a 24 px fade under the top bar (it was 40, from under the bar to 20 px past it); the fade above the composer as 6b665 set it */
+html.hz.coh #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 60px,#000 84px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px));
+  mask-image:linear-gradient(180deg,transparent 0,transparent 60px,#000 84px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}
+html.tl:not(.tl-fs).hz.coh #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 68px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px));
+  mask-image:linear-gradient(180deg,transparent 0,transparent 68px,#000 92px,#000 calc(100% - var(--cwh,0px) - 44px),transparent calc(100% - var(--cwh,0px) - 4px))}
 /* ---- THE SIDEBAR: the composer's glass over the same sky, a hairline at its edge; no slab, no shadow; rows at 13; the
    answering chat's mark a round accent dot */
 @media (min-width:761px){
@@ -59242,8 +59234,21 @@ html.hz #chat-queued .cq-t:empty{display:none}
 html.hz #hz-menu .hz-sep{height:1px;margin:var(--sp-1) var(--sp-2);background:var(--hair-2)}
 /* the landing: the live line steps out of the flow as it fades (the finished line takes its place at once, no 48 px jump
    200 ms later), and the finished line fades in where it was */
-html.hz.coh:not(.hz-flow) .msg.ai>.lin-work.lw-out{margin-bottom:calc(-1 * (var(--sp-8) + var(--sp-4)))}
+html.hz.coh .msg.ai>.lin-work.lw-out{margin-bottom:calc(-1 * (var(--sp-8) + var(--sp-4)))}
 html.hz.coh .msg.ai.landing .coh-line{animation:cohLive var(--t-mid) var(--ease-out) both}
+/* a stopped answer says so on its line, where the finished line would be: under the words, in the line's type, no die */
+html.hz.coh .msg.ai>.liveline.stopped{order:4;height:auto;min-height:var(--sp-8);margin:var(--sp-4) 0 0;padding:0;border:0;gap:var(--sp-2)}
+html.hz.coh .msg.ai>.liveline.stopped :is(.lstep,.lstep em,.lstats){font:var(--fw-1) var(--fs-12)/16px var(--font-ui);color:var(--ink-3);letter-spacing:0}
+html.hz.coh .msg.ai>.liveline.stopped .die{display:none}
+html.hz.coh .msg.ai>.liveline.stopped .lstats{margin-left:0}
+/* ONE SECONDARY BUTTON (the design rules): 32 tall, 12 in, the control radius, a hairline, the UI face at 13; the hover a wash */
+html.hz body :is(.uedit-x,.chat-err-go,.msg.ai>.retrybtn,.offerrow button,.rob-go,.trust-go,.srv-ask .about-btn:not(.sx-pri)):not(#_){height:var(--sp-8);padding:0 var(--sp-3);
+  border:1px solid var(--hair-2);border-radius:var(--r-ctl);background:transparent;color:var(--ink-1);font:var(--fw-2) var(--fs-13)/1 var(--font-ui);letter-spacing:0;cursor:pointer}
+html.hz body :is(.uedit-x,.chat-err-go,.msg.ai>.retrybtn,.offerrow button,.rob-go,.trust-go,.srv-ask .about-btn:not(.sx-pri)):not(#_):hover{background:var(--hover);border-color:var(--hair-2);color:var(--ink-1)}
+/* one hero for every lane (the design rules): the greeting at the same y in Chat and Code; Code's one-line subtitle hangs
+   under the greeting instead of lifting it 23 px (Funnels' form is taller than the composer, so its greeting still rises) */
+html.hz.coh body #main:where(.home):not(#_) #hero{position:relative}
+html.hz.coh body #hero #sx-lanehome:not([hidden]):not(#_){position:absolute;top:100%;left:0;right:0;margin:var(--sp-3) auto 0}
 /* ==== COHESION-1 (6b777): end ==== */
 </style>
 </head>
@@ -62812,7 +62817,7 @@ inner.addEventListener("click",e=>{
 // the flow's width: the column beside the answer while the chat has room for it (640 + 40 + 240 and its margins),
 // else the proof line under the answer. Set once per resize, never during a run's paint, so the reading never moves.
 const HZ_FLOW_MIN=1000;
-function hzFlowFit(){const s=$("#chat-scroll");if(!s)return;const on=(typeof cohOn==="function"&&cohOn())?((typeof cohB==="function"&&cohB())&&s.clientWidth>=cohRailMin()):s.clientWidth>=HZ_FLOW_MIN;   // COHESION-1: A never, B's rail where it fits
+function hzFlowFit(){const s=$("#chat-scroll");if(!s)return;const on=!(typeof cohOn==="function"&&cohOn())&&s.clientWidth>=HZ_FLOW_MIN;   // COHESION-1 (6b777): the one column has no flow beside it
   if(document.documentElement.classList.contains("hz-flow")!==on)document.documentElement.classList.toggle("hz-flow",on);
   hzColFit();}
 // THE COLUMN (6b624, per Patrick: "I want this UI to be perfect"; the audit found the composer 140 px off the reading
@@ -67251,9 +67256,6 @@ let palItems=[],palSel=0;
 function palActions(){
   const acts=[
     {k:"go",t:"Home",run:()=>linHome()},   // (6b768)
-    {k:"set",t:"Layout: one column",run:()=>cohSet("a")},   // COHESION-1 (6b777): the dev flag, live, until Pat picks
-    {k:"set",t:"Layout: column and rail",run:()=>cohSet("b")},
-    {k:"set",t:"Layout: as before",run:()=>cohSet("")},
     {k:"new",t:"New chat",run:()=>$("#newchat").click()},
     {k:"go",t:"Settings",run:()=>openAbout()},
     {k:"go",t:"Add models\u2026",run:()=>openModelSets()},
@@ -77979,7 +77981,9 @@ function linWorkPaint(root,el2){
   }
   const set=(k,v)=>{const e=box.querySelector(k);if(!e)return;if(e.textContent!==v)e.textContent=v;if(e.hidden!==!v)e.hidden=!v;};
   const n=(stepSrcs||[]).length;
-  set(".lw-stage",root.classList.contains("rob-wait")?"Waiting on the model":linWorkStage());set(".lw-src",n?n+(n===1?" source":" sources"):"");
+  // (6b777) the one column hides the working line, so a cold engine's estimate it carried ("Loading Gemma 4, about 40 s") is the live line's words
+  const llt=((root.querySelector(":scope>.liveline em")||{}).textContent||"").trim(),stg=linWorkStage();
+  set(".lw-stage",root.classList.contains("rob-wait")?"Waiting on the model":stg==="Loading the model"&&/^Loading .+, about \d+ s$/.test(llt)?llt:stg);set(".lw-src",n?n+(n===1?" source":" sources"):"");
   set(".lw-time",linWorkClock(el2));set(".lw-load",linWorkLoad());
 }
 function linWorkFold(root){
@@ -77997,19 +78001,13 @@ inner.addEventListener("click",e=>{
 // ==== LINEAR-3 work box (6b773): end ====
 // ==== COHESION-1 (6b777): begin ====
 // ONE INTERFACE (6b777, per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with
-// it."; the benchmarks: Linear and the Claude desktop app). Two layouts behind a dev flag until he picks (a dev copy's ?hz=layout=a|b|off,
-// remembered as millen.layout, or the palette's Layout entries, live):
-// A, ONE COLUMN: the question, the answer and the composer on one 640 px column on the pane's axis; under each answer one
-//   quiet line ("Max · 4 drafts · polished · checked · 2:03") that opens the steps in place; while it works that line is
-//   the live status, kept in view above the composer. Stop is the composer's alone (the design rules: one status, Stop
-//   only in the send slot, one timer format, m:ss).
-// B, COLUMN AND RAIL: the same column, and a 200 px rail docked 32 px to its right at the top of each answer: the trail
-//   with the drafts grouped ("4 drafts"), the live status at its head. Where the rail doesn't fit (a pane under 1152 px)
-//   it is A's line. The machine is named once, in a tooltip, not on every row.
-// Both: the mode and effort in the composer at home and in a chat (one place), the composer the column's width at home
-// and in a chat, the sidebar on the composer's glass with one open or shut state for home and chat, spacing on 4 and 8.
+// it."; the benchmarks: Linear and the Claude desktop app). The one-column layout (option A of two he was shown; chosen
+// 2026-11-14), on html.coh from the first paint: the question, the answer and the composer on one 640 px column on the pane's
+// axis; under each answer one quiet line ("Max · 4 drafts · polished · checked · 2:03") that opens the steps in place;
+// while it works that line is the live status, kept in view above the composer. Stop is the composer's alone (the design
+// rules: one status, Stop only in the send slot, one timer format, m:ss). The mode and effort in the composer at home and in
+// a chat, the composer the same box in both, the sidebar on the composer's glass with one open or shut state for both.
 // Functions and var only (the TDZ: earlier code calls these).
-function cohRailMin(){return 1152;}   // 640 of column + 2 x (32 + 200 + 24): the rail beside a centred column
 function cohChev(){return '<svg class="coh-chev" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';}
 // one sidebar state for the home and a chat: the home's own (hz-sbopen) follows the conversation's (sbhide)
 function cohSbSync(){const r=document.documentElement;if(!cohOn()||innerWidth<=760)return;r.classList.toggle("hz-sbopen",!r.classList.contains("sbhide"));}
@@ -78044,8 +78042,8 @@ function cohSummary(o,f){
 }
 function cohLinePaint(div,o,f){
   const P=cohSummary(o,f);
-  // A leads with the mode, as the byline would (A shows no byline): "Concorde Max · your server" -> "Max"
-  const who=div.querySelector(":scope>.who b"),lead=!cohB()&&who?String(who.textContent||"").replace(/^Concorde\b\s*(\u00b7\s*)?/,"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
+  // it leads with the mode, as the byline would (the layout shows no byline): "Concorde Max · your server" -> "Max"
+  const who=div.querySelector(":scope>.who b"),lead=who?String(who.textContent||"").replace(/^Concorde\b\s*(\u00b7\s*)?/,"").split(" \u00b7 ")[0].trim():"";   // the mode alone; where it ran is the tooltip
   const parts=[lead].concat(P).filter(Boolean);
   if(!parts.length&&!f.local)return;
   const has=!!div.querySelector(":scope>aside.behind .fl-n");
@@ -78077,15 +78075,6 @@ function cohStickFit(){
   const over=Math.max(0,s.getBoundingClientRect().bottom-w.getBoundingClientRect().top);   // how far the composer sits over the chat
   const v=Math.round(over+16)+"px";const r=document.documentElement;
   if(r.style.getPropertyValue("--coh-sb")!==v)r.style.setProperty("--coh-sb",v);
-}
-// the dev flag, live: the classes, the effort's place, the flow's fit, the sidebar, and the chat on screen redrawn
-function cohSet(v){
-  const r=document.documentElement;v=v==="a"||v==="b"?v:"";
-  try{localStorage.setItem("millen.layout",v);}catch(e){}
-  r.classList.toggle("coh",!!v);r.classList.toggle("coh-a",v==="a");r.classList.toggle("coh-b",v==="b");
-  if(!v&&$("#hero")===null)r.classList.remove("hz-sbopen");
-  cohSbSync();hzPlaceEffort();hzFlowFit();cohStickFit();if(typeof robKeySync==="function")robKeySync();
-  if(curChat&&!generating){const id=curChat;curChat=null;loadChat(id);}
 }
 addEventListener("resize",()=>{cohSbSync();cohStickFit();});
 // THE SEND, ONE MOTION (6b777, per Patrick: "how the interface meshes, especially in ultra mode, like when it starts putting

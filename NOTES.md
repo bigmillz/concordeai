@@ -25302,3 +25302,34 @@ frames in `coh1-shots/raw/`. The motion in `coh1-shots/film/`: side-by-side vide
 layout (`<tod>-<layout>-<kind>-<fx>-a|b.jpg/.mp4`, each frame's time on it), A at Calm (`night-a-fast-calm-a`).
 **Not verified:** the C++ window (WKWebView's own, but not the shell); a real council on real engines; the auto sleep
 root cause (closed, not reproduced).
+
+### 6b777 follow-up (Pat's pick): the one column, only
+Pat chose **A** and one sidebar state everywhere. B went with the trial's switch: the `?hz=layout` reading, `millen.layout`
+(cleared once on boot), the palette's three Layout entries, `cohSet`, `cohB`, `cohRailMin`, B's css and every `coh-b` /
+`coh-a` / `hz-flow` branch in the COHESION block. `html.coh` is set for Horizon before the first paint, unconditionally;
+`hzFlowFit` never sets `hz-flow` under it (the flow beside the answer and its proof line are the old layout's, now unreached
+under Horizon; their rules stay for Classic until trim-2). Also, from the "not done" list:
+- **A stopped run is said on the line**: the stopped working line ("Stopped" and its figures) sits where the finished line
+  would be, under the words, in the line's type, no die.
+- **One secondary button**: Try again, Continue, Download again, the edit's Cancel, the way-on keys and auto sleep's Cancel
+  are one style (32 tall, 12 in, the control radius, a hairline, the UI face at 13, a wash on hover).
+- **The greeting at one height in Chat and Code** (263 px at 1440 × 900 in both; Code was 240): Code's subtitle hangs under
+  the greeting instead of lifting it. Funnels' greeting still rises (222): its form is 388 px, taller than the composer, and
+  matching would push the form past the window's foot at 900 px. Left for a Funnels pass.
+- The 24 px fade under the top bar is now part of 6b665's mask (an earlier cut overrode that mask when scrolled and lost
+  its fade above the composer); the live line carries a cold engine's estimate ("Loading Gemma 4, about 40 s"), which only
+  the hidden working line said.
+**Pins.** The 6b777 block's flag check became "the one column": html.coh unconditional, no flag, palette entry or rail; the
+column's edges; one status line on every answer but a Code run (node: Fast too) with its Stop hidden and the composer's
+key the Stop; the composer the same box at home and in a chat; the queue's entries; the stopped line; the one secondary
+button; the lanes' greeting. Live pins re-anchored to the one column (they need the server runner): 6b580's stream at
+1440 and 1000 (the line, not the flow; its key hittable; the byline mutant now shows the byline after the landing); 6b624's
+card in view (the line opens the steps in place, their foot clear of the composer); 6b665 (the line says "5 sources", opens
+the steps, the sources stay folded; the mask and the fold mutants take out the one column's rules too); 6b773 (the live
+line on Fast too, its own Stop hidden, the composer's Stop hittable and stopping a Max council; mutants: no line on Fast,
+the line over the words, the composer's Stop dead, the slow fold); the token radii (6b590's bubble 10 and composer text 15,
+6b624's sidebar row 10, 6b625's sheet 14, 6b631's composer 14 and its mutant on `--r-card`).
+**Ran:** static only (Pat's laptop): both files compile, both served scripts pass `node --check`, the 6b777 block against
+the page built from the source (7/7; the live sleep call stubbed with the handler's own refusal). **Not run:** every live
+and browser check; the 6b555 header cases may move with the shared sidebar state (the home shows the sidebar when it is open
+in chats).
