@@ -3448,7 +3448,7 @@ _plz = dict(_LH, urllib=__import__("urllib.request"),
             MODEL_INFO=_pn["MODEL_INFO"], GIANT_GB=128, IS_WIN=False,
             MODEL_MEM_BYTES={l: i["mem"] for l, i in _pn["MODEL_INFO"].items()},
             MLX_EST_BYTES={l: int(i["gb"] * 1e9) for l, i in _pn["MODEL_INFO"].items()})
-_exec_names(_plz, {"_pull_ollama_model", "model_is_giant", "_giant_room",
+_exec_names(_plz, {"_pull_ollama_model", "model_is_giant", "_giant_room", "size_label",
                    "_ollama_models_dirs", "_ollama_models_dir", "_is_sparse",
                    "_disk_free_for", "GIANT_DISK_SPARE", "GIANT_DISK_FLOOR"})
 _pl_lines = [json.dumps(o).encode() + b"\n" for o in (
@@ -5080,7 +5080,7 @@ check("giants: never in Light or Recommended; an Ollama giant is never seated fo
       and "and answer_kind(prompt) not in (\"chat\", \"arith\", \"social\", \"personal\")   # (6b651) no reviser\n                          and not slow_giant(lbl))" in _MILLENAI_SRC   # 6b626's skip sits between (6b651's kinds too)
       # (6b334) or a model of one of the profile's own servers
       and "if (m in MODEL_ROUTES and SUPPORTED.get(m))\n                       or server_pick(m, self.ctx)[0] is not None]" in _MILLENAI_SRC
-      and 'step("draft", "Loading %s (%d GB). Can take minutes." % (' in _MILLENAI_SRC,
+      and 'step("draft", "Loading %s (%s). Can take minutes." % (' in _MILLENAI_SRC and 'lbl, size_label(MODEL_INFO[lbl]["gb"])), "run", "")' in _MILLENAI_SRC,   # (6b771) the one size rule
       "%r" % [_rec3, _max3b])
 check("cloud wiring: ranked everywhere, no 6-id cap, no 4096 wall, one render try",
       "chat[:6]" not in _MILLENAI_SRC
@@ -5479,6 +5479,7 @@ _ros0 = _MILLENAI_SRC.index("const rosArmed={};")
 _dlp0 = _MILLENAI_SRC.index("function dlPct(m){")
 _rjs = (_MILLENAI_SRC[_esc0:_MILLENAI_SRC.index(";}\n", _esc0) + 3]
         + _MILLENAI_SRC[_dlp0:_MILLENAI_SRC.index("\n", _dlp0) + 1]
+        + _MILLENAI_SRC[_MILLENAI_SRC.index("function sizeNum(x){"):_MILLENAI_SRC.index("\n", _MILLENAI_SRC.index("function sizeLabel(x){")) + 1]   # (6b771) the one size format (sizeNum, sizeLabel)
         + _MILLENAI_SRC[_MILLENAI_SRC.index("function nowLine(st){"):
                         _MILLENAI_SRC.index("\n}\n", _MILLENAI_SRC.index("function nowLine(st){")) + 3]
         + _MILLENAI_SRC[_ros0:_MILLENAI_SRC.index(
@@ -5510,7 +5511,7 @@ check("roster rows: a failed giant says why and offers retry",
       and ">quick<" in _ro[2]
       and '">remove</span>' in _ro[3]
       # an armed prompt survives a repaint of the list (copy-2 words, 6b538)
-      and '">download 290.1 GB. Click again.</span>' in _ro[4]
+      and '">download 290 GB. Click again.</span>' in _ro[4]   # (6b771) whole numbers from 100 GB
       and '">Remove? Frees 1.8 GB. Click again.</span>' in _ro[5]
       # Ollama checking a finished file reads "checking", not a stuck 99%
       # (6b317), in the row and in the line of models moving
@@ -5523,7 +5524,7 @@ check("roster rows: a failed giant says why and offers retry",
       and 'm.pct+"%"' not in page, "%r" % _ro)
 check("giant installs ask twice; long downloads read in hours",
       'if(i.dataset.giant==="1"){' in page and "if(age<600)return;" in page
-      and '"download "+i.dataset.gb+" GB. Click again."' in page
+      and '"download "+sizeLabel(i.dataset.gb)+". Click again."' in page   # (6b771) the one size format
       # a failed download shows its reason and a retry in the list, and
       # the list follows any download in flight (6b314)
       and '<span class="rd rerr" title="\'+esc(m.note)+\'">' in page
@@ -5712,11 +5713,22 @@ def _of_scene(ns):
     ns["_update"]["state"] = "idle"
 
 
+def _sz771(x):
+    """6b771's one size rule, as the page's sizeLabel says it: MB under 1 GB, one decimal under 100 GB, whole from 100."""
+    import math as _m771
+    x = float(x or 0)
+    if 0 < x < 1:
+        return "%d MB" % max(1, _m771.floor(x * 1000 + 0.5))
+    v = _m771.floor(x + 0.5) if x >= 100 else _m771.floor(x * 10 + 0.5) / 10
+    return ("%d" % v if v == int(v) else "%s" % v) + " GB"
+
+
 def _of_render(src, plan):
     """The page's own offerList and offerSum on a plan: the labels in each
     group, the rows' text, the keep line and the totals."""
     js = src[src.index("function esc(s){"):src.index(";}\n", src.index("function esc(s){")) + 3]
     js += (src[src.index("function muGB(x){"):src.index("\n", src.index("function muGB(x){")) + 1]
+           + "".join(src[src.index(h_):src.index("\n", src.index(h_)) + 1] for h_ in ("function sizeNum(x){", "function sizeLabel(x){"))   # (6b771) muGB is sizeLabel
            + _jsfn(src, "function offerList(p){") + _jsfn(src, "function offerSum(p){")
            + r'''
 const p=JSON.parse(require("fs").readFileSync(0,"utf8"));
@@ -5786,8 +5798,8 @@ def _of_page(src):
           and all(d["why"] in r["h"] for d in plan["download"])
           and "<i>Replaces Mistral Nemo 12B</i>" in r["h"]
           and r["keep"] == ["4 other models unchanged"]
-          and r["sum"].startswith("%s GB to download · %s GB freed · "
-                                  % (round(plan["dl_gb"]), plan["free_gb"]))
+          and r["sum"].startswith("%s to download · %s freed · "
+                                  % (_sz771(plan["dl_gb"]), _sz771(plan["free_gb"])))   # (6b771) the one size rule
           and r["sum"].endswith(" free after"))
     # a short plan: no Remove group, and no keep line with nothing kept
     r2 = _of_render(src, {"download": [{"label": "Gemma 4 12B", "gb": 6.8, "why": "new"}],
@@ -6620,7 +6632,7 @@ check("wizard: image and video options are two short rows (the autoclean row's o
       and 'id="wiz-nolimits"' not in page and 'id="wiz-autoclean"' not in page and 'id="wiz-giants"' not in page
       and "#wiz-image,#wiz-video{display:flex;" in page
       and "#wiz-image input,#wiz-video input{margin-top:2px}" in page
-      and 'z.textContent="("+t.gb+" GB)"' in page
+      and 'z.textContent="("+sizeLabel(t.gb)+")"' in page   # (6b771) the one size format
       and "Pictures from a description, on this computer" in page)     # the studio card's own line stays
 # ==== 6b405 model sets: end ====
 # 6b408, per Patrick: the studio cards' Remove looked unfinished (a thin grey
@@ -15141,7 +15153,7 @@ def _rv8_run(src):
         ok1 and os.path.exists(src2) and "stage-b8.mp4" in msg and d not in msg
         and not os.path.exists(os.path.join(d, "videos", "b8.mp4")))
     # an export that couldn't be saved keeps its file where the message says
-    ns, d = _rvns8(src, {"run_export", "EXPORT_KIND", "EXPORT_DIRNAME", "EXPORT_MAX_BYTES",
+    ns, d = _rvns8(src, {"run_export", "size_label", "EXPORT_KIND", "EXPORT_DIRNAME", "EXPORT_MAX_BYTES",
                          "EXPORT_NEEDS_DEPS", "x_clean", "_X_SENTINEL", "export_name",
                          "ex_text", "_sweep_exports", "export_dir", "EXPORT_KEEP_N",
                          "EXPORT_TTL_H", "drop_run_file", "_hook_delay", "x_strip_md"},
@@ -29031,7 +29043,7 @@ def _dl_ns(src=None, **over):
           "_crypto_install_blocker": lambda: "", "_crypto_install": {"state": "idle"}, "_mlx_engine": {"state": "idle"},
           "_pk_warm": lambda: log.__setitem__("warm", log["warm"] + 1), "_clean_warm": lambda: log.__setitem__("warm", log["warm"] + 10),
           "_mlx_engine_pip": lambda a, r: (True, ""), "ctx_thread": lambda target, **kw: _ty.SimpleNamespace(start=lambda: log.__setitem__("threads", log["threads"] + 1)),
-          "_snap_dir": lambda r: ""}
+          "_snap_dir": lambda r: "", "size_label": _sz771}   # (6b771) the one size rule, as the page's own size_label
     def _imp():
         if not any(a == "install" for a, _ in log["pip"]):
             raise ImportError("no parakeet_mlx")
@@ -46184,7 +46196,7 @@ def _b4_out(pg):
 def _b4_ok(o):
     bu = o.get("burst") or {}
     return (o.get("council") == ["Sources", "First draft", "Second draft", "Third draft", "Review", "Polish", "Answer"]   # a node per real step
-            and o.get("councilTags") == ["", "Your Mac", "Your Mac", "Ollama1", "Ollama1", "Ollama1", ""]
+            and o.get("councilTags") == ["", "Your machines", "Your machines", "Ollama1", "Ollama1", "Ollama1", ""]   # 6b771: was "Your Mac"
             and o.get("one") == ["Answer"] and o.get("oneTag") == ["Ollama1"]                                           # a one-pass answer: one node
             and o.get("liveStates") == ["Sources:done", "First draft:done", "Second draft:live", "Answer:wait"]
             and o.get("numsHidden") is True and o.get("time") is True and o.get("nodes") == 7
@@ -46636,7 +46648,7 @@ def _c590_ok(r):
     if mo:
         ok["flat surfaces, one edge, a turn rises in 200 ms, the box's height eases"] = (
             mo.get("compBg") == "rgb(21, 21, 23)" and mo.get("compR") == "14px" and mo.get("compBlur") == "none"
-            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "14px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before)
+            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "8px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before); the bubble on the one radius since 6b771 (was 14)
             
             and abs(mo.get("right", 9)) <= 1 and abs(mo.get("left", 9)) <= 1 and str(mo.get("h", "")).endswith("px")
             and "height 0.15s" in mo.get("trans", "") and (mo.get("turn") or {}).get("name") == "chatTurnIn" and (mo.get("turn") or {}).get("dur") == "0.2s")
@@ -47866,7 +47878,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
       p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,#fx-level-note,#micwarm-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
       if(id==="p-models")o.rosH=Math.max(0,...[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null).map(e=>Math.round(e.getBoundingClientRect().height)));
       p.querySelectorAll(".us-card:not(.us-chart),.plan-card,.set-card,#acct-card").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopWidth!=="0px")o.cards.push(id+" boxed "+(e.id||e.className));});
-      p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="12px")o.cards.push(id+" group "+(e.id||e.className));});
+      p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="8px")o.cards.push(id+" group "+(e.id||e.className));});
       p.querySelectorAll(":scope>.sx-group>.toggle-row,:scope>.sx-group>#beta-row,:scope>.sx-group>#look-row,:scope>.sx-group>#fx-level-row,:scope>.sx-group>.sx-row:not(#sx-ver-row),:scope>.toggle-row,:scope>.sx-row:not(#sx-ver-row)").forEach(e=>{if(e.offsetParent!==null)o.rows.push(Math.round(e.getBoundingClientRect().height));});}
     o.pad=getComputedStyle(v.querySelector("#about-body")).paddingLeft;
     o.nrows=o.rows.length;o.rows=[...new Set(o.rows)];
@@ -47966,7 +47978,7 @@ def _px_set_ok(r, phone=False):
             and o_.get("veil") == "sxFade" and o_.get("card") == "sxRise"
             and s_.get("bg") == "rgba(26, 26, 30, 0.88)" and s_.get("veil") == "rgba(0, 0, 0, 0.3)"
             and (s_.get("w") == (s_.get("sw") or [0, 0])[1] and s_.get("radius") == "0px" and s_.get("railDir") == "row" if phone
-                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "16px" and s_.get("rail") == 212 and s_.get("railDir") == "column")
+                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "8px" and s_.get("rail") == 212 and s_.get("railDir") == "column")   # 6b768 / 6b771: the one radius (the sheet, its groups, the server cards, the cloud box and Usage's cards were 16 and 12)
             and (s_.get("lab") or [0] * 5)[4] == "none" and s_.get("caps") == []
             and s_.get("rowH") == 40 and s_.get("rowBg") == "rgba(255, 255, 255, 0.12)" and s_.get("mono") == []
             and (s_.get("focus") or "").startswith("button.snav|General")
@@ -48715,8 +48727,8 @@ wizPlan="cloud";A.push(wizGoLabel());tierInfo={"Cloud Only":{available:true}};A.
 console.log(JSON.stringify(A));'''
     got = _fr_node(js, tail)
     want = [False, False, False, True, False, True, False, True,
-            "about 2 min", "0.8 GB · about 2 min", "about 29 min", "about 7 h", "about a minute",
-            "Download Starter · 0.8 GB · about 2 min", "Download Light · 11 GB · about 29 min",
+            "about 2 min", "800 MB · about 2 min", "about 29 min", "about 7 h", "about a minute",   # (6b771) MB under 1 GB
+            "Download Starter · 800 MB · about 2 min", "Download Light · 11 GB · about 29 min",
             "Start chatting", "Add a cloud key", "Start chatting"]
     send = _jsfn(pg, "async function send(){")
     boot = pg[pg.index("// FIRST RUN opens the guided wizard (6b247)"):pg.index("/* ------------------------------------------------------ mobile drawer */")]
@@ -50843,7 +50855,7 @@ def _u628_vis(src):
               "SUPPORTED": {"Qwen 3.5 Vision 9B": sup}, "model_fits_machine": lambda l, f_=fits: f_, "MODEL_INFO": {"Qwen 3.5 Vision 9B": {"gb": 6.6}},
               "NUL": "\x00", "Ctl": lambda s_: ("CTL", s_), "start_model_downloads": lambda *a: said.append(("DOWNLOAD", a))}
         try:
-            ns = _u628_exec(src, {"vision_offer"}, ns)
+            ns = _u628_exec(src, {"vision_offer", "size_label"}, ns)   # (6b771) its size through size_label
             r_ = ns["vision_offer"](said.append, keyed)
             out[tag] = [r_] + [x if isinstance(x, str) else (x[0], json.loads(x[1].strip("\x00").split(":", 1)[1])) if isinstance(x, tuple) and x[0] == "CTL" else x for x in said]
         except Exception as e_:
@@ -54628,6 +54640,180 @@ _l768_sm = _l768_safe(page.replace('div.classList.toggle("lin-same",!!local&&!!p
 check("6b768 \"Stayed on your machines\" once: said on the first answer that stayed home, hidden on the next local one, not said on one that used the cloud, said again on the local answer after it (in node); the mutant that hides it after any answer is caught",
       _l768_so == _L768_SAFE_WANT and _l768_sm != _L768_SAFE_WANT, "%r %r" % (_l768_so, _l768_sm))
 # ==== 6b768 linear-1: end ====
+# ==== 6b771 details-1: begin ====
+print("== details-1 (6b771): the conversation, the sidebar, Settings and the lanes to Linear's standard ==")
+# 6b771, per Patrick after beta 8: "We have the performance, but we don't have the rest yet... let's focus on getting the rest of
+# the details right." Measured in an offscreen WKWebView at 1440, 760 and 640. (1) THE RULES: the DETAILS-1 css block (a code
+# card that scrolls one way, the bubble that hugs its words, the footnote mark on its word, an answer's keys on the text's edge,
+# the writing star unseen until it has words, the sidebar's edges and greys, Settings' 44 px rail and one radius, Funnels'
+# field, menus and Effort, every dialog and the undo toast on the one radius, the 640 rail clear of the close key); each changed
+# in turn caught. (2) THE WIRING: the jump key centred once, the answer's live count in words only, a flow that never settled
+# leaving with its error, "Your machines" beside a local node, the undo toast over the composer, the cloud board's mark slot and
+# "no key", the 640 rail bringing the chosen pane in; each line taken out caught. (3) IN NODE: flowTick's answer counter and
+# ckBoard's rows, a mutant each.
+_D771_CSS = [
+    "html.hz .codecard pre{overflow-x:auto;overflow-y:hidden}",
+    "html.hz .codecard pre code{overflow:visible;flex:1 0 auto;min-width:0}",
+    "html.hz .msg.user .body{text-wrap:wrap;border-radius:var(--lin-r)}",
+    "html.hz .msg.ai .body sup.fnref{margin-left:0;padding:0 1px 0 0}",
+    "html.hz .msg.ai .mact{margin-left:-6px}",
+    'html.hz .msg.ai .hz-star:not([style*="translate"]){animation:none;opacity:0}',
+    "html.hz #brand-row{padding-left:8px}",
+    "html.hz #sidebar .cempty{color:#7c7e86;padding:8px}",
+    "html.hz #chat-search input::placeholder,html.hz #chat-search svg{color:#8a8c94}",
+    "html.hz #sidebar .chat-item .crename{padding:0 4px}",
+    "html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}",
+    "html.hz #about-veil #snav-models-kids{row-gap:4px}",
+    "html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}",
+    "html.hz #about-veil :is(.ros-gh+.ros-row,#roster>.ros-row:first-child){border-top-left-radius:var(--lin-r);border-top-right-radius:var(--lin-r)}",
+    "html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}",
+    "html.hz #sb-menu{border-radius:var(--lin-r)}",
+    "html.hz #sx-fnhome #funnel-wrap{border-radius:var(--lin-r)}",
+    "html.hz #sx-fnhome #fn-reqs{font-size:14px}",
+    "no-repeat right 12px center/10px 6px;padding-right:30px}",
+    "html.hz #sx-fnhome #funnel-wrap>div.fq{grid-column:1/-1;align-self:auto;height:16px;margin-bottom:-6px}",
+    "html.hz #sx-fnhome #fn-effort{grid-column:1/2}",
+    "html.hz #sx-fnhome :is(textarea,input,select):focus{outline:0}",
+    "html.hz.hz-kb .hz-pick:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}",
+    "html.hz:not(.hz-kb) .hz-pick:focus-visible{box-shadow:none}",
+    "html.hz #about-veil #ck-models{gap:0}",
+    "html.hz #about-veil .ckm{min-height:28px;padding:0;gap:8px}",
+    "html.hz #about-veil .ckm>span:first-child{flex:none;width:16px;display:inline-flex;justify-content:center;align-items:center}",
+    "html.hz #about-veil .ckm i{font-style:normal}",
+    "html.hz #about-veil .ckm:not(.rest) i{color:rgba(255,255,255,.5)}",
+    "html.hz #about-veil .ckbal{margin-left:24px}",
+    "#new-veil #about-card,#update-veil #about-card),html.hz :is(#sx-host-sheet,#imp-sheet){border-radius:var(--lin-r)}",
+    "#update-veil #about-card,#task-card) :is(.about-btn,.sh-foot button,#adv-foot button,#setup-foot button){border-radius:var(--lin-r)}",
+    "html.hz #adv-comp{-webkit-appearance:none;appearance:none;width:100%;padding:0 30px 0 12px;border-radius:var(--lin-r);font:450 14px/1 var(--hz-font-ui);",
+    "html.hz #undobar{border-radius:var(--lin-r)}",
+    "html.hz #undobar button{border-radius:6px}",
+    "@media (max-width:640px){html.hz #about-veil #set-rail{margin-right:48px;padding-right:12px;scroll-padding-inline:12px;",
+    "html.hz .fl-n.miss .fl-node{border-color:rgba(232,65,90,.55);background:#0f0f11}",
+]
+def _d771_css_ok(pg):
+    try:
+        a_ = pg.index("/* ==== DETAILS-1 (6b771"); b_ = pg.index("/* ==== DETAILS-1 (6b771): end ==== */")
+    except ValueError:
+        return False
+    return all(r_ in pg[a_:b_] for r_ in _D771_CSS)
+check("6b771 the details (DETAILS-1 css): a code card scrolls one way in its pre, your message hugs its words, a footnote mark on its word, an answer's keys on the text's edge, the writing star unseen before its words, the sidebar's wordmark, empty line, search and rename on one edge and one grey, Settings on a 44 px rail and one radius, Funnels' card, field, menus, Effort and focus, the Code lane's ring ice, the cloud board on one edge, every dialog and the undo toast on the one radius, the 640 rail clear of the close key",
+      _d771_css_ok(page), str([r_[:60] for r_ in _D771_CSS if r_ not in page]))
+def _d771_chg(r_):
+    i_ = page.rindex(r_)
+    m_ = r_.replace(":", ":x-", 1) if "{" not in r_ else r_.replace("{", "{x-", 1)
+    return page[:i_] + m_ + page[i_ + len(r_):]
+_d771_cm = [_d771_chg(r_) for r_ in _D771_CSS]
+check("6b771 each of those rules, changed in turn, is caught", all(m_ != page and not _d771_css_ok(m_) for m_ in _d771_cm),
+      str([i_ for i_, m_ in enumerate(_d771_cm) if m_ == page or _d771_css_ok(m_)]))
+_D771_WIRE = [
+    '  b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2)+"px";\n}',
+    '(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}',
+    '  if(isErr||!full){const lv=aiDiv.querySelector(":scope>aside.behind.live");if(lv)lv.remove();if(stepHost&&aiDiv.contains(stepHost))stepHost=null;}',
+    'if(c.w==="server")return machineOf(c);return "Your machines";}',
+    '    if(isHz()){const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}',
+    """:st==="fail"?'<span class="ckx">✗</span>':'<span class="ckn"></span>';""",
+    """      +(!st?' <i>· no key</i>':"")+'</div>'""",
+    '     if(a<0||a+O.width>R.width-24)rl.scrollLeft=Math.max(0,rl.scrollLeft+a-(R.width-O.width)/2);}}',
+    ':(going?"searching":"none found"),',
+    'state:run(w)?"live":(/didn[\\u2019\']t wake/.test(w.l||"")?"miss":"done"),nums:[]});',
+]
+def _d771_wire_ok(pg):
+    return all(w_ in pg for w_ in _D771_WIRE) and "offsetWidth/2-16)" not in pg and "⏳" not in pg[pg.index("function ckBoard("):pg.index("function ckBoard(") + 3000]
+check("6b771 the wiring: the jump key centred once (no second -16), the answer's live count words only, an unsettled flow leaves with its error and the clock lets go, \"Your machines\" beside a local node, the undo toast over the composer, every cloud row a mark slot and \"no key\" when unset (no hourglass emoji), the 640 rail brings the chosen pane in, a search that found nothing says so",
+      _d771_wire_ok(page), str([w_[:60] for w_ in _D771_WIRE if w_ not in page]))
+_d771_wm = [page.replace(w_, "", 1) for w_ in _D771_WIRE] + [page.replace("offsetWidth/2)+\"px\";\n}", "offsetWidth/2-16)+\"px\";\n}", 1)]
+check("6b771 each wiring line taken out (and the double offset back) is caught", all(m_ != page and not _d771_wire_ok(m_) for m_ in _d771_wm),
+      str([i_ for i_, m_ in enumerate(_d771_wm) if m_ == page or _d771_wire_ok(m_)]))
+# in node: flowTick's live counter (the answer says words or nothing; polish keeps its seconds) and ckBoard's rows
+_D771_NODE = r'''
+function fmtSecs(s){return s.toFixed(1)+" s";}
+let stepHost=null;
+const mkN=k=>{const c={textContent:"x"};return {dataset:{k:k},querySelector:()=>c,c:c};};
+const nA=mkN("answer"),nP=mkN("polish");
+const box={_starts:{},querySelectorAll:()=>[nA,nP],querySelector:()=>null,classList:{contains:()=>false}};
+globalThis.performance={now:()=>5000};
+flowTick(box,0);
+const tick=[nA.c.textContent,/ s$/.test(nP.c.textContent)];
+stepHost={textContent:"two words"};flowTick(box,0);tick.push(nA.c.textContent);
+const html={innerHTML:""};
+function $(q){return q==="#ck-models"?html:null;}
+function esc(s){return String(s);}
+function ckBalHtml(){return "";}
+let ckBalLast={};
+ckBoard({gemini:{status:"ok"},groq:{status:"fail",note:"bad key"},claude:{status:"ok",cool:600}},"gemini",{});
+const rows=html.innerHTML.split('<div class="ckm').slice(1);
+process.stdout.write(JSON.stringify({tick:tick,n:rows.length,slot:rows.every(r=>/^[^>]*"><span class="ck[tnxz]">/.test(r)),
+  nokey:rows.map(r=>/no key/.test(r)),clock:/<svg/.test(rows[2]||"")&&!/⏳/.test(html.innerHTML)}));
+'''
+def _d771_node(pg):
+    try:
+        cp_ = pg.index("const CK_PROVS=")
+        return _node_json(_jsfn(pg, "function flowTick(box,secs){") + pg[cp_:pg.index(";", cp_) + 1] + "\n"
+                          + _jsfn(pg, "function ckBoard(provs,active,bal){") + _D771_NODE, "d771.js")
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+_D771_WANT = {"tick": ["", True, "2 words"], "n": 4, "slot": True, "nokey": [False, False, False, True], "clock": True}
+_d771_no = _d771_node(page)
+_d771_nm = [_d771_node(page.replace('(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}', 'fmtSecs((now-box._starts[k])/1000);}', 1)),
+            _d771_node(page.replace(""":'<span class="ckn"></span>';""", ':"";', 1)),
+            _d771_node(page.replace("""      +(!st?' <i>· no key</i>':"")+'</div>'""", """      +'</div>'""", 1))]
+check("6b771 in node: the answer's live counter is its words or nothing (\"Answer 0.4 s\" over the clock's \"0.4 s\" is gone), Polish keeps its seconds; every cloud row has a mark slot, an unset one says \"no key\", resting is a drawn clock; three mutants caught",
+      _d771_no == _D771_WANT and all(m_ != _D771_WANT for m_ in _d771_nm), "%r %r" % (_d771_no, _d771_nm))
+# (6b771, Pat's follow-up) the Local pane says "Local models"; every size says its unit after a space, GB from 1 GB, MB below
+# it ("15.4 GB", "800 MB"; the roster said "15.4G"): sizeLabel and muGB in node, the roster's cell, the Local title; mutants each
+_D771_SZ = r'''
+process.stdout.write(JSON.stringify([sizeLabel(15.4),sizeLabel(0.8),sizeLabel(6),sizeLabel(404.5),sizeLabel(0.0004),muGB(0.8),muGB(23.4),muGB(1.25),sizeNum(3.24),sizeNum(152.6),muGB(99.96)]));
+'''
+def _d771_sz(pg):
+    try:
+        f_ = lambda h_: pg[pg.index(h_):pg.index("\n", pg.index(h_)) + 1]
+        return _node_json(f_("function muGB(x){") + f_("function sizeNum(x){") + f_("function sizeLabel(x){") + _D771_SZ, "d771s.js")
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+_D771_SZ_WANT = ["15.4 GB", "800 MB", "6 GB", "405 GB", "1 MB", "800 MB", "23.4 GB", "1.3 GB", 3.2, 153, "100 GB"]   # one rule for both: muGB is sizeLabel
+_d771_so = _d771_sz(page)
+_d771_sm = [_d771_sz(page.replace('if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return sizeNum(x)+" GB";}', 'return sizeNum(x)+"G";}', 1)),
+            _d771_sz(page.replace('function muGB(x){return sizeLabel(x);}', 'function muGB(x){x=+x||0;return (x>=10?Math.round(x):Math.round(x*10)/10)+" GB";}', 1)),   # the two formatters apart again
+            _d771_sz(page.replace('return x>=100?Math.round(x):Math.round(x*10)/10;}', 'return Math.round(x*10)/10;}', 1))]
+_D771_SZW = ["""+'<span class="rg">'+(m.est_gb?sizeLabel(m.est_gb):"")+'</span>'""", '<section class="spane" id="p-models">\n      <div class="set-h">Local models</div>',
+             '?"download "+sizeLabel(m.est_gb)+". Click again."', '$("#mg-space").textContent=muGB(gb);',
+             "'<div class=\"big-stat\"><span>'+sizeNum(st.have_gb)+' / '+sizeNum(st.want_gb)+' GB</span>'+",
+             'return {line:sizeNum(s.have_gb)+" / "+sizeNum(s.want_gb)+" GB \\u00b7 "',
+             '"downloading \\u2014 "+sizeNum(st.have_gb)+" of "\n        +sizeNum(st.want_gb)+" GB \\u00b7 "',
+             'st.want_gb?sizeNum(st.have_gb)+" of "+sizeNum(st.want_gb)+" GB":"",',
+             '+" \\u00b7 "+sizeLabel(left);   // (6b771) the one size rule']
+check("6b771 sizes and the Local title (Pat's follow-up): \"15.4 GB\" and \"800 MB\", never \"15.4G\", one rule for both formatters (one decimal under 100 GB, whole from 100; muGB is sizeLabel; in node, three mutants caught: the G back, the two formatters apart, no whole numbers from 100), the progress figures on the same rounding, the roster's size cell, the giant's prompt and the models' total through them, the Local pane titled \"Local models\"; each line taken out caught",
+      _d771_so == _D771_SZ_WANT and all(m_ != _D771_SZ_WANT for m_ in _d771_sm) and all(w_ in page for w_ in _D771_SZW)
+      and 'm.est_gb+"G"' not in page and all(page.replace(w_, "", 1) != page for w_ in _D771_SZW),
+      "%r %r %r" % (_d771_so, _d771_sm, [w_[:50] for w_ in _D771_SZW if w_ not in page]))
+# (6b771, the last item) the server says sizes by the same rule: size_label mirrors the page's sizeLabel (run against
+# _sz771 on 14 sizes, a mutant without whole numbers from 100 caught) and carries every file or model size the server writes
+# into a message or a frame (each line taken out caught); memory figures keep their wording
+_D771_PYS = [0.0004, 0.2, 0.8, 0.999, 1, 1.25, 4.6, 6.6, 15.4, 23.44, 99.96, 100.4, 290.1, 404.5]
+def _d771_py(src_):
+    try:
+        i_ = src_.index("def size_label(gb) -> str:")
+        ns_ = {}
+        exec(src_[i_:src_.index("\n\n\ndef ", i_)], ns_)
+        return [ns_["size_label"](x_) for x_ in _D771_PYS]
+    except Exception as e_:
+        return ["err " + repr(e_)[:120]]
+_D771_PYW = ['"Photo editing needs the Quick picture model (%s). Add it in Settings > Models. Your photo wasn’t sent anywhere." % size_label(t.get("gb", 4.6)))',
+             'raise RuntimeError("the file is over the %s limit"\n                               % size_label(EXPORT_MAX_BYTES / 1e9))',
+             'note="Not enough free space for the faster dictation model (about %s needed)."\n                      % size_label((need * 1.25 + 1e9) / 1e9),',
+             '% (drive, size_label(free / 1e9), tail))',
+             '% (size_label((left + GIANT_DISK_SPARE) / 1e9), drive,\n                          size_label(free / 1e9), tail))',
+             "% (lab, size_label(gb), cloud))",
+             'It reads %s from disk each time." % (label, size_label(',
+             'lbl, size_label(MODEL_INFO[lbl]["gb"])), "run", "")']
+_d771_pyo = _d771_py(_MILLENAI_SRC)
+_d771_pym = _d771_py(_MILLENAI_SRC.replace("v = int(x + 0.5) if x >= 100 else int(x * 10 + 0.5) / 10", "v = int(x * 10 + 0.5) / 10", 1))
+check("6b771 the server's sizes: size_label says them as the page does (MB under 1 GB, one decimal under 100 GB, whole from 100; 14 sizes against the rule), the mutant without whole numbers from 100 caught; the photo model, the export limit, the dictation model's room, a giant's disk room and its load, the picture model's offer and a giant's \"Loading X (N GB)\" all through it, each line taken out caught",
+      _d771_pyo == [_sz771(x_) for x_ in _D771_PYS] and _d771_pym != _d771_pyo
+      and all(w_ in _MILLENAI_SRC for w_ in _D771_PYW) and all(_MILLENAI_SRC.replace(w_, "", 1) != _MILLENAI_SRC for w_ in _D771_PYW)
+      and "Loading %s (%d GB)" not in _MILLENAI_SRC and "a %s GB download.%s" not in _MILLENAI_SRC,
+      "%r %r %r" % (_d771_pyo, _d771_pym, [w_[:50] for w_ in _D771_PYW if w_ not in _MILLENAI_SRC]))
+# ==== 6b771 details-1: end ====
 
 
 passed = sum(1 for _n, o, _d in RESULTS if o)

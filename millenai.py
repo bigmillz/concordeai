@@ -2285,6 +2285,17 @@ def machine_budget_bytes(moe: bool = False):
     return ram
 
 
+def size_label(gb) -> str:
+    """ONE WAY TO SAY A SIZE (6b771, per Patrick), as the page's sizeLabel says it: a file's or a model's size in GB, said
+    with a space and its unit, MB below 1 GB, one decimal below 100 GB and whole numbers from 100 ("800 MB", "23.4 GB",
+    "405 GB"). Sizes on disk only: memory figures keep their own wording."""
+    x = max(0.0, float(gb or 0))     # a size is never negative: int() is the floor, and no module is needed
+    if 0 < x < 1:
+        return "%d MB" % max(1, int(x * 1000 + 0.5))
+    v = int(x + 0.5) if x >= 100 else int(x * 10 + 0.5) / 10
+    return ("%d" % v if v == int(v) else "%s" % v) + " GB"
+
+
 def giant_fits_here(label: str) -> bool:
     """A Windows giant is for WORKSTATIONS (6b315, per Patrick: "keep the
     giants workstation-only"). Ollama loads it without mmap, so system
@@ -9771,7 +9782,7 @@ def photo_edit_unavailable():
     if not _studio_engine_ok("image") or not os.path.exists(tool):
         return ("Photo editing needs image generation. Add it in Settings > Models. Your photo wasn’t sent anywhere.")
     if not _studio_model_ok("image", PE_TIER) or not _snap_dir(t["repo"]):
-        return ("Photo editing needs the Quick picture model (%s GB). Add it in Settings > Models. Your photo wasn’t sent anywhere." % t.get("gb", 4.6))
+        return ("Photo editing needs the Quick picture model (%s). Add it in Settings > Models. Your photo wasn’t sent anywhere." % size_label(t.get("gb", 4.6)))
     return ""
 
 
@@ -10838,8 +10849,8 @@ def run_export(text: str, ext: str, title: str, base,
             ex_text(text, ext, path)
         size = os.path.getsize(path)
         if size > EXPORT_MAX_BYTES:
-            raise RuntimeError("the file is over the %d MB limit"
-                               % (EXPORT_MAX_BYTES // 1_000_000))
+            raise RuntimeError("the file is over the %s limit"
+                               % size_label(EXPORT_MAX_BYTES / 1e9))
         _hook_delay("export")
         try:
             base.adopt(path, "%s/%s.%s" % (EXPORT_DIRNAME, token, suffix))
@@ -20815,8 +20826,8 @@ def _dict_dl_run(want_clean=True, pip=None, fetch=None, free=None, have_pk=None,
         base = os.path.join(os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
         room = (free or _dict_dl_free)(base)
         if need and room < need * 1.25 + 1_000_000_000:
-            st.update(state="lowdisk", pct=0, note="Not enough free space for the faster dictation model (about %.1f GB needed)."
-                      % ((need * 1.25 + 1e9) / 1e9), next=time.time() + DICT_DL_RETRY_DISK_S)
+            st.update(state="lowdisk", pct=0, note="Not enough free space for the faster dictation model (about %s needed)."
+                      % size_label((need * 1.25 + 1e9) / 1e9), next=time.time() + DICT_DL_RETRY_DISK_S)
             return
         if not pk_pkg:
             why = _crypto_install_blocker()
@@ -21221,12 +21232,12 @@ def _giant_room(layers: dict, where):
     tail = (" \u2014 make room, then press retry soon; it resumes "
             "unless Ollama restarts first")
     if free < GIANT_DISK_FLOOR:
-        return where, ("Stopped. %s is almost full (%d GB free).%s"
-                       % (drive, free // 1_000_000_000, tail))
+        return where, ("Stopped. %s is almost full (%s free).%s"
+                       % (drive, size_label(free / 1e9), tail))
     if sparse and free < left + GIANT_DISK_SPARE:
-        return where, ("Needs %d GB free on %s; %d GB free.%s"
-                       % (int((left + GIANT_DISK_SPARE) / 1e9 + 0.5), drive,
-                          free // 1_000_000_000, tail))
+        return where, ("Needs %s free on %s; %s free.%s"
+                       % (size_label((left + GIANT_DISK_SPARE) / 1e9), drive,
+                          size_label(free / 1e9), tail))
     return where, ""
 
 
@@ -29981,8 +29992,8 @@ def vision_offer(emit, keyed: bool = False) -> str:
         emit("Reading pictures needs %s, and this computer can\u2019t run it.%s" % (lab, cloud))
         return "cant"
     gb = float(MODEL_INFO[lab]["gb"])
-    emit("Reading pictures needs the picture model, %s. It\u2019s a %s GB download.%s"
-         % (lab, ("%.1f" % gb).rstrip("0").rstrip("."), cloud))
+    emit("Reading pictures needs the picture model, %s. It\u2019s a %s download.%s"
+         % (lab, size_label(gb), cloud))
     emit(Ctl(NUL + "OFFER:" + json.dumps({"pull": lab, "gb": gb}) + NUL))
     return "offer"
 # ==== THE PICTURE MODEL, ASKED FIRST (6b628): end ====
@@ -34114,7 +34125,7 @@ def run_model(label: str, messages: list, emit, thinking: bool = False,
             # Retrying would only repeat the wait: say what happened.
             if kind == "ollama" and model_is_giant(label):
                 raise RuntimeError(
-                    "%s didn’t load within an hour. It reads %d GB from disk each time." % (label, round(
+                    "%s didn’t load within an hour. It reads %s from disk each time." % (label, size_label(
                         MODEL_INFO[label]["gb"])))
             raise RuntimeError("%s stopped answering." % label)
         except (urllib.error.URLError, EngineCut) as _ue:
@@ -50140,8 +50151,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                     # nothing has streamed: that is where a giant's cold
                     # load of 300-400 GB is explained (6b314)
                     if slow_giant(lbl):
-                        step("draft", "Loading %s (%d GB). Can take minutes." % (
-                                 lbl, round(MODEL_INFO[lbl]["gb"])), "run", "")
+                        step("draft", "Loading %s (%s). Can take minutes." % (
+                                 lbl, size_label(MODEL_INFO[lbl]["gb"])), "run", "")
                     else:
                         step("draft", "Writing the answer", "run", lbl)
                     engine_load_say(lbl, step)    # a cold engine: "Loading <model>", until its first words (6b627)
@@ -58881,6 +58892,75 @@ html.hz body .msg.ai.lin-same :is(.pf-safe,.fl-safe){display:none}
 html.hz #about-veil #about-card,html.hz #about-veil .sx-group,html.hz #about-veil .about-btn,html.hz #palette .pbox{border-radius:var(--lin-r)}
 html.hz #about-veil .set-h+.sx-sub2{display:none}
 /* ==== LINEAR-1 (6b768): end ==== */
+/* ==== DETAILS-1 (6b771, per Patrick after beta 8: "let's focus on getting the rest of the details right"): the conversation, the sidebar, Settings and the lanes to Linear's standard ====
+   Measured in an offscreen WKWebView (1440, 760, 640). Each rule says what it fixes. */
+/* a code card scrolls sideways in its pre: the code box's own sideways bar ate its height under a classic scrollbar, so the
+   code scrolled both ways and the last line was cut (4 lines in a 73 px box) */
+html.hz .codecard pre{overflow-x:auto;overflow-y:hidden}
+html.hz .codecard pre code{overflow:visible;flex:1 0 auto;min-width:0}
+/* your message hugs its words: text-wrap:pretty broke the first line early and left the bubble 80 px wider than its text */
+html.hz .msg.user .body{text-wrap:wrap;border-radius:var(--lin-r)}
+/* a footnote mark sits on its word (it stood 2 px off, plus the digit's side bearing) */
+html.hz .msg.ai .body sup.fnref{margin-left:0;padding:0 1px 0 0}
+/* an answer's keys: the first icon's ink on the text's left edge (its 28 px box put it 6 px in) */
+html.hz .msg.ai .mact{margin-left:-6px}
+/* the writing star waits unseen until it has words to sit after (its breath showed it at the message's corner, above the
+   "Thinking" line, for the whole wait) */
+html.hz .msg.ai .hz-star:not([style*="translate"]){animation:none;opacity:0}
+/* the sidebar: the wordmark on the rows' text edge (16; it sat at 12); "Nothing matches" in the rows' neutral grey on
+   their edge (it was the blue-grey ink at 18), and the search's word and glass in the same neutral family (blue-grey); the rename field keeps the title where it was (18 -> 16) under a 1 px ring
+   (a 2 px gap and a 2 px ring spilled over the next row) */
+html.hz #brand-row{padding-left:8px}
+html.hz #sidebar .cempty{color:#7c7e86;padding:8px}
+html.hz #chat-search input::placeholder,html.hz #chat-search svg{color:#8a8c94}
+html.hz #sidebar .chat-item .crename{padding:0 4px}
+html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
+/* Settings: the rail on one 44 px pitch (Local, Cloud, Servers and Usage were 42); one radius on every card, field, menu,
+   rail row and key (10, 12 and 20 were left), the segmented keys 6 inside the 8 track */
+html.hz #about-veil #snav-models-kids{row-gap:4px}
+html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}
+/* the roster is one card of rows: its first and last rows carry the card's corners (12 to 8), the rows between stay square */
+html.hz #about-veil :is(.ros-gh+.ros-row,#roster>.ros-row:first-child){border-top-left-radius:var(--lin-r);border-top-right-radius:var(--lin-r)}
+html.hz #about-veil :is(.ros-row:has(+.ros-gh),#roster>.ros-row:last-child){border-bottom-left-radius:var(--lin-r);border-bottom-right-radius:var(--lin-r)}
+html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}
+/* the sidebar's row menu on the one radius */
+html.hz #sb-menu{border-radius:var(--lin-r)}
+/* Funnels: the card on the one radius; the requirements in the question's 14 px (12 beside 14); a menu says it is a menu
+   (the two selects had no chevron and read as fields); Effort is a field like the others, its name over its keys (it sat
+   in the first column with its keys in the second); a field's focus is the ice ring alone (an ember outline sat inside it) */
+html.hz #sx-fnhome #funnel-wrap{border-radius:var(--lin-r)}
+html.hz #sx-fnhome #fn-reqs{font-size:14px}
+html.hz #sx-fnhome select{background:var(--sx-s0) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238e8e8e' stroke-width='1.4' stroke-linecap='round'/></svg>") no-repeat right 12px center/10px 6px;padding-right:30px}
+html.hz #sx-fnhome #funnel-wrap>div.fq{grid-column:1/-1;align-self:auto;height:16px;margin-bottom:-6px}
+html.hz #sx-fnhome #fn-effort{grid-column:1/2}
+html.hz #sx-fnhome :is(textarea,input,select):focus{outline:0}
+/* the mode key in the Code lane's composer: the keyboard's ring is ice, as everywhere else */
+html.hz.hz-kb .hz-pick:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
+html.hz:not(.hz-kb) .hz-pick:focus-visible{box-shadow:none}
+/* the cloud board: a row per provider on one 28 px pitch, the names on one edge (the marks were 0 to 13 px wide), the notes
+   upright in the meta grey ("In use" was a slanted Inter), the balance row under the name */
+html.hz #about-veil #ck-models{gap:0}
+html.hz #about-veil .ckm{min-height:28px;padding:0;gap:8px}
+html.hz #about-veil .ckm>span:first-child{flex:none;width:16px;display:inline-flex;justify-content:center;align-items:center}
+html.hz #about-veil .ckm i{font-style:normal}
+html.hz #about-veil .ckm:not(.rest) i{color:rgba(255,255,255,.5)}
+html.hz #about-veil .ckbal{margin-left:24px}
+/* every dialog and sheet on the one radius: the cards were 16 (the wizard 12), their keys 18 px pills */
+html.hz :is(#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#clean-card,#setup-card,#task-card,#wiz-card,#new-veil #about-card,#update-veil #about-card),html.hz :is(#sx-host-sheet,#imp-sheet){border-radius:var(--lin-r)}
+html.hz :is(#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#setup-card,#new-veil #about-card,#update-veil #about-card,#task-card) :is(.about-btn,.sh-foot button,#adv-foot button,#setup-foot button){border-radius:var(--lin-r)}
+/* Advanced's compositor menu: the app's chevron and field, not the system's double arrow on a 5 px box */
+html.hz #adv-comp{-webkit-appearance:none;appearance:none;width:100%;padding:0 30px 0 12px;border-radius:var(--lin-r);font:450 14px/1 var(--hz-font-ui);
+  background:rgba(0,0,0,.3) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238e8e8e' stroke-width='1.4' stroke-linecap='round'/></svg>") no-repeat right 12px center/10px 6px}
+/* the undo toast on the one radius (a 999 px pill around an inner pill) */
+html.hz #undobar{border-radius:var(--lin-r)}
+html.hz #undobar button{border-radius:6px}
+/* Settings at 640: the rail along the top stops 48 px short of the close key (its 52 px end padding only cleared the key
+   once scrolled to the end; at rest the key sat on "Servers"), and fades at its edge to say it scrolls */
+@media (max-width:640px){html.hz #about-veil #set-rail{margin-right:48px;padding-right:12px;scroll-padding-inline:12px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}}
+/* the flow: a server that didn't wake has an ember hairline node and no check */
+html.hz .fl-n.miss .fl-node{border-color:rgba(232,65,90,.55);background:#0f0f11}
+/* ==== DETAILS-1 (6b771): end ==== */
 </style>
 </head>
 <body>
@@ -59525,7 +59605,7 @@ __CODE_ROWS__
       </div>
     </section>
     <section class="spane" id="p-models">
-      <div class="set-h">Models</div>
+      <div class="set-h">Local models</div>
       <p class="tdesc">What&rsquo;s installed, what&rsquo;s loaded, and what each model is for.</p>
       <div id="roster"></div>
       <div id="roster-foot">
@@ -62358,7 +62438,7 @@ function srcBox(srcs){
 // one pass of light runs down the line, then rest; the foot says the total time and, only when it is true, "Stayed on
 // your machines". "Show the numbers" opens the tokens and the pace on each node. Under the flow's width (hz-flow off) the
 // column folds into the proof line under the answer. Pure: the run in, the nodes out.
-function flowTag(c){if(!c)return "";if(isCloud(c))return whereName(c.w);if(c.w==="server")return machineOf(c);return IS_PC?"Your PC":"Your Mac";}
+function flowTag(c){if(!c)return "";if(isCloud(c))return whereName(c.w);if(c.w==="server")return machineOf(c);return "Your machines";}   // (6b771: was "Your Mac" / "Your PC"; Pat's "your machines")
 function flowRows(o){
   o=o||{};
   const steps=(o.steps||[]).filter(Boolean),u=(o.usage||[]).filter(Boolean),used=new Set(),live=!!o.live,srcs=o.srcs||[];
@@ -62368,10 +62448,11 @@ function flowRows(o){
   const st=id=>steps.find(s=>s.id===id),run=s=>live&&s&&s.s!=="done";
   const real=(o.drafts||[]).filter(d=>d&&!/^\(no answer/.test(d.t||"")&&!/\((review|rewrite)\)$/.test(d.m||""));
   const R=[];
-  const w=st("wake");if(w)R.push({k:"wake",t:run(w)?"Waking your server":(w.l||"Woke your server"),state:run(w)?"live":"done",nums:[]});
+  // a server that didn't wake is said without a check beside it (6b771: "✓ testsrv didn't wake" read as done)
+  const w=st("wake");if(w)R.push({k:"wake",t:run(w)?"Waking your server":(w.l||"Woke your server"),state:run(w)?"live":(/didn[\u2019']t wake/.test(w.l||"")?"miss":"done"),nums:[]});
   const s1=st("search")||st("read"),webs=srcs.filter(s=>!/^know:/.test(s.u||""));
   if(s1||webs.length){const c=take(x=>x.r==="search"),going=run(st("search"))||run(st("read"));
-    R.push({k:"search",t:"Sources",meta:srcs.length?srcs.length+(srcs.length===1?" source":" sources"):(going?"searching":""),state:going?"live":"done",tag:"",nums:nums(c),srcs:srcs});}
+    R.push({k:"search",t:"Sources",meta:srcs.length?srcs.length+(srcs.length===1?" source":" sources"):(going?"searching":"none found"),state:going?"live":"done",tag:"",nums:nums(c),srcs:srcs});}
   const pl=st("geo")||st("places");if(pl){const c=take(x=>x.r==="places");R.push({k:"places",t:"Places",state:run(pl)?"live":"done",nums:nums(c)});}
   real.forEach((d,i)=>{const c=take(x=>x.r==="draft"&&x.m===d.m)||{m:d.m,w:String(d.m).indexOf(SRV_SEP)>0?"server":"local"};
     R.push({k:"d"+i,t:(ORDINAL[i]||"Next")+" draft",tag:flowTag(c),state:"done",nums:nums(c)});});
@@ -62414,7 +62495,8 @@ function flowTick(box,secs){
   const now=performance.now();box._starts=box._starts||{};
   box.querySelectorAll(".fl-n.live").forEach(n=>{const k=n.dataset.k;if(!box._starts[k])box._starts[k]=now;
     const c=n.querySelector(".fl-live");if(!c)return;let v;
-    if(k==="answer"||k==="polish"){const b=stepHost||null,tx=b?b.textContent.trim():"";const wc=tx?tx.split(/\s+/).length:0;v=wc?wc+(wc===1?" word":" words"):fmtSecs((now-box._starts[k])/1000);}
+    // the answer counts its words, never seconds: the foot's clock already says the time (6b771: "Answer 0.4 s" over "0.4 s")
+    if(k==="answer"||k==="polish"){const b=stepHost||null,tx=b?b.textContent.trim():"";const wc=tx?tx.split(/\s+/).length:0;v=wc?wc+(wc===1?" word":" words"):(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}
     else v=fmtSecs((now-box._starts[k])/1000);
     if(c.textContent!==v)c.textContent=v;});
   const cl=box.querySelector(".fl-clock");if(cl&&box.classList.contains("live")){const v=secs>0?fmtSecs(secs):"";if(cl.textContent!==v)cl.textContent=v;}
@@ -65270,6 +65352,10 @@ async function send(){
     aiDiv.appendChild(rb);
   }
   if(isErr&&!wasAborted)chatErrPaint(aiDiv,full);   // a kind line and Try again (6b590)
+  // a flow that never settled (the stream failed before collapseSteps had a run to fold) goes with the error: it counted the
+  // error line as the answer's words and kept a live node and a clock beside it (6b771)
+  // and the 200 ms clock lets go of it (a request that never reached the stream has no streamDone to stop the clock)
+  if(isErr||!full){const lv=aiDiv.querySelector(":scope>aside.behind.live");if(lv)lv.remove();if(stepHost&&aiDiv.contains(stepHost))stepHost=null;}
   robLand(aiDiv,null,robFix,!!full&&!isErr,wasAborted);   // a damaged model's Re-download (6b627); a cut answer has 6b620's one line (trustLine)
   if(full&&!isErr){
     // THE NUMBERS LIVE BESIDE THE ANSWER NOW (6b528): the spine's final step
@@ -66213,6 +66299,8 @@ function deleteChat(id){
     chatOps([{op:"delete",id}]).catch(()=>loadChatsFromDisk());
     const t=$("#undobar");
     t.querySelector(".ut").textContent="Deleted";
+    // centred over the composer, as the jump key is (6b771: the window's centre put it 16 px off the column in a chat)
+    if(isHz()){const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}
     t.hidden=false;
     clearTimeout(undoTimer);
     undoTimer=setTimeout(()=>{t.hidden=true;undoStash=null;},6000);
@@ -68953,7 +69041,7 @@ function renderSetup(st){
   // headline: overall progress across the batch
   let html=
     '<div class="big-bar"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="big-stat"><span>'+st.have_gb+' / '+st.want_gb+' GB</span>'+
+    '<div class="big-stat"><span>'+sizeNum(st.have_gb)+' / '+sizeNum(st.want_gb)+' GB</span>'+
     '<span>'+(anyDl?pct+'%':(setupAllReady?'Complete':'Not started'))+'</span></div>'+
     (anyDl?'<div class="big-speed">'+
       (st.speed_mbs>0?st.speed_mbs+' MB/s':'starting\u2026')+
@@ -69041,7 +69129,7 @@ function finishSetupChrome(st,stars,anyDl){
     setupGo.disabled=!st.mlx_ok||left<=0;
     setupGo.textContent=left<=0?"Up to date"
       :(stars.some(m=>m.status==="error")?"Retry":"Download "+SET_NAMES[setupPlan])
-       +" \u00b7 "+Math.max(1,Math.round(left))+" GB";
+       +" \u00b7 "+sizeLabel(left);   // (6b771) the one size rule
   }
 }
 
@@ -69301,9 +69389,10 @@ function ckBoard(provs,active,bal){
     // of the red ✗ that means "go and fix your key" (6b235)
     const rest=st==="ok"&&cool>0;
     const bal=(provs[id]||{}).balance||"";
-    const mark=rest?'<span class="ckz">⏳</span>'
+    // every row keeps a mark's slot, so the names line up; resting is a drawn clock, not the hourglass emoji (6b771)
+    const mark=rest?'<span class="ckz"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.2 1.4"/></svg></span>'
       :st==="ok"?'<span class="ckt">✓</span>'
-      :st==="fail"?'<span class="ckx">✗</span>':"";
+      :st==="fail"?'<span class="ckx">✗</span>':'<span class="ckn"></span>';
     return '<div class="ckm'+(rest?" rest":st==="ok"?" on"
         :st==="fail"?" bad":"")
       +'">'+mark+label
@@ -69311,7 +69400,8 @@ function ckBoard(provs,active,bal){
           :' <i>· resting '+Math.ceil(cool/60)+'m</i>')
         :st==="ok"&&id===active?' <i>In use</i>':"")
       +(st==="ok"&&bal?' <i>· '+esc(bal)+'</i>':"")
-      +(st==="fail"&&note?' <i>· '+esc(note)+'</i>':"")+'</div>'
+      +(st==="fail"&&note?' <i>· '+esc(note)+'</i>':"")
+      +(!st?' <i>· no key</i>':"")+'</div>'
       +(st==="ok"?ckBalHtml(id,(ckBalLast||{})[id]):"");
   }).join("");
 }
@@ -70573,7 +70663,7 @@ async function wizPaintPlans(){
   // the size from the studio's own default tier, as its card in Settings says it
   [["image",wi],["video",wv]].forEach(([k,el])=>{
     const s=ss[k]||{},t=(s.tiers||[]).find(x=>x.id===s.tier)||(s.tiers||[])[0];
-    const z=el&&el.querySelector(".wsz");if(z&&t&&t.gb)z.textContent="("+t.gb+" GB)";
+    const z=el&&el.querySelector(".wsz");if(z&&t&&t.gb)z.textContent="("+sizeLabel(t.gb)+")";
   });
   // the same three cards as Settings (6b405), between the Starter and the cloud
   wizSets=st.sets||{};
@@ -71014,6 +71104,10 @@ function settingsPane(id){
   const mg=$("#snav-models");if(mg)mg.classList.toggle("has-on",kid);
   $$(".spane").forEach(p=>p.classList.toggle("on",p.id===id));
   const bd=$("#about-body"); if(bd)bd.scrollTop=0;
+  // at 640 the rail runs along the top and scrolls: the chosen pane's key is brought into it (6b771: it stayed off the edge)
+  {const rl=$("#about-veil #set-rail"),on=rl&&rl.querySelector('.snav.on[data-pane="'+id+'"]');
+   if(on&&rl.scrollWidth>rl.clientWidth+1){const R=rl.getBoundingClientRect(),O=on.getBoundingClientRect(),a=O.left-R.left;
+     if(a<0||a+O.width>R.width-24)rl.scrollLeft=Math.max(0,rl.scrollLeft+a-(R.width-O.width)/2);}}
   if(id==="p-know")knowRefresh();      // your stuff (6b530): fresh on every visit
   if(id==="p-usage")loadUsage();      // fresh numbers on every visit (6b325)
   if(id==="p-usage")loadBench();      // and the benchmark's runs (6b331)
@@ -71740,7 +71834,7 @@ function offerProgress(started,s){
     if(dl.length&&dl.every(m=>m.checking))
       return {line:"Checking the files\u2026"
         +(q?" \u00b7 "+q+" waiting":""),end:""};
-    return {line:s.have_gb+" / "+s.want_gb+" GB \u00b7 "+(s.overall_pct||0)+"%"
+    return {line:sizeNum(s.have_gb)+" / "+sizeNum(s.want_gb)+" GB \u00b7 "+(s.overall_pct||0)+"%"
       +(s.speed_mbs?" \u00b7 "+s.speed_mbs+" MB/s":"")
       +dlTail(dlLeft("batch",s.have_b,s.want_b,null,s.checking)),bytes:true,end:""};
   }
@@ -71958,20 +72052,20 @@ function rosRow(m,ready){
   const act=ready
       ?'<span class="rrm" data-l="'+esc(m.label)+'" data-gb="'+m.est_gb
         +'">'+(rosArmedOn("rm:"+m.label)
-          ?"Remove? Frees "+m.est_gb+" GB. Click again.":"remove")+'</span>'
+          ?"Remove? Frees "+sizeLabel(m.est_gb)+". Click again.":"remove")+'</span>'
     :going
       ?'<span class="rgo">'+(m.status==="queued"?"waiting":dlPct(m))
         +'</span>'
       :'<span class="rin" data-l="'+esc(m.label)+'" data-gb="'+m.est_gb
         +(m.giant?'" data-giant="1':'')+'">'
-        +(rosArmedOn("in:"+m.label)?"download "+m.est_gb+" GB. Click again."
+        +(rosArmedOn("in:"+m.label)?"download "+sizeLabel(m.est_gb)+". Click again."
           :failed?"retry":"install")+'</span>';
   const why=failed&&m.note
     ?'<span class="rd rerr" title="'+esc(m.note)+'">'+esc(m.note)+'</span>'
     :'<span class="rd">'+esc(ADV_USE[m.label]||"")+'</span>';
   return '<div class="ros-row">'+dot
     +'<span class="rn">'+esc(m.label)+'</span>'
-    +'<span class="rg">'+(m.est_gb?m.est_gb+"G":"")+'</span>'
+    +'<span class="rg">'+(m.est_gb?sizeLabel(m.est_gb):"")+'</span>'   // "15.4 GB", "800 MB" (6b771: was "15.4G")
     +why+act+'</div>';
 }
 /* the roster follows a download it started, Manage open or not (6b314):
@@ -72016,8 +72110,7 @@ function paintMgStats(){
   const rdy=rows.filter(m=>m.status==="ready");
   const gb=rdy.reduce((a,m)=>a+(+m.est_gb||0),0);
   $("#mg-count").textContent=rdy.length+" / "+rows.length;
-  $("#mg-space").textContent=(gb>=10?Math.round(gb):Math.round(gb*10)/10)
-    +" GB";
+  $("#mg-space").textContent=muGB(gb);   // (6b771: MB under 1 GB)
 }
 // the grid's cards before the No limits boxes, which stay put (their
 // listeners and the server's giants text live in the page) (6b405)
@@ -72048,7 +72141,7 @@ function studioHTML(key,st){
   const cur=tiers.find(t=>t.id===sel)||tiers[0]||{};
   let h='<div class="studio plan-card'+(st.ready?" on":"")+'" data-k="'+key+'">'
     +'<div class="sthead"><b>'+esc(meta.title)+'</b><em>'
-    +(st.ready?("installed \u2713"+(st.on_disk_gb?" \u00b7 "+st.on_disk_gb+" GB":""))
+    +(st.ready?("installed \u2713"+(st.on_disk_gb?" \u00b7 "+sizeLabel(st.on_disk_gb):""))
       :busy?esc((st.note||"downloading"))+" \u00b7 "+st.pct+"%"
       :st.status==="error"?("Failed. "+esc(st.note||"Try again.")):"")
     +'</em>'
@@ -72070,7 +72163,7 @@ function studioHTML(key,st){
       +'<div class="stslider"><div class="sttrack">'
       +tiers.map((t,i)=>'<button class="stnotch '+t.fit
         +(t.id===sel?" sel":"")+(t.fit==="red"?" off":"")
-        +'" data-t="'+t.id+'" title="'+esc(t.name+" \u00b7 "+t.gb+" GB")
+        +'" data-t="'+t.id+'" title="'+esc(t.name+" \u00b7 "+sizeLabel(t.gb))
         +'"><i></i><span>'+esc(t.name)+'</span></button>').join("")
       +'</div>'
       +'<div class="sttier"><b>'+esc(cur.name||"")+'</b> \u00b7 '
@@ -72222,7 +72315,7 @@ $("#studio-row").addEventListener("click",async e=>{
     if(r.dataset.sure!=="1"){
       r.dataset.sure="1";
       const gb=((lastSetup.studios||{})[key]||{}).on_disk_gb||0;
-      r.textContent="really remove?"+(gb?" frees "+gb+" GB":"");
+      r.textContent="really remove?"+(gb?" frees "+sizeLabel(gb):"");
       return;
     }
     r.disabled=true;r.textContent="removing\u2026";
@@ -72249,8 +72342,8 @@ function manageTick(){
     paintPlans();paintMgStats();paintCleanNote();paintStudios();
     const st=lastSetup;
     if(st.busy){
-      $("#manage-note").textContent="downloading \u2014 "+st.have_gb+" of "
-        +st.want_gb+" GB \u00b7 "+st.overall_pct+"%"
+      $("#manage-note").textContent="downloading \u2014 "+sizeNum(st.have_gb)+" of "
+        +sizeNum(st.want_gb)+" GB \u00b7 "+st.overall_pct+"%"
         +(st.speed_mbs>0?" \u00b7 "+st.speed_mbs+" MB/s":"")
         +dlTail(dlLeft("batch",st.have_b,st.want_b,null,st.checking))
         +(st.now&&st.now.length?" \u2014 "+st.now.map(m=>m.label+" "+dlPct(m)).join(", "):"")
@@ -72293,7 +72386,11 @@ $("#roster-manage").addEventListener("click",async()=>{
    for a 20 gigabyte download". One section, two hosts: the post-update
    card and the card the Manage pane opens. Names only on request. */
 let muPlan=null,muHost=null,muTimer=null,muSrv=[];
-function muGB(x){x=+x||0;return (x>=10?Math.round(x):Math.round(x*10)/10)+" GB";}
+function muGB(x){return sizeLabel(x);}   // (6b771) one rule for every file size
+// ONE WAY TO SAY A SIZE (6b771, per Patrick): a space and the unit, GB from 1 GB and MB below it, one decimal under 100 GB and
+// whole numbers from 100 ("15.4 GB", "800 MB", "405 GB"); sizeNum is the same number without its unit, for "3.2 / 15.4 GB"
+function sizeNum(x){x=+x||0;return x>=100?Math.round(x):Math.round(x*10)/10;}
+function sizeLabel(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return sizeNum(x)+" GB";}
 function muOffers(p){return ((p&&p.updates)||[]).filter(u=>u.new);}
 function muHas(p){return !!(p&&((p.updates||[]).length));}
 /* WHAT ELSE AN UPDATE BRINGS (6b445): newer weights of models already here
@@ -72334,7 +72431,7 @@ function muPaint(el,st){
     h='<div class="mu-h">Updating models</div>'
       +'<div class="mu-bar"><i style="width:'+(st.pct||0)+'%"></i></div>'
       +'<div class="mu-m">'+[(st.pct||0)+"%",
-          st.want_gb?st.have_gb+" of "+st.want_gb+" GB":"",
+          st.want_gb?sizeNum(st.have_gb)+" of "+sizeNum(st.want_gb)+" GB":"",
           st.speed_mbs>0?st.speed_mbs+" MB/s":"",eta]
         .filter(Boolean).join(" · ")+'</div>'
       +'<div class="mu-foot"><button class="ghost" data-mu="bg">'
@@ -72546,7 +72643,7 @@ $("#roster").addEventListener("click",async e=>{
     const age=Date.now()-(rosArmed[k]||0);
     if(age>=15000){
       rosArmed[k]=Date.now();
-      i.textContent="download "+i.dataset.gb+" GB. Click again.";
+      i.textContent="download "+sizeLabel(i.dataset.gb)+". Click again.";
       return;
     }
     if(age<600)return;
@@ -72573,7 +72670,7 @@ $("#roster").addEventListener("click",async e=>{
   const k="rm:"+r.dataset.l,age=Date.now()-(rosArmed[k]||0);
   if(age>=15000){                    // inline two-step, like Forget Me
     rosArmed[k]=Date.now();
-    r.textContent="really remove? frees "+r.dataset.gb+" GB";
+    r.textContent="really remove? frees "+sizeLabel(r.dataset.gb);
     return;
   }
   if(age<600)return;                 // the second half of a double-click
@@ -75973,10 +76070,12 @@ function chatInit(){
   if(window.ResizeObserver&&comp)new ResizeObserver(chatJumpPlace).observe(comp);
   addEventListener("resize",chatJumpPlace);chatJumpPlace();
 }
-// the jump key sits over the composer's centre, a whole pixel (the composer is not centred in its row in a chat)
+// the jump key sits over the composer's centre, a whole pixel (the composer is not centred in its row in a chat).
+// Its own margin-left:-16px already centres it on that left, so the left is the centre itself (6b771: a second -16 here
+// put it 16 px left of the composer's centre)
 function chatJumpPlace(){
   const b=$("#jumpdown"),c=$("#composer");if(!b||!c||!isHz())return;
-  b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2-16)+"px";
+  b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2)+"px";
 }
 chatInit();
 /* ==== the chat (6b590): script end ==== */
