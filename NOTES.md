@@ -26125,3 +26125,25 @@ line no longer exists to remove).
 copy's served page (6/6); the token lint on the QA-7 block (none) and source-wide (no change from cede711). **Shots** in
 `scratchpad/qa7-shots/` (raw/ before, after/ after, v-*.png sheets, punch-list.md). **Not verified:** the C++ window; the
 day material with real footage (the headless copy has no video); Ultra's film.
+
+## 6b788 — the auto sleep switch against a newer server kit (beta-10; per Patrick: "You have to fix this fan thing and sleep thing", "I want perfection")
+
+**What broke.** The server's gateway (6b782, live on Ollama1) turns auto sleep on only when the request carries
+`"confirm": true`; without it it answers `409 confirm_required`. The app never sent the word, so the switch in
+Settings › Models › Servers, clicked and confirmed, came back as a plain error against his own server. Turning it off
+and changing the minutes still worked, which is why it went unseen.
+
+**The fix.** `server_sleep_set` posts what it always did. If the server answers `confirm_required` and the request was
+turning sleep on, it posts once more with `confirm: true`. That call is reached only past the page's own confirmation
+(`SRV_SLEEP_CONFIRM` in `/api/servers/sleep`, 6b777), so the word is a person's click, never the app's own idea. Why ask
+first and not always send it: an older kit (`parse_config_update` in `o1idle.py`) refuses any key but `enabled` and
+`minutes` with 400, so sending it up front would break every server that hasn't been updated. A minutes-only save or an
+off never carries the word; a server that still says no after the second call is reported as `kind: "confirm"` with
+`SRV_SLEEP_ASK`, not as a dead server.
+
+**Pin.** `_w46c_settings` gains `confirm`: a server that asks gets exactly two posts, the second with the word, and the
+switch reads on; minutes-only, on-refused-twice and off each say the ask and send what they should (four bodies checked).
+Mutant: without the second post the check is red.
+**Ran:** that one check alone (`scratchpad/one-check.py`, green; red on the mutant); both files compile. **Not verified:**
+against the live server (turning its sleep on and off is Pat's call and needs someone home); the full gauntlet, which
+runs on the server next.

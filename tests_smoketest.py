@@ -31258,6 +31258,23 @@ def _w46c_settings(src):
                      and got["server4"]["kind"] == "server"
                      and ns["server_sleep_get"](ctx, "deadbeef")["kind"] == "gone"
                      and ns["server_sleep_get"](ctx, sid)["ok"] is False)
+    # a newer kit turns auto sleep on only with "confirm": true (6b788): asked for, the confirmed click's word is sent
+    # once; a minutes-only save never carries it, and a server that still says no is said as that, after two calls
+    _need = _SvResp(409, {"error": "x", "code": "confirm_required"})
+    log.clear()
+    _w46_router(ns, {"/v1/sleep-config": [_need, _SvResp(200, good)]}, log)
+    c1 = ns["server_sleep_set"](ctx, sid, {"enabled": True, "minutes": 30})
+    cb1 = [json.loads(b) for _m, _p, b, _s, _t in log]
+    log.clear()
+    _w46_router(ns, {"/v1/sleep-config": [_need]}, log)
+    c2 = ns["server_sleep_set"](ctx, sid, {"minutes": 30})
+    c3 = ns["server_sleep_set"](ctx, sid, {"enabled": True})
+    c4 = ns["server_sleep_set"](ctx, sid, {"enabled": False})
+    cb2 = [json.loads(b) for _m, _p, b, _s, _t in log]
+    _ask = {"ok": False, "kind": "confirm", "err": ns["SRV_SLEEP_ASK"]}
+    out["confirm"] = (c1["ok"] and cb1 == [{"enabled": True, "minutes": 30}, {"enabled": True, "minutes": 30, "confirm": True}]
+                      and c2 == _ask and c3 == _ask and c4 == _ask
+                      and cb2 == [{"minutes": 30}, {"enabled": True}, {"enabled": True, "confirm": True}, {"enabled": False}])
     a2 = ns["server_add"](ctx, {"url": "https://other.example.com", "name": "Other", "access_id": "id.access",
                                 "access_secret": "SECRET-" + "y" * 20})
     log.clear()

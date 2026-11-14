@@ -32563,6 +32563,9 @@ def _srv_sleep_call(ctx, sid: str, method: str, obj=None) -> dict:
     if st == 409 and str(js.get("code") or "") == "held_awake":
         # the server's stay-awake hold (6b785): the setting waits until the hold lets go; the page says so
         return {"ok": False, "kind": "held", "err": "Held awake on the server"}
+    if st == 409 and str(js.get("code") or "") == "confirm_required":
+        # a newer kit turns auto sleep on only with the owner's confirmed click (6b788; server_sleep_set sends it)
+        return {"ok": False, "kind": "confirm", "err": SRV_SLEEP_ASK}
     if st != 200:
         return {"ok": False, "kind": "server", "err": str(_srv_fail(e, st, js))}
     v = _srv_sleep_parse(js)
@@ -32610,7 +32613,14 @@ def server_sleep_set(ctx, sid: str, d: dict) -> dict:
         body["minutes"] = max(SRV_SLEEP_MIN, min(SRV_SLEEP_MAX, mn))
     if not body:
         return {"ok": False, "kind": "input", "err": "Nothing to change."}
-    return _srv_sleep_call(ctx, sid, "POST", body)
+    out = _srv_sleep_call(ctx, sid, "POST", body)
+    if out.get("kind") == "confirm" and body.get("enabled") is True:
+        # a newer kit (6b782 on the server) turns auto sleep on only with "confirm": true, the owner's own click.
+        # This call is reached only past the page's confirmation (SRV_SLEEP_CONFIRM in /api/servers/sleep), so the
+        # word is sent, once, when the server asks for it (6b788, per Patrick: "sleep thing"; the switch answered
+        # with an error against his server). An older kit refuses any key but enabled and minutes: it never sees it
+        out = _srv_sleep_call(ctx, sid, "POST", dict(body, confirm=True))
+    return out
 
 
 # ---- quiet hours (6b600)
