@@ -24592,3 +24592,61 @@ on changes what Pat approved, so it is left for him.
 
 **Not verified.** The native sky inside the real C++ window (no window may open; the frames are `sky_spike --still` from the page's packets, the
 host's 120 Hz interpolation between packets is the existing path); EDR (unchanged, still behind SKY_EDR=1).
+
+### 6b769 follow-up 1 (magic-1): Pat's notes after watching it in the C++ window
+
+Watched in the C++ window (native sky, 1320x860) and in the side-by-side videos. Pat's calls: the night mist, the beams and 6b621's star wave
+stay as they are. Four changes:
+1. **The day decks sunlit white, and the page out of their way.** Mid-fall the decks read grey and stormy. The reason was the lighting, in both
+   shaders, not a difference between the window and `sky_spike`: the shade colour was a slate (.64,.70,.80), the light floor low (.45 on the page,
+   .62 x .75 native), the far decks hazed toward a mid blue, and the film vignette (.2) still darkened the corners. Now the tops are warm white
+   (1,.975,.93), the shade a pale blue (.80,.85,.92), the light floor .64 (page) and .74 x .9 (native), the far decks hazed light (.85,.90,.97),
+   the air under the decks sunlit (.64,.78,.91), and the vignette lifts while the decks are up (x (1 - .75 amount)). The beams were not touched;
+   they lift a little with the brighter clouds. **The dive's veil** (`hzDiveVeil`): as the day's camera falls, the header, the greeting and
+   conversation, the composer, the list and the sidebar fade out over 320 ms and come back from 2.1 s to 2.9 s, as the camera breaks out under the
+   last deck. The film bars stay. It uses Web Animations only, is cancelled when Ultra is left, and does nothing under reduced motion. The bars and
+   the length are unchanged.
+2. **Reactions behind a conversation: noticeable but calm.** Behind a chat the sky sits under the conversation's dim (about .6 over the sky by day,
+   measured from the page's own layer). So there the band's light is 2.5x (7 % at most), and 2.2x again by day (16 % at most). While an answer
+   streams the edges now breathe: a lift of 3-5 %, 6-11 % by day, on a 6 s period, strongest toward the window's edges. Both stay outside the
+   reading column (the composer's width, `lv2`), so nothing moves behind the text. Measured on the composited frames at the window's right edge
+   (luminance 0-255): by night it swings 7.4 while streaming (before: 4.2, which was the aurora alone); by day 4.6 (before: 0.6). The largest
+   single frame-to-frame step is 0.9 at night and 1.5 by day: no flash. The landing settles it over 2.6 s.
+3. **The day footage posterizing** (Pat's capture of the window at rest: flat islands in the foam, bands in the mid-tones). Causes found:
+   - the surf clip is 5.2 Mbit/s H.264 (the shallows 11), so its foam is already smoothed into flat patches;
+   - the clip is magnified about 1.4x to cover the window;
+   - the hero grade lifts the 8-bit clip about 2x (exposure, gain .35, saturation 1.28), which turns each source step into two output steps and
+     clips the highlights flat;
+   - the native decoder rounded YUV to 8-bit RGB before all that.
+
+   Fixes, in both shaders and only where the hero footage is full-bleed: a sub-step of noise before the lift (the source's steps dissolve), and a
+   soft shoulder above .82 instead of the clip at white. The shell now asks AVPlayer for half-float RGB (`kCVPixelFormatType_64RGBAHalf`; checked
+   offline: the decoder delivers it for both clips); the held loop frame follows its format. The detail the 5 Mbit/s encode threw away cannot come
+   back: **a re-encode of the surf clip from the Pexels original at a higher rate (about 20 Mbit/s, or 10-bit HEVC) is proposed, and needs Pat's yes
+   for the download.** The composer's seam was not reproduced offscreen: in the page's own layer (WebKit, transparent, 2x) the composer is fully
+   opaque with no inner edge, so it likely comes from the window's compositing (the Ultra rim's masked `::after`, or WebKit's tiling over the native
+   layer) and needs a look in the live window.
+4. **The level change** (per Patrick: "when somebody flips to Ultra, I want a transition between the current background and the new one"). A quiet
+   move into Ultra (after the arrival, which keeps its own film) keeps one frame of the old scene: the page copies its canvas, or the shell blits its
+   own frame when a packet carries a new `utr2.x`. The page sends that id one frame before it changes anything. The new scene, at full strength at once
+   behind the kept frame, then opens out of the effort knob as a soft, uneven front over 1.2 s on the smootherstep, with a breath of light along it
+   (3 % at most). Leaving Ultra, the lower sky closes back in toward the knob over 1.0 s (1.5 %). By day, into Ultra, the front waits for the hero
+   clip's first frame (at most .9 s). A move mid-way keeps what is on screen and runs the new front from there: interruptible, never a jump. Calm,
+   reduced motion, a hidden page and the arrival switch at once, and so does a page that draws no frame within 250 ms (a level is never left
+   pending; the headless gauntlet copy, which paints slowly, exposed it). The native path: texture 8 (`tSnap`), `framebufferOnly = NO`, ShowU 560. The page
+   fallback: texture unit 8 and `copyTexImage2D` (RGB: the canvas has no alpha; RGBA copied nothing).
+
+**Parity** (SKY_PARITY=1, 1600x1000): a night scene with the mist, reveal and ripple, a conversation's edges, the level change in both directions
+(with a kept frame), and bal, ultra, film and folds are all max 1/255. The day clouds: max 24 on the fallback's glitter pixels.
+**Pins** (6b769 block, 8 checks): the living sky now also runs a conversation by day (the column kept clear, the edges' breath bounded, eased and
+settled; 2 new mutants); new checks for the sunlit decks (3 mutants), the dive's veil in node (3), the level change in node (into, out, interrupted,
+Calm and the arrival direct, the plumbing; 5) and the posterizing fixes (2). Re-anchored at equal strength: ShowU 512 → 560 in 6b730/6b731 (the
+stale-size mutant is now 512).
+**Captures** (scratchpad/fx1-shots/v2-*, 1320x860 like the window, the native sky at the window's own 1.5 render scale):
+- `v2-day-midfall-before-after.png` and the 1.0 / 1.4 / 1.8 s stills;
+- `v2-day-arrival-native-*`;
+- `v2-send-{day,night}-native-*`;
+- `v2-level-change-{day,night}-native-{before,after}.mp4` (out of Ultra, then back in) and `v2-level-change-day-page-fallback-after.mp4`;
+- `v2-day-footage-2x-*`.
+**Not verified:** the live C++ window itself (no window could be opened); the posterizing fixes in the live window (the half-float decode can only be
+seen there).

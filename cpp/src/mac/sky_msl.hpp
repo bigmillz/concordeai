@@ -45,7 +45,8 @@ struct ShowU {
   float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
   float4 orb, orb2;   // the orbital sunrise (the Earth): amount / closeness / the sun's crest / the turn; limb gain / tilt
   float4 pcam, pcm2, film, pan;   // the film moment (6b730): the camera, the haze and roll, the rest's grain, the footage's pan
-  float4 cps, liv;   // 6b769: the cloud pass (amount, the camera's height in the deck, the sun's shafts, quality: the host sets 1), the living ripple (front y, lift, glow, width)
+  float4 utr, utr2;   // 6b769 the level change: progress, direction (1 into Ultra, -1 out), the knob (css px); the frame's id, on
+  float4 cps, liv, lv2;   // 6b769 (lv2: behind a conversation, the reading column's left and right, the share, the edges' breath): the cloud pass (amount, the camera's height in the deck, the sun's shafts, quality: the host sets 1), the living ripple (front y, lift, glow, width)
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim,
@@ -346,7 +347,7 @@ static inline float3 cloudPass(constant ShowU& u, float2 pc, float3 col, float3 
   float Q = u.cps.w, A = u.cps.x, cz = u.cps.y, N = 4., no = 4. + 2. * Q, t = u.time, dn = u.orb2.w;
   float2 uc = (pc - CS * .5) / CS.y, S = float2(-.18, -.30) * CS;
   float sd = length(pc - S) / CS.x;
-  float3 sea = mix(earth, mix(float3(.46, .63, .80), float3(.30, .47, .66), smth(.3, 1.5, sd)), .78 - .5 * clamp(cz, 0., 1.));   // the sea far below, through the air's haze
+  float3 sea = mix(earth, mix(float3(.64, .78, .91), float3(.46, .62, .78), smth(.3, 1.5, sd)), .78 - .5 * clamp(cz, 0., 1.));   // the sea far below, through the sunlit air's haze
   float2 Ls = normalize(float2(-.62, -.48));
   if (Q > .5) {   // the lowest deck's shadows on the sea, cast away from the sun
     float hb = (N - .5) / N - cz;
@@ -365,10 +366,10 @@ static inline float3 cloudPass(constant ShowU& u, float2 pc, float3 col, float3 
     float a = smth(cov - sf, cov + sf, d) * smth(0., .16, h) * (1. - smth(.95, 1.4, h));
     if (a < .002) continue;
     float th = smth(cov, cov + .28, d);
-    float l = LQ > .5 ? clamp(.62 + dl.y * 4., 0., 1.) * (.75 + .25 * th) : .45 + .55 * th;
-    float3 lc = mix(float3(.64, .70, .80), float3(1., .985, .955), l) + float3(1., .95, .86) * (1. - th) * l * .18;
+    float l = LQ > .5 ? clamp(.74 + dl.y * 3., 0., 1.) * (.9 + .1 * th) : .64 + .36 * th;   // SUNLIT CUMULUS: warm white tops, the shade a soft pale blue, never slate
+    float3 lc = mix(float3(.80, .85, .92), float3(1., .975, .93), l) + float3(1., .95, .86) * (1. - th) * l * .12;
     lc += float3(1., .9, .74) * exp(-sd * 2.4) * (.3 - .18 * th) * u.cps.z;   // forward scatter: the thin cloud toward the sun glows warm
-    lc = mix(lc, float3(.66, .78, .91), smth(.15, 1.2, h) * .55);
+    lc = mix(lc, float3(.85, .90, .97), smth(.15, 1.2, h) * .4);
     float3 ln = mix(float3(.012, .016, .026), float3(.07, .16, .14), l) + float3(.16, .36, .30) * (1. - th) * l * .18;   // by night a mist lit by the aurora
     float al = a * A * mix(.5, .96, dn);
     C += T * al * mix(ln, lc, dn);
@@ -395,12 +396,18 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
                         texture2d<float> tVid [[texture(0)]], texture2d<float> tTrail [[texture(1)]],
                         texture2d<float> tBl1 [[texture(2)]], texture2d<float> tBl2 [[texture(3)]],
                         texture2d<float> tStk [[texture(4)]], texture2d<float> tAur [[texture(5)]],
-                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]]) {
+                        texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]],
+                        texture2d<float> tSnap [[texture(8)]]) {
   float2 uv = in.uv;
   float2 pc = float2(uv.x, 1. - uv.y) * u.res / u.dscale + u.cam;
+  float em = 1.;   // behind a conversation (lv2.z) only outside the reading column: 1 there, 0 behind the text
+  if (u.lv2.z > .001) {
+    float ex = pc.x - u.cam.x;
+    em = mix(1., 1. - smth(u.lv2.x - 90., u.lv2.x + 30., ex) * (1. - smth(u.lv2.y - 30., u.lv2.y + 90., ex)), u.lv2.z);
+  }
   if (u.liv.y > .001) {   // THE LIVING RIPPLE (6b769): one soft band rising from the composer bends the whole scene by a pixel or two
     float ry = pc.y - u.liv.x;
-    pc.y += u.liv.y * exp(-ry * ry / (u.liv.w * u.liv.w)) * sin(ry * .05);
+    pc.y += u.liv.y * em * exp(-ry * ry / (u.liv.w * u.liv.w)) * sin(ry * .05);
   }
   float s = 1. - uv.y;
   float3 sky = s < .56 ? mix(u.skyTop.xyz, u.skyMid.xyz, smth(0., .56, s)) : mix(u.skyMid.xyz, u.skyLow.xyz, smth(.56, .72, s));
@@ -439,6 +446,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // NO FLASHES: the footage's lights may not rise faster than the trails' attack limiter; the loop seam dissolves
   float2 vuv = uV * u.vmap.xy + u.vmap.zw;
   float3 raw = pow(mix(GLT(tHold, vuv).rgb, GLT(tVid, vuv).rgb, u.hmix), float3(1.12)) * u.expo;
+  raw += (fract(52.9829189 * fract(dot(floor(uv * u.res) + floor(fract(u.time * 7.) * 64.) * float2(5.588238), float2(.06711056, .00583715)))) - .5) * (1.5 / 255.) * u.expo * u.orb2.x;   // NO POSTERIZING (6b769): the source's steps dissolve before the hero lift
   float rh = smth(u.hiT, u.hiT + .54, lum(raw));
   float3 rawHi = raw * rh;
   rawHi = mix(rawHi, min(rawHi, tc.rgb * 1.15 + .01), u.lim);
@@ -456,6 +464,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   earth = mix(earth, float3(le), u.blim * cw);
   earth *= mix(float3(1.), float3(1.1, 1., .84), u.film.z) * (1. + u.film.w);
   earth = mix(float3(dot(earth, float3(.2126, .7152, .0722))), earth, 1. + .28 * u.orb2.x);   // and clear, saturated water (6b731)   // by day the footage leans warm (6b730)
+  earth = mix(earth, min(earth, .82 + .18 * (1. - exp(-max(earth - .82, 0.) / .18))), u.orb2.x);   // a soft shoulder, not a clip: the foam rolls into white (6b769)
   float2 pA = camP(u, pc, u.pcm2.w, .5);
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
   float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.pan.w * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
@@ -537,7 +546,11 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   // darker and richer: a soft vignette, a gentle toe for the blacks, a fine dither (no banding)
   if (u.liv.z > .0001) {   // the ripple's breath of light (6b769): at most 3 %
     float ry = pc.y - u.liv.x;
-    col = screenB(col, mix(float3(.80, .88, 1.), float3(1., .93, .82), u.orb2.w) * u.liv.z * exp(-ry * ry / (2. * u.liv.w * u.liv.w)));
+    col = screenB(col, mix(float3(.80, .88, 1.), float3(1., .93, .82), u.orb2.w) * u.liv.z * em * exp(-ry * ry / (2. * u.liv.w * u.liv.w)));
+  }
+  if (u.lv2.w > .0001) {   // the edges breathing while an answer streams (behind a conversation)
+    float2 q = uv - .5;
+    col = screenB(col, mix(float3(.72, .82, 1.), float3(1., .92, .80), u.orb2.w) * u.lv2.w * em * (.35 + .65 * smth(.15, .75, length(q * float2(1., .8)))));
   }
   float2 d = (uv - float2(.5, .48)) * float2(.9, 1.15);
   col *= mix(clamp(1. - dot(d, d) * 1.25, .16, 1.), 1., u.orb2.x * .85);
@@ -557,6 +570,15 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float gn = fract(52.9829189 * fract(dot(fmod(gp + fk * float2(5.588238), 256.), float2(.06711056, .00583715)))) - .5;
     float lc = lum(col);
     col += gn * u.film.x * (.35 + .65 * smth(.02, .35, lc)) * (1. - .5 * smth(.6, 1., lc));
+  }
+  // THE LEVEL CHANGE (6b769): the frame the shell kept gives way to the live scene along a soft, uneven front out of the knob (into Ultra) or back
+  // toward it (leaving), a breath of light riding the front; m is the live scene's share
+  if (u.utr2.y > .5) {
+    float2 CS = u.res / u.dscale, o = u.utr.zw;
+    float d = length(pc - u.cam - o) / max(max(length(o), length(o - float2(CS.x, 0.))), max(length(o - float2(0., CS.y)), length(o - CS))), n = vnoise(float2(.866 * pc.x - .5 * pc.y, .5 * pc.x + .866 * pc.y) / 130. + u.utr2.x * 7.3) * .62 + vnoise(float2(.342 * pc.x - .94 * pc.y, .94 * pc.x + .342 * pc.y) / 53. + 3.1) * .38, dd = d + (n - .5) * .22;
+    float R = (u.utr.y > 0. ? u.utr.x : 1. - u.utr.x) * 1.52 - .27, m = u.utr.y > 0. ? smth(R + .13, R - .13, dd) : smth(R - .13, R + .13, dd);
+    col = mix(GLT(tSnap, uv).rgb, col, m) + mix(float3(.82, .88, 1.), float3(1., .93, .82), u.orb2.w) * (u.utr.y > 0. ? .03 : .015) * exp(-sq((dd - R) / .06)) * sin(3.14159 * u.utr.x);
+    pk *= m;
   }
   return float4(min(clamp(col, 0., 1.) + pk * u.nxp1, 1. + u.nxp1), 1.0);   // nxp1: the EDR headroom (0 on an SDR layer)
 }
