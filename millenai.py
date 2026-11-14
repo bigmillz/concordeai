@@ -58844,15 +58844,13 @@ html.hz body #composer.hastext #send:not(.stop):hover{background:#fff}
 /* the composer: a hairline and the one radius; no drop shadow */
 html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}
 html.hz body #composer:focus-within{box-shadow:none}
-/* the mode: a name and a chevron, no pill; More modes moves into its menu (the sliders key is gone) */
+/* the mode: a name and a chevron, no pill. More modes stays its own key beside the effort, plain like the other icon keys, with its name in the tooltip */
 html.hz body #hz-effort .hz-pick{border-color:transparent;background:transparent;border-radius:var(--lin-r);height:32px;padding:0 8px 0 10px;transition:background-color 80ms linear}
 html.hz body #hz-effort .hz-pick:hover,html.hz body #hz-effort .hz-pick[aria-expanded=true],html.hz body #hz-effort .hz-pick.lit{background:var(--lin-hover);box-shadow:none}
-html.hz body #model-chip{display:none}
+html.hz body #model-chip{border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);transition:background-color 80ms linear,color 80ms linear}
+html.hz body #model-chip:hover,html.hz body #model-chip[aria-expanded=true]{background:var(--lin-hover);box-shadow:none;color:var(--hz-ink)}
+html.hz.hz-kb body #model-chip:focus-visible{outline:0;box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
 html.hz #hz-menu{border-radius:var(--lin-r);background:#0e1120;-webkit-backdrop-filter:none;backdrop-filter:none}   /* opaque: the greeting no longer shows through the rows */
-html.hz #hz-menu .lin-more{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;margin:4px 0 0;padding:0 12px;height:32px;
-  border:0;border-top:var(--chat-hw,1px) solid rgba(255,255,255,.08);border-radius:0 0 var(--lin-r) var(--lin-r);background:transparent;cursor:pointer;
-  font:450 12px/1 var(--hz-font-ui);color:var(--chat-ink-3,#8d8f97);text-align:left;transition:background-color 80ms linear,color 80ms linear}
-html.hz #hz-menu .lin-more:hover,html.hz #hz-menu .lin-more:focus-visible{background:var(--lin-hover);color:var(--chat-ink,#ececf1);outline:0}
 /* effort: a compact slider. A 4 px track, a round 12 px knob, the fill flat (silver; the accent at Ultra), the name beside it;
    no bloom, halo, spark, rays or marquee on the control itself (Ultra's sky and the composer's rim still perform) */
 html.hz body #hz-effort .hz-sl{--hz-sw:112px;--hz-ph:4px;--hz-ob:12px;--hz-sr:2px;--hz-kr:6px;height:32px}
@@ -58877,6 +58875,8 @@ html.hz #hz-lanes button,html.hz #hz-lanes .hz-seg-hi{border-radius:6px}
 html.hz #hz-lanes .hz-fstar,html.hz #hz-lanemenu .hz-fstar{display:none}
 /* the sidebar's search: a field, not a raised card */
 html.hz body #chat-q{box-shadow:none}
+/* "Stayed on your machines": once for a run of answers that stayed home (linSafeMark) */
+html.hz body .msg.ai.lin-same :is(.pf-safe,.fl-safe){display:none}
 /* Settings: the one radius on the sheet, its groups and its keys; the pane's restated subtitle goes */
 html.hz #about-veil #about-card,html.hz #about-veil .sx-group,html.hz #about-veil .about-btn,html.hz #palette .pbox{border-radius:var(--lin-r)}
 html.hz #about-veil .set-h+.sx-sub2{display:none}
@@ -60932,7 +60932,7 @@ function openEngMenu(){
   // fit the window (6b336): open on the side with room; when neither
   // side holds the whole list, take the roomier one and scroll
   engMenu.style.maxHeight="";
-  const r=linEngAnchor().getBoundingClientRect(),GAP=8,EDGE=10;
+  const r=$("#model-chip").getBoundingClientRect(),GAP=8,EDGE=10;
   const h=engMenu.offsetHeight;
   const roomB=innerHeight-r.bottom-GAP-EDGE,roomA=r.top-GAP-EDGE;
   const below=roomB>=h||(roomA<h&&roomB>=roomA);
@@ -62470,7 +62470,7 @@ function proofFacts(o){
   const mine=u.filter(c=>!isCloud(c)),cloud=[...new Set(u.filter(isCloud).map(c=>whereName(c.w)))];
   const homes=[...new Set(mine.map(c=>c.w==="server"?"s:"+machineOf(c):"l"))];
   let where="";
-  if(homes.length===1&&!cloud.length)where=homes[0]==="l"?(IS_PC?"On this PC":"On this Mac"):"Made on "+homes[0].slice(2);
+  if(homes.length===1&&!cloud.length)where=homes[0]==="l"?"On your machines":"Made on "+homes[0].slice(2);   // (6b768, Pat's copy rule: it named this Mac or this PC)
   else if(homes.length>1&&!cloud.length)where="Your machines";
   else if(!homes.length&&cloud.length)where="Made with "+cloud.join(" and ");
   else if(homes.length&&cloud.length)where="Your machines and "+cloud.join(" and ");
@@ -62542,6 +62542,15 @@ function proofPaint(div,o){
   const at=body&&body.nextSibling;
   [...tmp.children].forEach(n=>div.insertBefore(n,at||null));
   div.classList.add("proofed");
+  linSafeMark(div,f.local);
+}
+// "STAYED ON YOUR MACHINES" ONCE (6b768, per Patrick): said on the first answer that stayed home, then again only when it
+// changes (an answer after one that used the cloud, the web or a map); a run of local answers says it once. The answer
+// that left says nothing, as before. Marked on the answer (lin-local); lin-same hides the line's and the flow's badge.
+function linSafeMark(div,local){
+  div.classList.toggle("lin-local",!!local);
+  let p=div.previousElementSibling;while(p&&!(p.classList.contains("msg")&&p.classList.contains("ai")))p=p.previousElementSibling;
+  div.classList.toggle("lin-same",!!local&&!!p&&p.classList.contains("lin-local"));
 }
 // the line opens and closes its card; delegated, since a reopened chat redraws it (the 6b242 lesson)
 function proofToggle(line){
@@ -74950,7 +74959,6 @@ function hzMenuBuild(){
     o.setAttribute("aria-label",modeName(m)+". "+(HZ_MODE_DESC[m]||"")+(rows.length?" Uses "+rows.map(r=>r.n+" on "+r.m).join(", ")+".":""));
     o.append(b,dies,d,ms);menu.appendChild(o);
   });
-  if(typeof linMoreRow==="function")linMoreRow(menu);   // Cloud only, your servers, Advanced: the sliders key's menu, from here (6b768)
 }
 // a mode looked at: its models slide out one after another, its machines light up
 function hzMenuHover(o){
@@ -77252,22 +77260,19 @@ function linGoKey(e,mod,typing){
    el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label","Home");el.title="Home ("+k+")";
    el.addEventListener("click",linHome);
    el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();linHome();}});}}
-// MORE MODES FROM THE MODE MENU (6b768): the sliders key beside the mode said nothing about itself; its menu (Cloud only, your
-// servers, Advanced) is the mode menu's last row now, and opens where the mode is
-function linEngAnchor(){const c=$("#model-chip");if(c&&c.offsetWidth)return c;return $("#hz-effort .hz-pick")||c||document.body;}
-// Esc on that menu hands the keys back to the mode it opened from (they were left on the page), else the composer
+// MORE MODES, NAMED (6b768): the sliders key beside the effort keeps its place (Pat: its own small key, as it was), plain like
+// the other icon keys; its name is its tooltip and its label, and it takes the keyboard (Enter or Space opens it)
+{const c=$("#model-chip");if(c){c.title="More modes";c.setAttribute("aria-label","More modes");c.setAttribute("role","button");c.tabIndex=0;
+  c.setAttribute("aria-haspopup","menu");
+  c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();c.click();}});}}
+// one menu at a time: the mode menu and More modes' menu each close the other (both keys stop their clicks, so the
+// outside-click closers never saw them and the two stood open together, the Esc closing the wrong one first)
+document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest)return;
+  if(t.closest("#model-chip"))hzMenuClose(false);
+  else if(t.closest("#hz-effort .hz-pick")&&!engMenu.hidden)closeEngMenus();},true);
+// Esc on that menu hands the keys back to the key it opened from (they were left on the page), else the composer
 function linEngBack(){const a=document.activeElement;if(a&&a!==document.body&&a.offsetWidth)return;
   const p=$("#hz-effort .hz-pick"),c=$("#model-chip"),t=[c,p,input].find(x=>x&&x.offsetWidth);if(t)t.focus({preventScroll:true});}
-function linMoreRow(menu){
-  const b=document.createElement("button");b.type="button";b.className="lin-more";b.setAttribute("role","menuitem");
-  b.innerHTML='<span>More modes</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
-  b.addEventListener("click",e=>{e.stopPropagation();hzMenuClose(false);if(typeof openEngMenu==="function")openEngMenu();
-    const f=engMenu&&engMenu.querySelector(".engrow:not([data-none])");if(f&&f.focus)f.focus({preventScroll:true});});
-  b.addEventListener("keydown",e=>{if(e.key==="ArrowUp"){e.preventDefault();const os=menu.querySelectorAll(".hz-opt");if(os.length)os[os.length-1].focus();}});
-  menu.appendChild(b);
-  if(!menu._linKeys){menu._linKeys=1;menu.addEventListener("keydown",e=>{const os=menu.querySelectorAll(".hz-opt"),mr=menu.querySelector(".lin-more");
-    if(mr&&(e.key==="End"||(e.key==="ArrowDown"&&os.length&&document.activeElement===os[os.length-1]))){e.preventDefault();e.stopImmediatePropagation();mr.focus();}},true);}
-}
 // the new-chat key leaves the keyboard in the lane's own field (Funnels' question; it was left on the page there)
 $("#newchat").addEventListener("click",()=>setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0));
 // ==== LINEAR-1 home (6b768): end ====

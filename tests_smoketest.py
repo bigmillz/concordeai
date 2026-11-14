@@ -46182,7 +46182,7 @@ def _b4_ok(o):
             and o.get("liveStates") == ["Sources:done", "First draft:done", "Second draft:live", "Answer:wait"]
             and o.get("numsHidden") is True and o.get("time") is True and o.get("nodes") == 7
             and o.get("safeCouncil") is False and o.get("safeOne") is True                                              # the privacy line only when true
-            and o.get("where") == ["Your machines", "3 drafts, reviewed", "Made on Ollama1", "One pass", "On this Mac"]
+            and o.get("where") == ["Your machines", "3 drafts, reviewed", "Made on Ollama1", "One pass", "On your machines"]   # 6b768: was "On this Mac"
             and o.get("local") == [True, False, False, True, False, False, False]                                       # a search, a web source, the cloud, no record, a map: no promise
             and bu.get("n") == 60 and bu.get("nh") == 30                                                                # half the home's 120 (Balanced half again)
             and abs(bu.get("mean", 0) - 720) <= 0.04 * 640 and bu.get("min", 9e9) <= 400 + 0.15 * 640 and bu.get("max", 0) >= 1040 - 0.15 * 640
@@ -54472,7 +54472,7 @@ const cls=()=>{const s=new Set();return {add:(...a)=>a.forEach(x=>s.add(x)),remo
 const mk=(id,o)=>Object.assign({id,hidden:false,classList:cls(),attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(){},
   focus(){document.activeElement=this;},blur(){document.activeElement=document.body;},offsetWidth:100,value:"",querySelectorAll:()=>[],closest:()=>null},o||{});
 const veilA=mk("about-veil"),veilB=mk("srv-veil"),veilC=mk("bmc-veil"),veilD=mk("gone-veil",{hidden:true});
-const document={documentElement:mk("html"),body:mk("body"),activeElement:null,querySelectorAll:q=>q==='[id$="-veil"]'?[veilA,veilB,veilC,veilD]:[]};
+const document={documentElement:mk("html"),body:mk("body"),activeElement:null,addEventListener(){},querySelectorAll:q=>q==='[id$="-veil"]'?[veilA,veilB,veilC,veilD]:[]};
 const palette=mk("palette"),input=mk("input"),inner=mk("chat-inner"),engMenu=mk("engmenu",{hidden:true}),scroller={scrollTop:300};
 let uiMode="code",curChat="c1",messages=[1],pendingImages=[],pendingDocs=[],srvSheetAt=null,impAskRun=false,hzS={reduced:false},noVideo=false,hero=false,NOW=1000;
 const log=[],IS_PC=false,window={},performance={now:()=>NOW};
@@ -54546,15 +54546,18 @@ _L768_WIRE = [
     '    <span class="vghost" title="Home"><svg id="vmark"',
     ' for(const el of [$("#hz-mark"),$("#brand-row .vghost")]){if(!el)continue;\n   el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label","Home");el.title="Home ("+k+")";\n   el.addEventListener("click",linHome);',
     '    {k:"go",t:"Home",run:()=>linHome()},   // (6b768)\n',
-    '  if(typeof linMoreRow==="function")linMoreRow(menu);',
-    '  const r=linEngAnchor().getBoundingClientRect(),GAP=8,EDGE=10;',
     '  if(!engMenu.hidden){closeEngMenus();hideTierPop();if(typeof linEngBack==="function")linEngBack();return true;}',
+    '{const c=$("#model-chip");if(c){c.title="More modes";c.setAttribute("aria-label","More modes");c.setAttribute("role","button");c.tabIndex=0;',
+    '  c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();c.click();}});}}',
+    '  if(t.closest("#model-chip"))hzMenuClose(false);\n  else if(t.closest("#hz-effort .hz-pick")&&!engMenu.hidden)closeEngMenus();},true);',
+    '  div.classList.add("proofed");\n  linSafeMark(div,f.local);\n}',
+    '  if(homes.length===1&&!cloud.length)where=homes[0]==="l"?"On your machines":"Made on "+homes[0].slice(2);',
     'function laneFocus(){try{if(document.activeElement===input&&input.offsetWidth===0&&input.blur)input.blur();',
     '$("#newchat").addEventListener("click",()=>setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0));',
 ]
 def _l768_wire_ok(pg):
     return all(w_ in pg for w_ in _L768_WIRE) and 'title="MillenAI"' not in pg
-check("6b768 the wiring: Cmd+Shift+H and G then H go home, Cmd+N closes what is open first, Esc's last step is home, a fresh chat jumps, the greeting's trace once a session, the wordmark (header and sidebar) a Home key with its shortcut in the tooltip (no stale \"MillenAI\"), Home in the palette, More modes the mode menu's last row (the engine menu opens at the mode), Esc on it gives the keys back, Funnels' form takes the keys from a hidden composer, the new-chat key leaves them in the lane's field",
+check("6b768 the wiring: Cmd+Shift+H and G then H go home, Cmd+N closes what is open first, Esc's last step is home, a fresh chat jumps, the greeting's trace once a session, the wordmark (header and sidebar) a Home key with its shortcut in the tooltip (no stale \"MillenAI\"), Home in the palette, More modes its own named key beside the effort (tooltip and label \"More modes\", Enter or Space opens it, and it and the mode menu close each other), Esc on its menu gives the keys back, \"Stayed on your machines\" marked once for a run of local answers, the proof line's \"On your machines\", Funnels' form takes the keys from a hidden composer, the new-chat key leaves them in the lane's field",
       _l768_wire_ok(page), str([w_[:60] for w_ in _L768_WIRE if w_ not in page]))
 _l768_wm = [page.replace(w_, "", 1) for w_ in _L768_WIRE] + [page.replace('title="Home">', 'title="MillenAI">', 1)]
 check("6b768 each wiring line taken out (and the stale tooltip back) is caught", all(m_ != page and not _l768_wire_ok(m_) for m_ in _l768_wm),
@@ -54569,7 +54572,8 @@ _L768_CSS = [
     "html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);",
     "html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}",
     "html.hz body #hz-effort .hz-pick{border-color:transparent;background:transparent;border-radius:var(--lin-r);height:32px;",
-    "html.hz body #model-chip{display:none}",
+    "html.hz body #model-chip{border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);transition:background-color 80ms linear,color 80ms linear}",
+    "html.hz body .msg.ai.lin-same :is(.pf-safe,.fl-safe){display:none}",
     "html.hz body #hz-effort .hz-sl{--hz-sw:112px;--hz-ph:4px;--hz-ob:12px;--hz-sr:2px;--hz-kr:6px;height:32px}",
     "html.hz body #hz-effort :is(.hz-sl-bloom,.hz-sl-halo,.hz-sl-spark,.hz-sl-rays,.hz-sl-led,.hz-sl-dot){display:none!important}",
     "html.hz.hz-ultra body #hz-effort .hz-sl-fill{background:var(--lin-accent)!important}",
@@ -54585,7 +54589,7 @@ def _l768_css_ok(pg):
     except ValueError:
         return False
     return all(r_ in pg[a_:b_] for r_ in _L768_CSS)
-check("6b768 the cuts (LINEAR-1 css): one 8 px radius and one accent, the wordmark in the UI face (14 px, the scale's own), icon keys unboxed, the composer without its drop shadow, the mode a name without a pill, the sliders key gone, a 4 px effort track with a round knob and no bloom, halo, spark, rays, marquee or notches (the accent at Ultra), Ultra's blurred rim copy, corner sparks and glow line gone, no card under the night list, no star on Funnels, the mode menu opaque, the Settings subtitle gone; the jump at 120 ms",
+check("6b768 the cuts (LINEAR-1 css): one 8 px radius and one accent, the wordmark in the UI face (14 px, the scale's own), icon keys unboxed (More modes too), the composer without its drop shadow, the mode a name without a pill, a 4 px effort track with a round knob and no bloom, halo, spark, rays, marquee or notches (the accent at Ultra), Ultra's blurred rim copy, corner sparks and glow line gone, no card under the night list, no star on Funnels, the mode menu opaque, the Settings subtitle gone, \"Stayed on your machines\" hidden on an answer that repeats it; the jump at 120 ms",
       _l768_css_ok(page), str([r_[:60] for r_ in _L768_CSS if r_ not in page]))
 def _l768_chg(r_):
     i_ = page.rindex(r_)
@@ -54594,6 +54598,26 @@ def _l768_chg(r_):
 _l768_cm = [_l768_chg(r_) for r_ in _L768_CSS]
 check("6b768 each of those rules, changed in turn, is caught", all(m_ != page and not _l768_css_ok(m_) for m_ in _l768_cm),
       str([i_ for i_, m_ in enumerate(_l768_cm) if m_ == page or _l768_css_ok(m_)]))
+# "Stayed on your machines" once (6b768, per Patrick): said on the first answer that stayed home and again only after one that
+# didn't; in node on linSafeMark with stand-in answers (local, local, cloud, local, a user turn between each); one mutant
+_L768_SAFE = r'''
+const mk=(ai)=>{const s=new Set(["msg",ai?"ai":"user"]);return {classList:{add:x=>s.add(x),contains:x=>s.has(x),toggle:(x,on)=>{(on===undefined?!s.has(x):on)?s.add(x):s.delete(x);}},previousElementSibling:null};};
+const seq=[mk(false),mk(true),mk(false),mk(true),mk(false),mk(true),mk(false),mk(true)];
+for(let i=1;i<seq.length;i++)seq[i].previousElementSibling=seq[i-1];
+const loc=[true,true,false,true],as=seq.filter(n=>n.classList.contains("ai"));
+as.forEach((a,i)=>linSafeMark(a,loc[i]));
+process.stdout.write(JSON.stringify(as.map(a=>[a.classList.contains("lin-local"),a.classList.contains("lin-same")])));
+'''
+def _l768_safe(pg):
+    try:
+        return _node_json(_jsfn(pg, "function linSafeMark(div,local){") + _L768_SAFE, "l768s.js")
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+_L768_SAFE_WANT = [[True, False], [True, True], [False, False], [True, False]]
+_l768_so = _l768_safe(page)
+_l768_sm = _l768_safe(page.replace('div.classList.toggle("lin-same",!!local&&!!p&&p.classList.contains("lin-local"));', 'div.classList.toggle("lin-same",!!local&&!!p);', 1))
+check("6b768 \"Stayed on your machines\" once: said on the first answer that stayed home, hidden on the next local one, not said on one that used the cloud, said again on the local answer after it (in node); the mutant that hides it after any answer is caught",
+      _l768_so == _L768_SAFE_WANT and _l768_sm != _L768_SAFE_WANT, "%r %r" % (_l768_so, _l768_sm))
 # ==== 6b768 linear-1: end ====
 
 

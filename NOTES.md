@@ -24438,9 +24438,9 @@ composer, the list and the lanes' highlight on 120 ms transitions and drops the 
 - icon keys drawn in a box (attach, mic, the gear, the menu key, the sidebar's pen): no border, ring or fill, one 6 % wash on
   hover; Balanced's hairline ring on hover (6b553) gone from icon keys, the mode and an answer's keys;
 - the gear boxed while the menu key wasn't: both plain;
-- the mode pill's border and fill: a name and a chevron; the sliders key beside it ("More modes", nothing said what it was):
-  gone, its menu (Cloud only, your servers, Advanced) is the mode menu's last row, "More modes ›", opening where the mode is
-  (`linEngAnchor`), reachable by ArrowDown or End;
+- the mode pill's border and fill: a name and a chevron; the sliders key beside it (More modes) stays its own small key
+  beside the effort, plain like the other icon keys, named by its tooltip and label "More modes", and a keyboard key now
+  (role=button, Enter or Space). (A first cut moved it into the mode menu as a last row; Pat asked for the key back.)
 - the effort bar (220 x 16 track, square knob, bloom, halo, spark, rays, marquee, notches, the purple flow at Ultra, the
   gradient "Ultra" label): a 112 px (96 compact) 4 px track, a round 12 px knob, a flat fill (silver; the ice accent at
   Ultra), the level's name in plain 12 px beside it (the accent at Ultra);
@@ -24468,19 +24468,30 @@ mode menu, Code, Funnels, Settings):
   first, and going home closes it;
 - switching to Funnels (or Cmd+N there) left the keys nowhere: the hidden composer kept focus, so `laneFocus` would not move
   it; it lets go now and the question takes it;
-- Esc on the engine menu left the keys on the page: they go back to the mode (`linEngBack`);
+- Esc on the engine menu left the keys on the page: they go back to the More modes key (`linEngBack`);
+- the mode menu and More modes' menu could stand open together (both keys stop their clicks, so neither outside-click closer
+  saw the other), and Esc then closed the wrong one first: each now closes the other;
 - adding padding to the wordmark folded the header (`hzHeaderSides` reads its scrollWidth): the hover is a box-shadow spread.
 Every control hittable except where something covers it by design (content scrolled under the header, the drawer over the
 page). Left: the drawer covers the menu key at 760 (as designed: the exposed strip of chat closes it, and the drawer's wordmark
 now goes home and closes it); a range slider keeps Esc to itself.
 
-**Copy, old to new (for Patrick's approval):** wordmark tooltip "MillenAI" -> "Home (⌘⇧H)" (header and sidebar; the HTML
-title is "Home"); the sliders key's aria label "More modes" -> a visible row "More modes" in the mode menu; new palette
-action "Home"; the General pane's subtitle "Updates and the microphone." no longer shown; "✦ Funnels" -> "Funnels"; the
-wordmark "CONCORDEAI" (caps by CSS) -> "ConcordeAI" as written.
+**"Stayed on your machines", once (Pat's follow-up).** It was a chip on every answer's proof line (and a line in the flow
+beside it). Now it is said on the first answer that stayed on your machines and again only when that changes (the answer
+after one that used the cloud, the web or a map); a run of local answers says it once (`linSafeMark` marks each answer
+`lin-local`; `lin-same` hides the repeat). An answer that left your machines says nothing, as before. The proof line's
+place for a local answer says "On your machines" (was "On this Mac" / "On this PC"), Pat's copy rule.
+
+**Copy, old to new (Pat approved the first set on 2026-11-14; the last two are his follow-ups):** wordmark tooltip "MillenAI" -> "Home (⌘⇧H)" (header and sidebar; the HTML
+title is "Home"); the More modes key: its tooltip "More modes" kept, now also its label; new palette action "Home"; the General pane's subtitle "Updates and the microphone." no longer shown; "✦ Funnels" -> "Funnels"; the
+wordmark "CONCORDEAI" (caps by CSS) -> "ConcordeAI" as written; the proof line "On this Mac" / "On this PC" -> "On your
+machines"; "Stayed on your machines" shown once per run of local answers instead of on each.
 
 **Pins (tests_smoketest.py).** New block `6b768 linear-1`: home in node on the block itself with a stand-in page (layers,
-lane, fresh chat, focus, jump class, Esc's rules, G then H, the greeting; six mutants), sixteen wiring lines and the stale
-tooltip (each taken out caught), eighteen LINEAR-1 rules (each changed caught). Affected sections re-run statement by
+lane, fresh chat, focus, jump class, Esc's rules, G then H, the greeting; six mutants), nineteen wiring lines and the stale
+tooltip (each taken out caught), nineteen LINEAR-1 rules (each changed caught), the badge-once rule in node (one mutant).
+6b580's pure check expects "On your machines" for a local one-pass answer (was "On this Mac"). Affected sections re-run statement by
 statement against the served page with no copies (base and branch compared); `node --check` on every served script; no
-unreplaced tokens. The full gauntlet was not run.
+unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
+on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
+there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
