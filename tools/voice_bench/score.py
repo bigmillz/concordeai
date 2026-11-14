@@ -88,4 +88,5 @@ def main():
     for r in rows:
         print("%-34s %6.1f %7.1f %3d/%-3d %9.0f %9.0f %8.0f %9.0f" % (r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]))
 
-main()
+if __name__ == "__main__":
+    main()

@@ -27280,7 +27280,7 @@ _FS_MUT = [
     ("warmreuse", "if(micTimer){clearTimeout(micTimer);micTimer=null;}\n  if(micLive()){",
      "if(micLive()){"),
     ("warmtimer", "micTimer=setTimeout(micClose,MIC_WARM_S*1000);", "micTimer=null;"),
-    ("warmreuse", "MIC_WARM_S*1000", "MIC_WARM_S*1000000"),
+    ("warmreuse", "setTimeout(micClose,MIC_WARM_S*1000)", "setTimeout(micClose,MIC_WARM_S*1000000)"),   # 6b772: the stop's keep is the other MIC_WARM_S*1000
     ("warmblur", "  micClose();                          // the warm microphone goes with the focus", ""),
     ("warmnew", "function micGone(){micClose();}", "function micGone(){}"),
     ("warmpage", "if(micTimer){clearTimeout(micTimer);micTimer=null;}\n  try{if(micSrc)micSrc.disconnect();}catch(e){}\n  micSrc=null;\n  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}",
@@ -27424,7 +27424,7 @@ check("mic warm pref: an account's choice sits in its own local.json and never r
       _mw_acct())
 _MW_PROF = _prof_sect("profile")
 _mw_mut = [
-    ("class", "local", '"lend", "lend_pick", "studio_opts.*.neg", "mic_warm",\n    "cloud_balance", "comps", "dict_lang", "dict_clean"))', '"lend", "lend_pick", "studio_opts.*.neg",\n    "cloud_balance", "comps", "dict_lang", "dict_clean"))'),
+    ("class", "local", '"lend", "lend_pick", "studio_opts.*.neg", "mic_warm",\n    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))', '"lend", "lend_pick", "studio_opts.*.neg",\n    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))'),   # 6b772 added dict_mic
     ("bool", "bool", "                k in LOCAL_BOOL and not isinstance(v, bool)) or (", "                False) or ("),
 ]
 _mw_bad = []
@@ -28006,7 +28006,7 @@ _DP_MUT = [
     ("natauto", '  if(now-v.startAt<1500)floor=Math.min(floor,DICT_VAD_PRIOR);\n', ''),   # words from the first chunk
     ("nospeech", 'if(!v.speech&&v.startAt&&now-v.startAt>=DICT_NOSPEECH_MS)return "stop";', ''),
     ("caret", '  if(!srv){dictTrace("down");dictAnchor();}\n', '  if(!srv){dictTrace("down");}\n'),
-    ("caret", 'input.value=t?dictPre+t+dictSuf:', 'input.value=t?t:'),
+    ("caret", 'el.value=t?dictPre+t+dictSuf:', 'el.value=t?t:'),   # 6b772: the box the words go to
     ("caret", 'input.placeholder=text?"Ask anything":"Didn’t catch that. Try again.";', 'input.placeholder="Ask anything";'),
     ("native", 'if(!srv&&dictNative())return dictStartNat();', ''),
     ("native", '  if(!ev||!n||ev.u!==n.u)return;', '  if(!ev||!n)return;'),
@@ -28301,8 +28301,8 @@ else:
 
 # ---- the language as a setting, and the start route reading it
 check("dictation polished: the dictation language is a setting of this profile, validated (a malformed one is ignored), "
-      "and Settings shows it", '"cloud_balance", "comps", "dict_lang", "dict_clean"))' in _MILLENAI_SRC
-      and 'k == "dict_lang" and not dict_lang_ok(v)):' in _MILLENAI_SRC
+      "and Settings shows it", '"cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))' in _MILLENAI_SRC
+      and 'k == "dict_lang" and not dict_lang_ok(v)) or (' in _MILLENAI_SRC
       and '<select id="dict-lang"><option value="">Same as this computer</option>' in page
       and 'prefSet({dict_lang:sel.value});' in page, "")
 _dp_s = json.loads(req("/api/dictate/start", "POST", {"lang": "es-MX"})[2])
@@ -28608,7 +28608,7 @@ check("dictation refined (page): it works whichever lands first; a voice chat ho
       "the equal words and pairs the changed ones; the composer's box doesn't ease under dictation; a new dictation drops the old (node)",
       _rfp("early", "voice", "diff", "instant", "fresh"), "%r" % _RF_PG)
 _RF_PMUT = [
-    ("skip", '  if(input.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),
+    ("skip", '  if(el.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;', '  if(r.text===l.apple)return;'),   # 6b772: the box it landed in
     ("skip", '  return r>0&&(cleaned?r*2>=a:r*10>=a*7);', '  return r>0;'),
     ("skip", '  if(!r||r.u!==ev.u)return;\n  r.done=true;', '  if(!r)return;\n  r.done=true;'),
     ("early", '  if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();\n}', '}'),
@@ -28617,7 +28617,7 @@ _RF_PMUT = [
     ("voice", '  const pick=()=>dictRefineOk(apple,r.text,r.cleaned)?r.text:apple;', '  const pick=()=>r.text||apple;'),
     ("diff", '    if(i<n&&j<m&&a[i]===b[j]){flush();ops.push({eq:a[i]});i++;j++;}', '    if(false){}'),
     ("instant", '  input.style.transition=final?"":"none";', ''),
-    ("fresh", 'dictStarting=true;dictPend=false;dictLast=null;', 'dictStarting=true;dictPend=false;'),
+    ("fresh", 'dictPttDrop=false;dictLast=null;', 'dictPttDrop=false;'),   # 6b772: the hold's flag sits between
     ("swap", '  input.placeholder="Ask anything";\n  input.style.transition="none";', '  input.style.transition="none";'),
     ("swap", '  input.style.transition="";\n}\n// a ghost', '  input.style.transition="none";\n}\n// a ghost'),
     ("swap", '  if(ev&&ev.ev==="refined")return dictRefinedEv(ev);', ''),
@@ -28784,10 +28784,10 @@ check("dictation cleanup: the refinement's text comes back cleaned ('cleaned': t
 _dc_pf = json.loads(req("/api/prefs")[2])
 check("dictation cleanup: the setting 'dict_clean' is this profile's own on this computer, a boolean, and the page shows 'Clean up dictation' "
       "in Settings > General > Microphone, on unless it was turned off", _dc_pf.get("dict_clean") is True
-      and 'dict_clean"))' in _MILLENAI_SRC and 'LOCAL_BOOL = ("mic_warm", "dict_clean")' in _MILLENAI_SRC
+      and '"dict_clean", "dict_mic"))' in _MILLENAI_SRC and 'LOCAL_BOOL = ("mic_warm", "dict_clean")' in _MILLENAI_SRC
       and "<span>Clean up dictation</span>" in _MILLENAI_SRC and 'id="dictclean-toggle"' in _MILLENAI_SRC
       and "return !(typeof P===\"object\"&&P&&P.dict_clean===false);" in _MILLENAI_SRC
-      and 'sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")],"Microphone","sx-g-mic")' in _MILLENAI_SRC, "%r" % _dc_pf.get("dict_clean"))
+      and 'sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row"),g("#dictmic-row")],"Microphone","sx-g-mic")' in _MILLENAI_SRC, "%r" % _dc_pf.get("dict_clean"))   # 6b772: the microphone row
 
 # ---- Parakeet's live words: the session on a stand-in model (what it reads, from where, when it does not), the routes on the test engine
 _PK_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_PK_REPO = "):_MILLENAI_SRC.index("# @dictclean-begin")]
@@ -28937,19 +28937,19 @@ _pk_sh = {
             and "- (NSData*)peekPCMFrom:(NSInteger)n;" in open("cpp/src/mac/voice_sa.h", encoding="utf-8").read(),
     "door": '@"/api/dictate/live/start"' in _PK_VM and '@"/api/dictate/live/audio?sid="' in _PK_VM and '@"/api/dictate/live/cancel?sid="' in _PK_VM
             and '@"/api/dictate/live/warm"' in _PK_VM,
-    "pump": "[_sa peekPCMFrom:_pkSent]" in _PK_VM and "d.length < 1280" in _PK_VM and "100 * NSEC_PER_MSEC" in _PK_VM and "_pkInflight = YES;" in _PK_VM,
+    "pump": "[_sa peekPCMFrom:_pkSent]" in _PK_VM and "d.length < 1280" in _PK_VM and "20 * NSEC_PER_MSEC" in _PK_VM and "_pkInflight = YES;" in _PK_VM,   # 6b772: a 20 ms look (was a 100 ms tick)
     "hold": "if (it->second.pk) return;" in _PK_VM and "it->second.pk = true;" in _PK_VM,
     "fail": "++s->_pkFails >= 2" in _PK_VM and "it->second.pk = false;" in _PK_VM,
     "stop": "[self pkEnd:u];\n  if (_sa) {\n    [_sa finish];" in _PK_VM and "[self pkBegin:u];" in _PK_VM,
     "warm": "[self warmLive];" in _PK_VM and "_pkReady = ok;" in _PK_VM,
     "nonet": not re.search(r"https?://(?!127\.0\.0\.1)", _PK_SA + _PK_VM.replace("https://", "")),
 }
-check("dictation Parakeet (shell): the capture's 16 kHz PCM is posted every 100 ms (one request in flight) to the server's own loopback door only; Apple's partials "
+check("dictation Parakeet (shell): the capture's 16 kHz PCM is posted as it comes (a look every 20 ms since 6b772, one request in flight) to the server's own loopback door only; Apple's partials "
       "are held back while Parakeet answers and return after two failures or a refusal; the stop ends the session before Apple's final; no other address",
       all(_pk_sh.values()), "%r" % _pk_sh)
 _pk_shm = [("pump", _PK_VM, "d.length < 1280", "d.length < 0"), ("hold", _PK_VM, "    if (it->second.pk) return;   // Parakeet is answering: its words stand (6b700)\n", ""),
            ("fail", _PK_VM, "++s->_pkFails >= 2", "++s->_pkFails >= 2000"), ("stop", _PK_VM, "  [self pkEnd:u];\n  if (_sa) {\n    [_sa finish];", "  if (_sa) {\n    [_sa finish];"),
-           ("warm", _PK_VM, "[self warmLive];", ""), ("peek", _PK_SA, "func peekPCM(from n: Int) -> Data { lock.lock()", "func peekPCM(from n: Int) -> Data { ")]
+           ("warm", _PK_VM, "if ([_engine isEqualToString:@\"analyzer\"]) [self warmLive];", ""), ("peek", _PK_SA, "func peekPCM(from n: Int) -> Data { lock.lock()", "func peekPCM(from n: Int) -> Data { ")]
 _pk_shbad = [n_ for n_, src_, a_, b_ in _pk_shm if src_.count(a_) != 1]
 check("dictation Parakeet (shell): the pump's pieces each exist exactly once to be mutated (%d)" % len(_pk_shm), not _pk_shbad, "%r" % _pk_shbad)
 
@@ -29271,6 +29271,348 @@ for _nm, _a, _b in _DLP_MUT:
         _dlp_bad.append("%s survived" % _nm)
 check("dictation first use (page): every mutation of the line's rules changes what it shows (%d mutants)" % len(_DLP_MUT), not _dlp_bad, "%r" % _dlp_bad)
 # ==== 6b700 dictation maximum: end ====
+# ==== 6b772 dictation fluid: begin ====
+print("== dictation fluid (6b772) ==")
+# 6b772, per Patrick: "Let's get the dictation way tighter, like very fluid, very sharp, very quick,
+# because right now it just feels clunky" (slow to start; words lag behind or come in jumps).
+# Measured first with tools/voice_bench/shellprobe (the shell's own voice.mm and voice_sa.swift,
+# no window, no microphone, recorded clips in real time) and flow.py: (1) Parakeet, the fast live
+# words, was in for a press only if the warm before it had found it LOADED, and the page warms once
+# a minute at most, so for the first minute after a launch, and after the server let it go at ten
+# idle minutes, the presses had Apple's words (first word ~0.8 s after the speech, ~0.45 s behind
+# the voice) though Parakeet (~0.25 s, ~20 ms) was there; (2) the pump posted on a fixed 100 ms tick;
+# (3) each Parakeet reading is a whole new guess and 18% of the updates changed a word before the
+# last one ("to be able to do that" for "to be at the"), with a period put at the end of the audio
+# so far and taken away again; (4) the "Keep microphone ready" setting did nothing in the C++ window.
+# Here: the shell asks until Parakeet is in; a 20 ms look and a post the moment a reading comes back;
+# the live words are the readings' agreement plus one word (core/voice_text.hpp LiveText, ctest);
+# the ready window for the shell's microphone, which takes NOTHING while no dictation is live and
+# nothing from before the press; the page's partial path has no throttle, measured at 0.6 ms a partial.
+_LV_VM = open("cpp/src/mac/voice.mm", encoding="utf-8").read()
+_LV_VT = open("cpp/src/core/voice_text.hpp", encoding="utf-8").read()
+_LV_TEST = open("cpp/tests/voice_text_test.cpp", encoding="utf-8").read()
+
+# ---- the live words' rule, in C++: the unit test (also a ctest) on the real header, and its mutants
+_LV_RING = open("cpp/src/core/capture_ring.hpp", encoding="utf-8").read()
+
+
+def _lv_cpp(hdr, ring=None):
+    import shutil as _sh
+    cxx = _sh.which("clang++") or _sh.which("c++") or _sh.which("g++")
+    if not cxx:
+        return None
+    d = tempfile.mkdtemp(dir=_si_dir)
+    os.makedirs(os.path.join(d, "core"))
+    open(os.path.join(d, "core", "voice_text.hpp"), "w").write(hdr)
+    open(os.path.join(d, "core", "capture_ring.hpp"), "w").write(ring if ring is not None else _LV_RING)
+    open(os.path.join(d, "t.cpp"), "w").write(_LV_TEST)
+    exe = os.path.join(d, "t")
+    c = subprocess.run([cxx, "-std=c++20", "-I", d, os.path.join(d, "t.cpp"), "-o", exe], capture_output=True, text=True, timeout=120)
+    if c.returncode:
+        return "compile: " + c.stderr[:200]
+    try:
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:   # a mutant that loses the reader's place spins: that is a failure too
+        return False
+    return r.returncode == 0 and "voice_text: ok" in r.stdout
+
+
+_LV_BASE = _lv_cpp(_LV_VT)
+_LV_MUT = [("burst", "d.assign(t.begin(), t.begin() + std::min(t.size(), a + 1));", "d = t;"),
+           ("keep", "      if (same) d.insert(d.end(), shown.begin() + d.size(), shown.end());\n", ""),
+           ("mark", '        while (e > 1 && std::strchr(".,;:!?", w[e - 1])) --e;\n', ""),
+           ("agree", "      while (a < prev.size() && a < kt.size() && prev[a] == kt[a]) ++a;", "      a = kt.size();")]
+check("dictation fluid: Parakeet's live words are what its last two readings agree on plus one word, nothing shown is taken back unless a "
+      "reading contradicts it, and no sentence mark after the last word (core/voice_text.hpp, the unit test compiled and run)",
+      _LV_BASE is True or _LV_BASE is None, "%r" % _LV_BASE)
+_lv_bad = []
+if _LV_BASE is True:
+    for _nm, _a, _b in _LV_MUT:
+        if _LV_VT.count(_a) != 1:
+            _lv_bad.append("anchor %s x%d" % (_nm, _LV_VT.count(_a)))
+        elif _lv_cpp(_LV_VT.replace(_a, _b)) is True:
+            _lv_bad.append("%s survived" % _nm)
+check("dictation fluid: every mutation of the live words' rule fails the unit test (%d mutants)" % len(_LV_MUT), not _lv_bad, "%r" % _lv_bad)
+# ---- the sink's ring (the audio thread copies into it, dictation's queue drains it): the same unit test, its own mutants
+_LV_RMUT = [("full", "      if (h - tail_.load(std::memory_order_acquire) >= kSlots) {", "      if (false) {"),
+            ("split", "      off += n;\n    }\n    return true;", "      off += n;\n      break;\n    }\n    return true;"),
+            ("mono", "        const float* src = ch[std::min(c, nch ? nch - 1 : 0)];", "        const float* src = c < nch ? ch[c] : nullptr;"),
+            ("order", "  void release() { tail_.store(tail_.load(std::memory_order_relaxed) + 1, std::memory_order_release); }",
+             "  void release() { tail_.store(tail_.load(std::memory_order_relaxed) + 2, std::memory_order_release); }")]
+_lv_rbad = []
+if _LV_BASE is True:
+    for _nm, _a, _b in _LV_RMUT:
+        if _LV_RING.count(_a) != 1:
+            _lv_rbad.append("anchor %s x%d" % (_nm, _LV_RING.count(_a)))
+        elif _lv_cpp(_LV_VT, _LV_RING.replace(_a, _b)) is True:
+            _lv_rbad.append("%s survived" % _nm)
+check("dictation fluid: the sink's ring keeps every frame once and in order across threads, splits a long block into dated slots, drops (counted, "
+      "never waiting) when full, fills both channels from a mono source; every mutation fails the unit test (%d mutants)" % len(_LV_RMUT),
+      not _lv_rbad, "%r" % _lv_rbad)
+
+check("dictation fluid: the shell passes Parakeet's readings through that rule, per utterance; Apple's partials and the final are untouched",
+      "concorde::voice::LiveText live;" in _LV_VM and "text = it->second.live.feed(t.UTF8String ?: \"\");" in _LV_VM
+      and '@"ev" : @"partial", @"u" : @(u), @"text" : @(whole.c_str())' in _LV_VM and '@"ev" : @"final", @"u" : @(u), @"text" : @(whole.c_str())' in _LV_VM, "")
+
+# ---- ready before the press: Parakeet asked for until it is in; the window's focus warms; nothing captured
+_lv_warm = _LV_VM[_LV_VM.index("- (void)warm:(NSString*)lang reply:"):_LV_VM.index("// ------------------------------------------------------------ start")]
+_lv_pre = {
+    "poll": "if (!ok && here && tries < 40)" in _LV_VM and "[s2 warmLive:tries + 1];" in _LV_VM and "if (_pkPolling.exchange(true)) return;" in _LV_VM,
+    "press": "if (!_pkReady.load()) { [self warmLive]; return; }" in _LV_VM,
+    "cold": "s->_pkReady = false;\n                                    [s warmLive];" in _LV_VM,
+    "focus": 'addEventListener("focus",()=>{try{dictWarm();}catch(e){}});' in _MILLENAI_SRC,
+    "nomic": not any(w_ in _lv_warm for w_ in ("inputNode", "installTap", "startAndReturnError", "prepare]", "requestAccess")),
+}
+check("dictation fluid: pre-warm, never capture: a warm that finds Parakeet loading asks again every half second until it is in, a press that finds it "
+      "out starts that, a cold refusal too, the window's focus warms; the warm itself never touches the microphone (no input node, tap, start or prompt)",
+      all(_lv_pre.values()), "%r" % _lv_pre)
+
+# ---- no capture before the press: the press time is taken first, a block begun before it gives only what came after, no block is taken while nothing is live
+_lv_cap = {
+    "presstime": "- (void)start:(NSString*)lang reply:(void (^)(id))reply {\n  _pressHost = mach_absolute_time();" in _LV_VM,
+    "trim": "if (when && when.hostTimeValid && _pressHost && when.hostTime < _pressHost)" in _LV_VM and "AVAudioPCMBuffer* c = copy_buf(b, skip);" in _LV_VM,
+    "idle": "if (cur > 0) [s audio:b u:cur when:when];" in _LV_VM and "if (_live.load() != u || b.frameLength == 0) return;" in _LV_VM,
+    "window": _LV_VM.count("[self stopCapture:keepMs];") == 1 and "if (s && s->_warmGen == gen && s->_live.load() == 0) [s closeMic];" in _LV_VM
+              and 'else if ([act isEqualToString:@"release"])' in _LV_VM and "std::max(0.0, std::min(60000.0, keep))" in _LV_VM,
+    "page": 'keep:micWarmOn()?MIC_WARM_S*1000:0}' in _MILLENAI_SRC and 'if(!dictNat&&dictNative())dictNatCall({act:"release"});' in _MILLENAI_SRC,
+}
+check("dictation fluid: nothing is taken before the press: the press time comes first, a block the ready microphone began before it gives only what came "
+      "after, every block is dropped while no dictation is live; the ready window exists only after a stop that asks for it (the setting), at most 60 s, "
+      "and closes on its timer or the page's release", all(_lv_cap.values()), "%r" % _lv_cap)
+
+# ---- no throttle: the pump looks every 20 ms and posts again the moment a reading returns; the page shows a partial in the same call
+_lv_thr = {
+    "tick": "dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), 20 * NSEC_PER_MSEC" in _LV_VM and "100 * NSEC_PER_MSEC" not in _LV_VM,
+    "repump": "[s pkPump:u];   // the next reading as soon as there is audio for it" in _LV_VM and "[s pkPump:u];   // the pre-roll at once" in _LV_VM,
+    "page": 'if(ev.ev==="partial"){n.text=String(ev.text||"");dictShow(n.text,false);return;}' in _MILLENAI_SRC,
+}
+_lv_show = _MILLENAI_SRC[_MILLENAI_SRC.index("function dictShow(text,final){"):_MILLENAI_SRC.index("// the session is let go: cancelled on the server")]
+_lv_thr["noshowdelay"] = not any(w_ in _lv_show for w_ in ("setTimeout", "requestAnimationFrame", "debounce", "throttle"))
+check("dictation fluid: no partial throttle: the shell's pump looks every 20 ms (was a 100 ms tick) and posts again the moment a reading comes back; "
+      "the page writes a partial into the composer in the same call (no timer, no frame wait)", all(_lv_thr.values()), "%r" % _lv_thr)
+_lv_shm = [("poll", "if (!ok && here && tries < 40)"), ("press", "if (!_pkReady.load()) { [self warmLive]; return; }"),
+           ("trim", "if (when && when.hostTimeValid && _pressHost && when.hostTime < _pressHost)"), ("idle", "if (cur > 0) [s audio:b u:cur when:when];"),
+           ("repump", "[s pkPump:u];   // the next reading as soon as there is audio for it"), ("live", "text = it->second.live.feed(t.UTF8String ?: \"\");")]
+_lv_shbad = [n_ for n_, a_ in _lv_shm if _LV_VM.count(a_) != 1]
+check("dictation fluid: the shell's new pieces each exist exactly once to be mutated (%d)" % len(_lv_shm), not _lv_shbad, "%r" % _lv_shbad)
+
+# ---- the Mac's own microphone (Patrick's call): found by its transport type, set on the engine's input unit only, the default input otherwise
+_lv_mic = {
+    "builtin": "t != kAudioDeviceTransportTypeBuiltIn) continue;" in _LV_VM and "if (!has_input(d)) continue;" in _LV_VM
+               and "kAudioDevicePropertyDeviceIsAlive" in _LV_VM,
+    "lid": 'CFSTR("AppleClamshellState")' in _LV_VM and "if (lid_closed()) return kAudioObjectUnknown;" in _LV_VM,
+    "fallback": "AudioObjectID dev = want != kAudioObjectUnknown ? want : default_input();" in _LV_VM
+                and "if (d != kAudioObjectUnknown && [au setDeviceID:d error:nil]) _micUsed = @\"default\";" in _LV_VM,
+    "unit_only": "[au setDeviceID:dev error:nil]" in _LV_VM and "AudioObjectSetPropertyData" not in _LV_VM
+                 and "AudioHardwareSetProperty" not in _LV_VM,
+    "page": '_mic = [cmd[@"mic"] isEqual:@"default"] ? @"default" : @"builtin";' in _LV_VM
+            and 'const r=await dictNatCall({act:"start",lang:dictLang(),mic:dictMic()});' in _MILLENAI_SRC
+            and 'return v==="default"?"default":"builtin";' in _MILLENAI_SRC,
+    "setting": '<label id="dictmic-row" hidden><span>Microphone</span>' in _MILLENAI_SRC
+               and '<select id="dict-mic"><option value="builtin">This Mac</option><option value="default">System default</option></select></label>' in _MILLENAI_SRC
+               and "#dictmic-row[hidden]{display:none!important}" in _MILLENAI_SRC and "row.hidden=!dictNative();" in _MILLENAI_SRC
+               and 'prefSet({dict_mic:v});P.dict_mic=v;\n    if(!dictNat&&dictNative())dictNatCall({act:"release"});' in _MILLENAI_SRC,
+    "pref": '"dict_lang", "dict_clean", "dict_mic"))' in _MILLENAI_SRC and 'DICT_MICS = ("builtin", "default")' in _MILLENAI_SRC
+            and 'k == "dict_mic" and v not in DICT_MICS):' in _MILLENAI_SRC,
+}
+check("dictation fluid: dictation listens on the Mac's own microphone (found by its built-in transport, with an input, alive; none, or the lid closed: "
+      "the default input), set on the engine's input unit only and never as the system's default; Settings > Microphone 'This Mac' / 'System default', "
+      "shown only in the C++ window, a profile-local 'builtin' | 'default', a change lets the ready microphone go", all(_lv_mic.values()), "%r" % _lv_mic)
+
+# ---- the sink, the tap its fallback: each way it can fail ends on the tap, and the audio thread only copies
+_lv_rt = _LV_VM[_LV_VM.index("initWithReceiverBlock:^OSStatus("):]
+_lv_rt = _lv_rt[:_lv_rt.index("    }];")]
+_lv_rt = re.sub(r"//[^\n]*", "", _lv_rt)   # the code, not its comments
+_lv_sink = {
+    "order": "if (![self startSink:in format:fmt] && ![self startTap:in format:fmt]) {" in _LV_VM,
+    "format": "if (fmt.commonFormat != AVAudioPCMFormatFloat32 || fmt.interleaved || fmt.channelCount > CaptureRing::kMaxCh) return NO;" in _LV_VM
+              and 'if (_sinkBad || !NSClassFromString(@"AVAudioSinkNode")) return NO;' in _LV_VM,
+    "throw": "} @catch (NSException* x) {" in _LV_VM and "[_audio connect:in to:sink format:fmt];" in _LV_VM,
+    "start": "  if (![_audio startAndReturnError:&e]) {\n    [self closeMic];\n    _sinkBad = YES;\n    return NO;" in _LV_VM,
+    "watchdog": "400 * NSEC_PER_MSEC" in _LV_VM and "s->_sinkCalls.load() == 0) [s sinkSilent];" in _LV_VM
+                and "if (!fmt || fmt.sampleRate <= 0 || fmt.channelCount == 0 || ![self startTap:in format:fmt]) {" in _LV_VM,
+    "hatch": '@"ConcordeVoiceCapture"] isEqualToString:@"tap"]' in _LV_VM,
+    "rt": "ring->push(" in _lv_rt and "if (live->load(std::memory_order_relaxed) <= 0 || !abl || !n) return noErr;" in _lv_rt
+          and not any(w_ in _lv_rt for w_ in ("@\"", "alloc]", "dispatch_", "lock_guard", "mutex", "NSLock", "@synchronized", ".lock()", "NSLog", "self", "printf", "new ", "malloc")),
+    "drain": "dispatch_sync(_capQ, ^{});" in _LV_VM and "5 * NSEC_PER_MSEC), 5 * NSEC_PER_MSEC" in _LV_VM and "if (b) [self audio:b u:cur when:when];" in _LV_VM,
+    "close": "[_audio detachNode:_sink];" in _LV_VM and "if (keepMs > 0 && (_tapped || _sink) && _audio.running) {" in _LV_VM,
+}
+check("dictation fluid: capture is an AVAudioSinkNode (~10 ms blocks) whose audio-thread block only copies into the ring when a dictation is live; the tap "
+      "takes over when the sink class is missing, the format won't do, attach or connect throws, the engine won't start, or nothing comes in 400 ms "
+      "(and for the rest of the run); `ConcordeVoiceCapture tap` forces the tap; the drain is over before the ring goes", all(_lv_sink.values()), "%r" % _lv_sink)
+_lv_sm = [("order", "if (![self startSink:in format:fmt] && ![self startTap:in format:fmt]) {"), ("watchdog", "s->_sinkCalls.load() == 0) [s sinkSilent];"),
+          ("idle", "if (live->load(std::memory_order_relaxed) <= 0 || !abl || !n) return noErr;"), ("lid", "if (lid_closed()) return kAudioObjectUnknown;"),
+          ("builtin", "t != kAudioDeviceTransportTypeBuiltIn) continue;"), ("barrier", "dispatch_sync(_capQ, ^{});")]
+_lv_smbad = [n_ for n_, a_ in _lv_sm if _LV_VM.count(a_) != 1]
+check("dictation fluid: the microphone's and the sink's pieces each exist exactly once to be mutated (%d)" % len(_lv_sm), not _lv_smbad, "%r" % _lv_smbad)
+
+# ---- the page, in node on 6b345's stubs: the setting rides the stop, the page's release reaches the shell, a partial shows at once
+_LV_SCEN = _DP_SCEN.split("(async()=>{")[0].replace("dictNat=null;\n  delete window.pywebview;", "dictNat=null;dictRef=null;dictLast=null;\n  delete window.pywebview;") + r"""
+(async()=>{
+const R=(ev)=>window.__concordeVoice(ev);
+const race=(q)=>Promise.race([q,new Promise(r=>realST(r,60))]);
+const dictate=async(warm)=>{
+  reset();natOn();P.mic_warm=warm;
+  await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"one"});
+  const one=input.value==="one";
+  R({ev:"partial",u:7,text:"one two"});
+  const two=input.value==="one two";
+  NOW+=1000;const p=stopRec();await tick();
+  R({ev:"final",u:7,text:"one two."});R({ev:"done",u:7});
+  await race(p);
+  return one&&two;
+};
+await sec("keep",async()=>{
+  await dictate(true);
+  const a=natCalls.find(c=>c.act==="stop");
+  await dictate(false);
+  const b=natCalls.find(c=>c.act==="stop");
+  o.keep=!!a&&a.keep===15000&&!!b&&b.keep===0;
+});
+await sec("release",async()=>{
+  await dictate(true);
+  natCalls.length=0;micClose();
+  const idle=natCalls.some(c=>c.act==="release");
+  reset();natOn();P.mic_warm=true;await dictStart();natCalls.length=0;micClose();
+  o.release=idle&&!natCalls.some(c=>c.act==="release");
+});
+await sec("instant",async()=>{o.instant=await dictate(false);});
+await sec("mic",async()=>{
+  await dictate(false);const a=natCalls.find(c=>c.act==="start");
+  reset();natOn();P.dict_mic="default";await dictStart();const b=natCalls.find(c=>c.act==="start");
+  reset();natOn();P.dict_mic="usb\"><x";await dictStart();const c=natCalls.find(c=>c.act==="start");
+  o.mic=!!a&&a.mic==="builtin"&&!!b&&b.mic==="default"&&!!c&&c.mic==="builtin";
+});
+process.stdout.write(JSON.stringify(o));
+})();"""
+
+
+def _lv_page(js):
+    try:
+        return _node_json(js + _LV_SCEN, "fluid772.js")
+    except Exception as _e:
+        return {"err": str(_e)}
+
+
+_LV_PG = _lv_page(_FS_GLUE)
+check("dictation fluid (page): with Keep microphone ready on, the stop asks the shell to keep its microphone ready 15 s, off it asks for 0; the page's "
+      "letting go (blur, a new chat...) reaches the shell when no dictation is live and never during one; each partial is in the composer when the call returns; "
+      "the start names the microphone: 'builtin' unless the setting says 'default' (node)",
+      all(_LV_PG.get(n_) is True for n_ in ("keep", "release", "instant", "mic")), "%r" % _LV_PG)
+_LV_PMUT = [("keep", ",keep:micWarmOn()?MIC_WARM_S*1000:0}", "}"),
+            ("release", '  if(!dictNat&&dictNative())dictNatCall({act:"release"});\n', ""),
+            ("release", 'if(!dictNat&&dictNative())dictNatCall', 'if(dictNative())dictNatCall'),
+            ("mic", 'return v==="default"?"default":"builtin";', 'return "builtin";'),
+            ("mic", 'lang:dictLang(),mic:dictMic()}', 'lang:dictLang()}'),
+            ("instant", 'if(ev.ev==="partial"){n.text=String(ev.text||"");dictShow(n.text,false);return;}',
+             'if(ev.ev==="partial"){n.text=String(ev.text||"");setTimeout(()=>dictShow(n.text,false),16);return;}')]
+_lv_pbad = []
+for _nm, _a, _b in _LV_PMUT:
+    if _FS_GLUE.count(_a) != 1:
+        _lv_pbad.append("anchor %r x%d" % (_a[:40], _FS_GLUE.count(_a)))
+        continue
+    if _lv_page(_FS_GLUE.replace(_a, _b)).get(_nm) is not False:
+        _lv_pbad.append("%s survived" % _nm)
+check("dictation fluid (page): every mutation breaks the scenario aimed at it (%d mutants, node)" % len(_LV_PMUT), not _lv_pbad, "%r" % _lv_pbad)
+
+# ---- Cmd+D and holding Control (6b772, per Patrick: "kind of like Claude, where it's just a control or ... command D, and it starts")
+_AM = open("cpp/src/mac/app.mm", encoding="utf-8").read()
+_am_ptt = _AM[_AM.index("- (void)ptt:(NSEvent*)e {"):_AM.index("- (void)menuSettings:(id)s {")]
+_lk_sh = {
+    "menu": '[edit addItem:item(@"Dictate", @selector(menuDictate:), @"d", self)];' in _AM
+            and "if (NSApp.currentEvent.type == NSEventTypeKeyDown && NSApp.currentEvent.isARepeat) return;" in _AM
+            and "typeof dictMenuKey==='function'&&dictMenuKey()" in _AM,
+    "nosysdict": '@"NSDisabledDictationMenuItem" : @YES' in _AM,
+    "monitor": "NSEventMaskFlagsChanged | NSEventMaskKeyDown | NSEventMaskLeftMouseDown" in _AM and "NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown | NSEventMaskScrollWheel" in _AM,
+    "hold": "static const int64_t kPttHoldMs = 250;" in _AM and "if (e.type == NSEventTypeFlagsChanged && f == NSEventModifierFlagControl) {" in _AM
+            and "([NSEvent modifierFlags] & mods) != NSEventModifierFlagControl" in _AM and "!s.window.isKeyWindow" in _AM,
+    "chord": "self.pttDirty = YES;" in _am_ptt and "if (was) [self pttSend:@\"cancel\"];" in _am_ptt
+             and "if (self.pttArmed || self.pttOn || self.pttDirty) return;" in _am_ptt,
+    "release": "if (was) [self pttSend:@\"up\"];" in _am_ptt,
+    "nomic": not any(w_ in _am_ptt for w_ in ("voice handle", "act", "AVAudio", "inputNode", "start:")),
+}
+check("dictation keys (shell): Edit > Dictate is Cmd+D (a held key's repeats ignored) and calls the page's toggle; macOS's own Start Dictation item is "
+      "kept out; Control alone held 250 ms sends 'down', its release 'up'; another modifier, a key, a click or a scroll while it is down makes it a shortcut "
+      "('cancel', and that press can't start it again); the shell's watcher never touches the microphone itself", all(_lk_sh.values()), "%r" % _lk_sh)
+_lk_shm = [("hold", "static const int64_t kPttHoldMs = 250;"), ("chord", "  self.pttDirty = YES;\n"), ("menu", '@selector(menuDictate:), @"d", self)'),
+           ("eq", "if (e.type == NSEventTypeFlagsChanged && f == NSEventModifierFlagControl) {")]
+_lk_shbad = [n_ for n_, a_ in _lk_shm if _AM.count(a_) != 1]
+check("dictation keys (shell): the pieces each exist exactly once to be mutated (%d)" % len(_lk_shm), not _lk_shbad, "%r" % _lk_shbad)
+
+_LK_SCEN = _DP_SCEN.split("(async()=>{")[0].replace("dictNat=null;\n  delete window.pywebview;", "dictNat=null;dictRef=null;dictLast=null;dictPttOn=false;dictPttDrop=false;\n  delete window.pywebview;") + r"""
+globalThis.$=globalThis.$||(()=>null);
+globalThis.document=globalThis.document||{getElementById:()=>null,querySelectorAll:()=>[]};
+(async()=>{
+const R=(ev)=>window.__concordeVoice(ev);
+const race=(q)=>Promise.race([q,new Promise(r=>realST(r,60))]);
+const fin=async(text)=>{await tick();R({ev:"final",u:7,text});R({ev:"done",u:7});await tick();await tick();};
+await sec("menu",async()=>{
+  reset();natOn();dictMenuKey();await tick();
+  const a=natCalls.some(c=>c.act==="start")&&recording===true;
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"hello there"});NOW+=1000;
+  dictMenuKey();await fin("Hello there.");
+  o.menu=a&&natCalls.some(c=>c.act==="stop")&&recording===false&&input.value==="Hello there.";
+});
+await sec("ptt",async()=>{
+  reset();natOn();input.value="so ";R({ev:"ptt",state:"down"});await tick();
+  const a=natCalls.some(c=>c.act==="start")&&dictSt.mode==="hold";
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"one two"});NOW+=1000;
+  const live=input.value==="so one two";
+  R({ev:"ptt",state:"up"});await fin("one two");
+  o.ptt=a&&live&&natCalls.some(c=>c.act==="stop")&&input.value==="so one two"&&recording===false;
+});
+await sec("pttcancel",async()=>{
+  reset();natOn();input.value="keep";R({ev:"ptt",state:"down"});await tick();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"oops"});
+  R({ev:"ptt",state:"cancel"});await tick();
+  o.pttcancel=natCalls.some(c=>c.act==="cancel")&&!natCalls.some(c=>c.act==="stop")&&input.value==="keep"&&recording===false&&dictNat===null;
+});
+await sec("pttearly",async()=>{
+  reset();natOn();input.value="keep";R({ev:"ptt",state:"down"});R({ev:"ptt",state:"cancel"});await tick();await tick();
+  o.pttearly=natCalls.some(c=>c.act==="cancel")&&!natCalls.some(c=>c.act==="stop")&&input.value==="keep"&&recording===false&&input.placeholder==="Ask anything";
+});
+await sec("pttidle",async()=>{
+  reset();natOn();R({ev:"ptt",state:"up"});R({ev:"ptt",state:"cancel"});await tick();
+  const none=natCalls.length===0&&recording===false;
+  reset();natOn();dictMenuKey();await tick();natCalls.length=0;   // a Cmd+D dictation: a stray release or cancel is not its end
+  R({ev:"ptt",state:"up"});R({ev:"ptt",state:"cancel"});await tick();
+  o.pttidle=none&&recording===true&&natCalls.length===0;
+});
+process.stdout.write(JSON.stringify(o));
+})();"""
+
+
+def _lk_page(js):
+    try:
+        return _node_json(js + _LK_SCEN, "keys772.js")
+    except Exception as _e:
+        return {"err": str(_e)}
+
+
+_LK_PG = _lk_page(_FS_GLUE)
+check("dictation keys (page): the shell's Cmd+D starts and then stops a dictation; a Control hold listens from 'down' and keeps the words at 'up'; a "
+      "'cancel' (a shortcut after all) drops the session and puts the composer back as it was, also when it comes before the start answered; "
+      "'up' or 'cancel' with no hold does nothing, so nothing is ever captured before the press or the hold (node)",
+      all(_LK_PG.get(n_) is True for n_ in ("menu", "ptt", "pttcancel", "pttearly", "pttidle")), "%r" % _LK_PG)
+_LK_MUT = [("ptt", '  if(ev&&ev.ev==="ptt")return dictPtt(ev.state);        // the shell\'s Control hold (6b772)\n', ""),
+           ("ptt", '  if(st==="up"){dictAct("stop");return;}\n', ""),
+           ("pttcancel", '  dictDrop();                            // the shell\'s session cancelled: nothing more for it\n', ""),
+           ("pttearly", "  if(dictPttDrop)return dictPttCancel();   // a hold that became a shortcut while starting (6b772)\n", ""),
+           ("pttidle", "  if(!dictPttOn)return;\n  dictPttOn=false;\n", "  dictPttOn=false;\n"),
+           ("menu", '  if(recording){dictAct("stop");return;}\n  if(dictStarting){dictPend=true;return;}\n  if(dictModal())return;', '  if(dictModal())return;')]
+_lk_bad = []
+for _nm, _a, _b in _LK_MUT:
+    if _FS_GLUE.count(_a) != 1:
+        _lk_bad.append("anchor %r x%d" % (_a[:40], _FS_GLUE.count(_a)))
+        continue
+    if _lk_page(_FS_GLUE.replace(_a, _b)).get(_nm) is not False:
+        _lk_bad.append("%s survived" % _nm)
+check("dictation keys (page): every mutation breaks the scenario aimed at it (%d mutants, node)" % len(_LK_MUT), not _lk_bad, "%r" % _lk_bad)
+check("dictation keys (page): the mic key says both in the C++ window: 'Dictate (" + "\N{PLACE OF INTEREST SIGN}" + "D, or hold Control)'",
+      'function micTip(){if(dictNative())micBtn.title="Dictate ("+DICT_KEY+", or hold Control)";}' in _MILLENAI_SRC
+      and 'const DICT_KEY=IS_PC?"Ctrl+D":"\\u2318D";' in _MILLENAI_SRC, "")
+# ==== 6b772 dictation fluid: end ====
 
 
 
@@ -36408,7 +36750,7 @@ def _mc_server(src):
     # the prefs key: this profile's, on this computer; a value it can't be is ignored
     cn = {}
     exec(src[src.index("def comps_ok(v) -> bool:"):src.index("# KEY-2: every value a synced key may hold.")], cn)
-    got["comps is this profile's, checked"] = ('"cloud_balance", "comps", "dict_lang", "dict_clean"))' in src and cn["comps_ok"]({"Thinking": "gemini", "srv:a1b2c3d4:max": "Desk · q"})
+    got["comps is this profile's, checked"] = ('"cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))' in src and cn["comps_ok"]({"Thinking": "gemini", "srv:a1b2c3d4:max": "Desk · q"})
                                               and not cn["comps_ok"]({"Thinking": 3}) and not cn["comps_ok"](["x"]) and not cn["comps_ok"]({"": "x"})
                                               and not cn["comps_ok"]({"k%d" % i: "x" for i in range(65)})
                                               and '                k == "comps" and not comps_ok(v)) or (\n' in src)   # fx_level (6b621) and dict_lang (6b641) follow
@@ -36742,7 +37084,7 @@ _MC_MUT = [
      '           "comp": cloud_comp_choices(plan)}'),
     ("a server's mode offered the cloud with cloud power off", "    if cloud_allowed():\n        rows += _comp_cloud_cands(compositor_ladder(), CLOUD_STRENGTH)",
      "    if True:\n        rows += _comp_cloud_cands(compositor_ladder(), CLOUD_STRENGTH)"),
-    ("comps not this profile's", '    "cloud_balance", "comps", "dict_lang", "dict_clean"))', '    "cloud_balance", "dict_lang", "dict_clean"))'),   # 6b641 added dict_lang, 6b700 dict_clean
+    ("comps not this profile's", '    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))', '    "cloud_balance", "dict_lang", "dict_clean", "dict_mic"))'),   # 6b641 added dict_lang, 6b700 dict_clean, 6b772 dict_mic
     ("comps unchecked", "    return (isinstance(v, dict) and len(v) <= 64\n", "    return True or (isinstance(v, dict) and len(v) <= 64\n"),
     # a server's Max
     ("a server's Max not parsed", '_SRV_ONLY_RX = re.compile(r"srv:([0-9a-f]{8})(?::(fast|think|pro|max))?")', '_SRV_ONLY_RX = re.compile(r"srv:([0-9a-f]{8})(?::(fast|think|pro))?")'),

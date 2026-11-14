@@ -10,7 +10,10 @@
 //                    | {ok:false, code:"mic-denied"|"speech-denied"|"no-mic"|"no-engine"}
 //                      capture starts at once; what is said before the
 //                      recognizer is ready is held (the pre-roll)
-//     stop  {u}     -> {ok:true}; the final follows as an event
+//     stop  {u, keep} -> {ok:true}; the final follows as an event. keep (ms, 6b772): the
+//                      "Keep microphone ready" window, the engine left running with
+//                      nothing taken from it so the next start is at once; 0: let go now
+//     release {}    -> {ok:true}; a ready microphone let go now (blur, a new chat...)
 //     cancel{u}     -> {ok:true}; nothing more for u
 //   events, window.__concordeVoice(ev):
 //     {ev:"listening",u,ms,engine,locale}  {ev:"level",u,rms} (~20 Hz, capture only)
@@ -36,16 +39,22 @@
 #import "voice.h"
 
 #import <AVFoundation/AVFoundation.h>
+#import <CoreAudio/CoreAudio.h>
+#import <IOKit/IOKitLib.h>
 #import <Speech/Speech.h>
 
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 
+#include <mach/mach_time.h>
+
+#include "core/capture_ring.hpp"
 #include "core/voice_text.hpp"
 #import "voice_sa.h"
 
@@ -67,17 +76,22 @@ NSString* clean_lang(id v) {
   return [s rangeOfCharacterFromSet:bad].location == NSNotFound ? s : @"";
 }
 
-// a copy the recognizer may hold past the tap's own block
-AVAudioPCMBuffer* copy_buf(AVAudioPCMBuffer* b) {
-  AVAudioPCMBuffer* c = [[AVAudioPCMBuffer alloc] initWithPCMFormat:b.format frameCapacity:b.frameLength];
+// a copy the recognizer may hold past the tap's own block, from frame `skip` on
+// (6b772: a block the ready microphone began before the press gives only what
+// came after it)
+AVAudioPCMBuffer* copy_buf(AVAudioPCMBuffer* b, AVAudioFrameCount skip = 0) {
+  if (skip >= b.frameLength) return nil;
+  AVAudioFrameCount n = b.frameLength - skip;
+  AVAudioPCMBuffer* c = [[AVAudioPCMBuffer alloc] initWithPCMFormat:b.format frameCapacity:n];
   if (!c) return nil;
-  c.frameLength = b.frameLength;
+  c.frameLength = n;
   const AudioBufferList* src = b.audioBufferList;
   AudioBufferList* dst = c.mutableAudioBufferList;
   for (UInt32 i = 0; i < src->mNumberBuffers && i < dst->mNumberBuffers; ++i) {
-    UInt32 n = std::min(src->mBuffers[i].mDataByteSize, dst->mBuffers[i].mDataByteSize);
-    memcpy(dst->mBuffers[i].mData, src->mBuffers[i].mData, n);
-    dst->mBuffers[i].mDataByteSize = n;
+    UInt32 per = src->mBuffers[i].mDataByteSize / std::max<AVAudioFrameCount>(1, b.frameLength);
+    UInt32 len = std::min(n * per, dst->mBuffers[i].mDataByteSize);
+    memcpy(dst->mBuffers[i].mData, (const char*)src->mBuffers[i].mData + (size_t)skip * per, len);
+    dst->mBuffers[i].mDataByteSize = len;
   }
   return c;
 }
@@ -91,6 +105,69 @@ const double kRefineMinS = 0.4;
 
 bool timing_on() { return getenv("CONCORDE_SHELL_TIMING") != nullptr; }
 
+// ---- WHICH MICROPHONE (6b772, Patrick's call): dictation listens on the Mac's
+// own built-in microphone, not the system's default input, which on his Mac is
+// a Bluetooth headset: opening a headset's input switches it to its call
+// profile (a slow start, and the music on it drops to call quality while it is
+// open). The built-in one is found by its transport type and set on the
+// engine's own input unit only; the system's default input is never changed,
+// so the headset keeps playing as it was. No built-in microphone (a Mac mini,
+// a desktop Mac) or the lid closed (clamshell: the Mac cuts that microphone
+// off in hardware): the default input, as before. Property reads only: none of
+// this opens a device.
+bool lid_closed() {
+  io_service_t pm = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("IOPMrootDomain"));
+  if (!pm) return false;
+  CFTypeRef v = IORegistryEntryCreateCFProperty(pm, CFSTR("AppleClamshellState"), kCFAllocatorDefault, 0);
+  IOObjectRelease(pm);
+  bool closed = v && CFGetTypeID(v) == CFBooleanGetTypeID() && CFBooleanGetValue((CFBooleanRef)v);
+  if (v) CFRelease(v);
+  return closed;
+}
+
+template <typename T>
+bool ca_get(AudioObjectID o, AudioObjectPropertySelector sel, AudioObjectPropertyScope scope, T* out) {
+  AudioObjectPropertyAddress a = {sel, scope, 0};
+  UInt32 n = sizeof(T);
+  return AudioObjectGetPropertyData(o, &a, 0, nullptr, &n, out) == noErr;
+}
+
+bool has_input(AudioObjectID d) {
+  AudioObjectPropertyAddress a = {kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput, 0};
+  UInt32 n = 0;
+  return AudioObjectGetPropertyDataSize(d, &a, 0, nullptr, &n) == noErr && n > 0;
+}
+
+AudioObjectID default_input() {
+  AudioObjectID d = kAudioObjectUnknown;
+  ca_get(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal, &d);
+  return d;
+}
+
+AudioObjectID builtin_input() {
+  if (lid_closed()) return kAudioObjectUnknown;
+  AudioObjectPropertyAddress a = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, 0};
+  UInt32 n = 0;
+  if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &a, 0, nullptr, &n) != noErr || !n) return kAudioObjectUnknown;
+  std::vector<AudioObjectID> ids(n / sizeof(AudioObjectID));
+  if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &a, 0, nullptr, &n, ids.data()) != noErr) return kAudioObjectUnknown;
+  for (AudioObjectID d : ids) {
+    UInt32 t = 0, alive = 0;
+    if (!ca_get(d, kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal, &t) || t != kAudioDeviceTransportTypeBuiltIn) continue;
+    if (!has_input(d)) continue;
+    if (ca_get(d, kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal, &alive) && !alive) continue;
+    return d;
+  }
+  return kAudioObjectUnknown;
+}
+
+NSString* dev_name(AudioObjectID d) {
+  if (d == kAudioObjectUnknown) return @"";
+  CFStringRef nm = nullptr;
+  if (!ca_get(d, kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, &nm) || !nm) return @"";
+  return (__bridge_transfer NSString*)nm;
+}
+
 // SFSpeechRecognizer's "nothing was said" is not an error the page should see
 bool no_speech(NSError* e) {
   return e && ([e.domain isEqualToString:@"kAFAssistantErrorDomain"] && (e.code == 1110 || e.code == 203));
@@ -100,6 +177,7 @@ struct Utt {
   concorde::voice::Segments seg;
   std::string sent;  // the last text sent, so a repeat isn't
   bool pk = false;   // Parakeet is answering for this utterance: Apple's partials are held back (6b700)
+  concorde::voice::LiveText live;  // Parakeet's readings made steady (6b772)
   double t0 = 0, tCap = 0, tLevel = 0, tPartial = 0, tStop = 0;
   std::string locale;
   bool ended = false;
@@ -137,6 +215,26 @@ struct Utt {
   NSInteger _pkSent;
   BOOL _pkInflight, _pkStarting;
   int _pkFails;
+  std::atomic<bool> _pkPolling;  // a warm asking until Parakeet is loaded (6b772)
+  // the microphone kept ready after a dictation (6b772, the "Keep microphone
+  // ready" setting, which the page sends with the stop): the engine and its tap
+  // stay up for that long, NOTHING is taken from them (the tap drops every
+  // block while no utterance is live), and the next start finds them running
+  BOOL _warmOpen;
+  long _warmGen;
+  AVAudioFormat* _tapFmt;
+  uint64_t _pressHost;  // the host time of the start: a block begun before it gives nothing from before it
+  // the capture (6b772): an AVAudioSinkNode (each I/O cycle's ~10 ms buffer, through
+  // a ring the audio thread only copies into, drained here every 5 ms), the tap
+  // (100 ms blocks) when the sink can't be had or never delivers
+  NSString* _mic;      // "builtin" (the default) | "default": the page's setting
+  NSString* _micUsed;  // which one this capture got
+  AVAudioSinkNode* _sink;
+  std::unique_ptr<concorde::voice::CaptureRing> _ring;
+  dispatch_queue_t _capQ;
+  dispatch_source_t _drain;
+  std::atomic<long> _sinkCalls;
+  BOOL _sinkBad;  // the sink failed once in this run: the tap from now on
 }
 
 - (instancetype)initWithWeb:(WKWebView*)web {
@@ -145,6 +243,12 @@ struct Utt {
   _live = 0;
   _pkQ = dispatch_queue_create("concorde.voice.parakeet", DISPATCH_QUEUE_SERIAL);
   _pkReady = false;
+  _pkPolling = false;
+  _capQ = dispatch_queue_create("concorde.voice.capture", DISPATCH_QUEUE_SERIAL);
+  _sinkCalls = 0;
+  _mic = @"builtin";
+  // the escape hatch: `defaults write <bundle id> ConcordeVoiceCapture tap` keeps the tap
+  _sinkBad = [[[NSUserDefaults standardUserDefaults] stringForKey:@"ConcordeVoiceCapture"] isEqualToString:@"tap"];
   _fileStop = false;
   NSString* force = nil;
 #ifdef CONCORDE_PROBE
@@ -177,9 +281,17 @@ struct Utt {
   NSString* lang = clean_lang(cmd[@"lang"]);
   long u = [cmd[@"u"] isKindOfClass:NSNumber.class] ? [cmd[@"u"] longValue] : 0;
   if ([act isEqualToString:@"warm"]) [self warm:lang reply:reply];
-  else if ([act isEqualToString:@"start"]) [self start:lang reply:reply];
+  else if ([act isEqualToString:@"start"]) {
+    _mic = [cmd[@"mic"] isEqual:@"default"] ? @"default" : @"builtin";   // the Mac's own unless the page says otherwise (6b772)
+    [self start:lang reply:reply];
+  }
   else if ([act isEqualToString:@"stop"]) {
-    [self stop:u];
+    // keep: ms the microphone stays ready after it (the page's "Keep microphone ready"; 0 lets it go now)
+    double keep = [cmd[@"keep"] isKindOfClass:NSNumber.class] ? [cmd[@"keep"] doubleValue] : 0;
+    [self stop:u keep:std::max(0.0, std::min(60000.0, keep))];
+    reply(@{@"ok" : @YES});
+  } else if ([act isEqualToString:@"release"]) {  // the page let the microphone go (blur, hidden, a new chat, the setting off)
+    if (_live.load() == 0) [self closeMic];
     reply(@{@"ok" : @YES});
   } else if ([act isEqualToString:@"cancel"]) {
     [self cancel:u];
@@ -314,22 +426,45 @@ struct Utt {
 // start opens a session, the PCM is pumped every ~100 ms (one request in flight, the rest waits and
 // goes with the next), and each reply's partial is the utterance so far. Two failures in a row, or
 // a refusal, and Apple's partials are the words again. Nothing leaves the computer.
+// A warm that finds Parakeet still loading (the first after a launch, or after the
+// server let it go at ten idle minutes) ASKS AGAIN every half second until it is in
+// (6b772): before, the answer of that one warm ("not yet") stood until the page's
+// next warm, a minute or more later, so the presses meanwhile all had Apple's
+// slower words. One asker at a time; a start that finds it not ready starts one.
 - (void)warmLive {
+  if (_pkPolling.exchange(true)) return;
+  [self warmLive:0];
+}
+
+- (void)warmLive:(int)tries {
   NSMutableURLRequest* r = [self localPost:@"/api/dictate/live/warm" body:nil];
-  if (!r) return;
+  if (!r) { _pkPolling = false; return; }
   r.timeoutInterval = 10;
   __weak CCVoice* me = self;
   [[[self localSession] dataTaskWithRequest:r
                           completionHandler:^(NSData* d, NSURLResponse*, NSError* e) {
                             NSDictionary* j = (!e && d) ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
-                            BOOL ok = [j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue] && [j[@"ready"] boolValue];
+                            BOOL isd = [j isKindOfClass:NSDictionary.class];
+                            BOOL ok = isd && [j[@"ok"] boolValue] && [j[@"ready"] boolValue];
+                            BOOL here = isd && [j[@"here"] boolValue];   // installed, still loading
                             CCVoice* s = me;
-                            if (s) s->_pkReady = ok;
+                            if (!s) return;
+                            s->_pkReady = ok;
+                            if (!ok && here && tries < 40) {
+                              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC),
+                                             dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                                               CCVoice* s2 = me;
+                                               if (s2) [s2 warmLive:tries + 1];
+                                             });
+                              return;
+                            }
+                            s->_pkPolling = false;
                           }] resume];
 }
 
 - (void)pkBegin:(long)u {
-  if (!_pkReady.load() || !_sa) return;
+  if (!_sa) return;
+  if (!_pkReady.load()) { [self warmLive]; return; }   // in for the next press (6b772)
   dispatch_async(_pkQ, ^{
     if (self->_pkTimer) return;  // one at a time: the previous stop/cancel clears it
     NSMutableURLRequest* r = [self localPost:@"/api/dictate/live/start" body:nil];
@@ -342,8 +477,11 @@ struct Utt {
     self->_pkStarting = YES;
     self->_pkFails = 0;
     self->_pkTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, self->_pkQ);
-    dispatch_source_set_timer(self->_pkTimer, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), 100 * NSEC_PER_MSEC,
-                              10 * NSEC_PER_MSEC);
+    // NO FIXED PACE (6b772): the pump looks every 20 ms and posts whatever new audio
+    // there is (40 ms at least) whenever no reading is in flight, and again the
+    // moment a reading comes back; it was a 100 ms tick, so new words waited for it
+    dispatch_source_set_timer(self->_pkTimer, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), 20 * NSEC_PER_MSEC,
+                              5 * NSEC_PER_MSEC);
     __weak CCVoice* me = self;
     dispatch_source_set_event_handler(self->_pkTimer, ^{ [me pkPump:u]; });
     dispatch_resume(self->_pkTimer);
@@ -355,8 +493,16 @@ struct Utt {
                                 NSDictionary* j = (!e && d) ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
                                 NSString* sid = ([j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue]) ? j[@"sid"] : nil;
                                 s->_pkStarting = NO;
-                                if ([sid isKindOfClass:NSString.class] && s->_pkU == u) s->_pkSid = sid;
-                                else [s pkDrop:u tell:NO apple:YES];
+                                if ([sid isKindOfClass:NSString.class] && s->_pkU == u) {
+                                  s->_pkSid = sid;
+                                  [s pkPump:u];   // the pre-roll at once
+                                } else {
+                                  [s pkDrop:u tell:NO apple:YES];
+                                  if ([j isKindOfClass:NSDictionary.class] && ![j[@"ok"] boolValue]) {   // cold: let go by the server
+                                    s->_pkReady = false;
+                                    [s warmLive];
+                                  }
+                                }
                               });
                             }] resume];
   });
@@ -391,23 +537,25 @@ struct Utt {
             s->_pkFails = 0;
             NSString* t = [j[@"partial"] isKindOfClass:NSString.class] ? j[@"partial"] : @"";
             if (t.length) [s pkText:t u:u];
+            [s pkPump:u];   // the next reading as soon as there is audio for it
           });
         }] resume];
 }
 
 // the partial from Parakeet, as the utterance so far (any queue)
 - (void)pkText:(NSString*)t u:(long)u {
-  std::string text = t.UTF8String ?: "";
+  std::string text;
   {
     std::lock_guard<std::mutex> g(_m);
     auto it = _utts.find(u);
     if (it == _utts.end() || it->second.ended) return;
     it->second.pk = true;
-    if (text == it->second.sent) return;
+    text = it->second.live.feed(t.UTF8String ?: "");   // agreed words + one (6b772)
+    if (text.empty() || text == it->second.sent) return;
     it->second.sent = text;
     if (!it->second.tPartial) it->second.tPartial = now_ms();
   }
-  [self emit:@{@"ev" : @"partial", @"u" : @(u), @"text" : t}];
+  [self emit:@{@"ev" : @"partial", @"u" : @(u), @"text" : @(text.c_str())}];
 }
 
 // on _pkQ: the session over (stop, cancel, or it failed); tell the server
@@ -463,6 +611,7 @@ struct Utt {
 // ------------------------------------------------------------ start
 
 - (void)start:(NSString*)lang reply:(void (^)(id))reply {
+  _pressHost = mach_absolute_time();   // nothing from before this moment is ever taken (6b772)
   long prev = _live.load();
   if (prev) [self cancel:prev > 0 ? prev : -prev];  // one microphone: a new start drops the one capturing
   long u = ++_u;
@@ -530,6 +679,7 @@ struct Utt {
   AVAudioFormat* fmt = nil;
   AVAudioFile* af = nil;
   AVAudioInputNode* in = nil;
+  BOOL reuse = NO;  // the microphone is still up from the last dictation (the ready window)
   if (file) {
     af = [[AVAudioFile alloc] initForReading:[NSURL fileURLWithPath:file] error:nil];
     if (!af) return fail(@"no-mic");
@@ -537,8 +687,15 @@ struct Utt {
   } else {
     if (!_audio) _audio = [AVAudioEngine new];
     in = _audio.inputNode;
-    fmt = [in outputFormatForBus:0];
+    reuse = _warmOpen && (_tapped || _sink) && _audio.running && _tapFmt;
+    if (reuse) fmt = _tapFmt;
+    else {
+      [self closeMic];  // whatever a stopped engine left behind (a device change under a ready window)
+      fmt = [self pickMic:in];
+    }
   }
+  _warmOpen = NO;
+  ++_warmGen;  // the ready window's timer has nothing left to close
   if (!fmt || fmt.sampleRate <= 0 || fmt.channelCount == 0) return fail(@"no-mic");
   {
     std::lock_guard<std::mutex> g(_m);
@@ -565,7 +722,8 @@ struct Utt {
       }
     }
     reply(@{@"ok" : @YES, @"u" : @(u), @"engine" : eng, @"locale" : locale});
-    [self emit:@{@"ev" : @"listening", @"u" : @(u), @"ms" : @(lround(ms)), @"engine" : eng, @"locale" : locale}];
+    [self emit:@{@"ev" : @"listening", @"u" : @(u), @"ms" : @(lround(ms)), @"engine" : eng, @"locale" : locale,
+                 @"mic" : self->_micUsed ?: @"", @"cap" : self->_sink ? @"sink" : (self->_tapped ? @"tap" : @"file")}];
   };
   if (_sa) {
     __weak CCVoice* me = self;
@@ -616,7 +774,11 @@ struct Utt {
       // real time: each block is delivered when it would have been captured;
       // past the file's end, silence, as a quiet room keeps giving a
       // microphone (so a pause can end a toggle), until the stop
-      const AVAudioFrameCount chunk = 1024;
+      // a tap's block: 1024 frames, or CONCORDE_VOICE_BLOCK_MS of audio (the bench, NOTES 6b772: a tap
+      // on the input node delivers 100 ms blocks whatever it asks for)
+      AVAudioFrameCount chunk = 1024;
+      if (const char* bm = getenv("CONCORDE_VOICE_BLOCK_MS"))
+        if (atof(bm) > 0) chunk = std::max<AVAudioFrameCount>(16, (AVAudioFrameCount)(fmt.sampleRate * atof(bm) / 1000));
       auto t0 = std::chrono::steady_clock::now();
       long frames = 0;
       bool eof = false;
@@ -647,18 +809,9 @@ struct Utt {
         [s audio:b u:u];
       }
     });
-  } else {
-    __weak CCVoice* me = self;
-    [in installTapOnBus:0
-             bufferSize:1024
-                 format:fmt
-                  block:^(AVAudioPCMBuffer* b, AVAudioTime* when) {
-                    [me audio:b u:u];
-                  }];
-    _tapped = YES;
-    [_audio prepare];
-    NSError* e = nil;
-    if (![_audio startAndReturnError:&e]) {
+  } else if (!reuse) {
+    // the sink first (small blocks), the tap if it can't be had (6b772)
+    if (![self startSink:in format:fmt] && ![self startTap:in format:fmt]) {
       [self stopCapture];
       [self dropRecognizer:u live:YES];
       return fail(@"no-mic");
@@ -672,10 +825,172 @@ struct Utt {
   answer();
 }
 
+// the microphone this capture listens on, set on the engine's input unit only (never the
+// system's default input), and its format; the built-in one unless the page said
+// "default" or there is none (or the lid is closed); one that won't give a format: the default
+- (AVAudioFormat*)pickMic:(AVAudioInputNode*)in {
+  AudioObjectID want = [_mic isEqualToString:@"default"] ? kAudioObjectUnknown : builtin_input();
+  AudioObjectID dev = want != kAudioObjectUnknown ? want : default_input();
+  _micUsed = want != kAudioObjectUnknown ? @"builtin" : @"default";
+  AUAudioUnit* au = in.AUAudioUnit;
+  if (dev != kAudioObjectUnknown && au.deviceID != dev) [au setDeviceID:dev error:nil];
+  AVAudioFormat* f = [in outputFormatForBus:0];
+  if ((!f || f.sampleRate <= 0 || f.channelCount == 0) && want != kAudioObjectUnknown) {
+    AudioObjectID d = default_input();
+    if (d != kAudioObjectUnknown && [au setDeviceID:d error:nil]) _micUsed = @"default";
+    f = [in outputFormatForBus:0];
+  }
+  return f;
+}
+
+// which microphones there are (the probe's --mics; nothing is opened)
++ (NSDictionary*)micInfo {
+  AudioObjectID b = builtin_input(), d = default_input();
+  return @{@"builtin" : dev_name(b), @"default" : dev_name(d), @"lid_closed" : @(lid_closed())};
+}
+
+// THE SINK (6b772): each I/O cycle's own buffer (~10 ms) on the audio thread, which
+// only copies it into the ring (allocated here, before the engine starts) unless no
+// dictation is live; drained every 5 ms on _capQ into the same path the tap feeds.
+// Falls back to the tap: no sink class, a format it can't take (not float, interleaved,
+// over two channels), an exception from attach or connect, an engine that won't start,
+// or no buffer at all 400 ms after the start (the watchdog moves the live capture to
+// the tap and this run keeps the tap).
+- (BOOL)startSink:(AVAudioInputNode*)in format:(AVAudioFormat*)fmt {
+  using concorde::voice::CaptureRing;
+  if (_sinkBad || !NSClassFromString(@"AVAudioSinkNode")) return NO;
+  if (fmt.commonFormat != AVAudioPCMFormatFloat32 || fmt.interleaved || fmt.channelCount > CaptureRing::kMaxCh) return NO;
+  _ring.reset(new CaptureRing(4096, fmt.channelCount));
+  CaptureRing* ring = _ring.get();
+  std::atomic<long>* live = &_live;
+  std::atomic<long>* calls = &_sinkCalls;
+  const double tpf = (double)[AVAudioTime hostTimeForSeconds:1.0] / fmt.sampleRate;
+  _sinkCalls = 0;
+  AVAudioSinkNode* sink = nil;
+  @try {
+    sink = [[AVAudioSinkNode alloc] initWithReceiverBlock:^OSStatus(const AudioTimeStamp* ts, AVAudioFrameCount n, const AudioBufferList* abl) {
+      // THE AUDIO THREAD: no allocation, no lock, no Objective-C message; a copy into the ring or nothing
+      calls->fetch_add(1, std::memory_order_relaxed);
+      if (live->load(std::memory_order_relaxed) <= 0 || !abl || !n) return noErr;   // no dictation live: nothing taken
+      const float* ch[CaptureRing::kMaxCh] = {nullptr, nullptr};
+      UInt32 nc = std::min<UInt32>(abl->mNumberBuffers, CaptureRing::kMaxCh);
+      for (UInt32 i = 0; i < nc; ++i) ch[i] = (const float*)abl->mBuffers[i].mData;
+      ring->push(ch, nc, n, (ts && (ts->mFlags & kAudioTimeStampHostTimeValid)) ? ts->mHostTime : 0, tpf);
+      return noErr;
+    }];
+    [_audio attachNode:sink];
+    [_audio connect:in to:sink format:fmt];
+  } @catch (NSException* x) {
+    @try {
+      if (sink) [_audio detachNode:sink];
+    } @catch (NSException*) {
+    }
+    _ring.reset();
+    return NO;
+  }
+  _sink = sink;
+  _tapFmt = fmt;
+  [self drainStart];
+  [_audio prepare];
+  NSError* e = nil;
+  if (![_audio startAndReturnError:&e]) {
+    [self closeMic];
+    _sinkBad = YES;
+    return NO;
+  }
+  __weak CCVoice* me = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 400 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    CCVoice* s = me;
+    if (s && s->_sink == sink && s->_audio.running && s->_sinkCalls.load() == 0) [s sinkSilent];
+  });
+  return YES;
+}
+
+// the watchdog: a sink that gave nothing in 400 ms; the live capture goes on through the tap
+- (void)sinkSilent {
+  _sinkBad = YES;
+  long u = _live.load();
+  [self closeMic];
+  if (u <= 0) return;
+  AVAudioInputNode* in = _audio.inputNode;
+  AVAudioFormat* fmt = [self pickMic:in];
+  if (!fmt || fmt.sampleRate <= 0 || fmt.channelCount == 0 || ![self startTap:in format:fmt]) {
+    [self ended:u err:@"the microphone gave no sound"];
+    return;
+  }
+  if (timing_on()) fprintf(stderr, "[shell-timing] voice: the sink gave nothing in 400 ms; the tap from now on\n");
+}
+
+// THE TAP: 100 ms blocks whatever it asks for; what dictation used before 6b772
+- (BOOL)startTap:(AVAudioInputNode*)in format:(AVAudioFormat*)fmt {
+  __weak CCVoice* me = self;
+  @try {
+    [in installTapOnBus:0
+             bufferSize:1024
+                 format:fmt
+                  block:^(AVAudioPCMBuffer* b, AVAudioTime* when) {
+                    CCVoice* s = me;
+                    if (!s) return;
+                    long cur = s->_live.load();
+                    if (cur > 0) [s audio:b u:cur when:when];   // no utterance live (the ready window): dropped untouched
+                  }];
+  } @catch (NSException*) {
+    return NO;
+  }
+  _tapped = YES;
+  _tapFmt = fmt;
+  [_audio prepare];
+  NSError* e = nil;
+  if (![_audio startAndReturnError:&e]) {
+    [self closeMic];
+    return NO;
+  }
+  return YES;
+}
+
+- (void)drainStart {
+  if (_drain) return;
+  _drain = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, _capQ);
+  dispatch_source_set_timer(_drain, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_MSEC), 5 * NSEC_PER_MSEC, 1 * NSEC_PER_MSEC);
+  __weak CCVoice* me = self;
+  dispatch_source_set_event_handler(_drain, ^{ [me drain]; });
+  dispatch_resume(_drain);
+}
+
+// on _capQ: the ring's blocks into the path a tap's block takes
+- (void)drain {
+  using concorde::voice::CaptureRing;
+  CaptureRing* r = _ring.get();
+  AVAudioFormat* f = _tapFmt;
+  if (!r || !f) return;
+  while (const CaptureRing::Slot* sl = r->front()) {
+    long cur = _live.load();
+    AVAudioPCMBuffer* b = cur > 0 ? [[AVAudioPCMBuffer alloc] initWithPCMFormat:f frameCapacity:sl->frames] : nil;
+    AVAudioTime* when = nil;
+    if (b && b.floatChannelData) {
+      b.frameLength = sl->frames;
+      for (AVAudioChannelCount c = 0; c < f.channelCount && c < sl->channels; ++c)
+        memcpy(b.floatChannelData[c], sl->data[c].data(), sl->frames * sizeof(float));
+      if (sl->host) when = [AVAudioTime timeWithHostTime:sl->host];
+    } else b = nil;
+    r->release();
+    if (b) [self audio:b u:cur when:when];
+  }
+}
+
 // one captured block (the audio thread, or the file reader's)
 - (void)audio:(AVAudioPCMBuffer*)b u:(long)u {
+  [self audio:b u:u when:nil];
+}
+
+- (void)audio:(AVAudioPCMBuffer*)b u:(long)u when:(AVAudioTime*)when {
   if (_live.load() != u || b.frameLength == 0) return;
-  AVAudioPCMBuffer* c = copy_buf(b);
+  AVAudioFrameCount skip = 0;
+  if (when && when.hostTimeValid && _pressHost && when.hostTime < _pressHost) {   // begun before the press
+    double before = [AVAudioTime secondsForHostTime:_pressHost - when.hostTime];
+    skip = (AVAudioFrameCount)std::min<double>(b.frameLength, std::ceil(before * b.format.sampleRate));
+  }
+  AVAudioPCMBuffer* c = copy_buf(b, skip);
   if (!c) return;
   double rms = -1;
   SFSpeechAudioBufferRecognitionRequest* req = nil;
@@ -755,19 +1070,54 @@ struct Utt {
 // ------------------------------------------------------------ stop, cancel
 
 - (void)stopCapture {
+  [self stopCapture:0];
+}
+
+// keepMs > 0 (the stop of a dictation with "Keep microphone ready" on): the
+// engine stays up that long with nothing taken from it, then closes; else now
+- (void)stopCapture:(double)keepMs {
   _live = 0;
   _fileStop = true;
   if (_fileThread.joinable()) _fileThread.join();
+  if (keepMs > 0 && (_tapped || _sink) && _audio.running) {
+    _warmOpen = YES;
+    long gen = ++_warmGen;
+    __weak CCVoice* me = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(keepMs * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+      CCVoice* s = me;
+      if (s && s->_warmGen == gen && s->_live.load() == 0) [s closeMic];
+    });
+    return;
+  }
+  [self closeMic];
+}
+
+- (void)closeMic {
+  _warmOpen = NO;
+  ++_warmGen;
   if (_tapped) {
     [_audio.inputNode removeTapOnBus:0];
     _tapped = NO;
   }
   if (_audio.running) [_audio stop];  // the microphone (and its indicator) off
+  if (_sink) {  // the engine is stopped: the audio thread no longer calls it
+    @try {
+      [_audio disconnectNodeInput:_sink];
+      [_audio detachNode:_sink];
+    } @catch (NSException*) {
+    }
+    _sink = nil;
+  }
+  if (_drain) {
+    dispatch_source_cancel(_drain);
+    _drain = nil;
+    dispatch_sync(_capQ, ^{});  // a drain under way is over before the ring may go
+  }
 }
 
-- (void)stop:(long)u {
+- (void)stop:(long)u keep:(double)keepMs {
   if (!u || _live.load() != u) return;  // not capturing (already stopped, or another one)
-  [self stopCapture];
+  [self stopCapture:keepMs];
   SFSpeechAudioBufferRecognitionRequest* req = nil;
   double tStop = 0;
   NSString* locale = @"";

@@ -12645,7 +12645,7 @@ PROFILE_LOCAL = frozenset((
     "remote_autonomy", "workspace", "veo_day", "veo_count", "veo_daily_cap",
     "fx_level",   # the Effects level (6b628)
     "lend", "lend_pick", "studio_opts.*.neg", "mic_warm",
-    "cloud_balance", "comps", "dict_lang", "dict_clean"))
+    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))
 MACHINE = frozenset((
     "app_models", "model_offers", "no_limits", "include_giants",
     "auto_cleanup", "studio_image", "studio_video", "studio_opts",
@@ -12664,6 +12664,8 @@ STUDIO_NEG = "neg"
 LOCAL_BOOL = ("mic_warm", "dict_clean")
 # the Effects level (6b628): Calm, Balanced or Full, and nothing else
 FX_LEVELS = ("calm", "balanced", "full")
+# the microphone dictation listens on in the C++ window (6b772): the Mac's own, or the system's input
+DICT_MICS = ("builtin", "default")
 
 
 def comps_ok(v) -> bool:
@@ -12936,7 +12938,8 @@ def split_prefs(ctx, incoming: dict, old=None) -> dict:
                 k in LOCAL_BOOL and not isinstance(v, bool)) or (
                 k == "comps" and not comps_ok(v)) or (
                 k == "fx_level" and v not in FX_LEVELS) or (
-                k == "dict_lang" and not dict_lang_ok(v)):
+                k == "dict_lang" and not dict_lang_ok(v)) or (
+                k == "dict_mic" and v not in DICT_MICS):
             ignored.append(k)
         else:
             by[c][k] = v
@@ -51822,7 +51825,8 @@ body.resizing{cursor:col-resize;user-select:none}
 #brand-row #settings-btn{margin-left:2px}
 #p-about .toggle-row{margin-top:10px;font-size:12px;padding:2px 2px}
 #p-about .toggle-row span{color:var(--dim)}
-#dictlang-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 6px}   /* 6b641 */
+#dictmic-row[hidden]{display:none!important}   /* 6b772: the row declares display */
+#dictlang-row,#dictmic-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 6px}   /* 6b641 */
 #micwarm-note{font-size:11px;line-height:1.5;color:var(--faint);
   margin:0 2px 2px 36px}
 /* 6b294, per Patrick: an arrow, sized like the buttons beside it */
@@ -56418,7 +56422,7 @@ html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}
 .hz #about-veil #up-notes ul{margin:0 0 8px;padding-left:16px}
 .hz #about-veil #up-notes li{margin:0 0 6px}
 .hz #about-veil #about-check{margin:16px 0 8px}
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;
+.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;
   min-height:48px;margin:0;padding:8px 0;border-top:1px solid var(--sl-hair);font:400 14px/1.4 var(--sl-ui);font-style:normal;color:var(--sl-ink)}
 .hz #about-veil .toggle-row{flex-direction:row-reverse;cursor:pointer}
 .hz #about-veil #p-about #fx-toggle{display:none}   /* one Effects control: Calm is the old Off (6b551) */
@@ -56588,7 +56592,7 @@ html:not(.hz) .sl-sel{display:none}
   .hz #about-veil .snav.on::after{display:none}
   .hz #about-veil #about-body{padding:16px}
   .hz #about-veil #about-foot{padding:12px 16px}
-  .hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row{flex-wrap:wrap;row-gap:8px}
+  .hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row{flex-wrap:wrap;row-gap:8px}
 }
 /* ==== THE DELIVERY (6b570, per Patrick: "how it cranks it out ... It could be so much cleaner and more beautiful") ==== */
 /* ---- ONE WORKING LINE: while the answer is on its way the byline steps aside and one quiet line says what is
@@ -57379,9 +57383,9 @@ html:not(.hz) #sx-build{display:none}
 .hz #about-veil #up-notes b{color:var(--sx-ink);font-weight:600}
 .hz #about-veil #about-check{width:auto;align-self:flex-start;margin:16px 0 16px}
 /* rows: 48 high on hairlines, the label 13/500, its note 12 at 55 % */
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil .toggle-row{min-height:48px;padding:8px 0;margin:0;
+.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row{min-height:48px;padding:8px 0;margin:0;
   border-top:var(--sx-hl) solid rgba(255,255,255,.08);font:450 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
-.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span{
+.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span{
   font:500 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
 .hz #about-veil #fx-level-note,.hz #about-veil #micwarm-note,.hz #about-veil #autoclean-note{margin:-8px 0 0;padding:0 0 12px;
   font:450 12px/16px var(--hz-font-ui);color:var(--sx-meta)}
@@ -57815,10 +57819,10 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz:not(.hz-kb) #imp-veil button:focus-visible,.hz:not(.hz-kb) #imp-veil [tabindex]:focus-visible{box-shadow:none}
 /* TIGHT (6b625, per Patrick: "very concise, very tight"): every row one line and 40 high, label left and control right;
    24 px pane padding; no helper sentences; no boxed sub-cards but the server cards; What's new behind one link */
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:40px;padding:4px 0}
+.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:40px;padding:4px 0}
 .hz #about-veil label.sx-line{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:16px;margin:0;border-top:var(--sx-hl) solid rgba(255,255,255,.08);cursor:pointer}
 .hz #about-veil label.sx-line>span{font:500 12px/16px var(--hz-font-ui);color:var(--sx-ink)}
-.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hz #about-veil .sx-ctls{display:flex;align-items:center;gap:16px;flex:none}
 .hz #about-veil .sx-link{height:28px;padding:0;border:0;background:none;color:var(--sx-ink2);font:450 12px/1 var(--hz-font-ui);cursor:pointer}
 .hz #about-veil .sx-link:hover{color:var(--sx-ink)}
@@ -57877,7 +57881,7 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz #about-veil .sx-group>*{margin:0;padding-left:14px;padding-right:14px;border:0}
 .hz #about-veil .sx-group>*+*{background-image:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07));background-size:calc(100% - 14px) 1px;background-position:14px 0;background-repeat:no-repeat}
 .hz #about-veil .sx-group>.toggle-row:hover,.hz #about-veil .sx-group>label.sx-line:hover{background-color:rgba(255,255,255,.025)}
-.hz #about-veil .sx-group>#sx-ver-row,.hz #about-veil .sx-group>#beta-row,.hz #about-veil .sx-group>#look-row,.hz #about-veil .sx-group>#fx-level-row,.hz #about-veil .sx-group>#dictlang-row,.hz #about-veil .sx-group>.toggle-row{padding-left:14px;padding-right:14px;border-top:0}
+.hz #about-veil .sx-group>#sx-ver-row,.hz #about-veil .sx-group>#beta-row,.hz #about-veil .sx-group>#look-row,.hz #about-veil .sx-group>#fx-level-row,.hz #about-veil .sx-group>#dictlang-row,.hz #about-veil .sx-group>#dictmic-row,.hz #about-veil .sx-group>.toggle-row{padding-left:14px;padding-right:14px;border-top:0}
 .hz #about-veil #sx-ver-row #up-reldate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hz #about-veil #sx-p-general>#up-notes{margin:-4px 0 12px;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.2)}
 .hz #about-veil .sx-link{color:#a9c6fb}
@@ -58581,8 +58585,8 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stu
 .hz #about-veil .sl-hi{top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n,3));border-radius:8px}
 .hz #about-veil .sl-menu{height:36px;padding:0 12px;border-radius:10px;font:550 14px/1 var(--hz-font-ui)}
 .hz #sl-pop button{height:36px;font-size:14px}
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:56px;padding:8px 0}
-.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil label.sx-line>span{font:600 14px/20px var(--hz-font-ui)}
+.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil #dictmic-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:56px;padding:8px 0}
+.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,.hz #about-veil #dictmic-row>span,.hz #about-veil label.sx-line>span{font:600 14px/20px var(--hz-font-ui)}
 .hz #about-veil .sx-rowt #up-reldate,.hz #about-veil #up-reldate,.hz #about-veil #sx-build{font-size:12px;line-height:20px}
 .hz #about-veil .ros-row{min-height:64px;column-gap:12px;row-gap:2px;grid-template-columns:8px minmax(0,auto) minmax(0,1fr) auto}
 .hz #about-veil .ros-row .rs{width:8px;height:8px;border-radius:3px}
@@ -59556,6 +59560,11 @@ __CODE_ROWS__
           <option value="hi-IN">Hindi</option><option value="ja-JP">Japanese</option>
           <option value="ko-KR">Korean</option><option value="zh-CN">Chinese (Mainland)</option>
           <option value="zh-TW">Chinese (Taiwan)</option></select></label>
+      <!-- 6b772, per Patrick: dictation listens on the Mac's own microphone, so a Bluetooth headset keeps
+           playing as it was and the press starts at once; "System default" is whatever macOS's input is.
+           Shown only in the C++ window, the one whose microphone this is -->
+      <label id="dictmic-row" hidden><span>Microphone</span>
+        <select id="dict-mic"><option value="builtin">This Mac</option><option value="default">System default</option></select></label>
       <!-- 6b345, per Patrick ("it takes about a, two seconds each time for
            it to switch on"): the microphone stays open for 15 s after a
            dictation, so the next hold starts at once. Open, not listening. -->
@@ -68149,9 +68158,16 @@ const DICT_VAD_MIN=0.012;        // RMS a chunk must pass to be speech (and 4x t
 const DICT_VAD_PRIOR=0.003;     // the room's level until 1.5 s of it has been heard
 const dictV={win:[],speech:false,loudMs:0,lastAt:0,quietAt:0,startAt:0,partAt:0};
 let dictPre="",dictSuf="",dictNat=null,dictRef=null,dictLast=null;   // dictRef, dictLast: the refinement (6b693)
+let dictPttOn=false,dictPttDrop=false;   // the shell's Control hold (6b772)
 function dictLang(){
   const v=typeof P==="object"&&P?P.dict_lang:"";
   return typeof v==="string"&&/^([A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8}){0,3})?$/.test(v)?v:"";
+}
+// the microphone the C++ window's dictation listens on (6b772): "builtin", the Mac's own (the default),
+// or "default", the system's input; the saved preference "dict_mic"
+function dictMic(){
+  const v=typeof P==="object"&&P?P.dict_mic:"";
+  return v==="default"?"default":"builtin";
 }
 function dictNative(){
   const a=window.pywebview&&window.pywebview.api;
@@ -68187,10 +68203,24 @@ function dictAuto(now){
   return "";
 }
 // what the composer held at the start, split at the caret: the words go between
+// WHERE THE WORDS GO (6b772): the lane's composer, or Funnels' question box when that is the one on
+// screen; a press from anywhere in the window puts the focus there, the caret at the end
+let dictTgt=null;
+function dictEl(){return dictTgt||input;}
+function dictPick(){
+  const g=typeof document!=="undefined"&&document.getElementById?document.getElementById("fn-goal"):null;
+  const el=typeof uiMode!=="undefined"&&uiMode==="funnel"&&g&&g.offsetWidth?g:input;
+  dictTgt=el;
+  if(typeof document!=="undefined"&&document.activeElement!==undefined&&document.activeElement!==el&&typeof el.focus==="function"){
+    try{el.focus({preventScroll:true});const n=String(el.value||"").length;el.setSelectionRange(n,n);}catch(e){}
+  }
+  return el;
+}
 function dictAnchor(){
-  const v=String(input.value||"");
-  const a=typeof input.selectionStart==="number"?input.selectionStart:v.length;
-  const b=typeof input.selectionEnd==="number"?input.selectionEnd:a;
+  const el=dictPick();
+  const v=String(el.value||"");
+  const a=typeof el.selectionStart==="number"?el.selectionStart:v.length;
+  const b=typeof el.selectionEnd==="number"?el.selectionEnd:a;
   let pre=v.slice(0,a),suf=v.slice(b);
   if(pre&&!/\s$/.test(pre))pre+=" ";
   if(suf&&!/^\s/.test(suf))suf=" "+suf;
@@ -68210,6 +68240,7 @@ function micChunk(e){
 // started counts; a level is the meter and the pause, a partial is the whole
 // utterance so far, the final and done end a stop
 function dictNatEv(ev){
+  if(ev&&ev.ev==="ptt")return dictPtt(ev.state);        // the shell's Control hold (6b772)
   if(ev&&ev.ev==="refined")return dictRefinedEv(ev);   // after the stop, when dictNat is already let go (6b693)
   const n=dictNat;
   if(!ev||!n||ev.u!==n.u)return;
@@ -68277,11 +68308,12 @@ function dictShow(text,final){
   dictPartial=final?"":text;
   const t=String(text||"").trim();
   input.style.transition=final?"":"none";   // the box grows with the words, not .15 s after them (6b693)
-  input.value=t?dictPre+t+dictSuf:(dictPre+dictSuf).trim()?dictPre.replace(/\s$/,"")+dictSuf:"";
-  if(typeof input.setSelectionRange==="function"){
-    const c=(dictPre+t).length;try{input.setSelectionRange(c,c);}catch(e){}}
+  const el=dictEl();
+  el.value=t?dictPre+t+dictSuf:(dictPre+dictSuf).trim()?dictPre.replace(/\s$/,"")+dictSuf:"";
+  if(typeof el.setSelectionRange==="function"){
+    const c=(dictPre+t).length;try{el.setSelectionRange(c,c);}catch(e){}}
   input.classList.toggle("dictating",!final);
-  input.dispatchEvent(new Event("input"));
+  el.dispatchEvent(new Event("input"));
   if(!final&&text)dictTrace("partial");
 }
 // the session is let go: cancelled on the server if it began, nothing kept here
@@ -68353,6 +68385,8 @@ function micDetach(keep){
 function micClose(force){
   // a recording or a start under way is not the warm window's to cut
   if(micCap||micGum||(!force&&dictStarting))return;
+  // the C++ shell's own microphone, kept ready after a dictation (6b772), goes with the same events
+  if(!dictNat&&dictNative())dictNatCall({act:"release"});
   if(micTimer){clearTimeout(micTimer);micTimer=null;}
   try{if(micSrc)micSrc.disconnect();}catch(e){}
   micSrc=null;
@@ -68412,14 +68446,16 @@ async function dictNatStop(){
   if(typeof dictMeterOff==="function")dictMeterOff();
   dictRef={u:n.u,text:null,done:false,res:null};   // whisper's second reading is on its way (6b693)
   const done=new Promise(res=>{n.res=res;setTimeout(res,DICT_NAT_WAIT_MS);});
-  const r=await dictNatCall({act:"stop",u:n.u});
+  // "Keep microphone ready" holds for the shell's own microphone too (6b772): it stays up MIC_WARM_S
+  // after the stop with nothing taken from it, so the next press listens at once
+  const r=await dictNatCall({act:"stop",u:n.u,keep:micWarmOn()?MIC_WARM_S*1000:0});
   if(r&&r.ok)await done;
   if(dictNat===n)dictNat=null;
   let text=String(n.final!=null?n.final:n.text||"").trim();
   dictTrace("final");
   if(voiceChat&&text)text=await dictRefineWait(text);   // a voice chat sends at once: it waits for the better words
   dictLand(text);
-  if(!voiceChat)dictLast={u:n.u,apple:text,pre:dictPre,suf:dictSuf,value:input.value};
+  if(!voiceChat)dictLast={u:n.u,apple:text,pre:dictPre,suf:dictSuf,value:dictEl().value,el:dictEl()};
   if(dictLast&&dictRef&&dictRef.done)dictApplyRefined();
 }
 // THE REFINEMENT (6b693, per Patrick: dictation "gets words wrong"). At the
@@ -68468,22 +68504,23 @@ function dictApplyRefined(){
   const l=dictLast,r=dictRef;
   dictLast=null;
   if(!l||!r)return;
-  if(input.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;   // typed over, or no better
+  const el=l.el||input;
+  if(el.value!==l.value||!dictRefineOk(l.apple,r.text,r.cleaned)||r.text===l.apple)return;   // typed over, or no better
   const val=l.pre+r.text+l.suf,pos=(l.pre+r.text).length;
   input.placeholder="Ask anything";
   input.style.transition="none";
   const a=dictWords(l.apple),b=dictWords(r.text);
   const calm=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   let ops=null;
-  if(!calm&&a.length&&a.length<=150&&b.length<=150&&typeof input.animate==="function"&&input.parentElement)ops=dictDiff(a,b);
+  if(!calm&&el===input&&a.length&&a.length<=150&&b.length<=150&&typeof input.animate==="function"&&input.parentElement)ops=dictDiff(a,b);
   if(!ops||ops.every(x=>x.eq!==undefined)){   // no motion to show, or nothing changed but spacing
-    input.value=val;
+    el.value=val;
   }else{
     input.value=val;
     dictCrossfade(l,ops,val);
   }
-  try{input.setSelectionRange(pos,pos);}catch(e){}
-  input.dispatchEvent(new Event("input"));
+  try{el.setSelectionRange(pos,pos);}catch(e){}
+  el.dispatchEvent(new Event("input"));
   input.style.transition="";
 }
 // a ghost of the composer's text lies over it for a moment: the unchanged
@@ -68532,7 +68569,7 @@ function dictCrossfade(l,ops,val){
 // the native start, the same rules as dictStart's: lit at once, a second
 // ask while it is under way is a stop, a failed start resets the hotkey
 async function dictStartNat(){
-  dictStarting=true;dictPend=false;dictLast=null;   // a new dictation: the last one's second reading is no longer ours
+  dictStarting=true;dictPend=false;dictPttDrop=false;dictLast=null;   // a new dictation: the last one's second reading is no longer ours
   dictTrace("down");dictAnchor();dictVadReset(Date.now());
   dictLit(true);dictTrace("lit");
   let nat=null;
@@ -68540,12 +68577,13 @@ async function dictStartNat(){
   if(nat===null){if(!dictPend)return dictStart(true);dictLit(false);}   // no recognizer in the shell: the server's
   if(nat!==true){dictPend=false;dictKey({type:"end"},0);return;}
   recording=true;recPaint();
+  if(dictPttDrop)return dictPttCancel();   // a hold that became a shortcut while starting (6b772)
   if(dictPend){dictPend=false;return stopRec();}
 }
 // the shell's start: true listening, false refused (its words are on the
 // composer), null when the shell has no recognizer here (the server's path)
 async function dictNatStart(){
-  const r=await dictNatCall({act:"start",lang:dictLang()});
+  const r=await dictNatCall({act:"start",lang:dictLang(),mic:dictMic()});
   if(r&&r.ok){
     dictNat={u:r.u,t0:Date.now(),text:"",final:null,res:null,err:""};
     dictTrace("session");
@@ -68554,6 +68592,39 @@ async function dictNatStart(){
   if(!r||r.code==="no-engine")return null;
   dictLit(false);input.placeholder=dictNatMsg(r.code);
   return false;
+}
+
+// CMD+D FROM THE SHELL'S MENU (6b772, per Patrick: "kind of like Claude, where it's just... command D, and it
+// starts"): a press starts, the next stops. The page's own Cmd+D key (6b338) does the same when it sees the press
+function dictMenuKey(){
+  if(recording){dictAct("stop");return;}
+  if(dictStarting){dictPend=true;return;}
+  if(dictModal())return;                 // no start from inside a dialog, as the key
+  dictStart();
+}
+// HOLD CONTROL TO TALK (6b772): the C++ shell sends "down" once Control alone has been held 250 ms, "up" at
+// its release (the words kept), "cancel" when it turned out to be a shortcut (Ctrl+C, a Ctrl-click...):
+// the session dropped, the composer as it was before. The microphone opens only at "down"
+function dictPtt(st){
+  if(st==="down"){
+    if(recording||dictStarting||dictModal())return;
+    dictPttOn=true;dictPttDrop=false;
+    dictStart();
+    dictSt.mode="hold";dictSt.t=Date.now();dictSt.rep=false;   // a hold: no pause ends it, the release does
+    return;
+  }
+  if(!dictPttOn)return;
+  dictPttOn=false;
+  if(st==="up"){dictAct("stop");return;}
+  if(dictStarting){dictPttDrop=true;dictPend=true;return;}   // cancelled before it was listening
+  if(recording)dictPttCancel();
+}
+function dictPttCancel(){
+  dictPttDrop=false;recording=false;dictPend=false;
+  dictKey({type:"end"},0);
+  dictDrop();                            // the shell's session cancelled: nothing more for it
+  dictShow("",true);                     // the composer as it was before the hold
+  dictLit(false);input.placeholder="Ask anything";
 }
 
 // Settings, Advanced, the palette, the first-run and update dialogs:
@@ -68626,6 +68697,9 @@ function micGone(){micClose();}        // a new chat, a profile change
 // mic button's own path
 micBtn.title="Dictate. Hold "+DICT_KEY
   +" to talk, or tap to keep listening";
+// the C++ window has both keys (6b772): Cmd+D starts and stops, holding Control talks
+function micTip(){if(dictNative())micBtn.title="Dictate ("+DICT_KEY+", or hold Control)";}
+micTip();setTimeout(micTip,1500);
 micBtn.addEventListener("click",()=>{
   if(recording){stopRec();return;}
   dictStart();
@@ -68719,10 +68793,25 @@ function micWarmPaint(){
   sel.addEventListener("change",()=>{
     prefSet({dict_lang:sel.value});P.dict_lang=sel.value;dictWarmT=0;dictWarm();});
 })();
+// the microphone (6b772): only the C++ window has a choice; a change lets a ready microphone go, so the
+// next press opens the one chosen
+(function(){
+  const sel=$("#dict-mic"),row=$("#dictmic-row");if(!sel||!row)return;
+  const paint=()=>{row.hidden=!dictNative();const v=dictMic();if(sel.value!==v)sel.value=v;};
+  paint();setTimeout(paint,1500);
+  sel.addEventListener("change",()=>{
+    const v=sel.value==="default"?"default":"builtin";
+    prefSet({dict_mic:v});P.dict_mic=v;
+    if(!dictNat&&dictNative())dictNatCall({act:"release"});});
+})();
 // the recognizer is readied when the composer takes focus (6b543), and at
 // launch (6b641: the first press of a session no longer pays the spawn), so
 // a press finds it listening; once a minute at most
 input.addEventListener("focus",dictWarm);
+// ...and when the window comes back (6b772): the models the server let go after ten idle minutes are
+// loaded again before the press, not by it (Parakeet takes 1.5 s; the press meanwhile had Apple's slower
+// words). Getting ready only: nothing is captured, the microphone stays closed
+addEventListener("focus",()=>{try{dictWarm();}catch(e){}});
 setTimeout(function dictBootWarm(k){   // once the settings are in, so it warms in the chosen language
   if(!prefsReady&&k<20){setTimeout(()=>dictBootWarm(k+1),250);return;}
   try{dictWarm();}catch(e){}},1200,0);
@@ -77171,7 +77260,7 @@ function sxSetPanes(v,g){
   // the date line shows only when it has news (an update is ready, another release is out, or checks are off)
   const nw=document.createElement("span");nw.id="sx-news";if(rd)rd.after(nw);
   if(rd&&window.MutationObserver){const f=()=>{const t=nw.textContent=sxNews(rd.textContent);rd.classList.toggle("sx-news",!!t);};f();new MutationObserver(f).observe(rd,{childList:true,characterData:true,subtree:true});}
-  [vr,g("#up-notes"),g("#beta-row"),g("#autochk-toggle"),g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")].forEach(n=>{if(n)gen.appendChild(n);});
+  [vr,g("#up-notes"),g("#beta-row"),g("#autochk-toggle"),g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row"),g("#dictmic-row")].forEach(n=>{if(n)gen.appendChild(n);});
   [g("#micwarm-note"),g("#fx-level-note")].forEach(n=>{if(n)n.classList.add("sx-gone");});
   [g("#look-row"),g("#fx-level-row")].forEach(n=>{if(n)look.appendChild(n);});
   // About: one quiet line, then the site
@@ -77230,7 +77319,7 @@ function sxNight(v,g){
   if(gen){const h=gen.querySelector(".set-h"),sub=document.createElement("p");sub.className="sx-sub2";sub.textContent="Updates and the microphone.";if(h)h.after(sub);
     const g1=sxGroup([g("#sx-ver-row"),g("#beta-row"),g("#autochk-toggle")],"Updates","sx-g-updates");
     const n=g("#up-notes");if(g1&&n)g1.after(n);
-    sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")],"Microphone","sx-g-mic");
+    sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row"),g("#dictmic-row")],"Microphone","sx-g-mic");
     {const dn=g("#dictdl-note"),gm=g("#sx-g-mic");if(dn&&gm)gm.after(dn);}}   // the dictation language too (6b641)
   sxGroup([g("#look-row"),g("#fx-level-row")],"","sx-g-look");
   sxGroup([g("#sx-aboutline"),g("#p-about .sx-site")],"","sx-g-about");

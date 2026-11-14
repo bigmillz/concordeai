@@ -24952,3 +24952,180 @@ without the Fast refusal, in the flow, with a dead Stop and a 2 s fold, each cau
 **Ran:** the 6b773 block (3/3), 6b770 (5/5), 6b555's header check (1/1, 52 cases and its mutants), 6b590 (2/3: the page check's
 "flat surfaces" step is red on 6621b0a too, `compBlur` and `compBg` meeting linear-2's composer glass; its title step passes). Not the full gauntlet.
 **Not verified:** the C++ window (no window could be opened); a real council on real engines (the stand-in stream only).
+
+## 6b772 — voice-4: dictation starts ready and the live words hold still (7.0 beta 9+, per Patrick: "Let's get the dictation way tighter, like very fluid, very sharp, very quick, because right now it just feels clunky")
+
+Branch `voice-4` from beta-8 (92e620b, which has voice-2 and voice-3). Asked what is clunky, Patrick picked **slow to start** and
+**words lag behind** (late, or in jumps); not the finish, not the look. His bar is Wispr Flow. The id is the one the lead gave.
+
+**Measured first, with no window and no microphone.** `tools/voice_bench/shellprobe/` compiles the shell's OWN `voice.mm` and
+`voice_sa.swift` (CONCORDE_PROBE on) into a command-line probe and drives them through the page's bridge (`-handle:reply:` warm /
+start / stop); the probe's file input feeds recorded clips in real time, block by block, into the same conversion and recognizer
+path a tap feeds, and every event the page would get is stamped. `--door` points the shell's loopback door at a windowless dev copy
+(pk-venv, MILLENAI_SEARCH_STUB, HF_HUB_OFFLINE: Parakeet, whisper and the cleaner were already on disk; nothing was fetched).
+`CONCORDE_VOICE_BLOCK_MS` (probe builds only) sets the block: **100 ms**, what a tap on the input node really delivers whatever
+`bufferSize` asks (Apple's range is 100-400 ms; the old probe fed 64 ms blocks). `flow.py` scores a run: start, first partial after the
+speech starts, lag* (6b693's estimate), the gap between updates, words per update, **edits** (an update that takes back anything shown,
+a comma included) and **jumps** (an update that changes a word before the last one shown), WER of the live text, the final and the
+refinement. Clips: the 48 of 6b693 (`clips48`) and 8 new 7-9 s ones (`gen_long.py`: a dictated message's length). M4 Pro, macOS 27.2.
+`page_flow.js` replays a run's partials into the real served page in headless Chromium (Playwright's, mock keychain, closed after).
+
+**What was wrong.**
+1. **Parakeet was hardly ever on.** The shell took Parakeet for a press only if the last warm had found it LOADED; the page warms 1.2 s
+   after load (Parakeet then takes ~2 s to load) and after that at most once a minute, on the composer's focus. So for the first minute
+   after a launch, and after the server let Parakeet go at ten idle minutes, every press had Apple's words: the first word ~0.8 s after
+   the speech, ~0.45 s behind the voice, an update every ~0.2 s. Measured (launch, presses every ~4.5 s): **0 of 8** presses in the first
+   34 s used Parakeet, though it was there.
+2. **Parakeet's words jumped.** The server reads the speech so far again at every post, so each reading is a new guess; a reading cut
+   mid-word guesses on ("to be able to do that" for "to be at the", "the channel is a very good thing", "So he's not going to be able
+   to do" 0.45 s in), puts a period at the end of the audio so far and takes it away at the next one. **18%** of the updates changed a
+   word before the last one (14% on the long clips), and **82%** took back something shown.
+3. **A fixed 100 ms pump tick** (the shell's post to Parakeet), on top of 100 ms capture blocks.
+4. **"Keep microphone ready" did nothing in the C++ window** (Patrick has it on): the shell closed the engine at every stop and opened it
+   again at every press. His default input is a Bluetooth headset (Bathys MG, 16 kHz: the headset's call profile), where opening the
+   microphone is the slow part (below).
+Not the cause: the recognizer at the press (the warm prepares the analyzer: 174-281 ms cold, off the press; press to capture running
+0-2 ms in the probe), a permission check (`authorizationStatus` is a read), the page (a partial takes **0.6 ms** median, 2 ms at most, from
+the bridge into the composer, written in the same call; no debounce, throttle or frame wait; `fitInput` runs twice, cheap), the cleanup
+(after the stop only, unchanged).
+
+**The fix.**
+- `voice.mm`: a warm that finds Parakeet installed but still loading **asks again every 0.5 s until it is in** (one asker; 20 s at most); a
+  press that finds it out starts that ask; a cold refusal (the server let it go) too. The page also warms on the **window's focus** (once a
+  minute at most, as before), so the ten-minute let-go is undone before the press, not by it. Getting ready only: no capture.
+- The pump looks every **20 ms** and posts again **the moment a reading comes back** (and at once after the session starts); one request in
+  flight, at least 40 ms of new audio, as before.
+- `core/voice_text.hpp` **LiveText** (ctest): Parakeet's live words are what its **last two readings agree on, plus one word** of the newest
+  (a new word still shows at once), **nothing shown is taken back unless the newest reading contradicts it**, and **no sentence mark after the
+  last word** (the final has them). Apple's partials, the final and whisper's refinement are untouched. Tried offline on the recorded
+  readings first (`v4bench/sim*.py`, not shipped): freezing agreed words (whisper-streaming's LocalAgreement) cut jumps as much but doubled the
+  live WER (wrong early words kept); this rule keeps the live WER.
+- **The ready window for the shell's microphone** (the setting): the page's stop sends `keep: 15000` when "Keep microphone ready" is on;
+  the engine and its tap stay up that long and the next press reuses them (no engine start, no headset switch). **Nothing is taken from
+  it**: the tap drops every block while no utterance is live, and the press time (`mach_absolute_time`, the first thing a start does) trims
+  any block begun before the press to what came after it. The page's own letting go (blur, hidden, a new chat, a profile change, the setting
+  off: `micClose`) sends `{act:"release"}`; the timer closes it otherwise; the bridge caps `keep` at 60 s. The macOS indicator stays on for
+  those 15 s, as the setting's note says. Off (the default): exactly as before.
+
+**Before and after** (the shell's own code, recorded clips in real time, 100 ms blocks; Parakeet rows on a dev copy with it loaded):
+
+| | before | after |
+|---|---|---|
+| presses on Parakeet, first 34 s after a launch | 0 of 8 (Apple's words) | **7 of 8** (from the second press, 7 s in) |
+| first word after the speech starts, med / p95: Apple (what those presses got) | 815 / 1032 ms | (the same, 830 / 1047, when Apple is used) |
+| first word, med / p95: Parakeet, 48 clips | 252 / 357 ms | 254 / 370 ms |
+| lag* behind the voice: Apple / Parakeet 48 / Parakeet long | 455 / 18 / 51 ms | 466 / 27 / 69 ms |
+| gap between updates, med / p95: Parakeet | 103 / 306 ms | 107 / 320 ms (the 100 ms capture block sets it) |
+| updates changing an earlier word (jumps): Parakeet 48 / long | 18.1% / 13.6% | **8.8% / 7.4%** (Apple: 4.6%) |
+| updates taking back anything shown: Parakeet 48 / long | 81.6% / 69.8% | **46.6% / 46.5%** |
+| WER, final / refined: 48 clips; long | 14.7 / 1.8%; 7.2 / 1.4% | 14.7 / 1.8%; 7.2 / 1.4% (unchanged) |
+| WER of the live text at the stop: Parakeet 48 / long | 8.4% / 1.9% | 9.4% / 1.9% |
+| press to capture running / to the first block (file input: no hardware) | 0-2 / 105 ms | 0-2 / 108 ms |
+
+With 20 ms blocks instead of 100 (Apple, 48 clips): first level 105 -> 25 ms, first word 815 -> 754 ms, lag 455 -> 416 ms. Getting
+them needs an `AVAudioSinkNode` (the I/O cycle's own ~10 ms buffers) in place of the tap: done in the addendum below, with the tap
+as its fallback.
+
+A trace (Parakeet, the long clip "So the idea is simple. When I press the key, it should start listening right away…", ms from the press,
+speech from 301): before `553 So` `654 So,` `761 So he's not going to be able to do` `865 So he I` `957 So the idea.` `1056 So the idea`
+`1263 So the idea is.` `1362 So the idea is` `1464 So the idea is simple.` `1561 …simple` `1658 …simple.`; after `560 So` `795 So he's`
+`872 So he` `1001 So the` `1088 So the idea` `1278 So the idea is` `1485 So the idea is simple` `2481 …simple. When`.
+
+**Not measured (no microphone, no window, by the rules).** The engine start and the first block on real hardware, and above all the
+**Bluetooth headset**: opening the input of a headset in its music profile switches it to the call profile, typically about 0.5-1.5 s*
+before audio flows, and his audio drops to call quality while it is open (*an estimate from how macOS and headsets behave, not measured
+here). The ready window removes that for a press within 15 s of the last; a first press still pays it. WKWebView's bridge time (Blink
+was measured). The new capture code (the ready window, the press trim, the tap's `cur > 0` guard) was compiled and is pinned, but runs
+only with a microphone.
+
+**Gauntlet.** New `# ==== 6b772 dictation fluid` (9 checks): LiveText's unit test compiled and run on the real header, with 4 mutants
+(burst shown, shown words taken back, the trailing mark, no agreement); the shell's readings go through it, Apple's partials and the final
+don't; the pre-warm (asks until in, at a press, at a cold refusal, the window's focus; the warm itself never touches the input node, a tap,
+a start or a prompt); no capture before the press (the press time first, the trim, every block dropped while nothing is live, the ready
+window only from a stop that asks, at most 60 s, closed by its timer or the page's release); no partial throttle (the 20 ms look, the
+re-post on reply, the page's partial written in the same call, no timer or frame wait in `dictShow`); the shell's anchors once each; a node
+scenario on 6b345's stubs (the setting rides the stop, 15 000 or 0; the page's release reaches the shell only when nothing is live; each
+partial in the composer when the call returns) with 4 mutants. Moved pins: 6b700's pump pin (`100 * NSEC_PER_MSEC` -> `20 * NSEC_PER_MSEC`,
+the check's words), its warm mutant's anchor (`[self warmLive];` is no longer unique: the warm's own line), 6b345's `warmreuse` mutant
+anchor (`MIC_WARM_S*1000` is now twice: `setTimeout(micClose,MIC_WARM_S*1000)`, the same mutation). Run: the preamble, 6b338, 6b345, 6b543,
+6b641, 6b693, 6b700 and 6b772 as a trimmed copy on 9974-9976: **114/114**. The four profile lints: clean (container 48, write 160, ctx-arg
+135, callers 27). `node --check` on both served scripts, no unreplaced token. Not the full gauntlet. C++: Release build (universal) and
+`ctest` (voice_text with the new cases, rewrite).
+
+**6b772 addendum (Patrick's answers, relayed by the lead).** (1) Keep the 15 s ready window. (2) Dictation uses **the Mac's own
+microphone**, not the system's default input. (3) Do the next step: `AVAudioSinkNode`, smaller blocks, the tap as the fallback.
+- **The built-in microphone** (`voice.mm`, `pickMic:`): found among CoreAudio's devices by **transport type built-in**, with an input stream,
+  alive; set on the engine's own input unit only (`AUAudioUnit setDeviceID:`), so **the system's default input is never changed** and a
+  Bluetooth headset keeps playing as it was (no call profile, no slow start). **None** (a Mac mini, a desktop Mac) or **the lid closed**
+  (`AppleClamshellState`: the Mac cuts that microphone off in hardware): the default input, as before; a built-in one that gives no format:
+  the default too. Every start chooses again (a device plugged in or out). Property reads only: choosing opens nothing. On this Mac
+  (`shellprobe --mics`, nothing opened): `{"builtin":"MacBook Pro Microphone","default":"Bathys MG","lid_closed":false}`. The listening
+  event says which (`mic: builtin|default`) and how (`cap: sink|tap`).
+- **Settings > General > Microphone, a fourth row, the C++ window only** (the one whose microphone this is; hidden elsewhere):
+  **"Microphone"** with **"This Mac"** (the default) / **"System default"**. New copy, those three strings; nothing else reworded. The
+  setting is `dict_mic`, PROFILE_LOCAL, `"builtin"` or `"default"` (anything else ignored by `split_prefs`); the start carries it; a change
+  lets a ready microphone go, so the next press opens the one chosen. Headless Chromium on a dev copy, the shell's bridge stubbed: the row
+  is 56 px in the Microphone group (4 rows; 3 without the shell, where it is hidden), hittable, a change saves `default` and sends `release`.
+- **The sink** (`startSink:`): an `AVAudioSinkNode` on the input node gets each I/O cycle's own buffer (~10 ms) on the real-time audio
+  thread. Its block only bumps a counter, returns at once when no dictation is live (nothing taken), and copies into
+  `core/capture_ring.hpp` **CaptureRing** (single producer, single consumer, 64 slots of 4096 frames allocated before the engine starts, two
+  atomics and memcpy: no allocation, lock or Objective-C message on that thread; a full ring drops and counts, never waits; a long buffer is
+  split into dated slots). `_capQ` drains it every 5 ms into the same path the tap's blocks take (the press trim, the level, the recognizer,
+  the PCM for Parakeet and whisper). **The tap takes over** when the sink class is missing, the format is not float non-interleaved of one or
+  two channels, attach or connect throws, the engine won't start with it, or **no buffer arrives within 400 ms of the start** (the watchdog
+  moves the live dictation to the tap, and the tap is used for the rest of the run). `defaults write <bundle id> ConcordeVoiceCapture tap`
+  forces the tap (for comparing the two). Closing stops the engine, detaches the sink and waits out a drain under way before the ring may go.
+  Expected from the bench (20 ms blocks against 100 ms, Apple's words): the first level ~80 ms sooner, the first word ~60 ms sooner, ~40 ms less
+  lag; Parakeet's posts no longer wait on 100 ms blocks either.
+- **Proved here:** the ring's unit test (ctest; 200 000 frames across two threads arrive once each, in order; split, dated, full, mono into two
+  channels); the sink's API against the SDK (offline manual rendering: the input node's format is float32 non-interleaved, attach and connect
+  take the sink; offline rendering never pulls a sink, so its callback is not exercised there); the file-input probe after the change (the
+  recognizer path unchanged). **Not proved:** anything on a real microphone: the sink's callback, the watchdog's switch, the built-in
+  microphone's selection while a headset is the default. The lead tests both with Patrick in the window.
+- **Gauntlet**, added to `# ==== 6b772 dictation fluid` (now 13 checks): the ring's unit test with 4 mutants (never full, no split, mono not
+  filled, the reader's place lost: a mutant that hangs counts as caught); the microphone's rules (built-in transport, an input, alive, the lid,
+  the default fallback, the unit only and never `AudioObjectSetPropertyData`, the page's `mic`, the row's strings, its `[hidden]` rule, the
+  pref's validation); the sink's fallbacks, the escape hatch, the drain's barrier, and the audio thread's block (comments stripped) free of
+  allocation, locks, `self`, `dispatch_` and logging; anchors once each; the node scenario's `mic` (builtin, default, a malformed one is
+  builtin) with 2 more mutants. Moved pins: PROFILE_LOCAL's text in 6b429's class mutant, 6b641's language check, 6b700's `dict_clean` and
+  Microphone-group checks, the accounts step's `comps` check and its mutant (`"dict_mic"` added; `dict_lang`'s validation line now continues
+  with `or (`). Trimmed run (preamble, 6b338, 6b345, 6b543, 6b641, 6b693, 6b700, 6b772) on 9974-9976: **118/118**. The four profile lints:
+  clean (48, 160, 135, 27). `node --check` on both served scripts, no unreplaced token. Release build (universal) and `ctest` 2/2.
+
+**For Patrick.**
+- Dictation now listens on the Mac's own microphone (his call). His Bathys headset keeps playing music as it was; "System default" in
+  Settings > General > Microphone goes back to the headset's microphone.
+- **The ready window is on for him** ("Keep microphone ready"): in the C++ window the microphone stays open 15 s after each dictation (the
+  orange dot). Nothing is taken. With the Mac's own microphone, the headset isn't involved.
+- Parakeet stays loaded while he uses the window (the focus warm), ~1.1 GB, let go after ten idle minutes as before.
+- Copy, new: Settings > General > Microphone: "Microphone" / "This Mac" / "System default". Nothing else changed on screen.
+
+**6b772 addendum 2 (Patrick, after trying a6ec639 on his real microphone: "seemed to work a lot better"; then: "let's get it kind of
+like Claude, where it's just a control or Apple D or command D, and it starts pulling as far as words").**
+- **Cmd+D toggles, from anywhere in the window.** The shell's Edit menu has **Dictate** with Cmd+D (`menuDictate:`, a held key's
+  repeats ignored) calling the page's `dictMenuKey()`: listening, it stops; starting, the stop waits for the start; in a dialog,
+  nothing; else it starts. The page's own Cmd+D key (6b338: a tap toggles, a long hold stops at the release) does the same when it
+  sees the press first; whichever sees it acts and the other never gets it. Nothing else in the page, the shell or WKWebView takes
+  Cmd+D (checked: the menus bind , e h q z x c v a \ f r m; WKWebView has no Cmd+D of its own). macOS's own "Start Dictation…" is kept
+  out of the Edit menu (`NSDisabledDictationMenuItem`); its fn-fn shortcut is the system's and not Cmd+D.
+- **Where the words go:** the lane's composer, or Funnels' question box when that is the one on screen (`dictPick`); a press with the
+  focus elsewhere puts it there with the caret at the end. (Funnels' box gets the words; the "Listening…" prompt and the mic key are the
+  composer's.)
+- **Hold Control to talk** (`app.mm`, `ptt:`, a local monitor of flagsChanged, key down, mouse down and scroll): Control ALONE held
+  **250 ms** sends `{ev:"ptt",state:"down"}` through the voice bridge's event function; its release sends `up` (stop, the words kept);
+  another modifier, a key, a click or a scroll while it is down is a shortcut: `cancel` if it had started (the session dropped, the
+  composer put back as it was, also when the cancel beats the start's answer), nothing if it hadn't, and that press of Control can't
+  start it again. Only when the window is key. The shell never opens the microphone itself: the page's `dictPtt("down")` starts the same
+  native start a click makes (the ready window and the pre-warm apply), with the hold's rules (no pause ends it, the release does).
+- **Esc** while listening ends it, the words kept (6b641's rule, unchanged).
+- **Copy, new:** the mic key's hover text in the C++ window **"Dictate (⌘D, or hold Control)"** (elsewhere unchanged), and the Edit
+  menu item **"Dictate"**. The listening prompt for a hold is the existing "Listening. Release to finish."
+- **Gauntlet**, 6b772 block +5: the shell's keys (the menu item and its repeat guard, macOS's item out, the monitor's mask, 250 ms, Control
+  alone, cancel on a chord and no re-arm, the release, no microphone in the watcher) with anchors; a node scenario (Cmd+D starts then stops
+  and keeps the words; a hold listens from `down` and keeps them at `up`; `cancel` drops and restores, also before the start answered; a stray
+  `up`/`cancel` with no hold does nothing, even during a Cmd+D dictation) with 6 mutants; the hover text. Moved anchors: 6b641's caret mutant
+  (`el.value=` now), 6b693's skip and fresh mutants (the box the words landed in; the hold's flag reset in the start). Headless Chromium on a
+  dev copy (the bridge stubbed): the hover text, `dictMenuKey()` with the focus on the body lights the mic key, focuses the composer, shows
+  the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
+- **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
+  monitor): only Patrick's keyboard in the C++ window shows them.

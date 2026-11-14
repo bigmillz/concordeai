@@ -16,5 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)handle:(NSDictionary*)cmd reply:(void (^)(id _Nullable))reply;
 // the microphone let go (quit, a WebContent crash, the page navigating away)
 - (void)shutdown;
+// the microphones there are, by name (6b772: dictation takes the built-in one); nothing is opened
++ (NSDictionary*)micInfo;
 @end
 NS_ASSUME_NONNULL_END
