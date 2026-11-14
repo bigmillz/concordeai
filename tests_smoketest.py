@@ -46024,7 +46024,7 @@ ch.stderr.on("data", async d => {
       if (where === "chat") {
         await ev(`(()=>{const i=document.querySelector("#input");i.value="Hi lol, can you plan a long weekend in Lisbon with two good walks, one great dinner and somewhere quiet to read?";i.dispatchEvent(new Event("input",{bubbles:true}));document.querySelector("#send").click();})()`);
         await sleep(2500);
-        await ev(`(()=>{const t=document.querySelector("#hz-title");if(t&&!t.textContent.trim()){t.textContent="Hi lol, can you plan a long weekend in Lisbon with two good walks";dispatchEvent(new Event("resize"));}})()`);
+        await ev(`dispatchEvent(new Event("resize"))`);   // (6b773: the header has no title to fill any more)
         await sleep(300);
       }
       for (const side of [true, false]) {
@@ -46094,15 +46094,16 @@ _B624_LOOP = 'for(const k of HZ_HD){const f=hzHeaderSides(top);if(!f.l&&!f.r)bre
 def _b3_hdr_static(css, js, pg):
     fit = _jsfn(js, "function hzHeaderFit(){"); upd = _jsfn(js, "function hzUpdateBadge(){")
     return (".hz #hz-sb,.hz #hz-mark,.hz #hz-right,.hz #hz-lanes{flex:none}" in css and ".hz #hz-top>.hz-sp{flex:1 1 0;min-width:12px}" in css
-            and ".hz #hz-mark{min-width:max-content}" in css and ".hz #hz-title{flex:0 1 auto;min-width:0;" in css
-            and ".hz #hz-top.hz-hd1 #hz-title{display:none!important}" in css and ".hz #hz-top.hz-hd2 #hz-mark b{display:none}" in css
+            and ".hz #hz-mark{min-width:max-content}" in css and ".hz #hz-top.hz-hd2 #hz-mark b{display:none}" in css
+            # 6b773 (per Patrick: "no need to have this heading"): no conversation title in the top bar, markup, rules or paint
+            and 'id="hz-title"' not in pg and "#hz-title" not in css and "hz-title" not in js and "function hzTitlePaint(" not in js
             and ".hz #hz-top.hz-hd3 #hz-lanes button{min-width:0;" in css and ".hz #hz-top.hz-hd5 #hz-lanes{position:absolute;" in css
             and "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)" not in css                  # the lanes never at the window's absolute centre
             and _B624_LOOP in fit and "top.classList.remove(...HZ_HD);" in fit
             and 'if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");' in fit
             and 'var HZ_HD=["hz-hd1","hz-hd2","hz-hd3","hz-hd4","hz-hd5","hz-hd6","hz-hd7","hz-hd8"],HZ_LANES_MENU=940;' in js
             and ".hz #hz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:16px;padding:0 24px}" in pg   # 6b624's rule sits after the Horizon slice: read from the served page
-            and "if(tl&&b.left<88&&b.top<56)l=true;" in js and "tv.width<Math.min(96,t.scrollWidth))l=true;" in js
+            and "if(tl&&b.left<88&&b.top<56)l=true;" in js and 'for(const q of ["#hz-sb","#hz-mark"]){const b=vis($(q));if(!b)continue;' in js
             and 'ro.observe(e);' in js and "  hzHeaderFit();\n}" in js
             # the gear and the badge: a 32 px glass key with its shortcut; the pill mirrors the app's own check, no new call
             and '<button id="hz-update" type="button" hidden>Update ready</button>' in pg and 'aria-label="Settings" title="Settings (⌘,)"' in pg
@@ -46121,7 +46122,8 @@ _b3_h_mut = _b3_hdr_run([[_B624_LOOP, ""], ['if(top.getBoundingClientRect().widt
                          [".hz #hz-sb,.hz #hz-mark,.hz #hz-right,.hz #hz-lanes{flex:none}\n", ""], [".hz #hz-mark{min-width:max-content}\n", ""]])
 _b3_h_mut2 = _b3_hdr_run([['<button id="hz-settings" type="button" class="hz-ib"', '<button id="hz-settings" type="button" class="hz-ib" style="display:none"'],
                           ['["#update-flag","#up-go"].forEach(q=>{const e=$(q);if(e)mo.observe(e,{attributes:true,attributeFilter:["hidden","disabled"]});});', ""],
-                          ['<div id="composer-wrap">', '<div id="composer-wrap"><button type="button" class="hz-row" style="display:block;width:200px;height:40px">a recent chat</button>']])   # 6b770: a row back on the home
+                          ['<div id="composer-wrap">', '<div id="composer-wrap"><button type="button" class="hz-row" style="display:block;width:200px;height:40px">a recent chat</button>'],   # 6b770: a row back on the home
+                          ['    </div>\n    <span class="hz-sp" data-tauri-drag-region></span>', '      <span id="hz-title" style="display:block;flex:none;font:450 12px/1.2 Inter,sans-serif;white-space:nowrap">Plan a long weekend in Lisbon</span>\n    </div>\n    <span class="hz-sp" data-tauri-drag-region></span>']])   # 6b773: the title back in the top bar
 _b3_h_mut3 = _b3_hdr_run([[".hz #hz-top.hz-hd5 #hz-lanes{display:none;position:absolute;", ".hz #hz-top.hz-hd5 #hz-lanes{position:absolute;"],
                           [".hz #hz-top.hz-hd5 #hz-lanemenu{display:inline-flex}", ""]])
 _b3_h_mut4 = _b3_hdr_run([[".hz #hz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:16px;padding:0 24px}", ""]])
@@ -46136,13 +46138,14 @@ def _b3_corner_ok(r):
     # centre line
     cs_ = r.get("cases") or []
     return bool(cs_) and all(c.get("gearIn") is not None and 16 <= c["gearIn"] <= 24 and c.get("cyS", 9) <= .5 for c in cs_)
-check("6b555 the header, one row, with Settings and updates in it, over the home (no list under the composer since 6b770, no suggestion chips; the composer at the golden point; since 6b770 the gear 16 to 24 px from the right edge in every case, the Mac window no longer reserving the lights' 96 px on the right, and one centre line for the top's controls and the sidebar's top row): at 1440, 1100, 900, 760, 600 and 390 (the Mac shell's at 1440, 1100, 940, 864, 720 and 640), home and a conversation with a long title, the sidebar open and closed, the menu, the wordmark, the title, the lanes, the update pill and the right group never intersect, nothing is clipped or in the traffic-light zone, nothing scrolls sideways, the Settings gear is there and hittable; the title shows where there is room; \"Update ready\" only while an update is pending, a mark on the gear when narrow; the mutants (no fit; no gear and no badge) are caught",
+check("6b555 the header, one row, with Settings and updates in it, over the home (no list under the composer since 6b770, no suggestion chips; the composer at the golden point; since 6b770 the gear 16 to 24 px from the right edge in every case, the Mac window no longer reserving the lights' 96 px on the right, and one centre line for the top's controls and the sidebar's top row): at 1440, 1100, 900, 760, 600 and 390 (the Mac shell's at 1440, 1100, 940, 864, 720 and 640), home and a conversation, the sidebar open and closed, the menu, the wordmark, the lanes, the update pill and the right group never intersect, nothing is clipped or in the traffic-light zone, nothing scrolls sideways, the Settings gear is there and hittable; no conversation title in the top bar in any case (6b773), and one put back is seen; \"Update ready\" only while an update is pending, a mark on the gear when narrow; the mutants (no fit; no gear and no badge) are caught",
       _b3_hdr_static(_hz_css, _hz_js, page) and not _b3_hdr_static(_hz_css.replace(".hz #hz-mark{min-width:max-content}", ""), _hz_js, page)
       and not _b3_hdr_static(_hz_css, _hz_js.replace(_B624_LOOP, ""), page)
       and not _b3_hdr_static(_hz_css.replace(".hz #hz-settings{width:32px;height:32px;border-radius:8px;", ".hz #hz-settings{width:32px;height:32px;border-radius:8px;filter:drop-shadow(0 0 6px #fff);"), _hz_js, page)   # a glowing gear
       and not _b3_h_ok.get("err") and not _b3_h_ok.get("errs") and len(_b3_h_ok.get("cases", [])) == 52 and not _b3_hdr_bad(_b3_h_ok)   # 6b644: the shell's 864, 720 and 640
       and all(c["gear"] and c["gearTitle"] == "Settings (⌘,)" for c in _b3_h_ok["cases"])
-      and any(c["where"] == "chat" and c["title"] >= 96 for c in _b3_h_ok["cases"])                              # the title still shows where there is room
+      and any(c["where"] == "chat" for c in _b3_h_ok["cases"]) and all(c["title"] == 0 for c in _b3_h_ok["cases"])   # 6b773: no title in the top bar, home or chat, any width
+      and not _b3_hdr_static(_hz_css, _hz_js, page.replace('<span id="hz-mark"', '<span id="hz-title"></span><span id="hz-mark"', 1))
       and _b3_hdr_badge_ok(_b3_h_ok) and _b3_home_ok(_b3_h_ok)
       and _b3_h_mut.get("mutated", 0) >= 1 and len(_b3_hdr_bad(_b3_h_mut)) >= 1
       and _b3_h_mut3.get("mutated", 0) >= 1 and any(c.get("below") for c in _b3_h_mut3.get("cases", []))           # 6b624: the lanes' own row, on the answer
@@ -46150,7 +46153,8 @@ check("6b555 the header, one row, with Settings and updates in it, over the home
       and _b3_corner_ok(_b3_h_ok) and _b3_h_mut5.get("mutated", 0) >= 1 and not _b3_corner_ok(_b3_h_mut5)
       and any((c.get("gearIn") or 0) > 24 for c in _b3_h_mut5.get("cases", [])) and any(c.get("cyS", 0) > .5 for c in _b3_h_mut5.get("cases", []))   # 6b770: both caught
       and _b3_h_mut2.get("mutated", 0) >= 1 and not all(c["gear"] for c in _b3_h_mut2.get("cases", [])) and not _b3_hdr_badge_ok(_b3_h_mut2)
-      and not _b3_home_ok(_b3_h_mut2) and all(v.get("rows", 0) >= 1 for v in (_b3_h_mut2.get("home") or {}).values()),
+      and not _b3_home_ok(_b3_h_mut2) and all(v.get("rows", 0) >= 1 for v in (_b3_h_mut2.get("home") or {}).values())
+      and any(c.get("where") == "chat" and c.get("title", 0) > 0 for c in _b3_h_mut2.get("cases", [])),   # 6b773: a title put back is seen
       json.dumps({"bad": _b3_hdr_bad(_b3_h_ok)[:4], "err": _b3_h_ok.get("err") or _b3_h_ok.get("errs"), "badge": {k: [v.get("badge"), v.get("gearMark")] for k, v in (_b3_h_ok.get("badge") or {}).items()}, "home": _b3_h_ok.get("home"), "mut_bad": len(_b3_hdr_bad(_b3_h_mut)), "mut3": len(_b3_hdr_bad(_b3_h_mut3)), "mut4": len(_b3_hdr_bad(_b3_h_mut4))})[:900])
 # ==== beta-3 the sky and Ultra (6b555): end ====
 
@@ -46488,14 +46492,15 @@ ch.stderr.on("data", async d => {
       await sleep(700);
       S.open.g700 = await gap();
       S.open.focus = await ev(`document.activeElement&&document.activeElement.id`);
-      S.open.title = await ev(`(document.querySelector("#hz-title")||{}).textContent`);
+      S.open.title = await ev(`((document.querySelector("#chat-list .chat-item.active .ct")||document.querySelector(".chat-item.active .ct")||{}).textContent||"")`);   // 6b773: the chat is named by its selected row, the header has no title
+      S.open.hdr = await ev(`!!document.querySelector("#hz-title")`);
       await ev(`(()=>{const s=document.querySelector("#chat-scroll");s.style.scrollBehavior="auto";s.scrollTop=3000;s.style.scrollBehavior="";return 1;})()`);
       await sleep(300);
       await ev(`(()=>{window.__cls=0;try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.__cls+=e.value;}).observe({type:"layout-shift"});}catch(e){}return 1;})()`);
       await ev(`loadChat("c590small")`); await sleep(500);
-      S.open.small = await ev(`({title:document.querySelector("#hz-title").textContent,focus:document.activeElement.id,n:document.querySelectorAll("#chat-inner>.msg").length,gap:(s=>Math.round(s.scrollHeight-s.scrollTop-s.clientHeight))(document.querySelector("#chat-scroll"))})`);
+      S.open.small = await ev(`({title:((document.querySelector("#chat-list .chat-item.active .ct")||document.querySelector(".chat-item.active .ct")||{}).textContent||""),focus:document.activeElement.id,n:document.querySelectorAll("#chat-inner>.msg").length,gap:(s=>Math.round(s.scrollHeight-s.scrollTop-s.clientHeight))(document.querySelector("#chat-scroll"))})`);
       await ev(`loadChat("c590big")`); await sleep(500);
-      S.open.back = await ev(`({top:Math.round(document.querySelector("#chat-scroll").scrollTop),title:document.querySelector("#hz-title").textContent,cls:+window.__cls.toFixed(4)})`);
+      S.open.back = await ev(`({top:Math.round(document.querySelector("#chat-scroll").scrollTop),title:((document.querySelector("#chat-list .chat-item.active .ct")||document.querySelector(".chat-item.active .ct")||{}).textContent||""),cls:+window.__cls.toFixed(4)})`);
     }
     if (G.has("edit")) {
       await ev(`loadChat("c590small")`); await sleep(400);
@@ -46621,7 +46626,7 @@ def _c590_ok(r):
     if o:
         ok["a long chat opens at its end before its first frame, in time"] = (o.get("n") == 220 and o.get("g0", 99) <= 4 and o.get("g1", 99) <= 4
                                                                          and o.get("g700", 99) <= 4 and o.get("paint", 999) < 400)
-        ok["the title and the focus follow; no layout shift"] = (o.get("title") == "Big 590" and o.get("focus") == "input"
+        ok["the title and the focus follow; no layout shift"] = (o.get("title") == "Big 590" and o.get("focus") == "input" and o.get("hdr") is False
                                                                   and (o.get("small") or {}).get("title") == "Small 590" and (o.get("small") or {}).get("focus") == "input"
                                                                   and (o.get("back") or {}).get("cls", 1) <= 0.001)
         ok["a chat left scrolled up reopens there"] = abs((o.get("back") or {}).get("top", 0) - 3000) <= 2
@@ -54853,14 +54858,14 @@ _L770_GONE = ['id="hz-history"', "function hzHistoryPaint(", "hzHistoryPaint", "
 def _l770_gone_ok(pg):
     return (not any(g_ in pg for g_ in _L770_GONE)
             and 'if(globalThis.hzReady)hzLanePaint();   // Horizon\'s lanes' in pg
-            and "  hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();" in pg
+            and "  hzMachinesPaint();hzLanePaint();hzModesPaint();hzHeaderFit();hzGlowFit();" in pg
             and "const pb=Math.max(16,hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);" in pg)
 check("6b770 the list under the composer is gone, code and all: no #hz-history, no painter or callers, no rows, no day or night card, no observer, no share of the balance (the composer on the golden point on its own); chats stay in the sidebar and the palette",
       _l770_gone_ok(page) and '<aside id="sidebar">' in page and "chats.slice(0,8).forEach(c=>out.push(" in page,
       str([g_ for g_ in _L770_GONE if g_ in page]))
 _l770_gm = [page + "<nav id=\"hz-history\"></nav>", page + "function hzHistoryPaint(){}", page + "<style>.hz .hz-row{display:grid}</style>",
             page.replace("hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);", "hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH-hiH);", 1),
-            page.replace("  hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();", "  hzHistoryPaint();hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();", 1)]
+            page.replace("  hzMachinesPaint();hzLanePaint();hzModesPaint();hzHeaderFit();hzGlowFit();", "  hzHistoryPaint();hzMachinesPaint();hzLanePaint();hzModesPaint();hzHeaderFit();hzGlowFit();", 1)]
 check("6b770 each piece of the list put back is caught", all(m_ != page and not _l770_gone_ok(m_) for m_ in _l770_gm),
       str([i_ for i_, m_ in enumerate(_l770_gm) if m_ == page or _l770_gone_ok(m_)]))
 _L770_CSS = [
@@ -54982,6 +54987,206 @@ check("6b770 every key arrives: typed one key event at a time, 10 ms apart, into
       and any(v.get("v") != _L770_TXT for v in (_l770_tm.get("cases") or {}).values()),
       json.dumps({"ok": _l770_t, "mut": (_l770_tm.get("cases"), _l770_tm.get("errs"))})[:1200])
 # ==== 6b770 linear-2: end ====
+
+# ==== 6b773 linear-3: begin ====
+# 6b773 (linear-3). (1) Per Patrick: "no need to have this heading": the conversation's title and its divider are gone from
+# the top bar in every lane and width; a chat is named by its selected row in the sidebar and by the palette (6b555 and
+# 6b590 re-anchored there, with a title put back in the served page caught). (2) Per Patrick, "a neat little work box"
+# while a long answer works: one compact card over the answer's first row (the working line's and the byline's slot) with
+# the stage from the STEP frames, the sources, the clock, this computer's load only while its own model runs, and Stop; for
+# Pro and Max or any answer of more than one step, never Fast; it folds in 160 ms at the landing, gone by 200, moving nothing.
+_L773_STAGES = re.compile(r"^(Waking your server|Loading the model|Searching|Reading sources|Finding places|Drafting( \d+ of \d+)?|Reviewing|Checking|Fixing|Merging drafts|Writing|Working)$")
+def _l773_static(pg):
+    try:
+        ps = _jsfn(pg, "function paintSteps(){"); cs = _jsfn(pg, "function collapseSteps(srcs,info){")
+        wants = _jsfn(pg, "function linWorkWants(root,el2){"); load = _jsfn(pg, "function linWorkLoad(){")
+        paint = _jsfn(pg, "function linWorkPaint(root,el2){"); fold = _jsfn(pg, "function linWorkFold(root){")
+    except ValueError:
+        return False
+    a_ = pg.find("/* ==== LINEAR-3 (6b773"); b_ = pg.find("/* ==== LINEAR-3 (6b773): end ==== */")
+    c_ = pg[a_:b_] if 0 <= a_ < b_ else ""
+    rest = pg.replace("// DEEP IS GONE (6b765, per Patrick): a mode saved as Deep (its key, \"Vera Rubin\") lands on Max; an older", "").replace('const MODE_GONE={"Vera Rubin":"Max"};', "")
+    return ("  linWorkPaint(root,el2);" in ps and "  linWorkFold(root);" in cs
+            and "linWorkFast(runTier))return false;" in wants and "return el2>=2||models>1;" in wants
+            and 'machineKind(l)==="local"' in load and "hzS.gpu" in load and "api(" not in load + paint   # the reading the sky has, nothing polled
+            and "setTimeout(()=>box.remove(),200);" in fold
+            and 'if(robStopHere())abortCtl.abort();' in pg[pg.find("// ==== LINEAR-3 work box (6b773): begin ===="):]
+            and "SIGN_BRAND" not in paint and not re.search(r"\b(vera|rubin)\b", rest, re.I)            # no brand or Greek name, anywhere on the page
+            and ".hz .msg.ai>.lin-work{position:absolute;grid-column:1;grid-row:1;" in c_ and "border-radius:8px;" in c_ and "height:28px;" in c_
+            and ".hz .msg.ai.lin-working>.liveline,.hz .msg.ai.lin-working>.who{visibility:hidden}" in c_
+            and "transition:opacity .16s" in c_ and pg.index("/* ==== LINEAR-3 (6b773") > pg.index("/* ==== LINEAR-2 (6b770): end ==== */"))
+check("6b773 the work box's pieces: painted from the flow's own clock and folded by the landing, Fast refused, this computer's load from the reading the sky already has, Stop the composer's own, no brand or Greek name on the page, over the answer's first row in 8 px and a hairline",
+      _l773_static(page) and not _l773_static(page.replace("||linWorkFast(runTier))return false;", ")return false;"))
+      and not _l773_static(page + "<b>Vera Rubin</b>")
+      and not _l773_static(page.replace(".hz .msg.ai>.lin-work{position:absolute;grid-column:1;grid-row:1;", ".hz .msg.ai>.lin-work{position:relative;")))
+# the stage words, from the frames in hand (node: the page's own functions, the frames as the stream leaves them)
+_L773_NODE = ("var steps=[],stepRunning=[],stepDrafts=[],stepPlan=[],stepComp=\"\",answerChars=0,runTier=\"Pro\",IS_PC=false,hzReady=true,hzS={gen:true,gpu:67};"
+              "globalThis.hzReady=true;function isHz(){return true;}function machineKind(l){return /^srv/.test(l)?\"server\":/cloud/.test(l)?\"cloud\":\"local\";}\n"
+              + "".join(_jsfn(page, h_) for h_ in ["function linWorkFast(t){", "function linWorkMulti(t){", "function linWorkDrafts(){",
+                                                   "function linWorkWants(root,el2){", "function linWorkStage(){", "function linWorkClock(s){", "function linWorkLoad(){"])
+              + r"""
+const R={classList:{contains:()=>false}},C={classList:{contains:k=>k==="hz-coderun"}},o={};
+const set=(a)=>{steps=a.steps||[];stepRunning=a.run||[];stepDrafts=a.drafts||[];stepPlan=a.plan||[];stepComp=a.comp||"";answerChars=a.chars||0;runTier=a.tier||"Pro";};
+set({});o.proEarly=linWorkWants(R,1.2);o.proLate=linWorkWants(R,2.1);
+set({tier:"Fast",steps:[{id:"search",s:"done"},{id:"verify",s:"run"}],plan:["council"],run:["a","b"]});o.fast=linWorkWants(R,30);
+set({tier:"Thinking"});o.think=linWorkWants(R,30);
+set({tier:"Thinking",plan:["council"],run:["b"],drafts:[{m:"a",t:"x"}]});o.thinkCouncil=linWorkWants(R,.6);
+set({tier:"srv:abc:max"});o.srvMax=linWorkWants(R,3);o.code=linWorkWants(C,30);
+const st=[];
+set({steps:[{id:"search",s:"run"}]});st.push(linWorkStage());
+set({steps:[{id:"search",s:"done"},{id:"read",s:"run"}]});st.push(linWorkStage());
+set({steps:[{id:"council",s:"run",d:"2 of 4"}],run:["b"],plan:["council"]});st.push(linWorkStage());
+set({steps:[{id:"council",s:"done",d:"3 of 3"},{id:"review",s:"run"},{id:"draft",s:"run"}],drafts:[{m:"a",t:"x"},{m:"b",t:"y"}]});st.push(linWorkStage());
+set({steps:[{id:"polish",s:"run"}],drafts:[{m:"a",t:"x"},{m:"b",t:"y"}],comp:"a"});st.push(linWorkStage());
+set({steps:[{id:"polish",s:"run"}],drafts:[{m:"a",t:"x"},{m:"b",t:"y"}],comp:"a",chars:40});st.push(linWorkStage());
+set({steps:[{id:"polish",s:"done"},{id:"verify",s:"run"}],chars:400});st.push(linWorkStage());
+set({steps:[{id:"wake",s:"run"}]});st.push(linWorkStage());
+set({steps:[{id:"search",s:"done"}],plan:["council"]});st.push(linWorkStage());
+o.st=st;
+set({run:["Gemma 4 26B"]});o.loadLocal=linWorkLoad();set({run:["srv•box"]});o.loadSrv=linWorkLoad();
+set({steps:[{id:"polish",s:"run"}],comp:"cloud:claude"});o.loadCloud=linWorkLoad();hzS.gpu=null;set({run:["a"]});o.loadNone=linWorkLoad();
+o.clock=[linWorkClock(0.4),linWorkClock(14.7),linWorkClock(102)];
+process.stdout.write(JSON.stringify(o));""")
+def _l773_node_ok(o):
+    return (o.get("proEarly") is False and o.get("proLate") is True and o.get("fast") is False and o.get("think") is False
+            and o.get("thinkCouncil") is True and o.get("srvMax") is True and o.get("code") is False
+            and o.get("st") == ["Searching", "Reading sources", "Drafting 2 of 4", "Reviewing", "Merging drafts", "Writing", "Checking", "Waking your server", "Drafting"]
+            and all(_L773_STAGES.match(x_) for x_ in o["st"])
+            and o.get("loadLocal") == "Mac 67%" and o.get("loadSrv") == "" and o.get("loadCloud") == "" and o.get("loadNone") == ""
+            and o.get("clock") == ["0 s", "14 s", "1:42"])
+def _l773_node(js_, nm_):
+    p_ = os.path.join(_SMOKE_TMP, nm_); open(p_, "w").write(js_)
+    r_ = subprocess.run(["node", p_], capture_output=True, text=True, timeout=30)
+    try:
+        return json.loads(r_.stdout)
+    except Exception:
+        return {"err": (r_.stderr or r_.stdout)[-600:]}
+try:
+    _l773_n = _l773_node(_L773_NODE, "l773.js")
+    _l773_nm = _l773_node(_L773_NODE.replace("||linWorkFast(runTier))return false;", ")return false;")
+                          .replace('["wake","load","verify","review",', '["draft","wake","load","verify","review",'), "l773m.js")
+except Exception as e_:
+    _l773_n = _l773_nm = {"err": repr(e_)}
+check("6b773 the box's words: Fast never (even with a check and two models), Pro and Max from 2 s, another mode only for a council (or a second model at once), never a Code run; the stage from the frames (\"Drafting 2 of 4\", \"Reviewing\", \"Checking\"; a review or a check wins over the writer's open step); the load as \"Mac 67%\" only while a model of this computer runs; the clock in whole seconds, then m:ss",
+      _l773_node_ok(_l773_n) and not _l773_node_ok(_l773_nm) and _l773_nm.get("fast") is True and _l773_nm.get("st", [None] * 4)[3] != "Reviewing",
+      json.dumps({"ok": _l773_n, "mut": _l773_nm})[:900])
+# live: a stand-in council (Pro: a search, three drafts, a review, the merge, a check), a Fast answer with a search and a
+# check, and a Max council stopped from the box, through the real page in headless Chromium
+_L773_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
+  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+    try{localStorage.setItem("millen.fxlevel","balanced");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","1");}catch(e){}
+    window.__errs=[];addEventListener("error",e=>window.__errs.push(String(e.message)));
+    (function(){const real=window.fetch.bind(window);window.__fk="council";window.__ab=0;
+      window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){
+        const N=String.fromCharCode(0),F=(t,j)=>N+t+":"+(typeof j==="string"?j:JSON.stringify(j))+N,enc=new TextEncoder(),plan=[],sig=o&&o.signal,k=window.__fk;let t=0;
+        const at=(ms,s)=>{t+=ms;plan.push([t,s]);};
+        const words="Lisbon rewards a slow weekend. Start in Alfama early and climb to the viewpoint for the light on the river. Spend the afternoon in Belem, then dinner in Bairro Alto. Stand-in answer complete.".split(" ");
+        if(k==="fast"){at(100,F("STEP",{id:"search",l:"Searching the web",s:"run",d:""}));at(900,F("STEP",{id:"search",l:"Searched",s:"done",d:"2 sources"})+F("RUN",{r:["Gemma 4 26B"],w:"local"}));
+          words.forEach(w=>at(40,w+" "));at(100,F("STEP",{id:"verify",l:"Checking the facts",s:"run",d:""}));at(1200,F("STEP",{id:"verify",l:"Checked",s:"done",d:""}));}
+        else{at(100,F("STATUS","searching the web")+F("STEP",{id:"search",l:"Searching the web",s:"run",d:""}));
+          at(500,F("STEP",{id:"search",l:"Searched the web",s:"done",d:"3 sources"})+F("SOURCES",[1,2,3].map(i=>({u:"https://example.test/"+i,t:"Guide "+i}))));
+          ["Gemma 4 26B","Qwen 3.8 27B","GPT-OSS 20B"].forEach((m,i)=>{at(50,F("STATUS","asking "+m+" \\u00b7 "+(i+1)+" of 3")+F("RUN",{r:[m]}));at(1100,F("DRAFT",{m:m,t:"A draft from "+m+"."}));});
+          at(50,F("STEP",{id:"review",l:"Reviewing the draft",s:"run",d:""}));at(700,F("STEP",{id:"review",l:"Reviewed",s:"done",d:""})+F("RUN",{c:"Gemma 4 26B"}));
+          words.forEach(w=>at(45,w+" "));at(50,F("STEP",{id:"verify",l:"Checking the facts",s:"run",d:""}));at(600,F("STEP",{id:"verify",l:"Checked",s:"done",d:""})+F("DONE",{t:t/1000}));}
+        const body=new ReadableStream({start(c){const tm=plan.map(([a,s])=>setTimeout(()=>{try{c.enqueue(enc.encode(s));}catch(e){}},a));
+          const end=setTimeout(()=>{try{c.close();}catch(e){}},t+60);
+          if(sig)sig.addEventListener("abort",()=>{window.__ab++;tm.forEach(clearTimeout);clearTimeout(end);try{c.error(new DOMException("aborted","AbortError"));}catch(e){}});}});
+        return Promise.resolve(new Response(body,{status:200,headers:{"Content-Type":"text/plain; charset=utf-8","X-Models":k==="fast"?"Gemma 4 26B":"Gemma 4 26B, Qwen 3.8 27B, GPT-OSS 20B","X-Web-Search":"1"}}));}
+        return real(u,o);};})();`;
+  await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await send("Page.navigate", { url: base + "/" });
+  const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); return r && r.result ? r.result.value : undefined; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let ready = false; for (let i = 0; i < 200 && !ready; i++) { await sleep(200); ready = await ev(`typeof hzS!=="undefined"&&!!hzS&&!!document.querySelector("#input")&&typeof linHome==="function"`); }
+  if (!ready) { out.errs.push("page not ready"); return done(0); }
+  await sleep(1200);
+  const WATCH = `(()=>{const L=window.__wl={added:0,out:0,gone:0,offB:[],seen:0,vera:false};
+    const off=()=>{const m=[...document.querySelectorAll("#chat-inner .msg.ai")].pop();const bd=m&&m.querySelector(":scope>.body");if(!bd||!m.querySelector(":scope>.lin-work"))return;
+      const v=Math.round((bd.getBoundingClientRect().top-m.getBoundingClientRect().top)*10)/10;if(L.offB.indexOf(v)<0)L.offB.push(v);};
+    if(window.__wmo)window.__wmo.disconnect();
+    window.__wmo=new MutationObserver(ms=>{const now=performance.now();for(const x of ms){for(const n of x.addedNodes)if(n.classList&&n.classList.contains("lin-work")&&!L.added)L.added=now;
+      for(const n of x.removedNodes)if(n.classList&&n.classList.contains("lin-work"))L.gone=now;
+      if(x.type==="attributes"&&x.target.classList&&x.target.classList.contains("lw-out")&&!L.out)L.out=now;}
+      const b=document.querySelector(".lin-work");if(b){L.seen++;if(/\\b(vera|rubin)\\b/i.test(b.textContent))L.vera=true;}off();});
+    window.__wmo.observe(document.getElementById("chat-inner"),{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});return 1;})()`;
+  const go = async (kind, t, q) => { await ev(`linHome()`); await sleep(500);
+    await ev(`(()=>{window.__fk=${JSON.stringify(kind)};tier=${JSON.stringify(t)};return 1;})()`); await ev(WATCH);
+    await ev(`(()=>{input.focus();input.value=${JSON.stringify(q)};input.dispatchEvent(new Event("input",{bubbles:true}));document.querySelector("#send").click();return 1;})()`); };
+  const PROBE = `(()=>{const m=[...document.querySelectorAll("#chat-inner .msg.ai")].pop(),b=m&&m.querySelector(":scope>.lin-work"),bd=m&&m.querySelector(":scope>.body");
+    let hit=null;if(b&&!b.classList.contains("lw-out")){const s=b.querySelector(".lw-stop").getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);hit=!!(e&&e.closest&&e.closest(".lin-work .lw-stop"));}
+    return {gen:generating,stage:b?b.querySelector(".lw-stage").textContent:"",hit,box:!!b,text:m?m.innerText:"",
+      off:m&&bd?Math.round((bd.getBoundingClientRect().top-m.getBoundingClientRect().top)*10)/10:null};})()`;
+  // 1. a Pro council, start to landing
+  await go("council", "Pro", "Plan a weekend in Lisbon");
+  const c = out.council = { stages: [], hit: null };
+  for (let i = 0; i < 200; i++) { await sleep(80); const p = await ev(PROBE); if (!p) continue;
+    if (p.stage && c.stages.indexOf(p.stage) < 0) c.stages.push(p.stage); if (p.hit !== null && c.hit !== false) c.hit = p.hit;
+    if (i > 5 && !p.gen) break; }
+  await sleep(900);
+  { const p = await ev(PROBE); c.boxAfter = p.box; c.landed = !p.gen && p.text.indexOf("Stand-in answer complete") >= 0; c.vera = /\b(vera|rubin)\b/i.test(p.text); c.L = await ev(`window.__wl`); }
+  await sleep(1700);   // the answer's place once the box is surely gone (a slow fold's too), against its place under the box
+  c.final = (await ev(PROBE)).off;
+  // 2. a Fast answer with a search and a check
+  await go("fast", "Fast", "What is the capital of Portugal?");
+  for (let i = 0; i < 120; i++) { await sleep(80); const p = await ev(PROBE); if (i > 5 && p && !p.gen) break; }
+  await sleep(400);
+  { const p = await ev(PROBE); out.fast = { landed: !p.gen && p.text.indexOf("Stand-in answer complete") >= 0, L: await ev(`window.__wl`) }; }
+  // 3. a Max council stopped from the box
+  await go("council", "Max", "Compare three cities for a weekend");
+  for (let i = 0; i < 80; i++) { await sleep(80); const p = await ev(PROBE); if (p && /^Drafting 2/.test(p.stage)) break; }
+  out.stop = { before: await ev(PROBE) };
+  out.stop.clicked = await ev(`(()=>{const b=document.querySelector(".lin-work .lw-stop");if(!b)return false;const s=b.getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);if(!e)return false;e.click();return true;})()`);
+  await sleep(900);
+  { const p = await ev(PROBE); out.stop.gen = p.gen; out.stop.box = p.box; out.stop.ab = await ev(`window.__ab`); }
+  out.errs = out.errs.concat(await ev(`window.__errs||[]`) || []);
+  done(0);
+});
+ch.on("exit", () => { if (!out.ws) { out.errs.push("browser did not start"); done(0); } });
+"""
+def _l773_live_run(mutation=None):
+    exe = _b3_chromium()
+    if not exe:
+        return {"err": "no headless Chromium (Playwright's) on this machine"}
+    d_ = tempfile.mkdtemp(prefix="l773-", dir=_SMOKE_TMP)
+    open(os.path.join(d_, "cdp.js"), "w").write(_L773_CDP)
+    args = ["nice", "-n", "15", "node", os.path.join(d_, "cdp.js"), exe, BASE, K.split("=", 1)[0], K.split("=", 1)[1], TOKEN, "balanced"]
+    if mutation:
+        open(os.path.join(d_, "mut.json"), "w").write(json.dumps(mutation)); args.append(os.path.join(d_, "mut.json"))
+    try:
+        return json.loads(subprocess.run(args, capture_output=True, text=True, timeout=150).stdout)
+    except Exception as e_:
+        return {"err": repr(e_)}
+def _l773_shift_ok(c):
+    offs = (c.get("L") or {}).get("offB") or []
+    return len(offs) == 1 and c.get("final") is not None and abs(offs[0] - c["final"]) <= .5
+def _l773_fold_ok(c):
+    L_ = c.get("L") or {}
+    return bool(L_.get("out")) and bool(L_.get("gone")) and 0 < L_["gone"] - L_["out"] <= 500 and not c.get("boxAfter")   # the 200 ms timer (pinned above), a loaded machine's lag allowed
+def _l773_stop_ok(s):
+    return bool(s.get("clicked")) and (s.get("ab") or 0) >= 1 and s.get("gen") is False and not s.get("box")
+def _l773_live_ok(r):
+    c_, f_, s_ = r.get("council") or {}, r.get("fast") or {}, r.get("stop") or {}
+    st_ = c_.get("stages") or []
+    return (not r.get("err") and not r.get("errs") and c_.get("landed") and (c_.get("L") or {}).get("seen", 0) > 0 and c_.get("hit") is True
+            and any(x_.startswith("Drafting ") for x_ in st_) and "Reviewing" in st_ and "Checking" in st_ and all(_L773_STAGES.match(x_) for x_ in st_)
+            and not (c_.get("L") or {}).get("vera") and not c_.get("vera")
+            and _l773_shift_ok(c_) and _l773_fold_ok(c_)
+            and f_.get("landed") and (f_.get("L") or {}).get("seen", 1) == 0
+            and _l773_stop_ok(s_))
+_l773_l = _l773_live_run()
+_l773_lm1 = _l773_live_run([["||linWorkFast(runTier))return false;", ")return false;"]])
+_l773_lm2 = _l773_live_run([[".hz .msg.ai>.lin-work{position:absolute;grid-column:1;grid-row:1;", ".hz .msg.ai>.lin-work{position:relative;grid-column:1;"],
+                            ['const b=e.target.closest&&e.target.closest(".lin-work .lw-stop");if(!b||b.disabled)return;\n  if(robStopHere())abortCtl.abort();', 'const b=e.target.closest&&e.target.closest(".lin-work .lw-stop");if(!b||b.disabled)return;'],
+                            ["setTimeout(()=>box.remove(),200);", "setTimeout(()=>box.remove(),2000);"]])
+check("6b773 the work box live: a stand-in Pro council shows it (\"Drafting 2 of 3\" on to \"Reviewing\" and \"Checking\", Stop hittable), the answer's place in its message the same with it and after it folds, folded at the landing and gone at its 200 ms timer, no brand or Greek name; a Fast answer with a search and a check never shows it; Stop on it stops a Max council; served without the Fast refusal, in the flow, with a dead Stop or a slow fold, each is caught",
+      _l773_live_ok(_l773_l)
+      and _l773_lm1.get("mutated", 0) >= 1 and ((_l773_lm1.get("fast") or {}).get("L") or {}).get("seen", 0) > 0
+      and _l773_lm2.get("mutated", 0) >= 1 and not _l773_shift_ok(_l773_lm2.get("council") or {}) and not _l773_stop_ok(_l773_lm2.get("stop") or {})
+      and not _l773_fold_ok(_l773_lm2.get("council") or {}),
+      json.dumps({"ok": _l773_l, "m1": (_l773_lm1.get("fast"), _l773_lm1.get("errs")), "m2": [(_l773_lm2.get("council") or {}).get(k_) for k_ in ("final", "L")] + [_l773_lm2.get("stop"), _l773_lm2.get("errs")]})[:1600])
+# ==== 6b773 linear-3: end ====
 
 
 # ==== 6b769 magic-1: begin ====

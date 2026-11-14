@@ -55640,8 +55640,6 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
 .hz #hz-mark{margin-right:0;position:relative;overflow:visible}
 .hz #hz-vmark,.hz #hz-vmark2{width:12.4px;height:10.4px;margin-right:4px;vertical-align:-.8px}
 .hz.hz-sbopen #main:where(.home):not(#_) #hz-mark,.hz:not(.sbhide) #main:not(:where(.home)):not(#_) #hz-mark{display:none}
-.hz #hz-title{font-size:14px;color:var(--hz-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:none}
-.hz #main:not(:where(.home)):not(#_) #hz-title{display:block}
 .hz .hz-sp{flex:1}
 .hz #hz-right{display:flex;align-items:center;gap:14px}
 /* the machines: a die per machine in its maker's colour; asleep is hollow; the
@@ -55958,7 +55956,6 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
   .hz #main:not(:where(.home)):not(#_) #hz-right{gap:8px;flex:0 0 auto}
   .hz #main:not(:where(.home)):not(#_) #hz-effort-slot .hz-sl,.hz #hz-effort:not(.compact) .hz-sl{--hz-sw:88px;--hz-ph:16px;--hz-ob:14px;--hz-sr:4.5px;--hz-kr:4px;height:32px}
   .hz #hz-effort,.hz #hz-effort.compact{gap:10px}
-  .hz #main:not(:where(.home)):not(#_) #hz-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hz #hz-mark{display:none}
   .hz #crow{row-gap:10px}
   .hz #hz-effort:not(.compact){order:9;flex:1 1 100%}
@@ -56768,9 +56765,6 @@ html:not(.hz) .sl-sel{display:none}
 .hz #hz-sb,.hz #hz-mark,.hz #hz-right,.hz #hz-lanes{flex:none}
 .hz #hz-top>.hz-sp{flex:1 1 0;min-width:12px}
 .hz #hz-mark{min-width:max-content}
-.hz #hz-title{flex:0 1 auto;min-width:0;position:relative;padding-left:12px;margin-left:2px}
-.hz #hz-title::before{content:"";position:absolute;left:0;top:50%;width:1px;height:14px;margin-top:-7px;background:var(--hz-hair2)}
-.hz #hz-top.hz-hd1 #hz-title{display:none!important}
 .hz #hz-top.hz-hd2 #hz-mark b{display:none}
 .hz #hz-top.hz-hd2 #hz-mark #hz-vmark{margin-right:0}
 .hz #hz-top.hz-hd3 #hz-lanes button{min-width:0;padding:0 9px;font-size:12px}
@@ -58395,8 +58389,6 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-inner,html.tl:not(
 .hz.hz-flow .msg.ai>aside.behind{top:104px}
 /* the menu, the wordmark and the title (13 px at 450 after a one-device-pixel hairline) */
 .hz #hz-sb{width:36px;height:36px;border-radius:8px}
-.hz #hz-title{font:450 12px/1.2 var(--hz-font-ui);letter-spacing:-.005em;color:var(--hz-ink-2);padding-left:16px;margin-left:0}
-.hz #hz-title::before{width:var(--chat-hw,1px);height:16px;margin-top:-8px;background:rgba(255,255,255,.22)}
 /* the lanes: a flat segmented control (track #1a1a1d, selected #26262a, no glow, no blur), 13 px at 450 */
 .hz #hz-lanes{background:#1a1a1d;border:var(--chat-hw,1px) solid rgba(255,255,255,.08);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .hz #hz-lanes .hz-seg-hi,.hz #hz-lanes[data-m=funnel] .hz-seg-hi{background:#26262a;box-shadow:none;transition:transform .32s cubic-bezier(.2,.7,.2,1)}
@@ -59005,6 +58997,31 @@ html.hz.hz-fday body #main:where(.home):not(#_) #composer.hastext #send:not(.sto
 html.hz.hz-film.hz-fday body #hero .greet{filter:drop-shadow(0 1px 1px rgba(3,12,16,.55)) drop-shadow(0 2px 9px rgba(3,12,16,.5)) drop-shadow(0 0 1.5px rgba(3,12,16,.6))}
 html.hz.hz-film.hz-fday body #hero .greet::before{display:none}
 /* ==== LINEAR-2 (6b770): end ==== */
+/* ==== LINEAR-3 (6b773, per Patrick: "a neat little work box" while a long answer works): the work box ==== */
+/* over the answer's first row (the working line's and the byline's 16 px + 12 px slot, the grid area as its containing
+   block), so its coming and its folding move nothing; its text on the answer's own left edge */
+.hz .msg.ai>.lin-work{position:absolute;grid-column:1;grid-row:1;top:-6px;left:-10px;z-index:2;box-sizing:border-box;
+  display:flex;align-items:center;gap:8px;height:28px;width:max-content;max-width:calc(100% + 10px);padding:0 4px 0 10px;
+  border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(14,16,22,.74);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
+  font:500 12px/16px var(--hz-font-ui);letter-spacing:0;color:var(--hz-ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;
+  animation:linWorkIn .16s cubic-bezier(.2,0,0,1) both;transition:opacity .16s cubic-bezier(.2,0,0,1)}
+@keyframes linWorkIn{from{opacity:0}}
+.hz .msg.ai>.lin-work.lw-out{opacity:0;pointer-events:none}
+.hz .lin-work>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hz .lin-work>span[hidden]{display:none}
+.hz .lin-work>.lw-stage{color:#e9edf6}
+.hz .lin-work>span:not(.lw-stage)::before{content:"\00b7";margin-right:8px;color:var(--hz-ink-3)}
+.hz .lin-work>.lw-src,.hz .lin-work>.lw-time,.hz .lin-work>.lw-load{color:var(--hz-ink-3)}
+.hz .lin-work>.lw-time{min-width:4ch}
+.hz .lin-work>.lw-stop{flex:none;margin-left:4px;height:20px;padding:0 8px;border:0;border-radius:5px;background:rgba(255,255,255,.07);
+  color:var(--hz-ink-2);font:500 12px/20px var(--hz-font-ui);cursor:pointer}
+.hz .lin-work>.lw-stop:hover{background:rgba(255,255,255,.13);color:#fff}
+.hz .lin-work>.lw-stop:focus-visible{outline:2px solid rgba(159,192,255,.7);outline-offset:1px}
+/* the working line and the byline stay in their slot, under the box: no second "what it is doing" line */
+.hz .msg.ai.lin-working>.liveline,.hz .msg.ai.lin-working>.who{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.hz .msg.ai>.lin-work{animation:none;transition:none}}
+/* ==== LINEAR-3 (6b773): end ==== */
 </style>
 </head>
 <body>
@@ -59190,7 +59207,6 @@ __CODE_ROWS__
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       </button>
       <span id="hz-mark" class="vghost" title="Home"><svg id="hz-vmark" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="hz-vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#hz-vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span>
-      <span id="hz-title"></span>
     </div>
     <span class="hz-sp" data-tauri-drag-region></span>
     <!-- the lanes folded (6b624): under 940 px of header room one compact key names the lane and opens the three -->
@@ -63166,6 +63182,7 @@ function paintSteps(){
   // in place, so nothing flickers at the 200 ms tick
   const o={steps:steps,usage:stepUsage,drafts:stepDrafts,run:null,running:stepRunning,live:true,
     rate:stepRate,secs:el2,eta:etaTxt,nowBtn:nowBtn,skip:!!curHid,skipping:wakeSkipNow};
+  linWorkPaint(root,el2);   // the work box above the answer (6b773): its words in place, every tick
   const sig=spineSig(o)+(nowBtn?(hurriedNow?"|h":"|n"):"")+(wakeSkipNow?"|w":"");
   if(box._sig===sig&&box.firstChild){spineTick(box,shown,el2,etaTxt);return;}
   box._sig=sig;
@@ -63212,6 +63229,7 @@ inner.addEventListener("click",e=>{
 function collapseSteps(srcs,info){
   if(!stepHost)return;
   const root=(stepHost.closest&&stepHost.closest(".msg"))||stepHost;
+  linWorkFold(root);   // the answer landed: the work box folds away (6b773)
   if(isHz()&&root.classList.contains("hz-coderun")){runsPaint(root,{steps:steps,rest:true});stepHost=null;return;}   // the runs at rest (6b622)
   const box=root.querySelector(":scope>.worktree");
   if(!box)return;
@@ -74726,7 +74744,7 @@ function hzHomePaint(){
   if(!hzReady||!document.documentElement.classList.contains("hz"))return;   // Classic keeps its plain greeting (integration)
   const g=$("#hero .greet");
   if(g){hzHeadline(g,hzGreeting());if(!document.documentElement.classList.contains("hz-intro"))hzHeadlineShow(g);}
-  hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();
+  hzMachinesPaint();hzLanePaint();hzModesPaint();hzHeaderFit();hzGlowFit();   // (6b773: no title in the header any more; the fit it ran stays)
 }
 // ---- the machines as dies in their makers' colours (this Mac, each paired
 // server by ITS name, never an assumed one; a server whose maker isn't known is
@@ -74799,11 +74817,10 @@ function hzHeaderSides(top){
   const mid=vis(top.classList.contains("hz-hd5")?$("#hz-lanemenu"):$("#hz-lanes"));
   const cl=mid?mid.left-gap:(L0+R0)/2,cr=mid?mid.right+gap:(L0+R0)/2;
   let l=!!(mid&&(mid.left<L0-.5||mid.right>R0+.5)),r=l;
-  for(const q of ["#hz-sb","#hz-mark","#hz-title"]){const b=vis($(q));if(!b)continue;
+  for(const q of ["#hz-sb","#hz-mark"]){const b=vis($(q));if(!b)continue;
     if(b.left<L0-.5||b.right>cl+.5)l=true;if(tl&&b.left<88&&b.top<56)l=true;}
   const br=$("#hz-brand");if(br&&br.scrollWidth>br.clientWidth+1)l=true;   // nothing in the left group clipped away
   const m=$("#hz-mark"),mr=vis(m);if(mr&&m.scrollWidth>Math.ceil(mr.width)+1)l=true;
-  const t=$("#hz-title"),tv=vis(t);if(tv&&t.textContent.trim()&&tv.width<Math.min(96,t.scrollWidth))l=true;
   const rg=$("#hz-right");if(rg)for(const e of rg.children){const b=vis(e);if(!b)continue;if(b.left<cr-.5||b.right>R0+.5)r=true;}
   return {l,r};
 }
@@ -74864,12 +74881,6 @@ function hzUpdateWire(){
   const b=$("#hz-update");if(b)b.addEventListener("click",async()=>{if(typeof openAbout==="function")await openAbout();setTimeout(()=>{const k=$("#about-check");if(k)k.focus();},250);});
   if(typeof MutationObserver==="function"){const mo=new MutationObserver(hzUpdateBadge);["#update-flag","#up-go"].forEach(q=>{const e=$(q);if(e)mo.observe(e,{attributes:true,attributeFilter:["hidden","disabled"]});});}
   hzUpdateBadge();
-}
-function hzTitlePaint(){
-  const t=$("#hz-title");if(!t)return;
-  const c=(typeof chats!=="undefined"&&typeof curChat!=="undefined")?chats.find(x=>x.id===curChat):null;
-  t.textContent=c&&c.title?c.title:"";
-  hzHeaderFit();
 }
 // ---- the mode and the effort, apart (OVERRIDE 3, as Claude and ChatGPT keep them).
 // The picker shows the mode's name only and opens a glass menu: each mode, what it
@@ -75742,7 +75753,7 @@ function hzDebugApply(){
     const hero=$("#hero");if(hero){hero.remove();heroSync();}
     if(typeof addMsg==="function"){addMsg("user",d.text||"Which of my two job offers makes more sense if I want to move abroad next year?");
       const ai=addMsg("assistant","");const b=ai.querySelector(".body");if(b)b.innerHTML='<span class="statusline"><i class="cspin"></i> Reading both offers</span>';}
-    hzPlaceEffort();hzTitlePaint();
+    hzPlaceEffort();hzHeaderFit();
     if(d.state!=="landed"){document.body.classList.add("gen");hzS.gen=true;hzS.genLocal=d.server!=="1";root.classList.add("hz-busy");
       if(d.server==="1"&&typeof srvList!=="undefined"&&srvList[0])hzS.srvWorking=srvList[0].name;
       if(hzS.sky)hzS.sky.setBusy(true);
@@ -75766,7 +75777,7 @@ function hzInit(){
   const sbtn=$("#hz-sb");if(sbtn)sbtn.addEventListener("click",e=>{if(innerWidth<=760)e.stopPropagation();hzSidebarToggle();});
   // the header refits whenever it, its groups or the page under it change size (a window resize, the sidebar, the
   // conversation's title, the mode and effort moving in)
-  if(typeof ResizeObserver==="function"){const ro=new ResizeObserver(()=>hzHeaderFit());["#hz-top","#hz-right","#hz-title","#chat-inner"].forEach(q=>{const e=$(q);if(e)ro.observe(e);});}
+  if(typeof ResizeObserver==="function"){const ro=new ResizeObserver(()=>hzHeaderFit());["#hz-top","#hz-right","#chat-inner"].forEach(q=>{const e=$(q);if(e)ro.observe(e);});}
   hzFlowFit();if(typeof ResizeObserver==="function"&&$("#chat-scroll")){const fro=new ResizeObserver(()=>hzFlowFit());fro.observe($("#chat-scroll"));if($("#chat-inner"))fro.observe($("#chat-inner"));}   // the flow's column or the proof line (6b580)
   addEventListener("resize",()=>{hzHeaderFit();setTimeout(hzHeaderFit,120);});   // and once more after the window settles
   hzUpdateWire();
@@ -75803,7 +75814,7 @@ function hzInit(){
   if(inner&&window.MutationObserver)new MutationObserver(()=>{if(!root.classList.contains("hz"))return;
     // the header's three paints read the header's layout (hzHeaderFit): once per frame, in the next frame's callback, not in the
     // microtask that follows the Send's DOM changes (6b741); a hidden page, which runs no frames, gets them from a timer
-    if(!hzS.hdq){const go=()=>{if(!hzS.hdq)return;hzS.hdq=0;hzPlaceEffort();hzTitlePaint();hzSidebarLabel();};hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);}
+    if(!hzS.hdq){const go=()=>{if(!hzS.hdq)return;hzS.hdq=0;hzPlaceEffort();hzHeaderFit();hzSidebarLabel();};hzS.hdq=1;requestAnimationFrame(go);setTimeout(go,120);}
     setTimeout(hzGlowFit,80);
     const home=!!$("#hero");if(home&&!hzS.home){hzWashBloom();hzHomePaint();}hzS.home=home;root.classList.toggle("hz-work",!home);}).observe(inner,{childList:true});
   hzS.home=!!$("#hero");root.classList.toggle("hz-work",!hzS.home);   // a working view: the flat ground over the dimmed sky (6b580)
@@ -76006,7 +76017,7 @@ function chatArrive(id){
   if(!isHz())return;
   inner.classList.remove("chat-swap");void inner.offsetWidth;inner.classList.add("chat-swap");
   clearTimeout(chatSwapT);chatSwapT=setTimeout(()=>inner.classList.remove("chat-swap"),240);
-  if(typeof hzTitlePaint==="function")hzTitlePaint();
+  if(typeof hzHeaderFit==="function")hzHeaderFit();   // the header refits for the conversation (6b773: it carries no title)
   const a=document.activeElement;
   if(!(a&&a.id==="chat-q"))input.focus({preventScroll:true});
 }
@@ -77555,6 +77566,81 @@ function linEngBack(){const a=document.activeElement;if(a&&a!==document.body&&a.
 // the new-chat key leaves the keyboard in the lane's own field (Funnels' question; it was left on the page there)
 $("#newchat").addEventListener("click",()=>setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0));
 // ==== LINEAR-1 home (6b768): end ====
+// ==== LINEAR-3 work box (6b773): begin ====
+// THE WORK BOX (6b773, per Patrick: "a neat little work box" while a long answer works). One compact card over the
+// answer's first row (the working line's and the byline's shared 16 px slot, so nothing below it moves when it comes
+// or goes): what stage the run is at, from the STEP frames ("Drafting 2 of 3", "Reviewing", "Checking"), the sources
+// once there are any, the clock, this computer's load as one figure only while a model of its own is running (the
+// reading /api/stats already gives the sky, hzS.gpu: nothing new is polled), and Stop, the composer's own stop path.
+// Pro and Max, or any answer of more than one step on another mode; never Fast, and never before 2 s unless a second
+// model has already started. The flow beside the answer keeps the steps; the box never lists them. The landing
+// (collapseSteps) folds it in 160 ms; it is gone at 200 ms whatever the document's frames do.
+function linWorkFast(t){t=String(t||"");return t==="Fast"||/:fast$/.test(t);}
+function linWorkMulti(t){t=String(t||"");return t==="Pro"||t==="Max"||/:(pro|max)$/.test(t);}
+function linWorkDrafts(){return (stepDrafts||[]).filter(d=>d&&!/^\(no answer/.test(d.t||"")&&!/\((review|rewrite)\)$/.test(d.m||""));}
+function linWorkWants(root,el2){
+  if(!isHz()||!root||!root.classList||root.classList.contains("hz-coderun")||linWorkFast(runTier))return false;
+  const S=(steps||[]).filter(Boolean);
+  const council=stepPlan.indexOf("council")>=0||S.some(x=>x.id==="council");
+  if(!(linWorkMulti(runTier)||council||S.some(x=>x.id==="review"||x.id==="verify")))return false;
+  const models=new Set(linWorkDrafts().map(d=>d.m).concat(stepRunning||[]).filter(Boolean)).size;
+  return el2>=2||models>1;
+}
+function linWorkStage(){
+  // the most telling running step wins: a review or a check runs while the writer's step is still open
+  const S=(steps||[]).filter(Boolean),run=S.filter(x=>x.s!=="done");
+  const id=["wake","load","verify","review","fix","places","geo","read","search","polish","draft"].find(k=>run.some(x=>x.id===k))||"";
+  const cs=S.find(x=>x.id==="council"),mm=cs&&/(\d+)\s*of\s*(\d+)/.exec(String(cs.d||""));
+  if(id==="wake")return "Waking your server";
+  if(id==="load")return "Loading the model";
+  if(id==="search")return "Searching";
+  if(id==="read")return "Reading sources";
+  if(id==="geo"||id==="places")return "Finding places";
+  if(id==="review")return "Reviewing";
+  if(id==="verify")return "Checking";
+  if(id==="fix")return "Fixing";
+  if(id==="polish"||id==="draft")return linWorkDrafts().length>=2&&!answerChars?"Merging drafts":"Writing";
+  if((stepRunning||[]).length||(cs&&cs.s!=="done"))return mm&&+mm[2]>1?"Drafting "+Math.min(+mm[1],+mm[2])+" of "+mm[2]:"Drafting";
+  if(answerChars)return "Writing";
+  return stepPlan.indexOf("council")>=0&&!linWorkDrafts().length?"Drafting":"Working";   // between the reading and the first model
+}
+function linWorkClock(s){s=Math.max(0,Math.floor(+s||0));return s<60?s+" s":Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+// this computer's load, only while one of its own models is running (a server's or the cloud's work is not its load)
+function linWorkLoad(){
+  if(!globalThis.hzReady||!hzS||!hzS.gen||typeof hzS.gpu!=="number")return "";
+  const writing=(steps||[]).some(x=>x&&(x.id==="polish"||x.id==="draft")&&x.s!=="done");
+  const who=(stepRunning||[]).length?stepRunning:(writing&&stepComp?[stepComp]:[]);
+  if(!who.some(l=>machineKind(l)==="local")||Math.round(hzS.gpu)<1)return "";   // a 0 while a model runs is a missed reading, not news
+  return (IS_PC?"PC ":"Mac ")+Math.round(hzS.gpu)+"%";
+}
+function linWorkPaint(root,el2){
+  if(streamDone||!root||!root.classList)return;
+  let box=root.querySelector(":scope>.lin-work");
+  if(!box){
+    if(!linWorkWants(root,el2))return;
+    box=document.createElement("div");box.className="lin-work";box.setAttribute("role","group");box.setAttribute("aria-label","Working");
+    box.innerHTML='<span class="lw-stage" aria-live="polite"></span><span class="lw-src" hidden></span><span class="lw-time" hidden></span>'
+      +'<span class="lw-load" hidden></span><button type="button" class="lw-stop">Stop</button>';
+    root.insertBefore(box,root.firstChild);root.classList.add("lin-working");
+  }
+  const set=(k,v)=>{const e=box.querySelector(k);if(!e)return;if(e.textContent!==v)e.textContent=v;if(e.hidden!==!v)e.hidden=!v;};
+  const n=(stepSrcs||[]).length;
+  set(".lw-stage",linWorkStage());set(".lw-src",n?n+(n===1?" source":" sources"):"");
+  set(".lw-time",linWorkClock(el2));set(".lw-load",linWorkLoad());
+}
+function linWorkFold(root){
+  if(!root||!root.classList)return;
+  root.classList.remove("lin-working");
+  const box=root.querySelector(":scope>.lin-work");if(!box)return;
+  box.classList.add("lw-out");const b=box.querySelector(".lw-stop");if(b)b.disabled=true;
+  setTimeout(()=>box.remove(),200);
+}
+// Stop is the composer's: only in the chat that is answering (robStopHere); delegated, as the message is rebuilt
+inner.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest(".lin-work .lw-stop");if(!b||b.disabled)return;
+  if(robStopHere())abortCtl.abort();
+});
+// ==== LINEAR-3 work box (6b773): end ====
 </script>
 </body>
 </html>
