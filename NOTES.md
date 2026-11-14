@@ -25141,3 +25141,60 @@ like Claude, where it's just a control or Apple D or command D, and it starts pu
   the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
 - **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
   monitor): only Patrick's keyboard in the C++ window shows them.
+
+## 6b776 — magic-2: Ultra clean (branch magic-2, from beta-9 3fbdd69; per Patrick after beta 9 in the C++ window, day Ultra over the shipped aerial, then night: "That's twisted up with the backgrounds again. And you don't have to totally change it, but I want it cleaner and tighter and just as brilliant. Like, really think that Avicii video" ("Heaven"); "Looks muddy"; "Basically, just make it so pretty.")
+
+The concept stays (drone footage by day, the aurora by night, the cloud fall, the level change, the reactions). What made the day muddy, found by
+rendering the window's own path offscreen (the page's packets drawn by the Metal sky at the window's 1.5 scale, its UI over it at 2x; the render
+matches Patrick's capture: spread .742 / .742, black .181 / .185, near-grey 33 % / 26 %):
+- the night grade ran over the day: the hour's tone map, a 1.12 gamma, a highlight knee at .45 (whites to ~.7), the trails' glow and their edge
+  term (a white veil on every edge), and the dark sky, the corner moonlight and the faded aurora all screened over the footage. Together they
+  lifted the floor to a milky .33 and took the colour down (saturation .25 against the clip's own .30-.35);
+- the footage still faded toward the top (the night grade's `rise` mask), so the upper third read dark and green-grey under the top bar's dark
+  gradient (.5);
+- the film vignette (.2) and Ultra's grain (.045) on a frame that wants to be clean;
+- the greeting's shadow: a brown 9 px and a 28 px dark smudge round the letters (night: the 28 px one and a bright afterglow patch).
+
+**The clean grade** (both shaders; the page's SHOW and `sky_msl.hpp`): where the shipped aerial is full-bleed (`orb2.x`) the scene is the clip
+itself, graded once, after the layered composite and before everything drawn over it (the cloud pass's sea comes from it too):
+- the clip's own lifted floor (.22) back to a clean black point and its foam (.88) to white, the mids lifted (gamma .75) so it stays airy,
+  a filmic S (.35);
+- clarity at .45 over a wide radius (four taps at 14 css px), so the water's shape gains contrast while the encode's 8-16 px blocks do not;
+- green leaning to teal, the colour a touch calmer (.9, since the stretch deepens it), sunlit highlights (warm, at most +2.5 %);
+- a soft shoulder above .88 (whites bright, never a plateau) and a gentle bloom on the highlights only (the feed's own, above the clip's .97);
+- at the footage's own strength (`foot`, easing with the clip; behind a conversation twice the night grade's 12 %, so the edges keep their colour),
+  without the fade toward the top.
+Over it: a whisper of the vignette (x .3) and a third of the grain; no moon, no night sky, no aurora.
+
+**Night:** the curtain vivid against a clean dark sky at Ultra (`arv.y` .6: its colour x1.6 about its own luminance, +15 % light, in AUR) and the
+corner moonlight's grey wash down 55 %; the greeting's afterglow quieter (.3).
+**The page** (the MAGIC-2 css block): the greeting's shadow as small as reading allows and cool, never brown (a 2 px and a 10-12 px), the top bar's
+shade a whisper (.24 over 88 px); the composer's light glass untouched (it reads crisp over the clean frame).
+**The cloud fall:** the sea between the decks through a clearer, bluer air (haze .62 to .22, was .78 to .28).
+
+**Measured** (the same packets and the same footage frame, before / after; spread = p98-p2 of luminance, black = p1, lcRMS = local contrast, grey =
+pixels with saturation under .15 between .08 and .92 luminance):
+| scene | spread | black (p1) | mean L | saturation | local contrast | near-grey |
+|---|---|---|---|---|---|---|
+| day at rest, surf, the sky alone | 0.537 → 0.500 | 0.327 → 0.305 | 0.721 → 0.691 | 0.275 → 0.402 | 0.0182 → 0.0365 | 23.3% → 1.9% |
+| day at rest, surf, with the page | 0.740 → 0.604 | 0.184 → 0.232 | 0.709 → 0.688 | 0.263 → 0.379 | 0.0383 → 0.0498 | 22.3% → 4.1% |
+| day at rest, shallows, the sky alone | 0.581 → 0.675 | 0.305 → 0.258 | 0.694 → 0.620 | 0.245 → 0.382 | 0.0409 → 0.0995 | 38.9% → 11.0% |
+| day at rest, shallows, with the page | 0.753 → 0.704 | 0.174 → 0.232 | 0.684 → 0.621 | 0.237 → 0.360 | 0.0512 → 0.0993 | 37.3% → 14.7% |
+| mid-fall 1.4 s | 0.999 → 0.999 | 0.000 → 0.000 | 0.568 → 0.573 | 0.049 → 0.065 | 0.0463 → 0.0462 | 19.9% → 9.6% |
+| a chat over day | 0.082 → 0.065 | 0.062 → 0.071 | 0.106 → 0.111 | 0.211 → 0.229 | 0.0611 → 0.0548 | 5.9% → 5.3% |
+| night at rest, the sky alone | 0.213 → 0.244 | 0.008 → 0.004 | 0.049 → 0.050 | 0.310 → 0.398 | 0.0152 → 0.0154 | 0.2% → 0.2% |
+| night at rest, with the page | 0.272 → 0.295 | 0.008 → 0.004 | 0.065 → 0.065 | 0.281 → 0.361 | 0.0467 → 0.0474 | 2.3% → 1.2% |
+| the night arrival at 1.8 s | 0.345 → 0.373 | 0.000 → 0.000 | 0.068 → 0.068 | 0.199 → 0.256 | 0.0510 → 0.0501 | 2.0% → 1.3% |
+With the page the day's spread and black point read lower because the dark top shade (.5) and the greeting's 28 px smudge were the frame's
+darkest pixels; the footage itself ("the sky alone") gains colour, local contrast and loses its grey everywhere. The footage frame is fixed
+(the clip's frame 40) on both sides so only the grade differs.
+**Performance** (`sky_spike --bench`, M4 Pro, ms mean / p95, the machine loaded): day at rest at 1980x1290 (a 1320x860 window at Full) 2.24 / 2.94
+against 1.92 / 2.59 (five more texture taps); at 2592x1676 3.22 / 3.49 against 3.31 / 3.95; the dive 5.02 / 6.18 against 4.59 / 5.31 (1980) and
+5.84 / 6.70 either way (2592); night 2.18 / 3.18 against 1.87 / 2.12. Inside the 8.3 ms of a 120 Hz frame; no late frames.
+**Parity** (SKY_PARITY=1, 1600x1000): bal, ultra, film, folds and a night scene with the vivid curtain max 1/255; the clean day mean |d| .006,
+the only differing pixels the page fallback's glitter (native-only off under parity), as since 6b731.
+**Pins:** `6b776 magic-2` (2 checks, 7 mutants): the clean grade's levels, S, clarity radius, shoulder and strength in both shaders and its place in
+the composite; the vignette and grain, night's curtain and moonlight, the greeting's shadow (12 px at most, cool) and the top shade. Re-anchored:
+6b769's cloud-pass call (its sea from the clean grade), its sea haze and colours, the aurora's `arv` line.
+**Not done:** a live `screencapture` of the window (no window may open here); the surf clip's encode (5.2 Mbit/s) is still the limit on fine foam
+detail: a re-encode from the Pexels original would need a download.

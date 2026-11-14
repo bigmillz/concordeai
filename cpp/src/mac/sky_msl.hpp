@@ -153,6 +153,10 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
   float cu = min(u.cool, 1.0);
   col = lean * (l0 * (1. + .2 * cu * (1. - gb)) / max(dot(lean, lw), 1e-4));
   col *= 1. - .3 * gb;
+  if (u.arv.y > .001) {   // night at Ultra (6b776): the curtain vivid against a clean dark sky
+    float lv = dot(col, lw);
+    col = max(lv + (col - lv) * (1. + u.arv.y), 0.) * (1. + .25 * u.arv.y);
+  }
   return float4(col * u.neon, 1.0);
 }
 
@@ -347,7 +351,7 @@ static inline float3 cloudPass(constant ShowU& u, float2 pc, float3 col, float3 
   float Q = u.cps.w, A = u.cps.x, cz = u.cps.y, N = 4., no = 4. + 2. * Q, t = u.time, dn = u.orb2.w;
   float2 uc = (pc - CS * .5) / CS.y, S = float2(-.18, -.30) * CS;
   float sd = length(pc - S) / CS.x;
-  float3 sea = mix(earth, mix(float3(.64, .78, .91), float3(.46, .62, .78), smth(.3, 1.5, sd)), .78 - .5 * clamp(cz, 0., 1.));   // the sea far below, through the sunlit air's haze
+  float3 sea = mix(earth, mix(float3(.58, .80, .95), float3(.38, .62, .84), smth(.3, 1.5, sd)), .62 - .4 * clamp(cz, 0., 1.));   // the sea far below, through the sunlit air's haze
   float2 Ls = normalize(float2(-.62, -.48));
   if (Q > .5) {   // the lowest deck's shadows on the sea, cast away from the sun
     float hb = (N - .5) / N - cz;
@@ -469,6 +473,26 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float2 uA = float2((pA.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pA.y - u.cam.y) / (u.res.y / u.dscale));
   float3 aur = GLT(tAur, uA).rgb * (1. - u.orb.x * (1. - u.orb.y)) * (1. - .85 * u.pan.w * u.orb2.w);   // the sky's own curtain gives way to the Earth's real aurora, and by day to the footage (6b731)
   float3 col = screenB(screenB(screenB(sky * (1. - u.gx.z * wf * u.fw * ef), earth), moonL), aur);
+  // THE CLEAN GRADE (6b776): see millenai.py's SHOW. Where the shipped aerial is full-bleed (orb2.x) the scene is the clip itself, graded once
+  float3 clean = float3(0.);
+  if (u.orb2.x > .001) {
+    float2 csz = u.res / u.dscale, ox = float2(14. / csz.x, 0.), oy = float2(0., 14. / csz.y);
+    float3 lw7 = float3(.2126, .7152, .0722);
+    float3 cv = mix(GLT(tHold, vuv).rgb, GLT(tVid, vuv).rgb, u.hmix);
+    float l0 = dot(cv, lw7);
+    float lb = .25 * dot(GLT(tVid, (uV + ox) * u.vmap.xy + u.vmap.zw).rgb + GLT(tVid, (uV - ox) * u.vmap.xy + u.vmap.zw).rgb +
+                         GLT(tVid, (uV + oy) * u.vmap.xy + u.vmap.zw).rgb + GLT(tVid, (uV - oy) * u.vmap.xy + u.vmap.zw).rgb, lw7);
+    float3 x = pow(clamp((cv - .22) / .66, 0., 1.), float3(.75));
+    x += (x * x * (3. - 2. * x) - x) * .35;
+    x += (l0 - lb) * .45;
+    x.g -= .06 * max(x.g - max(x.r, x.b), 0.);
+    float lx = dot(x, lw7);
+    x = lx + (x - lx) * .9;
+    x *= 1. + float3(.025, .005, -.03) * clamp((lx - .55) * 2.2, 0., 1.);
+    x = min(x, .88 + .12 * (1. - exp(-max(x - .88, 0.) / .12)));
+    clean = screenB(clamp(x, 0., 1.), (g1 * .35 + g2 * .5) * .3) * min(1., 2. * u.foot * u.fw);   // the footage's own strength (dimmed behind a conversation), without the fade toward the top
+  }
+  col = mix(col, clean, u.orb2.x);
   if (wr > .001) {
     float3 wc = mix(float3(.98, .99, 1.), mix(float3(.56, .72, 1.), float3(.65, .55, 1.), uv.x), smth(.2 * u.ww, 1.4 * u.ww, abs(dw)));
     col = screenB(col, wc * wr * .6);
@@ -499,7 +523,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float3 hz = mix(mix(float3(.34, .56, .90), float3(.80, .89, .98), sv * sv), float3(.93, .96, 1.), .65 * u.orb.y);   // white-blue, gently brightening as the camera sinks
     col = mix(col, hz, u.orb.w);
   }
-  if (u.cps.x > .001) col = cloudPass(u, pc, col, earth);   // the cloud pass (6b769)
+  if (u.cps.x > .001) col = cloudPass(u, pc, col, mix(earth, clean, u.orb2.x));   // the cloud pass (6b769)
   if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
   // NATIVE ONLY: THE SUN'S GLITTER ON REAL WATER (the day Ultra's hero): over the aerial footage, a sparkle per ~1.6 px cell with its own tilt and twinkle (a new
   // pattern every display frame), masked to the sea by the footage's own colour (blue-green over red, and bright enough), strongest on the right where the sun's
