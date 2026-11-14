@@ -24423,6 +24423,9 @@ in-process sections were re-run (exec'd statement by statement, no copies); the 
 **Left.** A Mac without internet still reads as "asleep" (a DNS or connect failure and a tunnel with no connector are the
 same "offline"); a wake from the Mac's own Settings button isn't in `status.waking` (the page follows that one itself).
 
+- **(after linear-1's merge)** 6b621 live's arrival clause looked for the knob's one `hzKnobLit` flash at the release; 6b768 makes the
+  slim knob plain (`animation:none!important`), so the clause reads that the release comes (`hz-ignite`) and the knob never animates.
+
 ## 6b768 — linear-1: home at once, the fluff cut, the quirks (branch linear-1, from beta-8 d1d2e2a, per Patrick after beta 8 in the C++ window: "it doesn't have that fit and finish… There's too much extra fluff, and there are quirks. If I want to go right back to the home screen, then I can't do that quickly enough.")
 
 The benchmark he chose is Linear: dark, crisp hairlines, one radius, one accent, quiet hovers, dense type, instant, keyboard

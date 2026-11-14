@@ -48466,7 +48466,7 @@ def _u621_arr_ok(r):
     deg = lambda s: float((s.get("rev") or "0deg").replace("deg", "") or 0)
     early = [s for s in S if s["t"] < 100]; mid = [s for s in S if 600 <= s["t"] <= 1000]; late = [s for s in S if s["t"] >= 1150]
     return (bool(early) and bool(late) and any(s["ant"] for s in early) and not any(s["ign"] for s in early)   # the held breath first: the knob settles, nothing fires
-            and any(s["ign"] and "hzKnobLit" in s["anim"] for s in S)                                          # the release: the knob's one flash
+            and any(s["ign"] for s in S) and all(s["anim"] == "none" for s in S)                               # the release (6b768: the slim knob is plain, no flash or settle at any time; was its one hzKnobLit flash)
             and all(deg(s) < 1 for s in S if s["t"] < 330) and any(0 < deg(s) < 360 for s in mid)              # the line of light starts at +400 ms and runs round
             and all(abs(deg(s) - 360) < 1 for s in late))
 def _u621_push_ok(r):
