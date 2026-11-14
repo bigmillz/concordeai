@@ -26024,6 +26024,9 @@ size, weight, case and tracking against the type tokens; every icon's box and on
   About: "M4 PRO" → "M4 Pro" (`chip_name` on the Mac, Intel "Core i7"; the PC names stay as 6b-era pins have them). The
   Check automatically switch's focus ring was clipped by its group (`overflow:hidden` left from the boxed groups) →
   visible. At 520 the close key sat over the scrolling rail ("Local×C") → the rail ends before it, with a fade.
+- *The sidebar.* The answering chat's row showed no mark at Calm and Balanced (its dot was Full's only, though it is
+  state, not an effect; switching chats mid-answer left nothing saying where the answer was) → the round accent dot at
+  every level.
 - *Icons.* Five weights at 12 to 18 px (0.75 to 1.52 on screen) → 16 px boxes and a 1.5 stroke on screen
   (`vector-effect:non-scaling-stroke`) for the top bar, the sidebar's, the composer's and the answer's keys; the sidebar
   key's three unequal lines → a sidebar glyph.

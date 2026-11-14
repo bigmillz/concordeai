@@ -61578,6 +61578,9 @@ html.hz.coh .msg.ai.lstopped>.ans-foot:not(#_)>*{pointer-events:auto}
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--sp-6)),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - var(--sp-6)),transparent)}}
 /* Funnels' stage hairline, filled: the secondary ink, not a white rule */
 html.hz body .msg.ai.hz-fn>.ftrail:not(#_)::after{background:linear-gradient(90deg,var(--ink-3) 0,var(--ink-3) calc(var(--sxp,0) * 100%),var(--hair-2) calc(var(--sxp,0) * 100%))}
+/* the answering chat's row keeps its dot at every effects level (it is state, not an effect: at Calm and Balanced the row
+   said nothing while its answer wrote) */
+html.hz.coh body #sidebar .chat-item .hz-ldie:not(#_){display:block;flex:none;margin:0 var(--sp-1) 0 var(--sp-2)}
 /* the mode menu on the raised surface (it was a navy #0e1120: no blue-grey tints), its rows on the control radius, the chosen
    mode's mark the accent, flat */
 html.hz body #hz-menu:not(#_){background:var(--surface-2)}

@@ -57489,11 +57489,13 @@ _Q787_RULES = (
     "@media (max-width:600px) and (min-width:441px){html.hz body #hz-effort:not(.compact):not(#_){order:2;flex:0 1 auto}}",
     "@media (max-width:600px){html.hz body #hz-effort:not(#_) .hz-sl{--hz-sw:88px;--hz-ph:4px;",
     "html.hz body #hz-menu:not(#_){background:var(--surface-2)}",
+    "html.hz.coh body #sidebar .chat-item .hz-ldie:not(#_){display:block;flex:none;margin:0 var(--sp-1) 0 var(--sp-2)}",
     "html.hz body #sidebar .chat-item .ct:not(#_),html.hz body #hz-lanes button:not(#_),html.hz body #palette :is(.pt,.pk):not(#_),html.hz body .cday:not(#_){font-weight:var(--fw-1)}")
 check("6b787 the details, as one css block of tokens only (no literal colour, radius or size), last in the page's style: sentence case "
       "for Funnels' labels and the run tags (SSH kept), round stage marks and the Settings switch in Funnels, an error an icon and no "
       "red bar, a table's lines its rows', one icon stroke, the composer's keys ringed, Settings' switch ring unclipped, \"In use\" "
-      "only with cloud models on, two weights, a stopped answer's line beside its keys, the composer's row kept at 520, the menu raised",
+      "only with cloud models on, two weights, a stopped answer's line beside its keys, the composer's row kept at 520, the menu raised, "
+      "the answering chat's dot at every effects level",
       bool(_q787_css) and _c777_lint(_q787_css) == {} and all(r_ in _q787_css for r_ in _Q787_RULES)
       and page.index("/* ==== QA-7 (6b787): end ==== */") < page.index("</style>", page.index("/* ==== QA-7 (6b787,"))
       and page.index("/* ==== SETTINGS-3 (6b778): end ==== */") < page.index("/* ==== QA-7 (6b787,")
