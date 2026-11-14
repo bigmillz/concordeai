@@ -5649,7 +5649,7 @@ def _pc_cpu_name() -> str:
 
 
 def chip_name() -> str:
-    """Short marketing name of the CPU: 'M4 PRO', 'CORE I7', etc."""
+    """Short marketing name of the CPU: 'M4 Pro', 'Core i7', etc."""
     if IS_WIN:
         try:
             gpu = subprocess.run(
@@ -5672,12 +5672,12 @@ def chip_name() -> str:
         brand = ""
     if not brand:
         return "HARDWARE"
-    if brand.startswith("Apple "):          # "Apple M4 Pro" -> "M4 PRO"
-        return brand[6:].upper()
+    if brand.startswith("Apple "):          # "Apple M4 Pro" -> "M4 Pro" (qa-7: as Apple writes it, not shouted)
+        return brand[6:]
     m = re.search(r"(Core\(TM\)|Core)\s+(i\d)", brand)
-    if m:                                    # long Intel string -> "CORE I7"
-        return f"CORE {m.group(2)}".upper()
-    return brand.split("@")[0].strip()[:18].upper()
+    if m:                                    # long Intel string -> "Core i7"
+        return f"Core {m.group(2)}"
+    return brand.split("@")[0].strip()[:18]
 
 
 def build_model_rows() -> str:
@@ -61526,6 +61526,64 @@ html.hz #adv-card .adv-h{text-transform:none;letter-spacing:0;font:var(--fw-2) v
 html.hz #adv-card .adv-wait{margin:0;padding:var(--sp-2) 0;font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);color:var(--ink-2)}
 html.hz #adv-card #adv-comp:empty{visibility:hidden}
 /* ==== SETTINGS-3 (6b778): end ==== */
+/* ==== QA-7 (6b787, the last experience pass for 7.0, per Patrick: "make the entire experience perfect"): the details ====
+   What a first-time user walking every flow found off the design rules of 2026-11-14 (scratchpad design-rules.md): tracked
+   caps, a red bar, a square knob, lines that stop short, icons drawn at five weights, a stopped answer's line a row below
+   its keys, a key without a ring, a narrow window that moved the composer's controls. Tokens only. */
+/* sentence case: Funnels' stage and pick labels, the run and approval tags (no tracked caps) */
+html.hz body .hz-stage .fstage .fpath:not(#_),html.hz body .hz-stage.verdict .fn-k:not(#_){font:var(--fw-2) var(--fs-12)/16px var(--font-ui);letter-spacing:0;text-transform:none;color:var(--ink-3)}
+html.hz body .hz-stage .fsq:not(#_){font:var(--fw-2) var(--fs-15)/24px var(--font-ui)}
+html.hz body .hz-risk:not(#_){font:var(--fw-2) var(--fs-12)/16px var(--font-ui);letter-spacing:0;text-transform:capitalize}
+html.hz body .hz-run.conn>.hz-risk:not(#_){text-transform:uppercase}   /* SSH, the one acronym */
+/* status marks are round: Funnels' stage marks */
+html.hz body .hz-stage:not(.done):not(.verdict):not(#_)::before{border-radius:var(--r-full)}
+/* Funnels' Include cloud models is the Settings switch as it is now (round, 32 x 20, the accent when on) */
+html.hz body #sx-fnhome #fn-cloud-row:not(#_){font:var(--fw-1) var(--fs-13)/20px var(--font-ui)}
+html.hz body #sx-fnhome #fn-cloud-row #fn-cloud:not(#_){width:var(--sp-8);height:var(--sp-5);border-radius:var(--r-full);background:var(--hair-2)}
+html.hz body #sx-fnhome #fn-cloud-row #fn-cloud:not(#_)::after{top:calc(var(--sp-1) / 2);left:calc(var(--sp-1) / 2);width:var(--sp-4);height:var(--sp-4);border-radius:var(--r-full);background:var(--ink-1)}
+html.hz body #sx-fnhome #fn-cloud-row #fn-cloud:not(#_):checked{background:var(--accent)}
+html.hz body #sx-fnhome #fn-cloud-row #fn-cloud:not(#_):checked::after{transform:translateX(var(--sp-3))}
+/* an error is red text or an icon, never a red bar */
+html.hz body .chat-err:not(#_){border-left:0;padding-left:0}
+html.hz body .chat-err:not(.trustline):not(#_)::before{content:"";flex:none;width:var(--sp-4);height:var(--sp-4);margin-right:calc(-1 * var(--sp-2));background:var(--danger);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 4.9v3.6M8 11.1v.1'/%3E%3C/svg%3E") center/16px no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 4.9v3.6M8 11.1v.1'/%3E%3C/svg%3E") center/16px no-repeat}
+/* a table's lines are its rows' (the table's own top and bottom lines ran the column's width past rows that stopped short) */
+html.hz.coh .msg.ai .body table:not(#_){border-top:0;border-bottom:0;font:var(--fw-1) var(--fs-15)/24px var(--font-ui);margin:var(--sp-2) 0 var(--sp-4)}
+html.hz.coh .msg.ai .body th:not(#_){font:var(--fw-2) var(--fs-12)/16px var(--font-ui);color:var(--ink-3);border-bottom:1px solid var(--hair-2)}
+html.hz.coh .msg.ai .body tr:last-child>td:not(#_){border-bottom:0}
+/* one icon set: 16 px boxes and a 1.5 stroke on screen, whatever the drawing's own grid (they ran 0.75 to 1.5 at 12 to 18 px) */
+html.hz body :is(#newchat,#hz-sb,#hz-settings,#attach,#mic,.mab) svg:not(#_){width:16px;height:16px}
+html.hz body :is(#newchat,#hz-sb,#hz-settings,#attach,#mic,#model-chip,.mab,#chat-search,.cpin,.hz-pick,#jumpdown) svg :is(path,rect,circle,line,polyline,polygon,ellipse):not(#_){vector-effect:non-scaling-stroke;stroke-width:1.5px}
+/* the composer's keys show where the keyboard is, as every other key does */
+html.hz.hz-kb body #composer .cbtn:not(#_):focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--accent)}
+/* Settings: a group no longer clips the ring of the switch on its edge (the groups lost their boxes in 6b778) */
+html.hz #about-veil.sx3 .sx-group:not(#_){overflow:visible}
+/* Cloud: "In use" only while Use cloud models is on; off, a working key is Connected */
+html.hz #about-veil.sx3 .sx3-inuse::before{content:"In use"}
+html.hz #about-veil.sx3:has(#turbo:not(:checked)) .sx3-inuse::before{content:"Connected"}
+/* the weights are two: 400 and 560 (the sidebar's rows, the day labels, the lanes and the palette were 450 and 500) */
+html.hz body #sidebar .chat-item .ct:not(#_),html.hz body #hz-lanes button:not(#_),html.hz body #palette :is(.pt,.pk):not(#_),html.hz body .cday:not(#_){font-weight:var(--fw-1)}
+html.hz body #hz-effort .hz-pick b:not(#_){font:var(--fw-2) var(--fs-13)/20px var(--font-ui)}
+html.hz body #hz-effort .hz-elevel:not(#_){font-weight:var(--fw-1)}
+html.hz body #hz-menu .hz-opt>b:not(#_){font:var(--fw-2) var(--fs-13)/20px var(--font-ui)}
+/* a stopped answer: "Stopped" on the foot's row, beside its keys (it sat a row under them, 80 px from its words) */
+html.hz.coh .msg.ai.lstopped>.ans-foot:not(:has(.coh-line)):not(#_){order:5;margin-top:calc(-1 * var(--sp-8));pointer-events:none}
+html.hz.coh .msg.ai.lstopped>.ans-foot:not(#_)>*{pointer-events:auto}
+/* a narrow window keeps the composer's one row (the mode and effort moved under the keys and the slider grew a 16 px track) */
+@media (max-width:600px){html.hz body #hz-effort:not(#_) .hz-sl{--hz-sw:88px;--hz-ph:4px;--hz-ob:12px;--hz-sr:2px;--hz-kr:6px}}
+@media (max-width:600px) and (min-width:441px){html.hz body #hz-effort:not(.compact):not(#_){order:2;flex:0 1 auto}}
+/* Settings at 520 and under: the rail scrolls under the close key, which stays solid with a fade before it */
+@media (max-width:520px){html.hz #about-veil.sx3 #set-rail:not(#_){margin-right:var(--sp-12);padding-right:var(--sp-3);
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--sp-6)),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - var(--sp-6)),transparent)}}
+/* Funnels' stage hairline, filled: the secondary ink, not a white rule */
+html.hz body .msg.ai.hz-fn>.ftrail:not(#_)::after{background:linear-gradient(90deg,var(--ink-3) 0,var(--ink-3) calc(var(--sxp,0) * 100%),var(--hair-2) calc(var(--sxp,0) * 100%))}
+/* the mode menu on the raised surface (it was a navy #0e1120: no blue-grey tints), its rows on the control radius, the chosen
+   mode's mark the accent, flat */
+html.hz body #hz-menu:not(#_){background:var(--surface-2)}
+html.hz body #hz-menu .hz-opt:not(#_){border-radius:var(--r-ctl)}
+html.hz body #hz-menu .hz-opt[aria-checked=true]>b:not(#_)::after{background:var(--accent);box-shadow:none}
+/* ==== QA-7 (6b787): end ==== */
 </style>
 </head>
 <body>
@@ -61577,10 +61635,10 @@ html.hz #adv-card #adv-comp:empty{visibility:hidden}
     </div>
     <!-- 6b308, per Patrick: "two radio buttons where the user can click
          either fast or normal for effort" -->
-    <div class="fq">Effort<i class="hint" title="Fast: a quick model, a second a question. Normal: a stronger model, a few seconds a question.">i</i></div>
+    <div class="fq">Effort<i class="hint" title="Quick: a small model, a second a question. Thorough: a stronger model, a few seconds a question.">i</i></div>
     <div id="fn-effort" class="fseg" role="radiogroup" aria-label="Effort">
-      <label><input type="radio" name="fn-eff" value="fast"><span>Fast</span></label>
-      <label><input type="radio" name="fn-eff" value="normal" checked><span>Normal</span></label>
+      <label><input type="radio" name="fn-eff" value="fast"><span>Quick</span></label>
+      <label><input type="radio" name="fn-eff" value="normal" checked><span>Thorough</span></label>
     </div>
     <!-- 6b339, per Patrick: "under the effort selection between fast and
          normal, add a checkbox, include cloud models" -->
@@ -61691,7 +61749,7 @@ __CODE_ROWS__
   <header id="hz-top" aria-label="Window" data-tauri-drag-region>
     <div id="hz-brand" data-tauri-drag-region>
       <button id="hz-sb" type="button" class="hz-ib" aria-label="Show chats" aria-pressed="false">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg>
       </button>
       <span id="hz-mark" class="vghost" title="Home"><svg id="hz-vmark" viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="hz-vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#hz-vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span>
     </div>
@@ -62491,7 +62549,7 @@ function hzMenuBrand(root){
 // what each mode is for, in the mode menu (OVERRIDE 3, 6b534; the four since 6b765): Pro is
 // every model that fits on this machine and a paired server's (resolve_tier "all",
 // _TIER_ROLE); Max adds every cloud key
-const HZ_MODE_DESC={"Fast":"Fast answers","Thinking":"Thinks it through",
+const HZ_MODE_DESC={"Fast":"Quick answers","Thinking":"Thinks it through",
   "Pro":"Every model on your machines","Max":"Every model, every machine"};
 /* THE API TOKEN (6b321, 0a 5.4). The cookie alone opens only this page;
    every /api call also carries X-Api-Token, which the window hands over
@@ -62830,7 +62888,7 @@ let genLive=null,genSeq=0;          // genLive: the answer on its way, for the q
 // (6b570) a follow-up typed while an answer is on its way is sent when it lands (sendQueued); the
 // "Answer on this Mac" key asks the next send to run here once (hereOnce: the server's name)
 let sendQueued=false,hereOnce=null;
-var cqList=[],cqOver=null,cqSeq=0;   // the queue of follow-ups (6b777): {id, text, chat}; cqOver is the entry send() is sending
+var cqList=[],cqOver=null,cqSeq=0,cqHold=false;   // the queue of follow-ups (6b777): {id, text, chat}; cqOver is the entry send() is sending
 // (M9) the single-model pick in browser storage is "This computer"'s: an
 // account's page neither reads nor writes it (prefs.json holds each
 // profile's own), so a later root boot can't adopt an account's pick
@@ -64634,10 +64692,10 @@ function renderMD(raw){
     const nl=code.split("\n").length;
     return card('<div class="codecard">'
       +'<div class="codebar"><span>'+esc(lang||"code")+'</span>'
-      +'<button class="cbtn lines" type="button" title="Line numbers">lines</button>'
+      +'<button class="cbtn lines" type="button" title="Line numbers">Lines</button>'
       +(close
-        ?'<button class="ccopy" title="Copy">copy</button>'
-        :'<button class="ccopy wait" disabled title="Still writing…">copy</button>')
+        ?'<button class="ccopy" title="Copy">Copy</button>'
+        :'<button class="ccopy wait" disabled title="Still writing…">Copy</button>')
       +'</div>'
       +'<pre><span class="gut" aria-hidden="true">'+Array.from({length:nl},(_,i)=>i+1).join("\n")+'</span>'
       +"<code>"+hilite(code,lang)+"</code></pre></div>");
@@ -65526,7 +65584,7 @@ function paintSteps(){
   const root=(stepHost.closest&&stepHost.closest(".msg"))||stepHost;
   // a Code run (6b622): its commands as runs in the answer, no flow column beside it
   if(root.classList.contains("hz-coderun")||runSteps(steps).length){root.classList.add("hz-coderun");
-    root.querySelectorAll(":scope>aside.behind").forEach(x=>x.remove());runsPaint(root,{steps:steps});return;}
+    root.querySelectorAll(":scope>aside.behind").forEach(x=>x.remove());if(root.querySelector(":scope>.lin-work:not(.lw-out)"))linWorkFold(root);runsPaint(root,{steps:steps});return;}
   let box=root.querySelector(":scope>.worktree");
   if(!box){
     box=document.createElement("aside");box.className="behind worktree";
@@ -65778,7 +65836,7 @@ function copyText(t){
 function copyFlash(b,ok,idle,html){
   if(b._cft)clearTimeout(b._cft);
   const set=v=>{if(html)b.innerHTML=v;else b.textContent=v;};
-  set(ok?"Copied":"Couldn't copy");
+  set(ok?"Copied":"Couldn\u2019t copy");
   b.classList.toggle("did",ok);b.classList.toggle("fail",!ok);
   b._cft=setTimeout(()=>{set(idle);b.classList.remove("did","fail");b._cft=0;},1500);
 }
@@ -65792,7 +65850,7 @@ inner.addEventListener("click",e=>{
   const pre=code&&code.querySelector("pre code");
   if(!pre)return;
   const raw=pre.textContent;      // the code only: the language label is in .codebar
-  copyText(raw).then(ok=>copyFlash(b,ok,"copy",false));
+  copyText(raw).then(ok=>copyFlash(b,ok,"Copy",false));
 });
 const ICO={
   copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -66240,6 +66298,9 @@ function livePhrase(steps,running,status,drafts,comp,done){
   if(done&&done.t>0)return {text:"Done in "+fmtSecs(done.t),who:[]};
   const run=(steps||[]).filter(x=>x&&x.s!=="done"),s=run.length?run[run.length-1]:null;
   const byId=id=>(steps||[]).find(x=>x&&x.id===id);
+  // (qa-7) a Code or Your apps run says what it waits on: "Working" read as busy while it was you it waited for
+  if(typeof RUN_RX!=="undefined"&&(steps||[]).some(x=>x&&x.s==="wait"&&RUN_RX.test(String(x.id||""))))return {text:"Waiting for you",who:[]};
+  if(typeof RUN_RX!=="undefined"&&s&&s.s==="run"&&RUN_RX.test(String(s.id||""))&&s.id!=="conn")return {text:"Running",who:[]};
   // a cold model loading, with how long it takes here (6b627): "Loading Gemma 4 E2B, about 40 s"
   if(s&&s.id==="load")return {text:(s.l||"Loading the model")+(s.d?", "+s.d:""),who:[]};
   if(s&&s.id==="wake")return {text:/^Waking /.test(s.l||"")?s.l:"Waking your server",who:[]};
@@ -66814,7 +66875,7 @@ input.addEventListener("keydown",e=>{
 // (6b777: the queue's entries are their own; clearing the box no longer un-queues anything)
 // the key is Stop only in the chat that is answering (6b627): in any other chat it is Send, and a question typed there
 // waits its turn ("Sends when the other chat's answer is done"), as Enter does
-sendBtn.addEventListener("click",()=>{ robStopHere()?abortCtl.abort():sendSafe();
+sendBtn.addEventListener("click",()=>{ robStopHere()?(cqHold=true,abortCtl.abort()):sendSafe();   // (qa-7) a Stop holds the queue
   input.focus({preventScroll:true}); });   // the words go back to the box after a send or a stop (6b590)
 
 /* ------------------------------------------------------ image paste */
@@ -67233,7 +67294,7 @@ async function send(){
   let benchOn=false;
   try{benchOn=await benchBusyNow();}finally{sendAsking=false;}
   if(benchOn||generating){cqOver=null;return;}
-  const text=cqText().trim(),fromQ=cqOver!=null;cqOver=null;   // a queued entry goes as itself: the box keeps what is being typed
+  const text=cqText().trim(),fromQ=cqOver!=null;cqOver=null;cqHold=false;   // a queued entry goes as itself: the box keeps what is being typed
   if(!text&&!pendingImages.length&&!pendingDocs.length)return;
   // A PDF STILL BEING READ IS WAITED FOR (6b546); one that can't be read
   // is never sent (its chip said why)
@@ -69298,11 +69359,17 @@ function palActions(){
   });
   return acts;
 }
+// A MESSAGE HIT AS WORDS (qa-7): the markdown's marks out (no "**", "##" or fences in the palette), cut at word edges, an
+// ellipsis where it was cut
+function palSnip(t,i,n){const a=Math.max(0,i-24),z=Math.min(t.length,i+n+48);let x=t.slice(a,z);
+  if(a>0)x=x.replace(/^\S*\s/,"");if(z<t.length)x=x.replace(/\s\S*$/,"");
+  x=x.replace(/```[A-Za-z]*|`|\*\*|__/g,"").replace(/^\s*(#{1,6}|[-*+]|\d+\.)\s+/gm,"").replace(/\|/g," ").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim();
+  return (a>0?"\u2026":"")+x+(z<t.length?"\u2026":"");}
 function palSearch(q){
   const s=q.trim().toLowerCase();
   const out=[];
   if(!s){
-    chats.slice(0,8).forEach(c=>out.push(
+    chats.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8).forEach(c=>out.push(   // the newest first, as the sidebar (qa-7)
       {k:palKind(c),t:c.title||"chat",sub:"",run:()=>loadChat(c.id)}));
     palActions().forEach(a=>out.push(a));
     return out;
@@ -69321,7 +69388,7 @@ function palSearch(q){
     if(hit){
       const i=hit.content.toLowerCase().indexOf(s);
       out.push({k:"msg",t:title,
-        sub:hit.content.slice(Math.max(0,i-18),i+42).replace(/\s+/g," "),
+        sub:palSnip(hit.content,i,s.length),
         run:()=>loadChat(c.id)});
     }
   });
@@ -69329,7 +69396,7 @@ function palSearch(q){
 }
 function palPaint(){
   if(!palItems.length){
-    presults.innerHTML='<div class="pempty">Nothing found</div>';return;
+    presults.innerHTML='<div class="pempty">Nothing matches \u201c'+esc(pq.value.trim())+'\u201d</div>';return;   // the sidebar's words (qa-7)
   }
   presults.innerHTML=palItems.map((it,i)=>
     '<div class="pitem'+(i===palSel?" sel":"")+'" data-i="'+i+'">'
@@ -69391,7 +69458,7 @@ document.addEventListener("keydown",e=>{
     if(engMenuEsc()){e.preventDefault();return;}
     if(typeof sxHostEsc==="function"&&sxHostEsc()){e.preventDefault();return;}   // the host sheet (6b625)
     if(fnStepAb){e.preventDefault();fnStepAb.abort();return;}   // a funnel stage still waiting is let go, with Try again (6b698)
-    if(robStopHere()){e.preventDefault();abortCtl.abort();return;}   // only in the chat that is answering (6b627)
+    if(robStopHere()){e.preventDefault();cqHold=true;abortCtl.abort();return;}   // only in the chat that is answering (6b627); the queue held (qa-7)
     if(cqList.some(x=>x.chat===curChat)){e.preventDefault();cqAct((typeof cqList!=="undefined"?cqList:[]).filter(x=>x.chat===curChat).pop().id,"edit");return;}   // the newest queued follow-up comes back to the box, its words kept (6b698's Escape, on the queue: 6b777)
     // close whatever modal is open, outermost last
     if(srvSheetAt){srvSheetClose();e.preventDefault();return;}
@@ -76444,7 +76511,7 @@ function hzHeaderFit(){
   const top=$("#hz-top");if(!top||hzS.hdFit)return;
   hzS.hdFit=true;
   try{top.classList.remove(...HZ_HD);
-    if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");   // the working views; the home folds only if it must
+    // (qa-7) the working views fold the lanes only when they must, as the home does: the lanes don't change on the send
     for(const k of HZ_HD){const f=hzHeaderSides(top);if(!f.l&&!f.r)break;
       if(!top.classList.contains(k)&&((f.l&&HZ_HD_SIDE[k].includes("l"))||(f.r&&HZ_HD_SIDE[k].includes("r"))))top.classList.add(k);}
     if(!top.classList.contains("hz-hd5"))hzLaneMenuOpen(false);}
@@ -76846,7 +76913,7 @@ function hzMenuBuild(){
       o.setAttribute("aria-checked",String(m===t));if(off)o.setAttribute("aria-disabled","true");
       const b=document.createElement("b");b.textContent=m===base?x.name+" only":tierShown(m);
       const d=document.createElement("span");d.className="d";
-      d.textContent=off?"not answering":(typeof srvAsleep==="function"&&srvAsleep(x))?"asleep · wakes when you ask":m===base?"its strongest model":"";
+      d.textContent=off?"Not answering":(typeof srvAsleep==="function"&&srvAsleep(x))?"Asleep · wakes when you ask":m===base?"Its strongest model":"";
       o.setAttribute("aria-label",b.textContent+(d.textContent?". "+d.textContent:""));o.append(b,d);menu.appendChild(o);});});
 }
 // a mode looked at: its models slide out one after another, its machines light up
@@ -77912,7 +77979,7 @@ function robKeySync(){
 function robQueuedLine(){
   const n=(typeof cqList!=="undefined"?cqList:[]).filter(x=>x.chat===curChat).length,w=n>1?"Send":"Sends";
   return generating&&genChat!=null&&curChat!==genChat?w+" after the other chat"
-    :w+" when this answer is done";
+    :cqHold&&!generating?"Held after Stop":w+" when this answer is done";
 }
 // THE QUEUED LINE SAYS WHAT IT WAITS ON (6b698, per Patrick: it said "Sends when the other chat's answer is done" and
 // nothing else, for as long as that answer took, or for ever). Another chat's answer shows its live words and clock
@@ -79058,8 +79125,10 @@ function sx3CkRows(){
     if(r._sx3)return;r._sx3=true;const id=(CK_PROVS[i]||[])[0]||"";r.dataset.p=id;
     const notes=[...r.querySelectorAll(":scope>i")],txt=notes.map(n=>n.textContent.replace(/^\s*·\s*/,"").trim()).filter(Boolean).join(" · ");
     notes.forEach(n=>n.remove());
-    const st=r.classList.contains("rest")?txt||"Resting":r.classList.contains("on")?(txt||SX3_CKST.ok):r.classList.contains("bad")?(txt||SX3_CKST.fail):SX3_CKST.no;
-    const s=document.createElement("span");s.className="sx3-ckst";s.textContent=st;s.title=st;
+    const st=r.classList.contains("rest")?txt||"Resting":r.classList.contains("on")?(txt||SX3_CKST.ok):r.classList.contains("bad")?SX3_CKST.fail:SX3_CKST.no;
+    const s=document.createElement("span");s.className="sx3-ckst";s.textContent=st;s.title=r.classList.contains("bad")&&txt?txt:st;
+    // (qa-7) "In use" while Use cloud models is off said a key was used that wasn't: the switch decides the word (css)
+    if(st==="In use"){s.textContent="";s.classList.add("sx3-inuse");s.title="";}
     const has=r.classList.contains("on")||r.classList.contains("rest")||r.classList.contains("bad");
     const b=sx3Btn(has?"Replace key":"Add key","","sx3-ckkey");b.dataset.p=id;b.setAttribute("aria-label",(has?"Replace the ":"Add a ")+r.textContent.trim()+" key");
     r.appendChild(s);r.appendChild(b);});
@@ -79458,7 +79527,7 @@ function linWorkFold(root){
 // Stop is the composer's: only in the chat that is answering (robStopHere); delegated, as the message is rebuilt
 inner.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest(".lin-work .lw-stop");if(!b||b.disabled)return;
-  if(robStopHere())abortCtl.abort();
+  if(robStopHere()){cqHold=true;abortCtl.abort();}
 });
 // ==== LINEAR-3 work box (6b773): end ====
 // ==== COHESION-1 (6b777): begin ====
@@ -79579,6 +79648,7 @@ function cqAdd(t){
 }
 function cqDrain(){
   cqSync();
+  if(cqHold)return;   // (qa-7) a Stop holds the queue: its entries wait for Send now, or go after the next answer you send
   if(generating||pendingImages.length||pendingDocs.length)return;   // a draft's pictures or files are its own: the entry waits for Send now
   const i=cqList.findIndex(x=>x.chat===curChat);if(i<0)return;
   const x=cqList.splice(i,1)[0];cqSync();
@@ -79589,7 +79659,7 @@ function cqAct(id,act){
   if(act==="rm"){cqList.splice(i,1);cqSync();return;}
   if(act==="edit"){cqList.splice(i,1);const d=input.value.trim();input.value=d?x.text+"\n\n"+d:x.text;
     input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();input.setSelectionRange(x.text.length,x.text.length);cqSync();return;}
-  if(act==="now"){cqList.splice(i,1);cqList.unshift(x);cqSync();
+  if(act==="now"){cqHold=false;cqList.splice(i,1);cqList.unshift(x);cqSync();
     if(generating&&abortCtl)abortCtl.abort();   // the answer on its way keeps what it has; this entry goes when it has stopped
     else cqDrain();}
 }
