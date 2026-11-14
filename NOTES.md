@@ -24515,3 +24515,80 @@ statement against the served page with no copies (base and branch compared); `no
 unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
 on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
 there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
+
+## 6b769 — magic-1: the cloud pass, night's own arrival, the living sky (branch magic-1, from beta-8 92e620b, for beta 9; per Patrick, watching the day arrival: "I want magic as far as VFX", then his pick "More magic, everywhere")
+
+What he was offered and chose: "a richer cloud pass with depth and sun through the clouds, living touches while you use it (the scene reacting when you
+send and when answers land), night as special as day. Still smooth, nothing tacky." All of it is Ultra's (the arrival plays in Balanced and Full, as
+6b730's does); Balanced and Calm below Ultra are unchanged; Full below Ultra gets a lighter echo of the living touches only. Nothing in the chrome changed
+(linear-1's rule: the magic lives in the scene). Reduced motion and Calm: none of it (`still`).
+
+**1. The day arrival: a cloud pass with depth (both shaders: `cloudPass` in SHOW and `sky_msl.hpp`).** Not the rejected sheets (6b731 follow-up 14:
+a five-step raymarch with hard thresholds, "paper cutouts"; `cloudLayer` stays gone and pinned gone). Four decks of soft, domain-warped billows, each
+at its own height below the camera and drawn through its own perspective (`cDeck`: a deck h below is seen at scale h), so as the camera falls the nearer
+decks swell and rush outward faster than the far ones (the parallax is the geometry, not a flat zoom), go soft and engulfing as they pass (edge softness
+.06 far to .32 near) and dissolve behind (a near fade over h < .16; a far fade from .95); the far decks lie hazed in the air's blue. Below them is the
+drone shot's own sea, far down through a haze that clears as the camera falls (78 % to 28 %), so the dive lands on the footage it reveals instead of
+dissolving out of a flat sky. Light: from the sun's side, a warm forward glow in the thin cloud toward it, a silver rim on the thin edges, and the sun
+through the gaps: soft uneven beams fanning from a sun off the frame (upper left), cut wherever the nearest deck stands between the point and the sun,
+fading with distance (never a starburst; the sun is never in the frame). The native sky (quality `cps.w` = 1, set by the host, never the page) adds
+two more octaves of detail, the density's gradient toward the sun as the lighting (the cauliflower tops) and the lowest deck's shadows on the sea; the
+page (and the native sky past 3 MP of render target, or under SKY_PARITY=1) draws quality 0: four octaves, a thickness ramp. Front to back with an early
+exit; a fractional last octave fades in, so detail never pops as a deck nears.
+*Timing (the page's `CJ`, inside 6b731's unchanged journey, about 3.9 s):* the camera falls from above the top deck to below the last over 2.7 s on the
+smootherstep (it leaves slowly, rushes through the middle, slows as it breaks out), the decks pass between about 1.0 and 1.9 s, the beams come in over
+.1-.7 s and are gone by 1.95 s, the decks are gone by 2.5 s, the sea is full by 2.8 s (6b731's own dissolve and `footHold`), then the pull-back hang. The
+amount rides Ultra's own ease, so the first frames dissolve in from the High scene as before.
+
+**2. Night as special as day (the AUR shader's `arv`, the cloud pass as mist).** (a) The reveal: Ultra's extra light now comes up from the curtain's
+middle and travels out along it over 2.6 s, the tops last (`arv.x` = the light still to come, 1 - the pre-Ultra neon / now; `arv.z` the front);
+outside the front the curtain keeps exactly the light it had, so nothing dips at the click and nothing flashes (the term only ever holds light back).
+(b) Parallax: each fold at its own depth, the pull-back slides the folds apart (sideways and in height, the near ones most) and they settle together
+as the camera backs off (`arv.w` = the pull). (c) Altitude: the pull-back leaves a thin aurora-lit mist behind (the same decks, dark with a faint green
+rim, at most .45 dense, gone by 2.4 s): the camera rises out of a veil into the clean night. Kept as they were: the wide green aurora, the folds,
+the real stars, rare meteors. Not added: dot grids, constellation or chandelier lines, star signs, a globe.
+
+**3. The living sky (`liveState`, `S.live`; hooks `hzOnSend`, `hzOnStream`, `hzOnLand`).** Send: the scene breathes in and back (the camera pushes
+.7 % at most, near stars most, 450 ms in, 1.75 s out) while one soft band rises from where the question was typed to the top of the window over 1.7 s:
+a refraction of at most 2 px (stars, aurora and footage alike bend as it passes) with at most 2.8 % of light in the hour's tint, coming up over 340 ms
+(the `liv` uniform). Streaming (from the first words): the camera eases in about .8 % and sways slowly (7 s and 11 s periods, about .3 %), the aurora
+flows a third faster, the day footage drifts a little quicker. Landing: all of it settles back on a 2.6 s smootherstep, and the aurora's working light
+(6b526's busy lift) now settles over the same 2.6 s instead of dropping in 400 ms. Levels: Ultra Full 1, Ultra Balanced .5, Full below Ultra .35,
+Balanced below Ultra, Calm, reduced motion and a hidden or unfocused page 0. Behind a conversation the sky is already dimmed (12 % footage), so there
+it is a faint shimmer by design: nothing may pull the eye from reading.
+
+**Metal mirror.** ShowU 480 → 512 bytes (`cps`, `liv`), AurU 112 → 128 (`arv`), names in the host's tables, defaults at rest; parity with SKY_PARITY=1
+(make_ref.py in Chrome for Testing against `sky_spike --still`, 1600x1000): bal, ultra, film, folds max 1/255; a night scene with the mist, the reveal,
+the parallax and the ripple max 1/255; a day scene with the cloud pass mean 0.001, max 28 on 16 pixels (the fallback's glitter, native-only off under
+parity, as day_sky and day_full have had since 6b731).
+
+**Measured.** Native GPU (`sky_spike --still --bench`, M4 Pro, the gauntlet running, ms mean / p95): at 1800x1120 the dive 3.2-3.7 / 3.3-4.2 (quality 1),
+the night arrival 2.9 / 3.0, rest 1.38 (base 1.35); at 2160x1350 (a 1440x900 window at Full) the dive 4.0-5.5 / 4.1-5.6 (quality 1; quality 0 there 3.5-3.9; base 2.3), rest 2.0;
+at 2592x1676 (a full-screen 16-inch at Full, quality 0) 5.1-5.7 / 5.1-7.0 (base 3.3 / 4.7). Inside the 8.3 ms of a 120 Hz frame everywhere, with no late
+frames in 580; the pass runs only during the arrival's ~2.5 s, rest costs what it did. The page's main thread (offscreen WKWebView, 1440x900, Full,
+rAF deltas over the arrival and over send, stream and land, native and WebGL paths): p50 16-17 / p95 19 / max 31 ms, no frame over 50 ms; base the
+same (p95 19, max 29). No layout change (uniforms and existing hooks only; no element added).
+
+**Pins (`6b769 magic-1`).** The arrival's curves in node over the page's own lines (the camera falls through every deck, the beams ease in and leave,
+the decks gone before the sea is full, the night's mist thin and gone, the reveal never below the pre-Ultra light nor above; 5 mutants); the living sky
+in node (the band's size, light and life, the breath, the stream's ease, the settle, the levels; 6 mutants); the shaders in both languages and the host
+(softness bounds, the sun off the frame, no hard threshold, the reveal multiplicative, no uniform set behind a //, sizes 512 / 128; 8 mutants); the
+wiring (3 checks, 2 mutants). Re-anchored at equal strength: 6b730's and 6b731's ShowU size (480 → 512; the stale-size mutant is now 480); two 6b731
+labels now say "not the rejected cloud sheets" (their assertions unchanged: `cloudLayer` stays out). The 6b542, 6b552, 6b553, 6b555, 6b621, 6b677,
+6b730/6b731, 6b695, 6b768 and 6b769 sections run statement by statement against a windowless dev copy of the branch: 71 of 71; the profile lints clean; `node --check`
+on both served scripts; no unreplaced tokens. The full gauntlet not run (another was running).
+
+**Captures (scratchpad/fx1-shots/).** The native ones are the page's own packets (an offscreen WKWebView told it has the shell's native sky, every
+packet kept) rendered by `sky_spike --still` at 20 fps with the page's UI snapshot of the same moment composited over: day and night arrival and a send
+(stream, land) by day and by night, before (beta-8) and after; plus the WebGL fallback's own frames of both arrivals.
+
+**For Pat to choose.** (1) The night mist: in (the altitude) or out (the reveal and the parallax alone). (2) The beams' strength (now soft: they
+read in the gaps, not over the white). (3) Whether the living touches should be stronger behind a conversation (now a faint shimmer there by design).
+(4) The arrival's radial hairline streaks from the composer (6b621's star wave, untouched here) next to the slower night reveal.
+
+**Found on the way, not changed.** The native extras (`nx`: halo, flare, split tone, moon shafts, deep stars, the footage glitter) have been off in the
+live app since 6b731 follow-up 14: the host derives `nx` from `mon` (the dot matrix's level), which follow-up 14 pinned to 0 at Ultra. Turning them back
+on changes what Pat approved, so it is left for him.
+
+**Not verified.** The native sky inside the real C++ window (no window may open; the frames are `sky_spike --still` from the page's packets, the
+host's 120 Hz interpolation between packets is the existing path); EDR (unchanged, still behind SKY_EDR=1).

@@ -45,6 +45,7 @@ struct ShowU {
   float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
   float4 orb, orb2;   // the orbital sunrise (the Earth): amount / closeness / the sun's crest / the turn; limb gain / tilt
   float4 pcam, pcm2, film, pan;   // the film moment (6b730): the camera, the haze and roll, the rest's grain, the footage's pan
+  float4 cps, liv;   // 6b769: the cloud pass (amount, the camera's height in the deck, the sun's shafts, quality: the host sets 1), the living ripple (front y, lift, glow, width)
   float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim,
@@ -53,6 +54,7 @@ struct ShowU {
 
 struct AurU {
   float4 grt;
+  float4 arv;   // 6b769 the night arrival: x the light still to come, z how far along the curtain it has come, w the folds' parallax
   float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, c3, c4, pad2;   // c3, c4: the third and fourth folds (6b731): independent curtains at other depths, Full at rest and Ultra
 };
 
@@ -105,6 +107,7 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
     if (cwk < .005) continue;
     float fk = float(k);
     float shk = fk < 1.5 ? 0. : (fk < 2.5 ? -.16 : .18) * u.asp;   // the extra folds stand left and right of the first, each on its own phases
+    shk += u.arv.w * (fk < .5 ? 0. : fk < 1.5 ? .035 : fk < 2.5 ? -.045 : .04) * u.asp;   // each fold at its own depth (6b769)
     float x = p.x + shk + u.tam * (.12 * sin(p.x * 2.2 - u.tph) + .05 * sin(p.x * 5.1 + u.tph * 1.7 + fk)) +
               u.fa * .06 * sin(p.x * 4. - u.ft * .13 + fk * 1.3);
     x += u.tws * (p.y - .62) * sin(p.x * 2.6 - u.tph * .7 + fk * 1.9);
@@ -113,6 +116,7 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
     float wav = u.wam * (.07 * sin(x * 4.2 + u.lt * 1.2 + fk * 1.7) + .03 * sin(x * 7.3 - u.lt * .35 + fk));
     float reach = u.rch * .08 * smth(.45, .95, nz(float2(x * 1.6 + fk * 3., u.lt * .18)));
     float b0 = .6 + (fk < 1.5 ? .1 * fk : fk < 2.5 ? -.07 : .045) + .035 * wave + .012 * sin(x * 3.1 + t * 2. + fk) + .03 * (nz(float2(x * .8 + fk * 4., u.lt * .7)) - .5) + wav - reach;
+    b0 += u.arv.w * (fk < .5 ? 0. : fk < 1.5 ? -.012 : fk < 2.5 ? .016 : -.009);
     float fl = u.flo + .1;
     float hs = clamp(.5 + .5 * (b0 - fl) / .08, 0., 1.), base = mix(fl, b0, hs) + .08 * hs * (1. - hs);
     float d = p.y - base;
@@ -130,6 +134,10 @@ fragment float4 aur_fs(VOut in [[stage_in]], constant AurU& u [[buffer(0)]]) {
     c = mix(c, mix(float3(.52, .90, .70), mix(float3(.44, .80, .82), float3(.66, .56, .90), smth(.12, .5, d)), smth(0., .2, d)), cg);
     c = mix(c, pal(x * .35 + t * .15 + fk * .3), .18);
     col += c * a * cwk;
+  }
+  if (u.arv.x > .001) {   // THE REVEAL (6b769): Ultra's light travels out along the curtain from its middle, the tops last; nothing dips
+    float rw = smth(u.arv.z, u.arv.z - .28, abs(uv.x - u.acx));
+    col *= 1. - u.arv.x * (1. - rw) * (.6 + .4 * smth(.55, .85, uv.y));
   }
   float o = u.spl * .1, env = max(smth(u.awd, u.awd * .3, abs(uv.x - u.acx + o)), smth(u.awd, u.awd * .3, abs(uv.x - u.acx - o)));
   col *= env * smth(0., .05, uv.x) * smth(1., .95, uv.x) * smth(.99, .8, uv.y);
@@ -290,6 +298,94 @@ static inline float3 gradeL(constant ShowU& u, float3 c) {
   return mix(m * (l / max(lum(m), .02)), c, u.gx.x);
 }
 
+// ------------------------------------------------------- THE CLOUD PASS (6b769): see cloudPass in millenai.py's SHOW
+// Decks of soft, domain-warped billows, each at its own height below the camera and drawn through its own perspective, so the nearer decks swell and
+// rush outward faster as the camera falls (parallax), go soft and engulfing as they pass and dissolve behind; the far ones lie hazed in the air's blue.
+// Lit from the sun's side (quality 1, this sky's: the density's gradient toward the sun; 0, the page's: a thickness ramp), a silver rim on the sunward
+// edges, the sun's shafts through the gaps (a march toward the sun over the nearest decks). By night the same decks are a thin aurora-lit mist.
+static inline float cfb(float2 p, float n) {
+  float v = 0., a = .5, sm = 0.;
+  for (int i = 0; i < 6; i++) {
+    if (float(i) >= n) break;
+    float wg = a * min(1., n - float(i));   // a fractional last octave fades in: the detail never pops as a deck nears
+    v += wg * vnoise(p);
+    sm += wg;
+    p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + float2(3.1, 1.7);
+    a *= .5;
+  }
+  return v / sm;
+}
+static inline float cDen(float2 X, float i, float n, float t) {
+  return cfb(X + (vnoise(X * .9 + float2(i * 7.1, t * .05)) - .5) * float2(.45, -.34), n);   // one warp, along a diagonal
+}
+// a deck's density (x) and, for the native sky (L), its fall toward the sun over the first four octaves (y), in one walk of the octaves
+static inline float2 cDenL(float2 X, float i, float n, float t, float2 e, float L) {
+  float2 p = X + (vnoise(X * .9 + float2(i * 7.1, t * .05)) - .5) * float2(.45, -.34), pe = p + e;
+  float v = 0., a = .5, sm = 0., lo = 0., le = 0., s3 = 0.;
+  for (int o = 0; o < 6; o++) {
+    if (float(o) >= n) break;
+    float nv = vnoise(p), wg = a * min(1., n - float(o));
+    v += wg * nv;
+    sm += wg;
+    if (o < 4 && L > .5) {
+      lo += a * nv;
+      le += a * vnoise(pe);
+      s3 += a;
+    }
+    p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + float2(3.1, 1.7);
+    pe = float2(1.6 * pe.x - 1.2 * pe.y, 1.2 * pe.x + 1.6 * pe.y) + float2(3.1, 1.7);
+    a *= .5;
+  }
+  return float2(v / sm, L > .5 ? (lo - le) / s3 : 0.);
+}
+static inline float2 cDeck(float2 uc, float h, float i, float cz, float t) {
+  return uc * (h * 7. + .1) + float2(.30, .12) * (cz + .3) * 3. + float2(i * 3.7 + t * .010 * (1. + i * .4), i * 1.9 - t * .006);
+}
+static inline float3 cloudPass(constant ShowU& u, float2 pc, float3 col, float3 earth) {
+  float2 CS = u.res / u.dscale;
+  float Q = u.cps.w, A = u.cps.x, cz = u.cps.y, N = 4., no = 4. + 2. * Q, t = u.time, dn = u.orb2.w;
+  float2 uc = (pc - CS * .5) / CS.y, S = float2(-.18, -.30) * CS;
+  float sd = length(pc - S) / CS.x;
+  float3 sea = mix(earth, mix(float3(.46, .63, .80), float3(.30, .47, .66), smth(.3, 1.5, sd)), .78 - .5 * clamp(cz, 0., 1.));   // the sea far below, through the air's haze
+  float2 Ls = normalize(float2(-.62, -.48));
+  if (Q > .5) {   // the lowest deck's shadows on the sea, cast away from the sun
+    float hb = (N - .5) / N - cz;
+    if (hb > 0.) sea *= 1. - .32 * smth(.50, .68, cDen(cDeck(uc, hb, N - 1., cz, t) - Ls * .25, N - 1., 3., t)) * (1. - .78 + .5 * clamp(cz, 0., 1.));
+  }
+  col = mix(col, sea, A * u.orb.w);
+  float3 C = float3(0.);   // front to back: what the nearer decks already hide is never drawn (T, what still shows through)
+  float T = 1., LQ = Q * dn;
+  for (int k = 0; k < 5; k++) {
+    if (float(k) >= N || T < .03) break;
+    float i = float(k), h = (i + .5) / N - cz;
+    if (h <= 0.) continue;
+    float2 X = cDeck(uc, h, i, cz, t);
+    float2 dl = cDenL(X, i, no - 2. * (1. - smth(.12, .3, h)) - smth(.7, .9, h), t, Ls * .12, LQ);   // fewer octaves where they cannot show: a deck passing (soft) or far below (small, hazed)
+    float d = dl.x, cov = .57 + .05 * sin(i * 2.3 + .7), sf = .06 + .26 * (1. - smth(.04, .45, h));
+    float a = smth(cov - sf, cov + sf, d) * smth(0., .16, h) * (1. - smth(.95, 1.4, h));
+    if (a < .002) continue;
+    float th = smth(cov, cov + .28, d);
+    float l = LQ > .5 ? clamp(.62 + dl.y * 4., 0., 1.) * (.75 + .25 * th) : .45 + .55 * th;
+    float3 lc = mix(float3(.64, .70, .80), float3(1., .985, .955), l) + float3(1., .95, .86) * (1. - th) * l * .18;
+    lc += float3(1., .9, .74) * exp(-sd * 2.4) * (.3 - .18 * th) * u.cps.z;   // forward scatter: the thin cloud toward the sun glows warm
+    lc = mix(lc, float3(.66, .78, .91), smth(.15, 1.2, h) * .55);
+    float3 ln = mix(float3(.012, .016, .026), float3(.07, .16, .14), l) + float3(.16, .36, .30) * (1. - th) * l * .18;   // by night a mist lit by the aurora
+    float al = a * A * mix(.5, .96, dn);
+    C += T * al * mix(ln, lc, dn);
+    T *= 1. - al;
+  }
+  col = C + T * col;
+  if (u.cps.z > .001) {   // THE SUN THROUGH THE GAPS: soft, uneven beams fanning from the sun (off the frame, upper left), cut wherever the nearest deck
+    // stands between the point and the sun (its coverage a little way toward it), fading with distance; never a starburst
+    float i = clamp(floor(cz * N + .5), 0., N - 1.), h = (i + .5) / N - cz, cv = .57 + .05 * sin(i * 2.3 + .7), oc = 0.;
+    if (h > 0.) oc = smth(cv - .1, cv + .1, cDen(cDeck((mix(pc, S, .06) - CS * .5) / CS.y, h, i, cz, t), i, 3., t)) * smth(0., .16, h);
+    float ang = atan2(pc.y - S.y, pc.x - S.x);
+    float bm = smth(.38, .9, vnoise(float2(ang * 15., t * .03 + 3.))) * .75 + .25 * vnoise(float2(ang * 43., t * .05 + 9.));
+    col = screenB(col, float3(1., .92, .78) * (bm * (1. - oc) * exp(-sd * 1.05) * .75 + .12 * exp(-sd * 2.2)) * u.cps.z);
+  }
+  return col;
+}
+
 constexpr sampler SK(filter::linear, address::clamp_to_edge);
 
 // GL texture coordinates (v = 0 at the bottom) onto Metal's (v = 0 at the top)
@@ -302,6 +398,10 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
                         texture2d<float> tHold [[texture(6)]], texture2d<float> tStars [[texture(7)]]) {
   float2 uv = in.uv;
   float2 pc = float2(uv.x, 1. - uv.y) * u.res / u.dscale + u.cam;
+  if (u.liv.y > .001) {   // THE LIVING RIPPLE (6b769): one soft band rising from the composer bends the whole scene by a pixel or two
+    float ry = pc.y - u.liv.x;
+    pc.y += u.liv.y * exp(-ry * ry / (u.liv.w * u.liv.w)) * sin(ry * .05);
+  }
   float s = 1. - uv.y;
   float3 sky = s < .56 ? mix(u.skyTop.xyz, u.skyMid.xyz, smth(0., .56, s)) : mix(u.skyMid.xyz, u.skyLow.xyz, smth(.56, .72, s));
   // the field turns about a centre above the column (the Ultra twist), handing over to the slow rest turn
@@ -390,6 +490,7 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     float3 hz = mix(mix(float3(.34, .56, .90), float3(.80, .89, .98), sv * sv), float3(.93, .96, 1.), .65 * u.orb.y);   // white-blue, gently brightening as the camera sinks
     col = mix(col, hz, u.orb.w);
   }
+  if (u.cps.x > .001) col = cloudPass(u, pc, col, earth);   // the cloud pass (6b769)
   if (u.pan.w > .001 && u.orb2.z > .001) col = waterLayer(u, pc, col, pk);   // by day with no clip on disk, the procedural shallows
   // NATIVE ONLY: THE SUN'S GLITTER ON REAL WATER (the day Ultra's hero): over the aerial footage, a sparkle per ~1.6 px cell with its own tilt and twinkle (a new
   // pattern every display frame), masked to the sea by the footage's own colour (blue-green over red, and bright enough), strongest on the right where the sun's
@@ -434,6 +535,10 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     }
   }
   // darker and richer: a soft vignette, a gentle toe for the blacks, a fine dither (no banding)
+  if (u.liv.z > .0001) {   // the ripple's breath of light (6b769): at most 3 %
+    float ry = pc.y - u.liv.x;
+    col = screenB(col, mix(float3(.80, .88, 1.), float3(1., .93, .82), u.orb2.w) * u.liv.z * exp(-ry * ry / (2. * u.liv.w * u.liv.w)));
+  }
   float2 d = (uv - float2(.5, .48)) * float2(.9, 1.15);
   col *= mix(clamp(1. - dot(d, d) * 1.25, .16, 1.), 1., u.orb2.x * .85);
   col *= 1. - u.film.y * smth(.28, .95, length(d));

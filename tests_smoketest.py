@@ -53132,7 +53132,7 @@ def _u696_msl(js, msl, host):
     names = "pcam,pcm2,film,pan".split(",")
     return ("uniform vec4 pcam,pcm2,film,pan,orb,orb2;" in sky and "float4 orb, orb2;" in msl and "simd_float4 orb, orb2;" in host
             and "SF(ShowU, orb, 4)" in host and "SF(ShowU, orb2, 4)" in host and "_show.orb = {0, 0, 0, 0};" in host
-            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 480," in host
+            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 512," in host
             and all("SF(ShowU, %s, 4)" % n_ in host for n_ in names)
             and "static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {" in msl
             and "float2 pN = camP(u, pc, u.pcam.x, 1.), pM = camP(u, pc, u.pcam.y, .7), pF = camP(u, pc, u.pcam.z, .45);" in msl
@@ -53146,7 +53146,7 @@ check("6b730 the Metal mirror: the page's four new uniforms exist in the MSL str
       _u696_msl(_hz_js, _u696_m, _u696_h)
       and not _u696_msl(_hz_js, _u696_m.replace("float4 pcam, pcm2, film, pan;", "float4 pcam, pcm2, film;"), _u696_h)                           # a uniform left out
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("SF(ShowU, pan, 4)", "SF(ShowU, mon, 1)"))                                              # a name the host never fills
-      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 480,", "static_assert(sizeof(ShowU) == 368,"))         # a stale size
+      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 512,", "static_assert(sizeof(ShowU) == 480,"))         # a stale size
       and not _u696_msl(_hz_js, _u696_m.replace("* hz * (.4 + .6 * s)", "* hz * (.8 + .6 * s)"), _u696_h)                                          # a haze the GLSL lacks
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("_show.pcam = {1, 1, 1, 1};", "")), "")                                                 # a camera that is zero until the page speaks
 def _u696_native(js, msl, host):
@@ -53198,7 +53198,7 @@ def _u732_day(js, css, msl, host):
             and "const dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))))" in sky
             and "_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;" in host and "_layer.wantsExtendedDynamicRangeContent = YES;" in host        # EDR behind a flag
             and "MTLPixelFormatRGBA16Float" in host and "kCGColorSpaceExtendedSRGB" in host and "_edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f));" in host   # ramped over ~.25 s
-            and "static_assert(sizeof(ShowU) == 480," in host
+            and "static_assert(sizeof(ShowU) == 512," in host
             and ".hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}" in css)
 check("6b731 the day variant (procedural turquoise shallows with sun glitter, native; a sparse-glitter fallback), the EDR path (float16 layer behind SKY_EDR=1, highlights above 1 only for the sun core, the glints and the city peaks, ramped), the greeting's soft shadow at Ultra; the mutants are caught",
       _u732_day(_hz_js, _hz_css, _u696_m, _u696_h)
@@ -53278,7 +53278,7 @@ def _u735_journey(js, msl):
             and "e=ss5(Math.max(0,Math.min(1,mj/DJ.DIVE)))" in sky and "FS.sk=ae*dm*(1-fade);" in sky                                # the high sky in with Ultra, gone as the footage comes up
             and "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and "cloudLayer" not in msl and "cloudDensity" not in msl and "FS.cld=.6" not in sky and ",still?0:ultraE*FS.fvis);" in sky                  # still (Calm, reduced motion): no journey
             and True)                                                            # the sun leaves the frame as the camera dives
-check("6b731 the day journey: one camera from a bright sky haze (no globe, no clouds: Pat rejected both) to the drone shot over the shipped clip (about 3.7 s, the haze in with Ultra's ease, brightening, dissolving into the footage, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
+check("6b731 the day journey: one camera from a bright sky haze (no globe, not the rejected cloud sheets: Pat rejected both; 6b769's cloud pass is pinned on its own) to the drone shot over the shipped clip (about 3.7 s, the haze in with Ultra's ease, brightening, dissolving into the footage, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
       _u735_journey(_hz_js, _u696_m)
       and not _u735_journey(_hz_js.replace("pbDay=FS.dm>.5&&hzS.heroCached===true;", "pbDay=true;"), _u696_m)                                       # a journey with no clip to land in
       and not _u735_journey(_hz_js, _u696_m + "\nstatic inline float3 cloudLayer(")                                                   # the clouds back (rejected 2026-11-13)
@@ -53318,7 +53318,7 @@ check("6b731 follow-up 12: Ultra toned down about a quarter (the greeting's bloo
       and all(x in _MILLENAI_SRC for x in ("1.+.28*orb2.x", "pan.z*2.1;}", "FS.dm*(still?0:ultraE)*FS.fvis)", "DJ={DIVE:3000,FADE0:1900,FADE:900,CAM0:1900,PUSH:250,OUT:1800}", "hzS.openT=setTimeout(hzFilm,", "footHold(nowT)", "mj>5200?1:footHold(nowT)"))
       and all(x in _u696_m for x in ("1. + .28 * u.orb2.x", "gl * 9.8;", "gl * 5.6;", "Hs), 0.), 900.)"))
       and ".24*FS.hero*FS.dm" in _MILLENAI_SRC and "(1+.35*FS.hero" not in _MILLENAI_SRC and "gl * 14." not in _u696_m, "")
-check("6b731 follow-up 14: night Ultra is clean sky and a real northern light (a soft green core, teal, a faint violet at the tops, in both shaders; no dot matrix, no motes, no footage under the list; the bars retract at rest by night too), the day arrival a soft sky haze that brightens and dissolves into the footage (no clouds); the mutants are caught",
+check("6b731 follow-up 14: night Ultra is clean sky and a real northern light (a soft green core, teal, a faint violet at the tops, in both shaders; no dot matrix, no motes, no footage under the list; the bars retract at rest by night too), the day arrival a soft sky haze that brightens and dissolves into the footage (not the rejected cloud sheets; 6b769's cloud pass is its own check); the mutants are caught",
       all(x in _MILLENAI_SRC for x in ("float cg=min(cool,1.);c=mix(c,mix(vec3(.52,.90,.70),mix(vec3(.44,.80,.82),vec3(.66,.56,.90),smoothstep(.12,.5,d)),smoothstep(0.,.2,d)),cg);", "vec3 lean=mix(col,bv*lu,cool*.7*(1.-min(cool,1.)));",
             "*(1.-.2*(0.))" if False else "gl.uniform1f(pS.U.mon,ultraE*lvm*Math.min(1,(nowT-f.t0)/600)*0);", "FS.fvis=1-ae*(1-dm);", "if(i===4&&was!==4){hzHeroClip();}",
             "const fopen=ult&&(fday||!!$(\"#hero\")),due=3800-(performance.now()-(hzS.ultraAt||0));", "vec3(.93,.96,1.),.65*orb.y),orb.w);}"))
@@ -54629,6 +54629,161 @@ check("6b768 \"Stayed on your machines\" once: said on the first answer that sta
       _l768_so == _L768_SAFE_WANT and _l768_sm != _L768_SAFE_WANT, "%r %r" % (_l768_so, _l768_sm))
 # ==== 6b768 linear-1: end ====
 
+
+# ==== 6b769 magic-1: begin ====
+print("== Ultra's magic (6b769): the cloud pass, the night's reveal, the living sky ==")
+# Patrick (2026-11-14, watching the day arrival): "I want magic as far as VFX"; he picked "More magic, everywhere": a richer cloud pass with
+# depth and sun through the clouds, living touches while you use it (the scene reacting when you send and when answers land), night as special
+# as day; still smooth, nothing tacky. Pinned: the arrival's curves and the living sky run in node over the page's own lines (with mutants), the
+# shaders' lines in both languages and the host's mirror (the pixel proof is cpp/spikes/sky make_ref.py / cmp.py with SKY_PARITY=1, max 1/255
+# on the cloud, reveal and ripple scene; the gauntlet cannot draw Metal).
+def _m769_sky(js):
+    try:
+        return _jsfn(js, "function hzSkyBoot(){")
+    except ValueError:
+        return ""
+def _m769_arrival(js):
+    sky = _m769_sky(js)
+    cj = re.search(r"const CJ=\{[^}]*\};", sky)
+    dj = re.search(r"if\(jd\)\{const mj=nowT-pbAt;FS\.cZ=[^\n]*\}", sky)
+    nj = re.search(r"else (if\(pbAt\)\{const mn=nowT-pbAt;.*?FS\.aw=p;\})", sky, re.S)
+    if not (cj and dj and nj):
+        return {"err": "lines not found"}
+    src = "const ss5=u=>u*u*u*(u*(u*6-15)+10),cl=x=>Math.max(0,Math.min(1,x));\n" + cj.group(0) + r"""
+function day(ms,ae){const FS={},jd=true,pbAt=0,nowT=ms,dm=1;""" + dj.group(0) + r"""return [FS.cA,FS.cZ,FS.cR];}
+function night(ms,ae,nbAt,neon,p){const FS={ax:0,az:0,aw:0,cA:0,cZ:0},pbAt=1,nowT=ms+1,dm=0;""" + nj.group(1) + r"""return [FS.cA,FS.cZ,FS.ax,FS.az,FS.aw];}
+const D=[],N=[];for(let ms=0;ms<=3600;ms+=10){D.push(day(ms,1));const nb=.4,ne=nb+(1-nb)*(1-Math.exp(-ms/300));N.push(night(ms,1,nb,ne,ms<200?ms/200:1-ms/3400).concat([ne]));}
+const mono=(a,s)=>a.every((v,i)=>i===0||(s>0?v>=a[i-1]-1e-9:v<=a[i-1]+1e-9));
+const cA=D.map(x=>x[0]),cZ=D.map(x=>x[1]),cR=D.map(x=>x[2]);
+const out={CJ,z0:cZ[0],zEnd:cZ[CJ.FALL/10],zMono:mono(cZ,1),aMax:Math.max(...cA),aGone:cA.findIndex((v,i)=>i*10>=CJ.OUT0&&v===0)*10,aOutMono:mono(cA.slice(CJ.OUT0/10),-1),
+  r0:cR[0],rMax:Math.max(...cR),rStep:Math.max(...cR.slice(1).map((v,i)=>v-cR[i])),rGone:cR.findIndex((v,i)=>i*10>CJ.R1&&v===0)*10,
+  nMist:Math.max(...N.map(x=>x[0])),nMistGone:N.findIndex((v,i)=>i*10>CJ.NOUT0&&v[0]===0)*10,
+  dip:Math.min(...N.map(x=>x[5]*(1-x[2])-.4)),over:Math.max(...N.map(x=>x[5]*(1-x[2])-x[5])),axEnd:N[330][2],fMono:mono(N.map(x=>x[3]),1),fEnd:N[360][3],aw:N[100][4]};
+process.stdout.write(JSON.stringify(out));"""
+    try:
+        return _node_json(src, "m769arr.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+def _m769_arr_ok(r):
+    try:
+        cj = r["CJ"]
+        return (abs(r["z0"] + .3) < 1e-9 and r["zEnd"] >= .95 and r["zMono"]                                     # the camera falls through every deck, never back up
+                and r["aMax"] <= 1 and 0 < r["aGone"] <= 2800 and r["aOutMono"]                               # the decks gone by the time the drone shot is full (DJ: 2.8 s)
+                and r["r0"] == 0 and r["rMax"] <= 1 and r["rStep"] < .05 and 0 < r["rGone"] <= 2000           # the shafts ease in (no flash) and are gone as the sea comes
+                and cj["FALL"] <= 3000 and cj["RIN"] >= 300                                                    # no longer than the journey's own dive
+                and r["nMist"] <= .5 and 0 < r["nMistGone"] <= 2600                                             # the night's mist thin and gone
+                and r["dip"] >= -1e-6 and r["over"] <= 1e-6 and r["axEnd"] == 0 and r["fMono"] and r["fEnd"] >= 1.2)   # the reveal never dips below the light before Ultra, never above
+    except Exception:
+        return False
+_m769_a = _m769_arrival(_hz_js)
+check("6b769 the arrival's curves (run in node): by day the camera falls from above the decks through every one (the dive's own 2.7 s), the shafts ease in and are gone by 2 s, the decks gone before the drone shot is full (2.8 s); by night a thin mist (at most .5) gone by 2.6 s and Ultra's light travelling out along the curtain from its middle, never dipping below the light it had and never above, done by 3.3 s; the mutants are caught",
+      _m769_arr_ok(_m769_a)
+      and not _m769_arr_ok(_m769_arrival(_hz_js.replace("OUT0:1750,OUT:750,", "OUT0:2600,OUT:750,")))          # clouds still over the sea
+      and not _m769_arr_ok(_m769_arrival(_hz_js.replace("R0:100,RIN:600,", "R0:100,RIN:20,")))                 # the shafts flashing in
+      and not _m769_arr_ok(_m769_arrival(_hz_js.replace("NMIST:.45,", "NMIST:.9,")))                            # a murky night
+      and not _m769_arr_ok(_m769_arrival(_hz_js.replace("FS.ax=nbAt>0&&neon>nbAt?(1-nbAt/neon)*", "FS.ax=nbAt>0&&neon>nbAt?1*")))   # the curtain dipping at the click
+      and not _m769_arr_ok(_m769_arrival(_hz_js.replace("FS.cZ=-.3+1.3*ss5(", "FS.cZ=1.0-1.3*ss5("))),             # the camera rising
+      json.dumps(_m769_a)[:600])
+def _m769_live(js):
+    sky = _m769_sky(js)
+    lv = re.search(r"const LV=\{[^\n]*\};", sky)
+    fn = re.search(r"function liveState\(nowT,dt,still\)\{.*?\n  S\.live=function\(kind,y\)\{.*?LV\.nFrom=neonTo;\}\}\};", sky, re.S)
+    if not (lv and fn):
+        return {"err": "lines not found"}
+    src = "const ss5=u=>u*u*u*(u*(u*6-15)+10);let NOW=0;const performance={now:()=>NOW},innerHeight=900,S={};let ultraE=1,skyMode='full',live=true,neonTo=1;const fxLive=()=>live;let FS;\n" + lv.group(0) + "\n" + fn.group(0) + r"""
+function frame(still){FS={zN:1,zM:1,zF:1,zV:1,zA:1,rise:0};liveState(NOW,1/60,still);return {u:LV.u.slice(),z:FS.zN-1,e:LV.e,k:LV.k};}
+const R=[];NOW=1000;S.live("send",600);for(let i=1;i<=720;i++){NOW=1000+i*1000/60;if(i===180)S.live("stream");if(i===480)S.live("land");R.push(frame(false));}
+const t=i=>(i+1)/60,rp=R.filter((x,i)=>t(i)<1.75);
+const out={y0:rp[0].u[0],yUp:rp.every((x,i)=>i===0||x.u[1]===0||x.u[0]<=rp[i-1].u[0]+1e-9),amp:Math.max(...R.map(x=>x.u[1])),glow:Math.max(...R.map(x=>x.u[2])),glow0:R[0].u[2],
+  ripGone:R.filter((x,i)=>t(i)>1.75).every(x=>x.u[1]===0&&x.u[2]===0),breath:Math.max(...R.slice(0,130).map(x=>x.z)),
+  e01:R[186].e,zStream:Math.max(...R.slice(180,480).map(x=>x.z)),landMono:R.slice(479,640).every((x,i,a)=>i===0||x.e<=a[i-1].e+1e-9),eEnd:R[640].e,
+  jolt:Math.max(...R.slice(1).map((x,i)=>Math.abs(x.z-R[i].z)))};
+const K=(m,ue,still,lv)=>{skyMode=m;ultraE=ue;live=lv;FS={zN:1,zM:1,zF:1,zV:1,zA:1,rise:0};liveState(NOW,1/60,still);return +LV.k.toFixed(3);};
+out.k=[K("full",1,false,true),K("bal",1,false,true),K("full",0,false,true),K("bal",0,false,true),K("calm",0,true,true),K("full",1,true,true),K("full",1,false,false)];
+process.stdout.write(JSON.stringify(out));"""
+    try:
+        return _node_json(src, "m769live.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+def _m769_live_ok(r):
+    try:
+        return (abs(r["y0"] - 600) < 120 and r["yUp"] and 0 < r["amp"] <= 2.01 and 0 < r["glow"] <= .03 and r["glow0"] < .004 and r["ripGone"]   # one soft band up from where it was typed, a pixel or two, at most 3 % of light, rising (no flash), gone by 1.75 s
+                and 0 < r["breath"] <= .0085 and r["e01"] < .12 and 0 < r["zStream"] <= .0115                                                     # the breath a hair under 1 %, the stream's drift eased in and small
+                and r["landMono"] and r["eEnd"] == 0 and r["jolt"] < .0006                                                                         # the landing settles, never a step
+                and r["k"] == [1, .5, .35, 0, 0, 0, 0])                                                                                           # Ultra Full 1, Balanced .5; Full's echo .35; Balanced, Calm, reduced and a still page none
+    except Exception:
+        return False
+_m769_l = _m769_live(_hz_js)
+check("6b769 the living sky (run in node): a send breathes the scene in and back (under 1 %) while one soft band rises from where it was typed (a pixel or two of refraction, at most 3 % of light, no flash, gone by 1.75 s); an answer streaming eases into a slow drift (about 1 %); the landing settles it on the smootherstep, never a step; Ultra Full 1, Balanced .5, a .35 echo in Full below Ultra, nothing in Balanced below Ultra, Calm, reduced motion or a still page; the mutants are caught",
+      _m769_live_ok(_m769_l)
+      and not _m769_live_ok(_m769_live(_hz_js.replace("rp=[y,2*LV.k*", "rp=[y,6*LV.k*")))                                       # a wobble, not a ripple
+      and not _m769_live_ok(_m769_live(_hz_js.replace(".028*LV.k*Math.min(1,u/.2)", ".2*LV.k*Math.min(1,u/.2)")))                # a flash of light
+      and not _m769_live_ok(_m769_live(_hz_js.replace(".028*LV.k*Math.min(1,u/.2)", ".028*LV.k*Math.min(1,u/.01)")))             # the light switched on
+      and not _m769_live_ok(_m769_live(_hz_js.replace("else LV.e=LV.eL*(1-ss5(u));", "else LV.e=0;")))                            # the landing a step
+      and not _m769_live_ok(_m769_live(_hz_js.replace('(1-ultraE)*(skyMode==="full"?.35:0)', "(1-ultraE)*.35")))                    # Balanced moving below Ultra
+      and not _m769_live_ok(_m769_live(_hz_js.replace("LV.e+=((LV.on?1:0)-LV.e)*(1-Math.exp(-dt/1.4));", "LV.e=LV.on?1:0;"))),     # the stream's drift jumping in
+      json.dumps(_m769_l)[:600])
+def _m769_live_code(lines, stmt):
+    # one line holds the statement, and any // on it comes after the statement's end
+    return len(lines) == 1 and stmt in lines[0] and (lines[0].find("//") < 0 or lines[0].find("//") > lines[0].find(stmt) + len(stmt) - 1)
+def _m769_shaders(js, msl, host):
+    sky = _m769_sky(js)
+    try:
+        cp = sky[sky.index('+"vec3 cloudPass(vec2 pc,vec3 col,vec3 earth){'):sky.index('+"void main(){vec2 pc=')]
+        mp = msl[msl.index("static inline float3 cloudPass(constant ShowU& u, float2 pc, float3 col, float3 earth) {"):msl.index("constexpr sampler SK(")]
+    except ValueError:
+        return False
+    sf = re.search(r"sf=\.(\d+)\+\.(\d+)\*\(1\.-smoothstep\(\.04,\.45,h\)\)", cp); sun = re.search(r"S=vec2\((-?\.\d+),(-?\.\d+)\)\*CS", cp)
+    cset = [l_ for l_ in sky.split("\n") if "gl.uniform4f(pS.U.cps,fm.cA,fm.cZ,fm.cR,0);" in l_]
+    aset = [l_ for l_ in sky.split("\n") if "gl.uniform4f(pA.U.arv,FS.ax||0,0,FS.az||0,FS.aw||0);" in l_]
+    return (bool(sf) and float("." + sf.group(1)) >= .05 and float("." + sf.group(2)) >= .15                                      # soft edges, softer as a deck nears (no paper cutout)
+            and bool(sun) and float(sun.group(1)) < 0 and float(sun.group(2)) < 0                                                  # the sun off the frame: beams, never a starburst
+            and not re.search(r"(?<!smooth)step\(", cp) and not re.search(r"(?<!smth)(?<!smooth)\bstep\(", mp)                     # no hard threshold anywhere in the pass
+            and "uniform vec4 cps,liv;" in sky and "vec2 cDeck(vec2 uc,float h,float i,float cz,float t){return uc*(h*7.+.1)" in sky   # each deck through its own perspective (parallax)
+            and "smoothstep(0.,.16,h)*(1.-smoothstep(.95,1.4,h))" in cp and "vec3 sea=mix(earth," in cp and ".78-.5*clamp(cz,0.,1.)" in cp
+            and "bm*(1.-oc)*exp(-sd*1.05)" in cp and '+"if(cps.x>.001)col=cloudPass(pc,col,earth);"' in sky
+            and "if(liv.y>.001){float ry=pc.y-liv.x;pc.y+=liv.y*exp(-ry*ry/(liv.w*liv.w))*sin(ry*.05);}" in sky                    # the ripple bends, it does not light
+            and "*liv.z*exp(-ry*ry/(2.*liv.w*liv.w)));}" in sky
+            and "uniform vec4 arv;" in sky and "shk+=arv.w*(" in sky and "b0+=arv.w*(" in sky
+            and "if(arv.x>.001){float rw=smoothstep(arv.z,arv.z-.28,abs(uv.x-acx));col*=1.-arv.x*(1.-rw)*" in sky                 # the reveal only holds light back, never adds
+            and _m769_live_code(cset, "gl.uniform4f(pS.U.liv,LV.u[0],LV.u[1],LV.u[2],LV.u[3]);") and _m769_live_code(aset, "FS.aw||0);")    # never behind a // (6b731's trap)
+            # the Metal mirror
+            and "float4 cps, liv;" in msl and "float4 arv;" in msl and "return uc * (h * 7. + .1)" in msl and "sf = .06 + .26 * (1. - smth(.04, .45, h))" in mp
+            and "smth(0., .16, h) * (1. - smth(.95, 1.4, h))" in mp and "bm * (1. - oc) * exp(-sd * 1.05)" in mp and "S = float2(-.18, -.30) * CS" in mp
+            and "if (u.cps.x > .001) col = cloudPass(u, pc, col, earth);" in msl and "pc.y += u.liv.y * exp(-ry * ry / (u.liv.w * u.liv.w)) * sin(ry * .05);" in msl
+            and "shk += u.arv.w * (" in msl and "b0 += u.arv.w * (" in msl and "col *= 1. - u.arv.x * (1. - rw) * (.6 + .4 * smth(.55, .85, uv.y));" in msl
+            and "simd_float4 cps, liv;" in host and "simd_float4 arv;" in host and "SF(ShowU, cps, 4)" in host and "SF(ShowU, liv, 4)" in host and "SF(AurU, arv, 4)" in host
+            and "static_assert(sizeof(ShowU) == 512," in host and "static_assert(sizeof(AurU) == 128," in host
+            and "_show.cps = {0, 0, 0, 0};" in host and "_show.liv = {0, 0, 0, 1};" in host and "_aur.arv = {0, 0, 0, 0};" in host
+            and "if (rich) su.cps.w = 1.f;" in host                                                                                  # the native sky's own quality, the page's under SKY_PARITY=1
+            and "cloudLayer" not in msl and "cloudDensity" not in msl)                                                                # the rejected sheets stay gone
+_m769_m = open("cpp/src/mac/sky_msl.hpp").read(); _m769_h = open("cpp/src/mac/sky.mm").read()
+check("6b769 the shaders: the cloud pass in both languages (decks through their own perspective, soft edges softer as they near, near and far fades, the drone shot's sea through the air's haze, beams from a sun off the frame cut by the decks, no hard threshold), the ripple a refraction with at most a breath of light, the aurora's reveal holding light back and the folds' parallax; the host's mirror (names, sizes 512 and 128, defaults at rest, the native quality); no uniform set behind a //; the mutants are caught",
+      _m769_shaders(_hz_js, _m769_m, _m769_h)
+      and not _m769_shaders(_hz_js.replace("sf=.06+.26*(1.-smoothstep(.04,.45,h))", "sf=.01+.02*(1.-smoothstep(.04,.45,h))"), _m769_m, _m769_h)   # paper cutouts
+      and not _m769_shaders(_hz_js.replace("S=vec2(-.18,-.30)*CS", "S=vec2(.30,.25)*CS"), _m769_m, _m769_h)                                        # the sun in the frame: a starburst
+      and not _m769_shaders(_hz_js.replace("col*=1.-arv.x*(1.-rw)*", "col*=1.+arv.x*(1.-rw)*"), _m769_m, _m769_h)                                   # the reveal adding light
+      and not _m769_shaders(_hz_js.replace("gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);gl.uniform4f(pS.U.cps,", "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);// gl.uniform4f(pS.U.cps,"), _m769_m, _m769_h)   # swallowed by a comment
+      and not _m769_shaders(_hz_js, _m769_m.replace("col = cloudPass(u, pc, col, earth);", "col = col;"), _m769_h)                                  # the Metal sky without the pass
+      and not _m769_shaders(_hz_js, _m769_m, _m769_h.replace("SF(ShowU, cps, 4), ", ""))                                                          # a name the host never fills
+      and not _m769_shaders(_hz_js, _m769_m, _m769_h.replace("static_assert(sizeof(AurU) == 128,", "static_assert(sizeof(AurU) == 112,"))         # a stale size
+      and not _m769_shaders(_hz_js, _m769_m + "\nstatic inline float3 cloudLayer(", _m769_h), "")                                                # the rejected sheets back
+def _m769_hooks(js, pg):
+    try:
+        land = _jsfn(js, "function hzOnLand(aborted){"); sendh = _jsfn(js, "function hzOnSend(){"); snd = _jsfn(pg, "async function send(){")
+    except ValueError:
+        return False
+    sky = _m769_sky(js)
+    return ('hzS.sky.live("send",r?r.top:0);' in sendh and land.find('hzS.sky.live("land");') >= 0 and land.find('hzS.sky.live("land");') < land.find("hzS.sky.setBusy(false);")   # the landing reads the working light before it drops
+            and "if(!answerChars&&full.length&&globalThis.hzReady)hzOnStream();" in snd and 'function hzOnStream(){if(hzReady&&hzS.sky&&hzS.sky.live)hzS.sky.live("stream");}' in js
+            and "auT+=dt*spd*br[1]*(still?0:1)*.35*LV.e*LV.k;" in sky and "kbT+=dt*.8*LV.e*LV.k;" in sky
+            and "if(LV.nFrom>=0){const u=(nowT-(LV.land||nowT-2600))/2600;S.setNeon();if(u<1&&LV.nFrom>neonTo)neonTo+=(LV.nFrom-neonTo)*(1-ss5(u));else LV.nFrom=-1;}" in sky
+            and "liveState(nowT,dt,still);" in sky and "{const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();};}" in sky)
+check("6b769 the wiring: a send tells the sky where it was typed, the first words of an answer start the slow drift, the landing settles it (before the working light drops, which then settles over 2.6 s), the aurora flows a third faster and the footage drifts a little quicker only while an answer streams, the night's reveal knows the light before Ultra; the mutants are caught",
+      _m769_hooks(_hz_js, page)
+      and not _m769_hooks(_hz_js.replace('  if(hzS.sky&&hzS.sky.live)hzS.sky.live("land");   // the living sky settles (6b769)\n  if(hzS.sky)hzS.sky.setBusy(false);', '  if(hzS.sky)hzS.sky.setBusy(false);\n  if(hzS.sky&&hzS.sky.live)hzS.sky.live("land");'), page)   # the light read after it dropped
+      and not _m769_hooks(_hz_js, page.replace("if(!answerChars&&full.length&&globalThis.hzReady)hzOnStream();", "")), "")                         # no living motion while it writes
+# ==== 6b769 magic-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")

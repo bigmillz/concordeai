@@ -91,12 +91,14 @@ struct ShowU {
   simd_float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
   simd_float4 orb, orb2;   // the orbital sunrise
   simd_float4 pcam, pcm2, film, pan;   // the film moment (6b730)
+  simd_float4 cps, liv;   // the cloud pass and the living ripple (6b769)
   simd_float2 px, res, mpos, ctw, cam, mup;
   float mon, time, boost, expo, moon, mrad, dscale, foot, rise, calm, fw, tw, twist, arc, starB, glint, wa, ww, vg,
       hiT, hmix, lim, starsOn, dbl, blim, nx, nxm, nxp1, nxp2;
 };
 struct AurU {
   simd_float4 grt;
+  simd_float4 arv;   // the night arrival (6b769)
   float time, asp, neon, c2, rich, cool, acx, awd, tph, tam, spl, lt, hb, rch, flo, wam, ft, fa, tws, sgx, sga, c3, c4, pad2;
 };
 struct FeedU {
@@ -108,8 +110,8 @@ struct BlurU {
   simd_float2 stp, pad;
 };
 static_assert(sizeof(FeedU) == 48 && sizeof(BlurU) == 16, "FeedU/BlurU must match sky_msl.hpp");
-static_assert(sizeof(ShowU) == 480, "ShowU must match sky_msl.hpp");
-static_assert(sizeof(AurU) == 112, "AurU must match sky_msl.hpp");
+static_assert(sizeof(ShowU) == 512, "ShowU must match sky_msl.hpp");
+static_assert(sizeof(AurU) == 128, "AurU must match sky_msl.hpp");
 
 struct Fld {
   const char* name;
@@ -121,7 +123,7 @@ static const Fld SHOW_F[] = {
     SF(ShowU, vmap, 4), SF(ShowU, mrect, 4), SF(ShowU, mw0, 4), SF(ShowU, mw1, 4), SF(ShowU, marr, 4),
     SF(ShowU, skyTop, 3), SF(ShowU, skyMid, 3), SF(ShowU, skyLow, 3), SF(ShowU, gS, 3), SF(ShowU, gM, 3),
     SF(ShowU, gH, 3), SF(ShowU, gx, 3), SF(ShowU, wv, 3), SF(ShowU, orb, 4), SF(ShowU, orb2, 4), SF(ShowU, pcam, 4), SF(ShowU, pcm2, 4), SF(ShowU, film, 4),
-    SF(ShowU, pan, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
+    SF(ShowU, pan, 4), SF(ShowU, cps, 4), SF(ShowU, liv, 4), SF(ShowU, px, 2), SF(ShowU, res, 2),
     SF(ShowU, mpos, 2), SF(ShowU, ctw, 2), SF(ShowU, cam, 2), SF(ShowU, mup, 2),
     SF(ShowU, mon, 1), SF(ShowU, time, 1), SF(ShowU, boost, 1), SF(ShowU, expo, 1), SF(ShowU, moon, 1),
     SF(ShowU, mrad, 1), SF(ShowU, dscale, 1), SF(ShowU, foot, 1), SF(ShowU, rise, 1), SF(ShowU, calm, 1),
@@ -129,7 +131,7 @@ static const Fld SHOW_F[] = {
     SF(ShowU, glint, 1), SF(ShowU, wa, 1), SF(ShowU, ww, 1), SF(ShowU, vg, 1), SF(ShowU, hiT, 1),
     SF(ShowU, hmix, 1), SF(ShowU, lim, 1), SF(ShowU, starsOn, 1), SF(ShowU, dbl, 1), SF(ShowU, blim, 1)};
 static const Fld AUR_F[] = {
-    SF(AurU, grt, 4), SF(AurU, time, 1), SF(AurU, asp, 1), SF(AurU, neon, 1), SF(AurU, c2, 1), SF(AurU, rich, 1),
+    SF(AurU, grt, 4), SF(AurU, arv, 4), SF(AurU, time, 1), SF(AurU, asp, 1), SF(AurU, neon, 1), SF(AurU, c2, 1), SF(AurU, rich, 1),
     SF(AurU, cool, 1), SF(AurU, acx, 1), SF(AurU, awd, 1), SF(AurU, tph, 1), SF(AurU, tam, 1), SF(AurU, spl, 1),
     SF(AurU, lt, 1), SF(AurU, hb, 1), SF(AurU, rch, 1), SF(AurU, flo, 1), SF(AurU, wam, 1), SF(AurU, ft, 1),
     SF(AurU, fa, 1), SF(AurU, tws, 1), SF(AurU, sgx, 1), SF(AurU, sga, 1), SF(AurU, c3, 1), SF(AurU, c4, 1)};
@@ -324,6 +326,9 @@ static id<MTLTexture> solid(id<MTLDevice> dev, uint8_t r, uint8_t g, uint8_t b, 
   _show.orb2 = {0, 0, 0, 0};
   _show.pcam = {1, 1, 1, 1};   // the camera at rest (6b730)
   _show.pcm2 = {0, 0, 0, 1};
+  _show.cps = {0, 0, 0, 0};   // no cloud pass until the page asks (6b769)
+  _show.liv = {0, 0, 0, 1};   // no ripple
+  _aur.arv = {0, 0, 0, 0};   // the curtain at rest
   _aur.asp = 1.6f;
   _aur.neon = .1f;
   _aur.acx = .5f;
@@ -776,7 +781,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
       au = lerpA(_fromAur, _toAur, k);
     }
     pvLocal = _pv;
-    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 63.f; su.nxm = msk;
+    {static const bool rich = !getenv("SKY_PARITY"); su.nx = rich ? std::min(1.f, std::max(0.f, su.mon)) : 0.f; static const float msk = getenv("SKY_NX_MASK") ? (float)atoi(getenv("SKY_NX_MASK")) : 63.f; su.nxm = msk; if (rich) su.cps.w = 1.f;   // the cloud pass at this sky's quality (6b769): five octaves, the lit gradient, the shadows on the sea; the page's under SKY_PARITY=1
       // the EDR headroom, ramped in over ~.25 s (never a flash): only on a float16 layer, only at Ultra
       if (_edr && su.nx > .5f) { double nw = now_s(); float dtp = (float)std::min(.1, std::max(0., nw - _edrAt)); _edrAt = nw; _edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f)); }
       else if (_edr) { _edrK *= .9f; }
@@ -796,6 +801,7 @@ static void expandParticles(std::vector<float>& out, const float* st, size_t nst
     }
   }
   int W = (int)tex.width, H = (int)tex.height;
+  if (su.cps.w > .5f && (double)W * H > 3.0e6) su.cps.w = 0.f;   // past 3 MP (a big window at Full's 1.5 scale) the page's lighter pass, so the dive stays inside the frame at 120 Hz (6b769)
   su.res = {(float)W, (float)H};
   su.px = {1.f / W, 1.f / H};
   au.asp = (float)W / H;
