@@ -924,7 +924,6 @@ if cached:
 s, h, b = req("/", cookie=K, token=False)
 page = b.decode("utf-8", "replace")
 check("SKY_N injected", re.search(r'parseInt\("\d+",10\)', page))
-check("dark list injected", "darkSet=new Set(JSON.parse('[0, 3, 4" in page)
 # 6b447, per Patrick: the balance field was an 84px pill, 21px tall, beside
 # a 30px button pushed 8px down. Both are now one 30px line, radius 8px,
 # the field fills the row and the pair wraps when narrow.
@@ -1090,29 +1089,6 @@ check("no raw NUL bytes", b"\x00" not in b)
 # assert the MARKUP is gone, not the substring
 check("hero is greeting-only", '<p class="greet"' in page
       and 'class="h1row"' not in page)
-# 6b255: 150 NYC greeting lines, condition-gated so a weather or
-# time line never lands absurdly. The three landmines a naive filter
-# hits, all guarded here: a wrapping hour range (23->2) must not be
-# unreachable, h:[0,0] must not vanish under a falsy check, and a
-# weekday line must carry an explicit `d` rather than prose.
-check("greetings are condition-gated",
-      "function greetOK" in page and "function greetPool" in page
-      and "GREETINGS.filter" in page
-      and "a<=b?(hr>=a&&hr<=b):(hr>=a||hr<=b)" in page   # wraparound
-      and "h:[0,0]" in page                              # midnight kept
-      and 'd:[5],h:[8,14]' in page)                      # Friday is real
-# 6b269, per Patrick ("less NYC, but still fun... use the user's
-# nickname... the user's location"): the bank is anywhere-on-earth,
-# tokened with {name}/{city} (a line needing a token the app lacks is
-# never drawn), and NO line asserts weather — vibes only.
-check("no ungated weather-claim greetings",
-      "Ninety degrees" not in page and "Hawk's out" not in page
-      and "Slush season" not in page and "First snow" not in page
-      and "umbrella's toast" not in page
-      and "Summer, {name}. What's the move?" in page   # month vibe
-      and "{name}" in page and "{city}" in page
-      and "function greetHas" in page and "function greetFill" in page
-      and "How's {city} tonight, {name}?" in page)
 # 6.0b4 made the wordmark small; 6b264 moved the version out of the
 # lockup; 6b285 (per Patrick, the VPN scheme) took it out of the main
 # window altogether — it lives at the top of Settings → About only
@@ -1959,11 +1935,11 @@ check("draw on a picture: the served page wires the grid, the card, Save and Cop
 # as the manual path
 def _nv_ok(pg):
     """Since Horizon (6b526, 6b528; integration) the effects switch stills motion as well as
-    hiding the backdrop. Classic's OWN body.novideo rules stay exactly three, counted outside
+    hiding the backdrop. The base's OWN body.novideo rules stay exactly two (6b775: the skyline's went with Classic), counted outside
     the Horizon blocks; every other body.novideo rule (the .hz-scoped ones, the import sheet's)
     may only still or hide decoration: animation, transition, opacity, text and box shadows,
     glass and backgrounds, display:none. Nothing that moves layout or content.
-    Returns (Classic's count, the offending declarations)."""
+    Returns (the base's count, the offending declarations)."""
     import re as _re
     css = pg[pg.index("<style>"):pg.index("</style>")]
     a = css.index("HORIZON CONVERSATION (6b528")
@@ -1986,11 +1962,11 @@ def _nv_ok(pg):
     return classic, bad
 _nv_mut = page.replace(".hz body.novideo #sidebar{transition:none}", ".hz body.novideo #sidebar{transition:none;margin:0}", 1)
 assert _nv_mut != page
-check("visual effects switch: backdrop only, in About; cog in the sidebar's foot (6b528)",
-      'id="fx-toggle"' in page and 'id="perf-toggle"' not in page
+check("visual effects: Effects is the one control (6b775: the Classic switch is gone), the palette's command stills the backdrop; cog in the sidebar's foot (6b528)",
+      'id="fx-toggle"' not in page and 'id="perf-toggle"' not in page
       and "body.perf" not in page and "body:not(.perf)" not in page
-      and "body.novideo #skyline{display:none}" in page
-      and _nv_ok(page) == (3, [])          # Classic's three; every Horizon-era rule decorative only (integration)
+      and "#skyline" not in page and 'run:()=>setVideo(noVideo)},' in page
+      and _nv_ok(page) == (2, [])          # the base's two; every Horizon-era rule decorative only (integration)
       and _nv_ok(_nv_mut)[1] != []            # the mutant: a margin slipped into a still rule is caught
       # the pen stays in the brand row; the cog is the foot's last control (6b528)
       and 0 < page.index('id="newchat"') < page.index('id="sb-foot"') < page.index('id="settings-btn"')
@@ -2078,9 +2054,6 @@ check("engine dropdown js + meta", "openEngMenu" in page
 check("agents tab pulled, machinery dormant",
       'data-m="agents"' not in page and 'id="agents-wrap"' not in page
       and "showAgentPop" in page and '"Hermes"' in page)
-# b228: three tabs again (Chat | Code | Funnels) — thirds glide
-check("three-tab glide in thirds", "width:calc(33.334% - 2px)" in page
-      and "translateX(200%)" in page)
 check("funnels tab present", 'data-m="funnel"' in page
       and 'id="fn-goal"' in page and 'id="fn-stages"' in page)
 # tender decisions shift the funnel from narrowing to SUPPORTING, and
@@ -2418,7 +2391,7 @@ check("cloud video stays capped per day",
       and 'if "VEO_CAP:" in str(exc):' in _MILLENAI_SRC)
 _root = os.path.dirname(os.path.abspath(__file__))
 check("harness review fixes: one card per approval, honest verdicts, slot reserved",
-      "apSeen.has(ad.jid)" in page and "expired \u2014 nothing ran" in page
+      "apSeen.has(ad.jid)" in page
       and "No answer. Nothing ran." in _MILLENAI_SRC
       and "_started[0] = True" in _MILLENAI_SRC and "_give_back()" in _MILLENAI_SRC
       and "and not ag_remote)" in _MILLENAI_SRC
@@ -2461,8 +2434,8 @@ check("first-run wizard present, gated on wizard_done",
 # its open state beside it; the drawer rule holds for everything outside that block
 _page_nohz = (page[:page.index("/* ============================================================ HORIZON (6b526) */")]
               + page[page.index("/* ============================================================ HORIZON end */"):])
-check("mobile drawer present and openable",
-      'id="mburger"' in page and "body.sbopen #sidebar" in page
+check("mobile drawer present and openable (6b775: from the header's chats key; Classic's burger is gone)",
+      'id="mburger"' not in page and 'id="hz-sb"' in page and "body.sbopen #sidebar" in page
       # (beta 5) the drawer's one breakpoint, and 6b644's half-screen header rule at the same width
       and page.count("max-width:760px") == 3   # the drawer's, 6b644's header rule, and tight-2's scrim (6b691, pinned in its own block)
       and "@media (max-width:760px){\n  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top," in page
@@ -2490,7 +2463,8 @@ check("progress bars: sharp + breathing, no shimmer",
       "@keyframes barBreathe" in page
       and "skyshimmer" not in page
       and "animation:barBreathe" in page)
-check("serene entrance css", "heroIn 2.6s" in page and "shockOut" not in page)
+check("no Classic entrance (6b775): the wordmark's fly-in and the rainbow wipe are gone", "heroIn" not in page and "shockOut" not in page
+      and "rainbowWipe" not in page and "winwipe" not in page)
 # 5.2 surface (agents tab pulled again in 6b209 — two tabs is correct)
 check("tab selector with Code lane", 'data-m="code"' in page
       and 'data-m="ai"' in page)
@@ -2501,29 +2475,11 @@ check("query pinwheel css", ".wtspin" in page and "wtspin 1.5s" in page)
 # splash line, and the boot (cube wave + reveal) runs without it
 check("LFG removed entirely",
       "lfg" not in page.lower() and "fucking" not in page.lower())
-check("backdrop pantry js", "millen.skynext" in page
-      and "fillPantry" in page and "PANTRY=8" in page)
 # 5.3.2 surface: lane-aware sidebar + iconed tabs, AI renamed Chat
 check("lane-aware sidebar js", "laneOK" in page and ".cempty" in page
       and "switchLane" in page)
-check("tabs are iconed and AI reads Chat",
-      page.count("#mode-tabs .ltab svg") >= 1 and ">Chat</span>" in page
-      and ">AI</span>" not in page)
-# 5.3.3: reveal masks must be dropped once the flourish lands, or a
-# stalled transition leaves a permanent seam ("weird edge thing")
-check("post-flourish mask teardown css+js",
-      "paintdone" in page and "mask-image:none!important" in page)
-# 5.3.5: the halo is CANVAS pixels now — live CSS blur on it raster-
-# clipped in Blink and misrendered in WebKit (the seam, three ways)
-check("canvas halo replaces the filtered one",
-      "haloTick" in page and "halo-cv" in page
-      and ".halo{display:none}" in page)
-check("pantry rotates a fresh clip per session",
-      "THE SHELF ROTATES" in page)
-# 5.3.6: a stocked pantry overrides the first-run dark-set preference —
-# private-mode WKWebView wiped localStorage every launch until now
-check("veteran pantry overrides first-run dark set",
-      "stocked pantry is proof" in page)
+check("one lane control, and AI reads Chat (6b775: the sidebar's Classic tabs are gone)",
+      'id="mode-tabs"' not in page and "#mode-tabs{" not in page and 'id="hz-lanes"' in page and ">AI</span>" not in page)
 # 6b257: the brand is ConcordeAI on every user-facing surface; the old
 # names survive only in internals (paths, bundle id, cookies) which
 # never reach the page. Bare "Concorde" is a stray now too — the only
@@ -2602,9 +2558,9 @@ check("auto-clean is Settings' switch, not the wizard's box, and no button",
       'id="wiz-ac"' not in page and 'id="autoclean-toggle"' in page and "wiz-clean-now" not in page)
 # the name and town come from /api/prefs behind the token (6b321), not
 # from the page's HTML
-check("hero greets by name and town",
-      'let NICK="",CITY="";' in page and 'api("/api/prefs").then(r=>r.json()).then(p=>{' in page
-      and "NICK=(String(p.user_name" in page and "CITY=String(p.home_area" in page
+check("hero greets by name (6b775: Horizon's greeting takes the name; Classic's town lines went with its bank)",
+      'let NICK="";' in page and 'api("/api/prefs").then(r=>r.json()).then(p=>{' in page
+      and "NICK=(String(p.user_name" in page and "CITY" not in page
       and "__USER_NICK__" not in page and "__USER_CITY__" not in page)
 check("chat search under the tabs",
       'id="chat-q"' in page and "/api/chats/search?q=" in page
@@ -2861,7 +2817,7 @@ _PAGE_HOST |= {"ClipboardItem", "FileReader", "ResizeObserver"}
 # L is Leaflet, loaded from unpkg before any map mounts; the __X__ names
 # are placeholders the server fills in before the page is sent
 _PAGE_HOST |= {"ClipboardItem", "FileReader", "NodeFilter", "Number", "ResizeObserver"}   # browser globals the new features use
-_PAGE_HOST |= {"L", "__SKY_NIGHT__", "__IS_PC__", "__JUST_UPDATED__",
+_PAGE_HOST |= {"L", "__IS_PC__", "__JUST_UPDATED__",
                "__DICT_TRACE__"}
 # the Horizon look (6b526, 6b534): its placeholders, and three host globals it uses
 # (Intl for the time zone, removeEventListener, globalThis for the hooks; all three on
@@ -2881,10 +2837,8 @@ _PAGE_HOST |= {"console"}   # 6b621 (f76348a): the GPU sky says why it could not
 # WebView2 and Qt; and __HZ_DEV__, the dev copy's run id the server fills in before the page is sent (as __HZ_DEBUG__)
 _PAGE_HOST |= {"Proxy", "btoa", "HTMLCanvasElement", "__HZ_DEV__"}
 _undecl = _jsscan.undeclared(_jsscan.page_script(_MILLENAI_SRC))
-_brand = _MILLENAI_SRC.split("the brand chameleon runs on its own gentle clock")[1][:600]
-check("the page has no reference to an undeclared perf",
-      "perf" not in _undecl
-      and "if(!noVideo&&!document.hidden)paintBrandFromSky" in _brand,
+check("the page has no reference to an undeclared perf (6b775: the brand chameleon went with Classic's backdrop)",
+      "perf" not in _undecl and "paintBrandFromSky" not in _MILLENAI_SRC,
       str(_undecl.get("perf")))
 check("the page script uses no undeclared names",
       not (set(_undecl) - _PAGE_HOST) and len(_undecl) > 20,
@@ -5368,7 +5322,7 @@ check("the marginalia lives outside the prose and survives streaming (6b528; rep
       and 'box=document.createElement("aside");box.className="behind worktree";' in page
       and "root.appendChild(box);" in page
       and "const keepTree=" not in page and "insertAdjacentHTML(\"beforeend\",restHTML)" not in page
-      and 'const aside=body.querySelector(":scope>aside.behind");if(aside&&isHz())div.appendChild(aside);' in page
+      and 'const aside=body.querySelector(":scope>aside.behind");if(aside)div.appendChild(aside);}' in page
       and "const dripTick=(now)=>{\n      if(dripOff)return;" in page and "  if(dripOff)return;" in page   # a late drip frame never repaints the landed prose (integration, from review; 6b580: the tick takes the frame's time)
       and "dripOff=true;                    // from here the prose is the landing's; a late drip frame paints nothing\n  // no loose srcRow here any more" in page
       and ".hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled{-webkit-mask-image:" in page and 'scroller.classList.toggle("scrolled",on)' in page   # the header fade only once scrolled (integration)
@@ -8978,75 +8932,6 @@ check("the backdrop: Apple's root for its clips, and a failed clip reports its e
       and "context=_sky_context()) as r" in _M,
       "%r" % [_held, _retried, _starts, len(_ctx_roots)])
 
-# 6b318, per Patrick: "the background videos always seem to cycle the
-# same ones over and over", then "no need to bias towards nyc anymore -
-# lets favor variety. if possible, use darker videos at night" and "use
-# sunrise/sunset if it helps". 340 launches through the page's own
-# picking functions, four in ten after dark, each session readying the
-# next clip:
-_sk0 = _M.index("function skyPick(o){")
-_skjs = _M[_sk0:_M.index("async function bootSkyline(){", _sk0)] + r"""
-function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
-const DARK=new Set(%s),ALL=[...Array(89).keys()],rnd=rng(11);
-let hist=[],disk=[],prepared=-1,last=-1,part={};const shown=[],nights=[];
-// the shelf as the server keeps it (6b323): eight of each kind, oldest out
-const keep=()=>{for(const k of [true,false]){const m=disk.filter(x=>DARK.has(x)===k);
-  while(m.length>8){const o=m.shift();disk=disk.filter(x=>x!==o);}}};
-for(let L=0;L<340;L++){
-  const night=rnd()<0.4;
-  const i=skyPick({all:ALL,hist,onDisk:disk.slice(),last,prepared,rnd,dark:DARK,wantDark:night});
-  prepared=-1;nights.push(night);
-  disk=disk.filter(x=>x!==i).concat([i]);keep();
-  hist=[i].concat(hist.filter(x=>x!==i)).slice(0,32);last=i;shown.push(i);
-  // as fillPantry, in a SHORT session (6b323: Patrick's real ones): a
-  // third of one clip's download each, a half-done clip finished first,
-  // until eight spares with three unseen of each kind
-  let budget=1/3;
-  while(budget>0){
-    const sp=disk.filter(x=>x!==i),un=sp.filter(x=>!hist.includes(x));
-    if(sp.length>=8&&un.filter(x=>DARK.has(x)).length>=3&&un.filter(x=>!DARK.has(x)).length>=3)break;
-    const n=skyStockPick({all:ALL,have:disk.slice(),playing:i,hist,failed:new Set(),dark:DARK,rnd,
-                          partial:Object.keys(part).map(Number),night});
-    if(n<0)break;
-    const use=Math.min(1-(part[n]||0),budget);budget-=use;part[n]=(part[n]||0)+use;
-    if(part[n]>0.999){delete part[n];disk=disk.concat([n]);keep();prepared=n;}
-  }
-}
-let rep=0,wrong=0,nyc=0;const NYC=[17,37,66,72,75];
-for(let j=40;j<shown.length;j++){
-  if(shown.slice(j-5,j).includes(shown[j]))rep++;
-  if(DARK.has(shown[j])!==nights[j])wrong++;
-  if(NYC.includes(shown[j]))nyc++;}
-// nothing unseen and nothing of tonight's kind on disk: never a wait,
-// the cached clip seen longest ago
-const nowait=skyPick({all:ALL,hist:[5,9,1],onDisk:[9,1,5],last:5,prepared:-1,rnd:()=>0,dark:DARK,wantDark:true});
-// tonight's kind cached but seen: that one, over a fresh clip of the other kind
-const kind=skyPick({all:ALL,hist:[3,1],onDisk:[3,2,1],last:1,prepared:-1,rnd:()=>0,dark:DARK,wantDark:true});
-// two of tonight's kind cached, both seen: the one seen longest ago
-const oldest=skyPick({all:ALL,hist:[0,1,3],onDisk:[3,0],last:1,prepared:-1,rnd:()=>0,dark:DARK,wantDark:true});
-// a half-downloaded clip of the short kind is finished before another
-const half=skyStockPick({all:ALL,have:[],playing:-1,hist:[],failed:new Set(),dark:DARK,rnd:()=>0,partial:[50,8]});
-process.stdout.write(JSON.stringify({rep,wrong,nyc:nyc/300,d50:new Set(shown.slice(40,90)).size,nowait,kind,oldest,half}));
-"""
-_skjs = _skjs.replace("%s", json.dumps([0, 3, 4, 6, 8, 11, 14, 16, 23, 25, 27, 31, 36, 42, 47, 52, 56, 61, 65, 71, 75, 76, 83]))
-try:
-    _skf = _os20.path.join(_tf20.mkdtemp(), "sky.js")
-    open(_skf, "w").write(_skjs)
-    _sko = json.loads(subprocess.run(["node", _skf], capture_output=True, text=True,
-                                     timeout=60).stdout)
-except Exception as _e:
-    _sko = {"err": repr(_e)}
-check("backdrops: dark after dark, light by day, and variety even in short sessions",
-      # (6b323) sessions finish a third of a clip each, as Patrick's do;
-      # the old rules came back within five launches 85 times in 268
-      _sko.get("rep", 99) <= 10 and _sko.get("wrong", 99) <= 3 and _sko.get("d50", 0) >= 15
-      and _sko.get("half") == 50
-      and _sko.get("nyc", 1) < 0.12 and _sko.get("nowait") == 1 and _sko.get("kind") == 3 and _sko.get("oldest") == 3
-      and "wantDark:SKY_NIGHT||firstEver});" in page and "const n=skyStockPick({" in page
-      and "const stocked=spare.length>=PANTRY&&unseenOf(true)>=3" in page
-      and "__SKY_NYC__" not in _M and "SKY_NYC" not in _M,
-      "%r" % _sko)
-
 # (6b323) the shelf keeps eight of EACH kind, and the history of what was
 # seen lives beside the clips, since the window's own copy can come back
 # empty: a clip reported seen is first in the history the page reads
@@ -9057,8 +8942,7 @@ check("backdrops: eight of each kind kept, and the history kept beside them",
       json.loads(_seen[2]).get("ok") is True and (_skh.get("hist") or [None])[0] == 5
       and isinstance(_skh.get("partial"), list) and json.loads(_bad[2]).get("ok") is False
       and "SKY_KEEP = 8" in _M and "for old in mine[:-SKY_KEEP]:" in _M
-      and "for kind in (True, False):" in _M and "hist=skyHistMerge(sc.hist,hist);" in page
-      and page.count("skySeen(i);") == 2,
+      and "for kind in (True, False):" in _M,
       "%r" % [_seen[2][:40], _skh.get("hist")])
 
 # the sun, measured: known sunsets and noons, and the city of a time zone
@@ -9079,7 +8963,7 @@ check("the backdrop's sun: sunsets, noon and the midnight sun where they belong"
       and 47 < _sunv["NY noon"] < 49 and -2.0 < _sunv["Sydney sunset"] < 0.0
       and _sunv["Tromso midnight sun"] > 0
       and (_zll is None or (abs(_zll[0] - 40.71) < 0.1 and abs(_zll[1] + 74.01) < 0.1))
-      and '.replace("__SKY_NIGHT__", json.dumps(sky_is_night()))' in _M,
+      and '"night": sky_is_night(),' in _M,
       "%r" % [_sunv, _zll])
 
 # ...and a clip half downloaded when the app quit resumes next time
@@ -9211,22 +9095,6 @@ check("Settings reopens on its first pane (About in Classic, General in Horizon)
       and 'b.addEventListener("click",()=>settingsPane(b.dataset.pane))' in page
       and page.count('.classList.toggle("on",p.id===') == 1,
       _oa[:300])
-
-# 6b318, per Patrick: "can we have the video fade into another one every
-# hour?" The hour's clip comes from disk only (never a loading bar), is
-# chosen the way a launch chooses, waits out an answer, and reads the
-# night afresh from the server; the crossfade was checked in a browser
-_skc = json.loads(req("/api/sky/cached", cookie=K)[2])
-_rot = page[page.index("setInterval(()=>skyRotate(0),SKY_ROTATE_MS);"):page.index("function skyCrossfade(c,n){")]
-check("backdrops: a new scene every hour, from disk, faded in, never over an answer",
-      isinstance(_skc.get("night"), bool) and isinstance(_skc.get("cached"), list)
-      and "const SKY_ROTATE_MS=60*60*1000;" in page
-      and "if(n==null||n===i||onDisk.indexOf(n)<0)return;" in _rot
-      and "if(generating){if(tries<30)setTimeout(()=>skyRotate(tries+1),60000);return;}" in _rot
-      and 'if(typeof r.night==="boolean")night=r.night;' in _rot
-      and "setTimeout(fillPantry,9000);" in _rot
-      and "#skyline video.sky-next.in{opacity:1;" in page,
-      "%r" % _skc)
 
 print("== chat store (0b) ==")
 # ACCOUNTS STEP 4 (0b, 6b322): the server is the only writer of chats.
@@ -9763,25 +9631,6 @@ check("review: Edit & resend while an answer is being written stops it, waits fo
       and not _gc_ok(page.replace("abortCtl=null;genChat=null;", "abortCtl=null;")),   # every copy (fluid-1's robRelease clears it too)
       "%r" % [k for k, m in _edit_mut.items() if _edit_ok(*m)])
 
-# A server's action chips sit on ONE line and Remove is a red cross chip at its end (6b348, per
-# Patrick: "find a way to put these chips all on one line ... turn remove into a red X chip")
-def _chips_ok(p):
-    acts = p[p.index("+'<div class=\"srv-acts\">"):][:900]
-    return ('data-a="test">Test</button>' in acts and 'data-a="repair">Pair again</button>' in acts
-            and 'data-a="tok">Change token</button>' in acts
-            and acts.index('data-a="tok"') < acts.index('data-a="rm"')
-            and 'aria-label="Remove this server" title="Remove this server">' in acts
-            and '"\\u2715"' in acts and 'Remove this server and its key? Click again.' in acts
-            and ".srv-acts .about-btn.slim{white-space:nowrap}" in p
-            and ".srv-acts .srv-rm{margin-left:auto;color:#e8907e;" in p
-            and ".srv-acts .srv-rm.armed{white-space:normal;" in p)
-_chips_mut = [page.replace('"\\u2715"', '"Remove"', 1),
-              page.replace(".srv-acts .about-btn.slim{white-space:nowrap}", "", 1),
-              page.replace("margin-left:auto;color:#e8907e;", "color:#e8907e;", 1),
-              page.replace('aria-label="Remove this server" ', "", 1)]
-check("server action chips: Test, Pair again, Change token and a red cross Remove on one line",
-      _chips_ok(page) and not any(_chips_ok(m_) for m_ in _chips_mut),
-      "%r" % [_chips_ok(page)] + "%r" % [_chips_ok(m_) for m_ in _chips_mut])
 
 # the sidebar meters' four labels look the same (6b348, per Patrick: "make all the font sizes here the
 # same and the spacing"): the chip's, the memory's and the servers' share size, tracking, line and the
@@ -17902,11 +17751,10 @@ _AL_CK = _SG_PAGE[_SG_PAGE.find("#cloudkey-row{"):][:120]
 _al_bad = [n for n, ok in [
     ("slim 30px line", ".about-btn.slim{padding:7px 14px;font-size:12px;line-height:16px;\n"
      "  box-sizing:border-box;min-height:30px;margin-top:8px;" in _AL_SLIM),
-    ("one row rule", ".ctlrow,.wkey,.srv-tokf,.srv-pair,.srv-acts,.srv-relaybtns,.srv-wakerow{\n"
+    ("one row rule", ".ctlrow,.wkey,.srv-tokf,.srv-pair{\n"
      "  display:flex;align-items:center;min-width:0}" in _AL_ROW),
     ("hidden still hides", ".ctlrow[hidden]{display:none}" in _AL_ROW),
-    # margin-top only: the selector is three classes deep and a bare margin:0 beat
-    # .srv-acts .srv-rm's margin-left:auto, pulling Remove off the right edge
+    # margin-top only (a bare margin:0 once pulled the old card's Remove off the right edge)
     ("the button centred, no top margin", "width:auto;margin-top:0;flex:none;align-self:center;white-space:nowrap}" in _AL_ROW
      and "width:auto;margin:0;flex:none" not in _AL_ROW),
     ("fields the button's height", ".ctlrow>input,.ctlrow>select,.wkey>input,.srv-tokf>input,.srv-pair>input{\n"
@@ -17943,9 +17791,9 @@ _ls_bad = [n for n, ok in [
     # path, which never stops or redraws an answer on its way: 6b624), and still never touches the pane itself
     ("modeShow leaves the message pane alone",
      "inner.innerHTML" not in page.split("function modeShow(which){")[1].split("function switchLane(m,how){")[0]
-     and "inner.innerHTML" not in page.split("function switchLane(m,how){")[1].split("$$(\"#mode-tabs .ltab\")")[0]
-     and "abort" not in page.split("function switchLane(m,how){")[1].split("$$(\"#mode-tabs .ltab\")")[0]
-     and "if(id){if(id!==curChat)loadChat(id);}\n  else if(curChat||messages.length)chatFresh();" in page.split("function switchLane(m,how){")[1].split("$$(\"#mode-tabs .ltab\")")[0]),
+     and "inner.innerHTML" not in page.split("function switchLane(m,how){")[1].split("// ==== THE LANE'S OWN CHAT (6b628): end ====")[0]
+     and "abort" not in page.split("function switchLane(m,how){")[1].split("// ==== THE LANE'S OWN CHAT (6b628): end ====")[0]
+     and "if(id){if(id!==curChat)loadChat(id);}\n  else if(curChat||messages.length)chatFresh();" in page.split("function switchLane(m,how){")[1].split("// ==== THE LANE'S OWN CHAT (6b628): end ====")[0]),
 ] if not ok]
 check("6b463: a RESET replays the answer once and a lane switch leaves the streaming message alone",
       not _ls_bad, "%r" % _ls_bad)
@@ -20341,8 +20189,8 @@ def _svc_page(src):
           + "err:'pairing lost',kind:'auth'},models:[]}];"
           + "srvList[0].access=true;srvList[0].only={ok:true,label:'Desktop \\u00b7 gpt-oss:20b'};"
           + "srvList[2].only={ok:false};"
-          + "process.stdout.write(JSON.stringify([srvCard(srvList[0]),srvCard(srvList[1]),"
-          + "srvCard(srvList[2]),srvMenuRows(),[whereBadge('Desktop \\u00b7 gpt-oss:20b',''),"
+          + "process.stdout.write(JSON.stringify([srvWhere({placement:'gpu+ram'}),srvWhere({placement:'gpu'}),"
+          + "'',srvMenuRows(),[whereBadge('Desktop \\u00b7 gpt-oss:20b',''),"
           + "whereBadge('Llama 3.2 3B, Desktop \\u00b7 qwen3:14b',''),"
           + "whereBadge('Llama 3.2 3B, Groq 120B, Desktop \\u00b7 x:1b',''),"
           + "whereBadge('cloud box \\u00b7 x:1b',''),whereBadge('Llama 3.2 3B',''),"
@@ -20355,13 +20203,7 @@ def _svc_page(src):
     except Exception as e_:
         return False, "node: %r" % e_
     got = {
-        "card ok": 'class="srv ok"' in o[0] and "Paired · reachable · 42 ms · Ollama 0.34.4" in o[0]
-        and "gpt-oss:120b <i>· card + memory, slower</i> <i>· loaded</i>" in o[0]
-        and "qwen3:14b</div>" in o[0] and "old:7b</div>" in o[0]
-        and 'data-a="repair">Pair again' in o[0] and 'class="srv-code"' not in o[0],
-        "card unpaired": 'class="srv warn"' in o[1] and 'class="srv-code"' in o[1]
-        and "Type the code from the server’s pairing window." in o[1] and "Not paired · Studio didn’t answer." in o[1],
-        "card lost": 'class="srv bad"' in o[2],
+        "note": o[0] == "card + memory, slower" and o[1] == "",   # (6b775) the Classic card is gone; the placement note (the Advanced rows') run alone
         # (6b337) ONE row per paired server in the menu; its models are in the flyout it opens
         "menu": o[3].count('data-sv="') == 2 and "data-s=" not in o[3] and "Studio" not in o[3]
         and '<span class="enm">Desktop</span><span class="edsc"></span>' in o[3]
@@ -20376,15 +20218,9 @@ def _svc_page(src):
         # reads as the cloud; a council names its servers beside "this Mac"
         "badge": o[4] == ["Desktop", "this Mac + Desktop", "cloud + Desktop", "cloud box",
                           "this Mac", "cloud + Desktop", "Desktop \u00b7 llava:7b"],
-        # (review) the Access token: said on the card, changed from it
-        "token": ">Token saved<" in o[0] and ">No token<" in o[1]
-        and 'data-a="tok">Change token' in o[0] and 'data-a="tok"' not in o[1]
-        and 'data-k="aid"' in o[1] and 'data-k="asec"' in o[1] and 'data-a="toksave"' in o[1]
-        and 'srvPost("access",{id:id,access_id:v("aid").trim(),access_secret:v("asec").trim()});' in src,
-        # (review) a repaint keeps what was typed, the cursor and the card's line
-        "kept": '<div class="srv-msg">Paired.</div>' in o[0]
-        and 'class="srv-code" data-k="code"' in o[1]
-        and "      if(k[i.dataset.k]!=null)i.value=k[i.dataset.k];});" in src
+        # (review) the Access token's save, and a repaint keeps what was typed and the cursor (the card itself is sxSrvCard's)
+        "token": 'srvPost("access",{id:id,access_id:v("aid").trim(),access_secret:v("asec").trim()});' in src and "+(srvTokOpen[s.id]?\"\":'<button class=\"about-btn slim\" data-a=\"tok\">Change token</button>')" in src,
+        "kept": "      if(k[i.dataset.k]!=null)i.value=k[i.dataset.k];});" in src
         and "    if(i){i.focus();try{i.setSelectionRange(foc[2],foc[3]);}catch(e){}}" in src
         and "  srvMsgs[id]=t||\"\";" in src,
         "pane": 'data-pane="p-servers">Servers</button>' in src
@@ -20636,39 +20472,11 @@ def _svc_gpu(src):
                     and r2.get("gpu", {}).get("vendor") == "nvidia" and s2[-1]["path"] == "/v1/info"
                     and r3.get("gpu") is None and not r3.get("err")
                     and ns["_srv_public"](e)["gpu"] is None)
-    # the chips, in node
-    i0 = src.index("function esc(s){")
-    js = (src[i0:src.index(";}\n", i0) + 3]
-          + src[src.index("const SRV_GPU="):src.index("function paintSrvChips(){")]
-          + "const S=(id,v,x)=>Object.assign({id:id,name:'Desk '+id,paired:true,"
-          + "status:{at:1,reachable:true}},x||{},{gpu:v});"
-          + "process.stdout.write(JSON.stringify(["
-          + "srvChipsHtml([S('a',{vendor:'amd',name:'Radeon RX 6900 XT',vram_bytes:17163091968})]),"
-          + "srvChipsHtml([S('n',{vendor:'nvidia',name:'',vram_bytes:null})]),"
-          + "srvChipsHtml([S('i',{vendor:'intel',name:'Arc B580',vram_bytes:12884901888},"
-          + "{status:{at:1,reachable:false,err:'x'}})]),"
-          + "srvChipsHtml([S('z',null),S('u',{vendor:'apple'}),S('p',{vendor:'amd'},{paired:false})]),"
-          + "srvChipsHtml([S('a',{vendor:'amd'}),S('b',{vendor:'amd'})])]));")
-    open(os.path.join(_si_dir, "chips34.js"), "w").write(js)
-    try:
-        o = json.loads(subprocess.run(["node", os.path.join(_si_dir, "chips34.js")],
-                                      capture_output=True, text=True, timeout=30).stdout)
-    except Exception as e_:
-        return False, "node: %r" % e_
-    out["chips"] = (o[0] == '<div class="srv-chip amd" title="Desk a · Radeon RX 6900 XT · 16 GB">'
-                    '<i></i><b>AMD</b></div>'
-                    and o[1] == '<div class="srv-chip nvidia" title="Desk n"><i></i><b>NVIDIA</b></div>'
-                    and o[2] == '<div class="srv-chip intel off" title="Desk i · Arc B580 · 12 GB">'
-                    '<i></i><b>INTEL</b></div>'
-                    and o[3] == "" and o[4].count('class="srv-chip amd"') == 2)
-    out["style"] = ('<div id="accel-chip" hidden><i></i><b></b></div>\n' in src
-                    and src.index('<div id="accel-chip" hidden>') < src.index('<div id="srv-chips"></div>')
-                    < src.index('<div id="cbtns">')
-                    and "#accel-chip,.srv-chip{" in src and "#accel-chip i,.srv-chip i{" in src
-                    and "#accel-chip.amd,.srv-chip.amd{--ac:#ed1c24}" in src
-                    and "#accel-chip.nvidia,.srv-chip.nvidia{--ac:#76b900}" in src
-                    and ".srv-chip.intel{--ac:#3d8fe0}" in src and ".srv-chip.off{opacity:.45}" in src
-                    and "  paintEngMenuServers();\n  paintSrvChips();\n}" in src)
+    # (6b775) the composer's server chips and the MLX/NVIDIA chip were Classic's: gone, page and code
+    o = None
+    out["no chips"] = ('id="accel-chip"' not in src and 'id="srv-chips"' not in src and "srvChipsHtml" not in src
+                       and ".srv-chip" not in src and 'const SRV_GPU={amd:"AMD",nvidia:"NVIDIA",intel:"INTEL"};' in src
+                       and "  paintEngMenuServers();\n  paintSrvChips();\n}" in src)
     # a long engine menu fits the window and scrolls (6b336): capped to the
     # roomier side, kept on screen, its scroll kept across a repaint, its
     # bubble closed on scroll, refitted on resize
@@ -20701,7 +20509,7 @@ _SV_CHECKS = [("servers: PROTOCOL.md's vectors, rebuilt byte for byte (device id
               ("servers: labels, a one-model chat, no cloud gate, and profile B sees none of A's",
                _svc_policy),
               ("servers: where they meet run_model, the council, the benchmark and /api/chat", _svc_pins),
-              ("servers: the pane's cards and the engine menu's rows (node)", _svc_page),
+              ("servers: the engine menu's rows, the flyout and the badge (node; 6b775: the Classic card is gone)", _svc_page),
               ("servers: a picture for a server pick goes to that server's reader, or is said "
                "(review)", _svc_vision),
               ("servers: a trickling stream ends, a check has a deadline and runs once at a time "
@@ -20824,8 +20632,6 @@ _SV_MUT = [
     ("typed values lost on a repaint", "      if(k[i.dataset.k]!=null)i.value=k[i.dataset.k];});", "      });"),
     ("no Change Access token", "    +(srvTokOpen[s.id]?\"\":'<button class=\"about-btn slim\" data-a=\"tok\">Change token</button>')",
      "+''"),
-    ("the card's line lost on a repaint", "esc(srvMsgs[s.id]||\"\")+'</div></div>';",
-     "''+'</div></div>';"),
     ("X-Models sent raw", 'self.send_header("X-Models", header_text(xm))', 'self.send_header("X-Models", xm)'),
     ("the page not decoding X-Models", 'function hdrText(v){try{return decodeURIComponent(v||"");}',
      'function hdrText(v){try{return (v||"");}'),
@@ -20841,8 +20647,6 @@ _SV_MUT = [
     ("a card guessed", '    if not isinstance(g, dict) or g.get("vendor") not in ("amd", "nvidia", "intel"):\n        return None',
      '    if not isinstance(g, dict):\n        return None'),
     ("no /v1/info asked", '            if gpu is None and time.monotonic() < end - 1:', '            if False:'),
-    ("a chip for an unpaired server", "filter(s=>s.paired&&s.gpu&&SRV_GPU[s.gpu.vendor])", "filter(s=>s.gpu&&SRV_GPU[s.gpu.vendor])"),
-    ("a silent server's chip not dimmed", '(wkr?" waking":st.reachable===false||st.err?" off":"")', '(wkr?" waking":"")'),   # (6b710: a waking chip says so first)
     ("the chips never painted", "  paintEngMenuServers();\n  paintSrvChips();\n}", "  paintEngMenuServers();\n}"),
     ("a server-led council warms a catalog name inside it", "            for label, target in ({} if server_label(model_name)\n"
      "                                  else MODEL_ROUTES).items():",
@@ -21070,7 +20874,7 @@ def _svc_testbtn(src):
     a = src.index("function esc(s){")
     esc = src[a:src.index(";}\n", a) + 3]
     res = src[src.index("const SRV_TEST_HOLD_MS="):src.index("// SLEEP WHEN IDLE (6b346")]
-    card = src[src.index("function srvCard(s){"):src.index("function paintServers(){")]
+    card = ""   # (6b775) the Classic card is gone; sxSrvCard draws the line with its kind (pinned below in the source)
     js = esc + r"""
 const srvStatus=s=>"ok",srvWhere=m=>"",srvPairOpen={},srvArmed={},srvTokOpen={},srvMsgs={},srvMsgKind={},srvSleep={},srvSets={};
 function srvSleepHtml(){return "";}
@@ -21087,12 +20891,6 @@ const R={
  unpaired:srvTestResult(mk(false,{at:1,reachable:true,latency_ms:9})),
  never:srvTestResult(mk(true,{})),
  none:srvTestResult({})};
-srvMsgs.a1="OK";srvMsgKind.a1="ok";
-R.cardOk=srvCard(mk(true,{at:1}));
-srvMsgs.a1="x";srvMsgKind.a1="bad";
-R.cardBad=srvCard(mk(true,{at:1}));
-srvMsgs.a1="";srvMsgKind.a1="";
-R.cardNone=srvCard(mk(true,{at:1}));
 process.stdout.write(JSON.stringify(R));
 """
     pth = os.path.join(_si_dir, "test67.js")
@@ -21107,8 +20905,7 @@ process.stdout.write(JSON.stringify(R));
         and "certificate" in R["cert"]["text"] and R["lost"]["text"] == "Desk no longer accepts this computer.",
         "not paired is said, not OK": R["unpaired"] == {"kind": "warn", "text": "Reachable (9 ms). Pair it first."},
         "no answer yet": R["never"]["kind"] == "warn" and R["none"]["kind"] == "warn",
-        "the card carries the kind": '<div class="srv-msg ok">OK</div>' in R["cardOk"]
-        and '<div class="srv-msg bad">x</div>' in R["cardBad"] and '<div class="srv-msg"></div>' in R["cardNone"],
+        "the card carries the kind": "  h+='<div class=\"srv-msg'+(srvMsgKind[s.id]?' '+srvMsgKind[s.id]:'')+'\">'+esc(srvMsgs[s.id]||\"\")+'</div>';" in src,
         "the handler shows it and holds it": 'if(a==="test"){' in src
         and "const r=d.err?{kind:\"bad\",text:d.err}:srvTestResult(d.server||s)" in src
         and "    srvMsg(id,r.text,r.kind);\n    setTimeout(" in src
@@ -21133,7 +20930,7 @@ _SVT_MUT = [
     ("an error shown as OK", "  if(st.err)return {kind:\"bad\",text:st.err};\n  if(!st.at)", "  if(!st.at)"),
     ("not paired shown as OK", "  if(!s.paired)return {kind:\"warn\",", "  if(false)return {kind:\"warn\","),
     ("held for ever", "if(srvTestSeq[id]===seq&&srvMsgs[id]===r.text)srvMsg(id,\"\");", "if(false)srvMsg(id,\"\");"),
-    ("the colour not on the card", "    +'<div class=\"srv-msg'+(srvMsgKind[s.id]?\" \"+srvMsgKind[s.id]:\"\")+'\">'", "    +'<div class=\"srv-msg\">'"),
+    ("the colour not on the card", "  h+='<div class=\"srv-msg'+(srvMsgKind[s.id]?' '+srvMsgKind[s.id]:'')+'\">'", "  h+='<div class=\"srv-msg\">'"),
 ]
 _svtm = []
 for _d67, _o67, _nw67 in _SVT_MUT:
@@ -21617,7 +21414,7 @@ def _soc_menu(src):
     flyout ("<name> Only" first, then its models), placed inside the window."""
     i0 = src.index("function esc(s){")
     js = (src[i0:src.index(";}\n", i0) + 3] + _SO_PRE
-          + src[src.index("function srvWhere(m){"):src.index("function srvStatus(s){")]
+          + src[src.index("function srvWhere(m){"):src.index("// what a press of Test ends in (6b367")]
           + src[src.index("function flyClick("):src.index("function paintEngMenuServers(){")]
           + "const GBM=(n,p)=>({name:n,label:'Desk <b>&\" \\u00b7 '+n,placement:p||'gpu'});"
           + "let srvList=[{id:'a1b2c3d4',name:'Desk <b>&\"',paired:true,status:{at:1,reachable:true},"
@@ -21760,7 +21557,7 @@ def _soc_adv(src):
     js = (src[i0:src.index(";}\n", i0) + 3] + _SO_PRE
           + "let adv=null;"
           + src[src.index("const ADV_CLOUD={"):src.index("const ADV_WHY={")]
-          + src[src.index("function srvWhere(m){"):src.index("function srvStatus(s){")]
+          + src[src.index("function srvWhere(m){"):src.index("// what a press of Test ends in (6b367")]
           + src[src.index("function advServerRows(sel){"):src.index("function advWhy(){")]
           + "const GBM=(s,n,p)=>({name:n,label:s+' \\u00b7 '+n,placement:p||'gpu'});"
           + "let srvList=[{id:'a1b2c3d4',name:'Desk <b>',paired:true,status:{at:1},"
@@ -22873,7 +22670,7 @@ def _p2c_pins(src):
         "merge on the server": "    elif merger in MODEL_ROUTES and comp not in MODEL_ROUTES and _pen_kind != \"local\":" in rc
         and "                # the server didn't write it: this computer's copy does" in rc,
         "page badge": '                  else if(d.w==="local"||d.w==="mix"){srvWho="";if(d.m)lastModels=String(d.m);}' in src,
-        "settings switch": ('    +(s.paired?\'<label class="srv-pref"><input type="checkbox" data-a="prefer"\'' in src
+        "settings switch": ('<span>Use for answers</span><input type="checkbox" class="sx-sw" data-a="prefer"' in src
                             and '  try{d=await srvPost("prefer",{id:id,on:c.checked});}' in src
                             and 'elif op not in ("pair", "test", "access", "remove", "prefer"):' in src
                             and "                out = server_set_prefer(self.ctx, sid, d.get(\"on\"))" in src),
@@ -23015,9 +22812,8 @@ def _p5c_nodes(src):
         "chip": o["chip"] == ["Fast", "Thinking \u00b7 A"] and o["chip2"] == "Fast \u00b7 Desk gpt-oss:20b",
         "bubble": "4 of 6 server models fit the time a blend has" in o["pro"] and "server models fit" not in o["th"],
         # the switch's words: the Code lane's agents read a folder, and what they read goes to the model that answers
-        "label": "<span>Use for Fast, Thinking, Pro and Code</span></label>'" in src
-        and "      +'<div class=\"srv-hint\">Code agents may send a folder you choose to this server.</div>':\"\")"
-            "" in src,
+        "label": "<span>Use for answers</span>" in src
+        and "Used by Fast, Thinking, Pro and Code. Code may send it chosen folders." in src,
         "tiers say the cap": "                if _cap:\n                    out[name][\"srvcap\"] = {\"seated\": _cap[0], \"of\": _cap[1]}" in src,
         "wired": "        ev.stopPropagation();hideTierPop();\n        srvRowClick(el.dataset.sv);" in src
         and "      clearTimeout(engSubTimer);if(engSubByHover&&!det.aiming())closeEngSub();});" in src,
@@ -24190,7 +23986,7 @@ def _smc_page(src):
     bubble (node)."""
     i0 = src.index("function esc(s){")
     js = (src[i0:src.index(";}\n", i0) + 3] + _SO_PRE
-          + src[src.index("function srvWhere(m){"):src.index("function srvStatus(s){")]
+          + src[src.index("function srvWhere(m){"):src.index("// what a press of Test ends in (6b367")]
           + src[src.index("function flyClick("):src.index("function paintEngMenuServers(){")]
           + "const GBM=(n,p)=>({name:n,label:'Desk <b>&\" \\u00b7 '+n,placement:p||'gpu'});"
           + "let srvList=[{id:'a1b2c3d4',name:'Desk <b>&\"',paired:true,status:{at:1,reachable:true},"
@@ -26256,7 +26052,7 @@ check("server pictures (live): with ComfyUI the check says Images and Video, kep
       and _st34.S_IMODE(os.stat(_sfile34).st_mode) == 0o600
       and len(_l56_caps) == 1 and _l56_caps[0]["access"] and _l56_caps[0]["body"] == ""
       and {"X-O1-Device", "X-O1-Signature", "X-O1-Nonce"} <= set(_l56_caps[0]["headers"])
-      and '<span class="srv-cap">Images</span>' in _l56_html and '<span class="srv-cap">Video</span>' in _l56_html,
+      and '<span class="sx-chip">Images</span>' in _l56_html and '<span class="sx-chip">Video</span>' in _l56_html,
       "%r" % [_l56_b.get("gen"), _l56_row().get("gen"), len(_l56_caps)])
 
 # a picture, made on the server
@@ -30872,7 +30668,7 @@ def _m42c_text(src):
     srv = src[src.index("def _srv_usage_gpu(js)"):src.index("# ---- sleep when idle and waking (6b346)")]   # the meter code only; the sleep, wake and relay code after it holds a token of its own
     out = {}
     out["words"] = not re.search(r"(?i)ollama1|secret|seed|device_key|access_id|console\.", seg + css + srv)
-    out["hook"] = ("  if(box)box.innerHTML=srvChipsHtml(srvList);\n  srvMetersRefresh();\n}" in src
+    out["hook"] = ("  if(globalThis.hzReady)hzMachinesPaint();   // the header's machines follow the servers (6b526)\n  srvMetersRefresh();\n}" in src
                    and "  paintEngMenuServers();\n  paintSrvChips();\n}" in src)
     out["css"] = ("#telemetry .srv-mrow.off{opacity:.45}" in css
                   and "#telemetry .srv-mrow .t-head span{min-width:0;overflow:hidden;text-overflow:ellipsis}" in css)
@@ -30957,8 +30753,8 @@ _M42_MUT = [
     ("a benchmark counted as a failure", "  if(d&&d.paused){u.due=Date.now()+3000;return;}     // a benchmark is running\n", ""),
     ("rows made again at every reading", "let el=have[r.id];delete have[r.id];", "let el=null;"),
     ("the rows before memory pressure", "    tel.appendChild(box);\n", '    tel.insertBefore(box,document.getElementById("mem-meter").closest(".meter-row"));\n'),
-    ("the chips not waking the rows", "  if(box)box.innerHTML=srvChipsHtml(srvList);\n  srvMetersRefresh();\n}",
-     "  if(box)box.innerHTML=srvChipsHtml(srvList);\n}"),
+    ("the chips not waking the rows", "  if(globalThis.hzReady)hzMachinesPaint();   // the header's machines follow the servers (6b526)\n  srvMetersRefresh();\n}",
+     "  if(globalThis.hzReady)hzMachinesPaint();\n}"),
     ("a benchmark not pausing the read", 'if _bench["running"]:\n                self._send_json({"ok": True, "paused": True})',
      'if False:\n                self._send_json({"ok": True, "paused": True})'),
     ("an unpaired server read", "    if e is None or not _srv_paired(e):\n        return {\"ok\": False}\n    try:\n        if not cai_crypto.available():\n            return {\"ok\": False}\n        st, js = _srv_json(e, \"GET\", \"/v1/usage\"",
@@ -31108,7 +30904,7 @@ process.stdout.write(JSON.stringify(R));
 })();
 '''
 
-_M53_CHIP = r'''
+_M53_CHIP_GONE = r'''
 let tier="Fast",cloudSt=null;
 const chipEl={hidden:true,title:"Cloud models are on"};
 const document={getElementById:id=>id==="cloud-chip"?chipEl:null};
@@ -31163,14 +30959,6 @@ def _m53_node(src):
     p = subprocess.run(["node", pth], capture_output=True, text=True, timeout=60)
     return json.loads(p.stdout), p.stderr[:600]
 
-
-def _m53_chip_node(src):
-    a = src.index("function cloudChipOn(cs,t){")
-    b = src.index("(async function paintAccel(){")
-    pth = os.path.join(_si_dir, "cloudchip54.js")
-    open(pth, "w").write(_M53_CHIP + src[a:b] + _M53_CHIP_T)
-    p = subprocess.run(["node", pth], capture_output=True, text=True, timeout=60)
-    return json.loads(p.stdout), p.stderr[:600]
 
 
 def _m53c_link(src):
@@ -31272,31 +31060,6 @@ def _m53c_text(src):
     return all(out.values()), out
 
 
-def _m54c_chip(src):
-    R, err = _m53_chip_node(src)
-    c = R["combos"]
-    out = {}
-    out["off"] = not any(c[k] for k in ("nokey", "nokeyOff", "keyOff", "restingOff", "failedOnly", "cloudOnlyNoKey",
-                                        "none", "noneCO"))
-    out["configured"] = c["noProviders"] is True        # /api/cloud's own "configured" is enough with the power on
-    out["on"] = all(c[k] for k in ("keyOn", "resting", "allResting", "failedPlusOk", "cloudOnly", "cloudOnlyResting"))
-    out["tier"] = R["tier"] == [False, True, False, 0]
-    out["load"] = R["load"] == [True, ["/api/cloud"]] and R["thrown"] is True
-    return all(out.values()), [out, err]
-
-
-def _m54c_text(src):
-    out = {}
-    out["markup"] = ('<div id="srv-chips"></div>\n      <!-- cloud models are on (6b354): a light blue dot and "cloud", hidden otherwise -->\n'
-                     '      <div id="cloud-chip" class="srv-chip cloud" title="Cloud models on" hidden><i></i><b>cloud</b></div>' in src)
-    out["css"] = (".srv-chip.cloud{--ac:#7cc4ff}" in src and "#cloud-chip[hidden]{display:none}" in src
-                  and "#accel-chip,.srv-chip{" in src)
-    out["hooks"] = ('  $("#chip-model").textContent=tierLabel();\n  paintCloudChip();\n}' in src
-                    and "  cloudChipSet(cs);      // the composer's chip reads the same answer (6b354)\n" in src
-                    and "  if(ok)cloudChipLoad();\n" in src)
-    out["call"] = 'c.hidden=!cloudChipOn(cloudSt,tier);' in src
-    return all(out.values()), out
-
 
 _M53_CHECKS = [
     ("servers more: no link with one or two servers (the card as it is), \"+N more\" from a third "
@@ -31311,11 +31074,6 @@ _M53_CHECKS = [
      "profile change and a hidden window stop it (node)", _m53c_poll),
     ("servers more: the dialog's markup (role, aria-modal, aria-labelledby, hidden), Escape, click outside, "
      "Tab, the link and the CSS are in the page; no innerHTML, no request and no timer in its code", _m53c_text),
-    ("cloud chip: shown only with a key and cloud power on, or on Cloud Only; hidden with no key, with the "
-     "power off, or with only failed keys; a resting provider counts; follows the tier with no request (node)",
-     _m54c_chip),
-    ("cloud chip: the markup (light blue dot, \"cloud\", tooltip, hidden), the CSS and the hooks (the model "
-     "chip's repaint, the cloud read, the power switch)", _m54c_text),
 ]
 
 
@@ -31332,9 +31090,9 @@ def _m53_run(src):
 
 for _n53, _o53, _d53 in _m53_run(_MILLENAI_SRC):
     check(_n53, _o53, "%r" % (_d53,))
-check("servers more: the served page holds the dialog, the link's style, the cloud chip (hidden) and no unreplaced token for them",
-      '<div id="srvall-veil" hidden>' in page and '<div id="cloud-chip" class="srv-chip cloud" title="Cloud models on" hidden>' in page
-      and "function srvAllOpen(){" in page and "function cloudChipOn(cs,t){" in page, "")
+check("servers more: the served page holds the dialog and the link's style (6b775: Classic's cloud chip is gone)",
+      '<div id="srvall-veil" hidden>' in page and 'id="cloud-chip"' not in page
+      and "function srvAllOpen(){" in page and "function cloudChipOn(" not in page, "")
 
 _M53_MUT = [
     ("the link with two servers", 'filter(s=>s.paired&&s.gpu&&SRV_GPU[s.gpu.vendor]).length-SRV_METER_MAX);',
@@ -31380,21 +31138,6 @@ _M53_MUT = [
     ("the card's two read again at every tick", "const poll=o.ids.filter(id=>(o.due[id]||0)<=o.now);", "const poll=o.ids.slice();"),
     ("a hidden window read with the dialog open", "if(!o.ids.length||!o.page)return {poll:[],next:null};", "if(!o.ids.length)return {poll:[],next:null};"),
     ("\"not read\" back", 'u.ok?"usage not reported":"reading\\u2026"', 'u.ok?"usage not reported":"not read"'),
-    ("shown without cloud power", '(!!cs.turbo||t==="Cloud Only"||', '(true||t==="Cloud Only"||'),
-    ("Cloud Only not showing it", '(!!cs.turbo||t==="Cloud Only"||', "(!!cs.turbo||"),
-    ("a resting provider not counted", 'const has=!!cs.configured||Object.keys(pv).some(k=>(pv[k]||{}).status==="ok");',
-     "const has=!!cs.configured;"),
-    ("a failed key counted", '(pv[k]||{}).status==="ok");', '(pv[k]||{}).status!=="");'),
-    ("shown with no key", "const has=!!cs.configured||", "const has=true||"),
-    ("the chip never hidden", "c.hidden=!cloudChipOn(cloudSt,tier);", "c.hidden=false;"),
-    ("a null answer shown", "if(!cs)return false;\n  const pv", "if(!cs)return true;\n  const pv"),
-    ("the model chip's repaint not moving it", '  $("#chip-model").textContent=tierLabel();\n  paintCloudChip();\n}',
-     '  $("#chip-model").textContent=tierLabel();\n}'),
-    ("the cloud read not moving it", "  cloudChipSet(cs);      // the composer's chip reads the same answer (6b354)\n", ""),
-    ("the power switch not moving it", "  if(ok)cloudChipLoad();\n", ""),
-    ("the chip shown from the start", 'title="Cloud models on" hidden><i></i><b>cloud</b>', 'title="Cloud models on"><i></i><b>cloud</b>'),
-    ("another tooltip", 'title="Cloud models on" hidden>', 'title="Cloud is on" hidden>'),
-    ("a colour that isn't blue", ".srv-chip.cloud{--ac:#7cc4ff}", ".srv-chip.cloud{--ac:#ed1c24}"),
 ]
 _m53m = []
 for _d53, _o53, _n53 in _M53_MUT:
@@ -31403,7 +31146,7 @@ for _d53, _o53, _n53 in _M53_MUT:
         continue
     _r53 = _m53_run(_MILLENAI_SRC.replace(_o53, _n53, 1))
     _m53m.append((_d53, [n for n, o, _x in _r53 if not o][:1] or "MISSED"))
-check("servers more and the cloud chip: %d mutations, each caught by a check above" % len(_M53_MUT),
+check("servers more: %d mutations, each caught by a check above" % len(_M53_MUT),
       all(isinstance(v, list) for _d, v in _m53m), "%r" % [x for x in _m53m if not isinstance(x[1], list)])
 # ==== 6b353 servers more link: end ====
 
@@ -31662,8 +31405,9 @@ def _w46_node(src):
     i0 = src.index("function esc(s){")
     esc = src[i0:src.index(";}\n", i0) + 3]
     a = src.index("function srvSleepParse(raw){")
-    b = src.index("function srvCard(s){")
-    js = esc + "let srvLan=false;let srvRelayOpen={};\n" + src[a:b] + r'''
+    b = src.index("function paintServers(){")
+    # (6b775) the Classic card's markup (srvSleepHtml, srvWakeBtn) is gone: stubs keep the run's shape
+    js = esc + "let srvLan=false;let srvRelayOpen={};function srvSleepHtml(){return \"\";}function srvWakeBtn(){return \"\";}\n" + src[a:b] + r'''
 const R={};
 const P=srvSleepParse;
 R.parse=[P("30"),P("5"),P("1440"),P("4"),P("0"),P("1441"),P("99999"),P(""),P("abc"),P("3.5"),P("-5"),P("1e3"),P(" 45 "),
@@ -31733,18 +31477,8 @@ def _w46c_ui(src):
                    and n[4] == {"st": "err", "msg": "It said no."} and n[5] == {"st": "ok", "minutes": 45}
                    and n[6] == {"st": "off"} and n[7] == {"st": "off"}
                    and n[8] == {"st": "ok", "enabled": False, "minutes": 30, "supported": False, "wakeable": False})
-    h = R["html"]
-    out["html"] = (h[0] == ""
-                   and h[1] == ('<div class="srv-sleep"><div class="srv-row"><label class="srv-pref">'
-                                '<input type="checkbox" data-a="sleepon" checked><span>Sleep when idle</span></label>'
-                                '<span class="srv-mins"><input type="number" min="5" max="1440" step="1" inputmode="numeric" '
-                                'data-a="sleepmin" data-k="smin" value="45" aria-label="Minutes idle before sleep">'
-                                '<span>minutes</span></span></div><div class="srv-hint">Sleeps after this long idle. '
-                                'Wakes when you ask.</div><div class="srv-relay"><div class="srv-wakerow"><button class="about-btn slim" '
-                                'data-a="relayopen" aria-expanded="false">Advanced<span class="srv-disc" aria-hidden="true"></span></button></div></div></div>')
-                   and "<input" not in h[2] and "Reading\u2026" in h[2] and "Sleep when idle" in h[2]
-                   and "&lt;b&gt;x&lt;/b&gt; &amp; y" in h[3] and "<b>x</b>" not in h[3] and "<input" not in h[3]
-                   and "<input" not in h[4] and 'value="30"' not in h[4] and "checked" not in h[4])
+    # (6b775) the Classic card's sleep markup is gone; the Horizon card shows the switch and minutes only once read
+    out["html"] = "    if(!z.unknown&&!z.disabled)h+='<div class=\"sx-srow\"><span class=\"sx-sleep\">Sleeps after <input type=\"number\"" in src
     # THE SERVER HOLDS IT (6b375): a read that fails shows "couldn't read", never an off switch or a
     # default of 30; a write that fails keeps what the server last said; each opening reads again
     rd, wr, un = R["read"], R["write"], R["unk"]
@@ -31756,24 +31490,21 @@ def _w46c_ui(src):
                         and wr[1]["st"] == "ok" and wr[1]["msg"] == "It said no." and wr[1]["minutes"] == 45
                         and wr[2] == {"st": "off"} and wr[3] == {"st": "old"}
                         and wr[4] == {"st": "ok", "enabled": False, "minutes": 60, "supported": True, "wakeable": True}
-                        and all(x["unknown"] and not x["checked"] and x["minutes"] is None and x["disabled"] for x in un)
-                        and "The server isn\u2019t answering." in R["htmlOff"]
-                        and "<input" not in R["htmlOff"] and "<input" not in R["htmlErr"])
+                        and all(x["unknown"] and not x["checked"] and x["minutes"] is None and x["disabled"] for x in un))
     # the card carries it, loads it with the pane, and the strings have no product name
     a = src.index("function srvSleepParse(raw){")
-    b = src.index("function srvCard(s){")
+    b = src.index("function paintServers(){")
     c = src.index("// the switch and the minutes box (6b346)")
     dd = src.index('$("#srv-list").addEventListener("click"', c)
     seg = src[a:b] + src[c:dd]
     out["reads again"] = ("  gs.forEach(s=>{srvSleep[s.id]={st:\"load\"};});" in src
                           and "srvSleep[s.id]=srvSleepNext(undefined,d||{ok:false,kind:\"offline\"});" in src
                           and "srvSleep[id]=srvSleepNext(z,d,true);" in src
-                          and "srv-sleep" in src and "s.sleep" not in seg)
-    out["wiring"] = ("    +srvSleepHtml(s,srvSleep[s.id])" in src and "loadServers(true).then(srvSleepLoadAll);" in src
+                          and 'data-a="sleepon"' in src and "s.sleep" not in seg)
+    out["wiring"] = ("  const z=typeof srvSleepView===\"function\"?srvSleepView(srvSleep[s.id]):{unknown:true};" in src and "loadServers(true).then(srvSleepLoadAll);" in src
                      and 'srvPost("sleep",body)' in seg and 'api("/api/servers/sleep?id="+encodeURIComponent(s.id))' in seg
                      and "c.disabled=true;" in seg and 'c.dataset.a==="sleepon"' in seg
-                     and "body={id:id,minutes:p.v};" in seg and "body={id:id,enabled:c.checked};" in seg
-                     and ".srv-sleep input:disabled{opacity:.45;cursor:default}" in src)
+                     and "body={id:id,minutes:p.v};" in seg and "body={id:id,enabled:c.checked};" in seg)
     out["words"] = not re.search(r"(?i)ollama1|secret|seed|console\.|\bmac\b", seg)
     return all(out.values()), [out, err]
 
@@ -31988,7 +31719,7 @@ _W46_MUT = [
     ("the minutes box not clamped", "return {v:Math.max(5,Math.min(1440,n)),clamped:n<5||n>1440};", "return {v:n,clamped:false};"),
     ("the controls usable while it's off", 'else if(z.st==="off")v.hint', 'else if(z.st==="off"&&false)v.hint'),
     ("a failed read shown as the last value", 'if(write&&p.st==="ok")return', 'if(p.st==="ok")return'),
-    ("a switch and 30 minutes shown before it is read", "  if(v.unknown)return '<div class=\"srv-sleep\">", "  if(false)return '<div class=\"srv-sleep\">"),
+    ("a switch and 30 minutes shown before it is read", "    if(!z.unknown&&!z.disabled)h+='<div class=\"sx-srow\">", "    if(true)h+='<div class=\"sx-srow\">"),
     ("the last opening's values shown while it loads", 'gs.forEach(s=>{srvSleep[s.id]={st:"load"};});',
      'gs.forEach(s=>{if(!srvSleep[s.id])srvSleep[s.id]={st:"load"};});'),
     ("a failed read called off", 'if(k==="offline"||!k)return {st:"off"};', 'if(k==="offline"||!k)return {st:"ok",enabled:false,minutes:30,supported:true};'),
@@ -31996,7 +31727,7 @@ _W46_MUT = [
     ("no deep sleep usable", "else if(z.supported===false)v.hint", "else if(false)v.hint"),
     ("an old kit's answer lost", 'if(k==="old")return {st:"old"};', ""),
     ("the pane not loading the setting", "loadServers(true).then(srvSleepLoadAll);", "loadServers(true);"),
-    ("the card without it", "    +srvSleepHtml(s,srvSleep[s.id])", ""),
+    ("the card without it", "  const z=typeof srvSleepView===\"function\"?srvSleepView(srvSleep[s.id]):{unknown:true};", "  const z={unknown:true};"),
     ("a minutes box that saves nothing", 'body={id:id,minutes:p.v};', 'body={id:id};'),
     ("the box left enabled while saving", "  c.disabled=true;\n  let d;\n  try{d=await srvPost(\"sleep\"", "  let d;\n  try{d=await srvPost(\"sleep\""),
 ]
@@ -32599,7 +32330,7 @@ def _l30c_text(src):
         and "Local network access is off (Settings > Privacy & Security > Local Network)." in src
         and 'srvMsg(id,"Sent to "+s.name+".","ok")' in src
         and 'srvPost("wake-test",{id:id})' in src and 'srvPost("lan-settings",{id:id})' in src
-        and 'data-a="waketest">Wake server</button>' in src
+        and 'data-a="sxwake">\'+(waking?"Try again":"Wake")+\'</button>' in src
         and "Test wake-up" not in src)
     return all(out.values()), out
 
@@ -32609,12 +32340,12 @@ def _l30c_ui(src):
     w = R["wake"]
     wo = R["wakeOff"]
     out = {}
-    out["button"] = ('data-a="waketest">Wake server</button>' in w[0] and w[1] == "" and 'data-a="lansettings"' not in w[0])
+    # (6b775) the Classic card's Wake server key (srvWakeBtn) is gone; the Horizon card offers Wake when asleep
+    out["button"] = ("((st===\"asleep\"&&!waking)||(waking&&wk.state===\"fail\")?'<button type=\"button\" class=\"about-btn slim sx-pri\" data-a=\"sxwake\">'" in src
+                     and w[1] == "" and 'data-a="lansettings"' not in w[0])
     out["amber"] = ("Local network access is off (Settings &gt; Privacy &amp; Security &gt; Local Network)." in w[2] and 'data-a="lansettings"' in w[2]
                     and "srv-amber" in w[2])
-    out["in the card"] = ('data-a="waketest"' in w[3] and 'data-a="waketest"' in w[4] and 'data-a="waketest"' not in w[5]
-                          and '<input type="checkbox" data-a="sleepon"' in w[4])
-    out["only the Mac app"] = (wo[0] == "" and 'data-a="waketest"' not in wo[1])
+    out["only the Mac app"] = wo[0] == ""
     return all(out.values()), [out, err]
 
 
@@ -32662,7 +32393,6 @@ _L30_MUT = [
     ("the touch off the Mac", "    if not IS_MAC or _lan_boot[0]:", "    if _lan_boot[0]:"),
     ("a card marked from a clear send", "                _srv_wake_blocked[i] = blocked\n", "                _srv_wake_blocked[i] = True\n"),
     ("the sleep switch not asking", "                srv_lan_touch_bg(self.ctx, [sid])    # the switch", "                pass    # the switch"),
-    ("the button on every card", "function srvWakeBtn(s){\n  if(!srvLan||!s.wakeable)return \"\";", "function srvWakeBtn(s){\n  if(false)return \"\";"),
     ("the amber line always", "(s.lan_blocked?'<div class=\"srv-hint srv-amber\">'", "(true?'<div class=\"srv-hint srv-amber\">'"),
     ("the blocked wording lost", "Local network access is off. Turn on ConcordeAI in System Settings > Privacy & Security > Local Network.", "Local network access is off."),
 ]
@@ -33067,17 +32797,14 @@ def _l31c_text(src):
     out["token only in the header"] = src[src.index("def _srv_relay_post("):src.index("def server_set_relay(")].count("tok.reveal()") == 1
     out["words"] = ('"The relay sent the wake-up."' in src and '"The relay refused the token."' in src
                     and '"The relay isn’t reachable: %s" % _srv_relay_reason(ex)' in src
-                    and 'const SRV_RELAY_HINT="Wake relay. A service on your network that wakes the server '
-                        'when you\\u2019re away.";' in src)
+                    and "<div class=\"sx-sub\">Wake relay</div>" in src)
     out["wake button tells the relay"] = (
         'const rl=d&&d.relay,rbad=rl&&!rl.ok' in src
         and 'else if(d&&d.ok&&rbad)srvMsg(id,"Sent on this network. The relay didn\\u2019t answer: "+rwhy,"warn");' in src
         and 'else if(d&&d.ok&&rl)srvMsg(id,"Sent to "+s.name+". The relay answered.","ok");' in src
         and src.index("else if(d&&d.ok&&rbad)") < src.index("else if(d&&d.ok&&rl)") < src.index('else if(d&&d.ok)srvMsg(id,"Sent to "+s.name+".","ok")'))
     out["page"] = ('srvPost("wake-test",{id:id,relay_only:true})' in src and 'srvPost("relay",' in src
-                   and src.count("srvRelayHtml(s)+'</div>'") == 2
-                   and 'type="password" data-k="rtok"' in src
-                   and src.index("function srvRelayHtml(s){") < src.index("function srvSleepHtml(s,z){")
+                   and 'type="password" data-k="rtok"' in src and "srvRelayHtml" not in src
                    and "innerHTML" not in src[src.index('if(a==="relaysave"'):src.index('if(a==="waketest"')])
     # for the owner's own setup: not in the kit, its docs, or the wizard's text
     leaks = []
@@ -33094,48 +32821,14 @@ def _l31c_text(src):
     return all(out.values()), [out, leaks]
 
 
-def _l31c_ui(src):
-    i0 = src.index("function esc(s){")
-    esc = src[i0:src.index(";}\n", i0) + 3]
-    a = src.index('const SRV_LAN_LINE="')
-    b = src.index("function srvSleepHtml(s,z){")
-    js = esc + "let srvRelayOpen={};let srvLan=false;\n" + src[a:b] + r'''
-const R={};
-const s0={id:"a1",paired:true,name:"Desk"};
-R.collapsed=srvRelayHtml(s0);
-R.unpaired=srvRelayHtml({id:"a1",paired:false});
-srvRelayOpen.a1=true;
-R.open=srvRelayHtml(s0);
-R.set=srvRelayHtml(Object.assign({relay:{url:'http://x"><img src=x onerror=1>',has_token:true}},s0));
-R.saved=srvRelayHtml(Object.assign({relay:{url:"http://10.0.0.5:8080",has_token:true}},s0));
-process.stdout.write(JSON.stringify(R));
-'''
-    pth = os.path.join(_si_dir, "relay431.js")
-    open(pth, "w").write(js)
-    p = subprocess.run(["node", pth], capture_output=True, text=True, timeout=60)
-    R = json.loads(p.stdout)
-    out = {}
-    out["collapsed"] = ('data-a="relayopen" aria-expanded="false"' in R["collapsed"] and "<input" not in R["collapsed"]
-                        and "Wake relay" not in R["collapsed"] and R["unpaired"] == "")
-    o = R["open"]
-    out["open"] = ('aria-expanded="true"' in o and "Wake relay. A service on your network that wakes the server when you’re away." in o
-                   and 'type="text" data-k="rurl"' in o and 'type="password" data-k="rtok"' in o and 'placeholder="Token"' in o
-                   and 'data-a="relaysave">Save</button>' in o and '<button class="about-btn slim" data-a="relayclear" disabled>Clear</button>' in o
-                   and '<button class="about-btn slim" data-a="relaytest" disabled>Test relay</button>' in o)
-    out["saved"] = ('value="http://10.0.0.5:8080"' in R["saved"] and 'placeholder="Token saved"' in R["saved"]
-                    and 'data-a="relayclear">Clear' in R["saved"] and 'data-a="relaytest">Test relay' in R["saved"]
-                    and 'type="password" data-k="rtok" autocomplete="off"' in R["saved"] and 'value=""' not in R["saved"].split('data-k="rtok"')[1].split(">")[0])
-    out["escaped"] = "<img" not in R["set"] and "&lt;img" in R["set"]
-    return all(out.values()), [out, p.stderr[:300]]
-
 
 def _l31c_both(src):
-    """The relay fields live in two cards since 6b625 (Classic's srvCard and Horizon's sxSrv card): every token
-    input is a password field, every address value goes through esc(), and each card has one of each (6b640)."""
+    """The relay fields live in the one card (6b775: Classic's srvCard is gone; Horizon's sxSrv card since 6b625): the
+    token input is a password field and the address value goes through esc() (6b640)."""
     import re as _re31
     toks = _re31.findall(r'<input type="([a-z]+)" data-k="rtok"', src)
     vals = _re31.findall(r'aria-label="Wake relay address" value="\'\+([a-z]*)\(?r\.url', src)
-    return (len(toks) == 2 and set(toks) == {"password"} and len(vals) == 2 and set(vals) == {"esc"},
+    return (len(toks) == 1 and set(toks) == {"password"} and len(vals) == 1 and set(vals) == {"esc"},
             {"token types": toks, "address wrappers": vals})
 
 
@@ -33149,9 +32842,8 @@ _L31_CHECKS = [
      "calls the computer blocked only when the relay refuses too, and a dead relay never breaks the wake", _l31c_wake),
     ("wake relay: Wake up server asks the relay as well; the relay-only test sends no broadcast, works off the Mac and answers in the card's words", _l31c_test),
     ("wake relay: the route, the one place the token is used, the words, the page's calls, and nothing of it in the kit, its docs or the wizard", _l31c_text),
-    ("wake relay: the card's Advanced section is collapsed, neutral, write-only for the token and escapes what it shows (node)", _l31c_ui),
-    ("wake relay: both Servers cards (srvCard and Horizon's cleaner card, 6b625) keep the token a password field and escape the "
-     "address they show (6b640)", _l31c_both),
+    ("wake relay: the Servers card (Horizon's, 6b625; 6b775: the Classic card is gone) keeps the token a password field and escapes the "
+     "address it shows (6b640)", _l31c_both),
 ]
 
 
@@ -33193,13 +32885,9 @@ _L31_MUT = [
     ("the token left in the log scrub", '("access_id", "access_secret", "seed", "relay_token")\n                if self.e.get(k)]', '("access_id", "access_secret", "seed")\n                if self.e.get(k)]'),
     ("an old address not revalidated", '        url, why = _srv_relay_url(rel.get("url"))\n        if why or not tok:', '        url, why = rel.get("url"), ""\n        if why or not tok:'),
     ("the relay open to any id", '        e = _srv_find(entries, sid)\n        if e is None:\n            return {"err": SRV_GONE}\n        if clear:', '        e = _srv_find(entries, sid) or entries[0]\n        if e is None:\n            return {"err": SRV_GONE}\n        if clear:'),
-    ("the token field readable", "\n      +'<input type=\"password\" data-k=\"rtok\"", "\n      +'<input type=\"text\" data-k=\"rtok\""),
     ("the token field readable (Horizon's card)", "\n        +'<input type=\"password\" data-k=\"rtok\"", "\n        +'<input type=\"text\" data-k=\"rtok\""),
-    ("the address shown unescaped", "\n      +'aria-label=\"Wake relay address\" value=\"'+esc(r.url||\"\")+'\">'",
-     "\n      +'aria-label=\"Wake relay address\" value=\"'+(r.url||\"\")+'\">'"),
     ("the address shown unescaped (Horizon's card)", " aria-label=\"Wake relay address\" value=\"'+esc(r.url||\"\")+'\">'",
      " aria-label=\"Wake relay address\" value=\"'+(r.url||\"\")+'\">'"),
-    ("the box open by default", "const r=s.relay||{},open=!!srvRelayOpen[s.id];", "const r=s.relay||{},open=true;"),
 ]
 _l31m = []
 for _d31, _o31, _n31 in _L31_MUT:
@@ -33212,81 +32900,6 @@ check("wake relay: %d mutations, each caught by a check above" % len(_l31m),
       len(_l31m) >= 12 and all(isinstance(v, list) for _d, v in _l31m), "%r" % [x for x in _l31m if not isinstance(x[1], list)])
 # ==== 6b431 wake relay: end ====
 
-# ==== 6b436 wake row: begin ====
-print("== Wake up server beside Advanced, a rule above Sleep when idle (6b436) ==")
-# Patrick: "change test wake-up to just wake up server, then put advanced to the right of that
-# button. put another dark fine dividing line above sleep when idle."
-def _l36_run(src):
-    i0 = src.index("function esc(s){")
-    esc = src[i0:src.index(";}\n", i0) + 3]
-    a = src.index("function srvSleepParse(raw){")
-    b = src.index("function srvCard(s){")
-    js = esc + "let srvLan=true;let srvRelayOpen={};\n" + src[a:b] + r'''
-const R={};
-const wk={id:"a1",paired:true,name:"Desk",wakeable:true};
-const z={st:"ok",enabled:false,minutes:30,supported:true,wakeable:true};
-R.closed=srvSleepHtml(wk,z);
-R.unknown=srvSleepHtml(wk,{st:"off"});
-srvRelayOpen.a1=true;
-R.open=srvSleepHtml(wk,z);
-srvRelayOpen.a1=false;
-R.blocked=srvSleepHtml(Object.assign({lan_blocked:true},wk),z);
-R.nowake=srvSleepHtml({id:"a1",paired:true,name:"Desk",wakeable:false},z);
-srvLan=false;
-R.nolan=srvSleepHtml(wk,z);
-process.stdout.write(JSON.stringify(R));
-'''
-    pth = os.path.join(_si_dir, "wakerow436.js")
-    open(pth, "w").write(js)
-    p = subprocess.run(["node", pth], capture_output=True, text=True, timeout=60)
-    R = json.loads(p.stdout)
-    out = {}
-    row = '<div class="srv-wakerow"><button class="about-btn slim" data-a="waketest"'
-    out["label"] = ('>Wake server</button>' in R["closed"] and "Test wake-up" not in R["closed"]
-                    and "Test wake" not in src and "Wake server" in src)
-    for k in ("closed", "unknown", "open", "blocked"):
-        c = R[k]
-        wb = c.index('data-a="waketest"')
-        out["one row " + k] = (row in c and wb < c.index('data-a="relayopen"')
-                               and c.index("</button>", wb) + len("</button>") == c.index('<button class="about-btn slim" data-a="relayopen"')
-                               and c.count('<div class="srv-wakerow">') == 1
-                               and c.index('data-a="relayopen"') < c.index("</div>", c.index('<div class="srv-wakerow">')))
-    out["panel below the row"] = (R["open"].index("</div>", R["open"].index('<div class="srv-wakerow">')) < R["open"].index('class="srv-relay-body"'))
-    out["amber under the row"] = (R["blocked"].index("</div>", R["blocked"].index('<div class="srv-wakerow">')) < R["blocked"].index("srv-amber")
-                                  and 'data-a="lansettings"' in R["blocked"])
-    out["advanced alone"] = ('<div class="srv-wakerow"><button class="about-btn slim" data-a="relayopen"' in R["nowake"]
-                             and 'data-a="waketest"' not in R["nowake"] and 'data-a="waketest"' not in R["nolan"])
-    out["rule"] = ('.srv-sleep{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}' in src
-                   and '.srv-sets{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}' in src
-                   and R["closed"].startswith('<div class="srv-sleep">'))
-    out["row css"] = ".srv-wakerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}" in src
-    return [(k, bool(v), "") for k, v in out.items()] + [("node", p.returncode == 0, p.stderr[:200])]
-
-
-for _n36, _o36, _d36 in _l36_run(_MILLENAI_SRC):
-    check("wake row: " + _n36, _o36, _d36)
-
-_L36_MUT = [
-    ("old label", '>Wake server</button>', '>Test wake-up</button>'),
-    ("advanced first", "return '<div class=\"srv-relay\"><div class=\"srv-wakerow\">'+srvWakeBtn(s)\n    +'<button class=\"about-btn slim\" data-a=\"relayopen\"",
-     "return '<div class=\"srv-relay\"><div class=\"srv-wakerow\">'\n    +'<button class=\"about-btn slim\" data-a=\"relayopen\""),
-    ("own row again", "return '<button class=\"about-btn slim\" data-a=\"waketest\">", "return '<div class=\"srv-row\"><button class=\"about-btn slim\" data-a=\"waketest\">"),
-    ("no rule", ".srv-sleep{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}", ".srv-sleep{margin-top:12px}"),
-    ("row never wraps", ".srv-wakerow{display:flex;flex-wrap:wrap;", ".srv-wakerow{display:flex;"),
-]
-_l36m = []
-for _d36, _o36, _n36 in _L36_MUT:
-    if _MILLENAI_SRC.count(_o36) != 1:
-        _l36m.append((_d36, "anchor missing %d" % _MILLENAI_SRC.count(_o36)))
-        continue
-    try:
-        _r36 = _l36_run(_MILLENAI_SRC.replace(_o36, _n36, 1))
-        _l36m.append((_d36, [n for n, o, _x in _r36 if not o][:1] or "MISSED"))
-    except Exception as _e36:
-        _l36m.append((_d36, ["raised"]))
-check("wake row: %d mutations, each caught by a check above" % len(_L36_MUT),
-      all(isinstance(v, list) for _d, v in _l36m), "%r" % [x for x in _l36m if not isinstance(x[1], list)])
-# ==== 6b436 wake row: end ====
 
 
 # ==== 6b442 server card polish: begin ====
@@ -33319,7 +32932,6 @@ def _l42_run(src):
         "[aria-expanded=\"true\"]>.srv-disc{transform:rotate(90deg)}" in css
         and _re42.search(r"\.srv-disc\{[^}]*border-width:\.3em 0 \.3em \.48em;[^}]*transition:transform \.15s\}", css) is not None
         and "@media (prefers-reduced-motion:reduce){.srv-disc{transition:none}}" in css
-        and "u25be" not in src[src.index("function srvRelayHtml(s){"):src.index("function srvSleepHtml(s,z){")]
         and "dc.classList.add(\"from\");void dc.offsetWidth;dc.classList.remove(\"from\");" in src)
     # the badge: absolute in the corner, the chosen card no taller at the top, its title kept clear
     cur = _re42.search(r"\.plan-card \.cur\{([^}]*)\}", css)
@@ -33329,42 +32941,14 @@ def _l42_run(src):
         and _re42.search(r"\.set-card\.current\{[^}]*padding-top", css) is None
         and ".set-card .cur{top:-6px;right:8px;padding:0 5px;line-height:12px;" in css
         and _re42.search(r"\.plan-card\{[^}]*position:relative", css) is not None)
-    i0 = src.index("function esc(s){")
-    esc = src[i0:src.index(";}\n", i0) + 3]
-    a = src.index('const SRV_LAN_LINE="')
-    b = src.index("function srvSleepHtml(s,z){")
-    js = esc + "let srvRelayOpen={};let srvLan=false;\n" + src[a:b] + r"""
-const R={},s0={id:"a1",paired:true,name:"Desk"};
-R.closed=srvRelayHtml(s0);srvRelayOpen.a1=true;R.open=srvRelayHtml(s0);
-process.stdout.write(JSON.stringify(R));
-"""
-    pth = os.path.join(_si_dir, "srvcard442.js")
-    open(pth, "w").write(js)
-    p = subprocess.run(["node", pth], capture_output=True, text=True, timeout=60)
-    try:
-        R = json.loads(p.stdout)
-    except ValueError:
-        R = {"closed": "", "open": ""}
-    arrow = '>Advanced<span class="srv-disc" aria-hidden="true"></span></button>'
-    out["one arrow, the state on the button"] = (
-        arrow in R["closed"] and arrow in R["open"]
-        and 'data-a="relayopen" aria-expanded="false"' in R["closed"]
-        and 'data-a="relayopen" aria-expanded="true"' in R["open"]
-        and not any(ch in R["closed"] + R["open"] for ch in "\u25be\u25b4\u25b8"))
-    # the relay's fields on their own row, the address the wider, the buttons on the row below
-    # (Patrick: "move the buttons under these boxes so that ... the boxes can be wider")
-    o = R["open"]
-    fi = o.find('<div class="srv-tokf srv-relayf">')
-    bi = o.find('<div class="srv-relaybtns">')
-    fields = o[fi:o.find("</div>", fi)] if fi >= 0 else ""
+    # (6b775) the relay's markup is the Horizon card's: the fields on their own row, the address the wider, the
+    # buttons on the row below (Patrick: "move the buttons under these boxes so that ... the boxes can be wider")
     out["relay fields wide, buttons below"] = (
-        fi >= 0 and bi > fi and 'data-k="rurl"' in fields and 'data-k="rtok"' in fields
-        and "<button" not in fields
-        and all(o.find('data-a="%s"' % k) > bi for k in ("relaysave", "relayclear", "relaytest"))
+        "'<div class=\"sx-sub\">Wake relay</div><div class=\"srv-tokf srv-relayf\"><input type=\"text\" data-k=\"rurl\"" in src
+        and "aria-label=\"Wake relay token\"></div>'\n        +'<div class=\"sx-btns\"><button class=\"about-btn slim\" data-a=\"relaysave\">" in src
         and '.srv-relayf input[data-k="rurl"]{flex:2 1 220px}' in css
-        and '.srv-relayf input[data-k="rtok"]{flex:1 1 120px}' in css
-        and ".srv-relaybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}" in css)
-    return [(k, bool(v), "") for k, v in out.items()] + [("node", p.returncode == 0, p.stderr[:200])]
+        and '.srv-relayf input[data-k="rtok"]{flex:1 1 120px}' in css)
+    return [(k, bool(v), "") for k, v in out.items()]
 
 
 for _n42, _o42, _d42 in _l42_run(_MILLENAI_SRC):
@@ -33377,12 +32961,10 @@ _L42_MUT = [
     ("no turn", "[aria-expanded=\"true\"]>.srv-disc{transform:rotate(90deg)}",
      "[aria-expanded=\"true\"]>.srv-disc{transform:none}"),
     ("no still fallback", "@media (prefers-reduced-motion:reduce){.srv-disc{transition:none}}", ""),
-    ("glyph back", "+'<span class=\"srv-disc\" aria-hidden=\"true\"></span></button></div>'",
-     "+(open?\" \\u25b4\":\" \\u25be\")+'</button></div>'"),
     ("text shoved down", ".set-card .cur{top:-6px;right:8px;", ".set-card.current{padding-top:22px}\n.set-card .cur{top:8px;right:8px;"),
     ("badge in the flow", ".plan-card .cur{position:absolute;", ".plan-card .cur{position:static;"),
-    ("buttons back beside the fields", "+'\" aria-label=\"Wake relay token\"></div>'\n      +'<div class=\"srv-relaybtns\"><button",
-     "+'\" aria-label=\"Wake relay token\">'\n      +'<div class=\"srv-relaybtns\"><button"),
+    ("buttons back beside the fields", "aria-label=\"Wake relay token\"></div>'\n        +'<div class=\"sx-btns\"><button class=\"about-btn slim\" data-a=\"relaysave\">",
+     "aria-label=\"Wake relay token\">'\n        +'<div class=\"sx-btns\"><button class=\"about-btn slim\" data-a=\"relaysave\">"),
     ("address no wider", '.srv-relayf input[data-k="rurl"]{flex:2 1 220px}', '.srv-relayf input[data-k="rurl"]{flex:1}'),
 ]
 _l42m = []
@@ -33995,34 +33577,13 @@ def _g56c_pins(src):
 
 
 def _g56c_ui(src):
-    a = src.index("function esc(s){")
-    esc = src[a:src.index(";}\n", a) + 3]
-    card = src[src.index("function srvCard(s){"):src.index("function paintServers(){")]
-    js = esc + r'''
-const srvStatus=s=>"ok",srvWhere=m=>"",srvPairOpen={},srvArmed={},srvTokOpen={},srvMsgs={},srvMsgKind={},srvSleep={},srvSets={};
-function srvSleepHtml(){return "";}
-function srvSetsHtml(){return "";}
-''' + card + r'''
-const base={id:"a1",name:"Desk",host:"h",paired:true,status:{at:1},models:[]};
-const R=[undefined,null,{image:true,video:true},{image:true,video:false},{image:false,video:true},{image:false,video:false},{}]
-  .map(g=>srvCard(Object.assign({},base,{gen:g})));
-R.push(srvCard(Object.assign({},base,{name:"<b>x</b>",gen:{image:true,video:true}})));
-process.stdout.write(JSON.stringify(R));
-'''
-    pth = os.path.join(_si_dir, "gen56.js")
-    open(pth, "w").write(js)
-    p = subprocess.run(["node", pth], capture_output=True, text=True, timeout=60)
-    R = json.loads(p.stdout)
-    chip = lambda h, t: ('<span class="srv-cap">%s</span>' % t) in h
+    # (6b775) the Classic card's srv-cap chips went with it; the Horizon card (sxSrvCard) draws Images and Video as
+    # chips beside the models, only for what the server says it can make, and a model's name as text
     out = {}
-    out["none"] = all("srv-caps" not in h for h in R[:2] + R[5:7])
-    out["both"] = chip(R[2], "Images") and chip(R[2], "Video") and R[2].count("srv-cap\"") == 2
-    out["one"] = (chip(R[3], "Images") and not chip(R[3], "Video") and chip(R[4], "Video") and not chip(R[4], "Images"))
-    out["after_status"] = R[2].index('class="srv-st"') < R[2].index("srv-caps") < R[2].index("srv-acts")
-    out["text"] = "<b>x</b>" not in R[7]
-    css = src[src.index(".srv-caps{"):src.index(".srv-ms{")]
-    out["css"] = ".srv-cap{" in css and "border-radius:999px" in css
-    return all(out.values()), (out, p.stderr[:300])
+    out["chips"] = ("+((s.gen&&s.gen.image)?'<span class=\"sx-chip\">Images</span>':\"\")"
+                    "+((s.gen&&s.gen.video)?'<span class=\"sx-chip\">Video</span>':\"\");") in src
+    out["text"] = "'<span class=\"sx-chip\">'+esc(m.name)+'</span>'" in src
+    return all(out.values()), out
 
 
 _G56_CHECKS = [
@@ -34044,7 +33605,7 @@ _G56_CHECKS = [
     ("the chat handler: Cloud Only and \"<name> Only\" never reach it, both branches try the server before any local or "
      "cloud path and go on unchanged when it can't, nothing in the section touches the cloud, the log or a graph",
      _g56c_pins),
-    ("the Settings card draws Images and Video chips only for what the server says it can make (node)", _g56c_ui),
+    ("the Settings card draws Images and Video chips only for what the server says it can make (6b775: the Horizon card's)", _g56c_ui),
 ]
 
 
@@ -34124,8 +33685,8 @@ _G56_MUT = [
      '            if True:\n                try:\n                    _sg_use, _sg_n = resolve_overrides("image"'),
     ("the Test button not asking what it can make", '                    if (_srv_seen.get(_se["id"]) or {}).get("auth"):\n                        server_gen_refresh(_se)\n', ''),
     ("the pane not asking what it can make", '            if (_srv_seen.get(e["id"]) or {}).get("auth"):\n                server_gen_refresh(e)        # what it can make (6b356)\n', ''),
-    ("the Images chip always", "      +(s.gen.image?'<span class=\"srv-cap\">Images</span>':\"\")", "      +'<span class=\"srv-cap\">Images</span>'"),
-    ("the chips without the answer", "+((s.gen&&(s.gen.image||s.gen.video))?'<div class=\"srv-caps\">'", "+((true)?'<div class=\"srv-caps\">'"),
+    ("the Images chip always", "+((s.gen&&s.gen.image)?'<span class=\"sx-chip\">Images</span>':\"\")", "+('<span class=\"sx-chip\">Images</span>')"),
+    ("the chips without the answer", "+((s.gen&&s.gen.video)?'<span class=\"sx-chip\">Video</span>'", "+((true)?'<span class=\"sx-chip\">Video</span>'"),
 ]
 _g56m = []
 for _d56, _o56, _n56 in _G56_MUT:
@@ -36512,7 +36073,6 @@ def _cm_wiring(src):
         and "  if(!engMenu.hidden)openEngMenu();       // the rows' reasons follow the keys" in src,
         # 6b442: Cloud Only's modes are in a sub-menu of its own row
         "Cloud Only's modes in its sub-menu": "    +cloudMenuRow()\n" in src and "  engSub.innerHTML=s?srvSubRows(s):cloudSubRows();" in src,
-        "the chip dot for the modes": "||/^cloud:(fast|think|pro|m:)/.test(t||\"\"));" in src,
         # Max
         "Max sits right under Pro, above Cloud Only": src.index("    \"Max\": {") > src.index("    \"Pro\": {") and src.index("    \"Max\": {") < src.index("    \"Cloud Only\": {"),
         "Max is not a server role (the modes' roles are unchanged)": '_TIER_ROLE = {"Fast": "fast", "Thinking": "think", "Pro": "all"}' in src,
@@ -36856,7 +36416,7 @@ def _mc_page(src):
           + "const TIER_META={Fast:{icon:'F',desc:'fast'},Thinking:{icon:'T',desc:'think'},Pro:{icon:'P',desc:'pro'},"
           + "Max:{icon:'M',desc:'max'},'Cloud Only':{icon:'C',desc:'cloud'}};"
           + src[src.index("function isSrvMode(t){"):src.index("function paintEngMenuServers(){")]
-          + src[src.index("function modeRow("):src.index("// the composer's server chips (6b334)")]
+          + src[src.index("function modeRow("):src.index("// the vendors a server's card can name (6b334)")]
           + src[src.index("let detEl=null,detT=\"\";"):src.index("const det=detIntent((t,el)=>{")]
           + src[src.index("function engMainRows(){"):src.index("function openEngMenu(){")]
           + src[src.index("function detBox(el){"):src.index("// the pop-out's words for one mode")]
@@ -39602,8 +39162,8 @@ check("the final writer's reasoning level goes only to gpt-oss, and a server tha
 # ==== quality-2 (6b518): end ====
 
 # ==== HORIZON (6b526, per Patrick): the home, the GPU night, the opening, the effort slider, the Look ====
-# The served page carries the Horizon layer; every rule of it is scoped under html.hz so
-# Classic is untouched; the opening is skippable, plays in full on the first launch only and
+# The served page carries the Horizon layer, and since 6b775 it is the only look: the html tag is served with
+# class="hz" and Classic is gone; every Horizon rule is still scoped under html.hz; the opening is skippable, plays in full on the first launch only and
 # never with effects off or reduced motion; everything pauses while hidden; the dev-only ?hz=
 # flag is refused outside a dev copy; the sky's arithmetic lands on known stars; the modes
 # carry their brand names; there is no limb. Each rule has a mutant the same predicate must catch.
@@ -39611,10 +39171,10 @@ _hz_css = _MILLENAI_SRC[_MILLENAI_SRC.index("/* ================================
                         _MILLENAI_SRC.index("/* ============================================================ HORIZON end */")]
 _hz_js = _MILLENAI_SRC[_MILLENAI_SRC.index("/* ========================================================= HORIZON (6b526) */"):
                        _MILLENAI_SRC.index("/* ===================================================== HORIZON end (6b526) */")]
-_hz_head = _MILLENAI_SRC[_MILLENAI_SRC.index('var hzLook="horizon";'):_MILLENAI_SRC.index('<title>MillenAI __APP_VER__</title>')]
-check("horizon: the served page carries the night canvas, the header, the mode picker and its menu, the Look and Effects rows, the tokens, and no unfilled template",
+_hz_head = _MILLENAI_SRC[_MILLENAI_SRC.index('<html lang="en" class="hz">'):_MILLENAI_SRC.index('<title>MillenAI __APP_VER__</title>')]
+check("horizon: the served page carries the night canvas, the header, the mode picker and its menu, the Effects row (no Look row: 6b775), the tokens, and no unfilled template",
       'id="hz-sky"' in page and '<canvas id="hz-gl"></canvas>' in page and 'id="hz-top"' in page and 'id="hz-effort"' in page
-      and '<div id="hz-menu" role="menu" aria-label="Mode"></div>' in page and 'id="look-sel"' in page and 'id="fx-level"' in page and 'id="hz-machines"' in page
+      and '<div id="hz-menu" role="menu" aria-label="Mode"></div>' in page and 'id="look-sel"' not in page and 'id="fx-level"' in page and 'id="hz-machines"' in page
       and "/* HORIZON TOKENS (6b526) */" in page and "/* MODE NAMES (6b526) */" in page
       and 'const MODE_NAMES={};' in page
       and "const modeName=t=>MODE_NAMES[t]||t;" in page
@@ -39653,7 +39213,7 @@ check("horizon: the opening is skipped by any key, click, wheel or touch (its tr
 
 
 def _hz_intro_gated(head, css, js):
-    return ('if(!hzFxOff&&!hzIntroDone&&!hzReduced&&!hzSeen)document.documentElement.classList.add("hz-intro");' in head
+    return ('if(!hzFxOff&&!hzIntroDone&&!hzReduced&&!hzSeen)root.classList.add("hz-intro");' in head
             and 'matchMedia("(prefers-reduced-motion: reduce)").matches' in head
             and 'localStorage.getItem("millen.video")==="0"' in head
             and "@media (prefers-reduced-motion:reduce){" in css
@@ -39685,19 +39245,80 @@ def _hz_scoped(css):
             s_ = s_.strip()
             if not s_ or s_.startswith(":root") or s_.startswith("__HZ_FONTS__"):
                 continue
-            if not (".hz" in s_ or s_.startswith("#hz-") or s_.startswith("#look-row") or s_.startswith("#fx-level")):
+            if not (".hz" in s_ or s_.startswith("#hz-") or s_.startswith("#fx-level")):
                 return False
     return True
 
 
-check("horizon: Classic is untouched: every Horizon rule is scoped, its backdrop, wipe and band are still there, and the mutant is caught",
+# HORIZON ONLY (6b775, per Patrick: "get rid of this legacy mode thing"): the page is served Horizon from its first
+# byte (class="hz" on the html tag, set by no script), and nothing of Classic is left: no Look setting or key, no
+# script that reads, adds or removes the class, no Classic-only selector, no window wipe, rainbow band or backdrop.
+def _hz_only(pg):
+    import re as _re
+    head = pg[:pg.index("<title>")]
+    return ('<html lang="en" class="hz">' in head
+            and "millen.look" not in pg and "setLook" not in pg and 'id="look-sel"' not in pg and 'value="classic"' not in pg
+            and ":not(.hz)" not in pg and "not(.hz)" not in pg
+            and not _re.search(r'classList\.(?:contains|add|remove|toggle)\("hz"[,)]', pg)
+            and "isHz" not in pg and "sxHz" not in pg and "slOn(" not in pg and "hzLook" not in pg
+            and "winwipe" not in pg and "rainbowWipe" not in pg and "bootSkyline" not in pg and 'id="skyline"' not in pg
+            and 'id="mode-tabs"' not in pg and 'id="mburger"' not in pg and 'id="accel-chip"' not in pg
+            and 'id="cloud-chip"' not in pg and 'id="fx-toggle"' not in pg and "function srvCard(" not in pg
+            and "chipNameFade" not in pg and "GREETINGS" not in pg)
+
+
+check("horizon is the only look (6b775): every Horizon rule is scoped; the html is served with class=\"hz\"; no Look, no "
+      "script deciding the look, no Classic-only selector or code left; the mutants are caught",
       _hz_scoped(_hz_css) and not _hz_scoped(_hz_css + "\n#composer{color:red}")
-      and 'id="skyline"' in page and "body.novideo #skyline{display:none}" in page
-      and "function rainbowWipe(){" in _MILLENAI_SRC
-      and 'if(document.documentElement.classList.contains("winwipe"))winWipeRun();\n  else rainbowWipe();' in _MILLENAI_SRC
-      and 'if(document.documentElement.classList.contains("hz"))return;   // Horizon has its own sky (6b526)' in _MILLENAI_SRC
-      and '<option value="classic">Classic</option>' in page
-      and 'localStorage.getItem("millen.look")==="classic"?"classic":"horizon"' in _hz_head, "")
+      and _hz_only(page)
+      and not _hz_only(page.replace('<html lang="en" class="hz">', '<html lang="en">', 1))
+      and not _hz_only(page.replace("</style>", "html:not(.hz) #composer{color:red}</style>", 1))
+      and not _hz_only(page.replace("<script>", '<script>if(localStorage.getItem("millen.look")==="classic")document.documentElement.classList.remove("hz");', 1))
+      and not _hz_only(page.replace("<script>", '<script>document.documentElement.classList.add("hz");', 1)), "")
+# ONE FEATURE, ONE TRY (6b775): each Horizon feature starts through hzTry, which logs a failure with the feature's name
+# (hzFailed) and lets the next one start; a test names features in window.hzBreak to make them throw. hzTry itself is
+# run in node; the starts are read from the source; every mutant must be caught.
+_HZ_FEATS = ("ring", "drawer", "header-fit", "flow-fit", "update", "sidebar-state", "lanes", "keys", "lane-menu", "machines",
+             "settings-key", "mode-menu", "sidebar-live", "effects", "composer", "pause", "resize", "glow", "work-view", "band",
+             "start", "opening", "sidebar", "sky", "wash", "home", "effort", "pause-sync", "sidebar-label", "media",
+             "settings-selects", "settings-dialog", "placeholder", "host-sheet", "lane-paint", "settings-panes", "server-cards",
+             "chat", "horizon")
+def _hz_try_ok(src):
+    try:
+        fn = "var hzFailed=[];\n" + _jsfn(src, "function hzTry(name,fn){")
+    except Exception:
+        return False
+    run = fn + r"""
+const window={};const console={error(){}};const out={};
+out.a=hzTry("a",()=>{throw new Error("x");});
+out.b=hzTry("b",()=>2);
+window.hzBreak="c";out.c=hzTry("c",()=>3);
+window.hzBreak=["d","e"];out.e=hzTry("e",()=>4);out.f=hzTry("f",()=>5);
+out.failed=hzFailed;
+process.stdout.write(JSON.stringify(out));"""
+    try:
+        o = _node_json(run, "hztry.js")
+    except Exception:
+        return False
+    if not (o.get("b") == 2 and o.get("f") == 5 and "c" not in o and "e" not in o and o.get("failed") == ["a", "c", "e"]):
+        return False
+    if 'hzTry("horizon",hzInit);' not in src:
+        return False
+    js = src[src.index("function hzInit(){"):src.index('hzTry("horizon",hzInit);')]
+    names = set(re.findall(r'hzTry\("([a-z-]+)"', src)) | set(re.findall(r'\["([a-z-]+)",(?:hz|sx)[A-Za-z]+\]', src))
+    return (all(f in names for f in _HZ_FEATS)
+            and js.count("hzTry(") >= 22 and 'hzTry("horizon",hzInit);' in src and "\nhzInit();" not in src
+            and 'hzTry("chat",chatInit);' in src and "\nchatInit();" not in src
+            and ".forEach(f=>hzTry(f[0],f[1]));" in src and 'hzTry("settings-selects",function(){' in src)
+check("one feature, one try (6b775): hzTry logs a failure and lets the next start, a test can break any feature by name; "
+      "the Horizon block, its paints, Settings' starts and the chat each start through it; the mutants are caught",
+      _hz_try_ok(_MILLENAI_SRC)
+      and not _hz_try_ok(_MILLENAI_SRC.replace("    return fn();\n  }catch(err){", "    return fn();\n  }finally{", 1))     # a failure no longer caught
+      and not _hz_try_ok(_MILLENAI_SRC.replace("    hzFailed.push(name);\n", "", 1))                                       # nothing logged
+      and not _hz_try_ok(_MILLENAI_SRC.replace('hzTry("horizon",hzInit);', "hzInit();", 1))                                 # the block unguarded
+      and not _hz_try_ok(_MILLENAI_SRC.replace('hzTry("chat",chatInit);', "chatInit();", 1))
+      and not _hz_try_ok(_MILLENAI_SRC.replace('  hzTry("lanes",()=>{', '  (()=>{', 1))                                    # one feature unwrapped
+      and not _hz_try_ok(_MILLENAI_SRC.replace('["settings-panes",sxSetSimplify],', "", 1)), "")
 
 
 def _hz_pauses(js, css):
@@ -39870,7 +39491,7 @@ check("horizon: Effort (Low, Medium, High, Max, Ultra) is sent with each questio
       and _MILLENAI_SRC.count('effort_polish(user_prefs(user_base).get("polish", True), _effort)') == 3
       and 'user_prefs(user_base).get("polish", True)\n' not in _MILLENAI_SRC
       and '_eff = getattr(globals().get("_srv_think"), "effort", None)\n    if _eff and not max_mode:\n        reflect, peer = effort_reflect(reflect, _eff), effort_peer(peer, _eff)\n' in _MILLENAI_SRC
-      and 'if(globalThis.hzReady&&document.documentElement.classList.contains("hz"))annExtra.effort=hzEffortWire();' in _MILLENAI_SRC
+      and 'if(globalThis.hzReady)annExtra.effort=hzEffortWire();' in _MILLENAI_SRC
       and 'const HZ_EFFORT=["Low","Medium","High","Extra","Ultra"],HZ_EFFORT_KEY=["low","medium","high","max","ultra"],HZ_EMAX=HZ_EFFORT.length-1;' in _hz_js
       and '<input type="range" min="0" max="\'+HZ_EMAX+\'" step="1" value="1">' in _hz_js
       and 'inp.setAttribute("aria-valuetext","Effort "+HZ_EFFORT[i]);' in _hz_js
@@ -39919,14 +39540,16 @@ check("horizon: a question sent from the home glides the composer to the foot an
       "messages.push({role:\"user\",content:shown});\n  // the attached files ride as chips with their size in tokens (6b528)\n  const uDiv=addMsg(\"user\",shown,null,null,null,null,null,null," in _hz_send
       and "if(from&&from.home)hzArc(from,hzS.liveChat);" in _hz_js and "if(hzMotionOK()){hzSendPress();if(from&&from.home)hzGlide(from.comp);}" in _hz_js
       and 'if(v.w==="server"){hzS.srvWorking=String(v.s||"");hzS.genLocal=false;hzS.liveV=hzSrvV(hzS.srvWorking);}' in _hz_js
-      and 'new MutationObserver(()=>{if(root.classList.contains("hz")){hzSideLive();hzRenameCheck();}}).observe(clist,{childList:true});' in _hz_js
+      and 'new MutationObserver(()=>{hzSideLive();hzRenameCheck();}).observe(clist,{childList:true});' in _hz_js
       and "if(was!=null&&was!==t&&hzS.watch.has(id)&&hzMotionOK())" in _hz_js
       and ".hz .chat-item.hz-live .ct{" in _hz_css and 'data-machine="\'+m.esc(m.name)+\'"' in _hz_js
       and ".hz .die{" not in _hz_css, "")
-check("horizon: the Look is Horizon by default, Classic by choice, with Effects Calm, Balanced or Full (6b542), kept in browser storage with the sidebar and the day's seed",
-      '"millen.look","millen.sbhide","millen.hz.lastday","millen.hz.salt","millen.fxlevel","millen.effort"' in page
-      and "function setLook(v,quiet){" in _hz_js and 'sel.addEventListener("change",()=>setLook(sel.value));' in _hz_js
-      and "function setFxLevel(v){" in _hz_js and '<label id="look-row"><span>Look</span>' in page
+check("horizon: the look is Horizon, always (6b775: Classic and its Look row are gone; an old millen.look is off KEEP_LS, so the boot sweep "
+      "takes it), with Effects Calm, Balanced or Full (6b542), kept in browser storage with the sidebar and the day's seed",
+      '"millen.sbhide","millen.hz.lastday","millen.hz.salt","millen.fxlevel","millen.effort"' in page
+      and "millen.look" not in page and "setLook" not in _hz_js and 'id="look-row"' not in page
+      and "lsKeys().forEach(k=>{if(k!==null&&!lsKept(k)&&!(k in PREF_OF)" in page
+      and "function setFxLevel(v){" in _hz_js
       and '<label id="fx-level-row"><span>Effects</span>' in page
       and '<select id="fx-level"><option value="calm">Calm</option>' in page and '<option value="full">Full</option></select>' in page, "")
 # ==== HORIZON end ====
@@ -40458,7 +40081,7 @@ def _spine_js(pg):
     for h in ("function fmtTok(n){", "function fmtSecs(s){", "function usageTotals(u){", "function usageFinal(u){",
               "function whereName(w){", "function machineOf(c){", "function isCloud(c){", "function signMode(mode){", "function signatureHTML(mode,st,eff){",
               "function thinkPhrase(steps,status,nDrafts){", "function spineRows(o){", "function machinesHTML(u,ctx,web){", "function webOf(o){",
-              "function contextOf(u){", "function spineHTML(o){", "function srcList(srcs){", "function chatTokens(c){",
+              "function contextOf(u){", "function spineHTML(o){", "function srcList(srcs){",
               "function markTitle(t,q){", "function dayLabel(ts,now){"):
         js += _jsfn(pg, h)
     js += "const modelOf=" + pg[pg.index("function modelOf(c){"):pg.index("\n", pg.index("function modelOf(c){"))] + "\n"
@@ -42646,13 +42269,13 @@ check("MILLENAI_SHELL is a known setting that takes only 'tauri'; it changes non
 # the source: the sidecar skips the window blocker and the pywebview
 # patches, writes the boot note, paints no wipe, and leaves with its parent
 _src32 = _MILLENAI_SRC
-check("in shell mode the server draws no window, writes run/boot.json, skips the wipe and follows its parent",
+check("in shell mode the server draws no window, writes run/boot.json and follows its parent (6b775: the window wipe is gone for every window)",
       'SHELL = os.environ.get("MILLENAI_SHELL") == "tauri"' in _src32
       and "SHELL_PARENT = os.getppid() if SHELL else 0" in _src32
       and "    if not (NOWINDOW or SHELL):\n        _why = _window_blocker()" in _src32
       and "    if SHELL:\n        # the shell's window spends this code on its first load (6b532)\n"
           "        _write_boot_note()" in _src32
-      and '"1" if (HAS_WEBVIEW and IS_MAC and not SHELL)' in _src32
+      and "__WIN_WIPE__" not in _src32
       and "            while os.getppid() == SHELL_PARENT:\n                time.sleep(1.0)" in _src32
       and "_signal_exit(0, None)" in _src32
       and "    if HAS_WEBVIEW and IS_MAC and not SHELL:" in _src32
@@ -42675,10 +42298,10 @@ check("a shell-mode copy writes its one-time boot code to run/boot.json (0600, i
       _shbd.get("pid") == _SH.proc.pid and len(_shbd.get("code", "")) >= 40 and _shb_mode == 0o600
       and _shpage[0] == 200 and _SH.token not in _shbody and _SH.key not in _shbody
       and _shbd.get("code", "x") not in _shbody
-      # the window wipe is off under the shell (6b526 made its line Classic-only, hence the longer pin)
-      and 'if("0"==="1"&&hzLook==="classic")' in _shbody
+      # the window wipe is gone for every window (6b775), and the page is served Horizon
+      and "winwipe" not in _shbody and "hzLook" not in _shbody and '<html lang="en" class="hz">' in _shbody
       # and the Mac shell's corner is on there, off everywhere else (the traffic lights' zone)
-      and ('if("%s"==="1")document.documentElement.classList.add("tl");' % ("1" if sys.platform == "darwin" else "0")) in _shbody,
+      and ('if("%s"==="1")root.classList.add("tl");' % ("1" if sys.platform == "darwin" else "0")) in _shbody,
       "%r" % [_shbd.get("pid"), _SH.proc.pid, _shb_mode, _shpage[0]])
 
 
@@ -42904,8 +42527,8 @@ check("the Mac shell's corner: the lights sit centred on the 72 px header row, t
       and "html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top," in _cn_css
       and "html.tl:not(.tl-fs).hz #main:where(.home):not(#_) #hz-top>.hz-sp{flex:0 0 0}" in _cn_css
       and "html.tl:not(.tl-fs).hz #brand-row .vghost{display:none}" in _cn_css
-      and "html.tl:not(.tl-fs):not(.hz) #brand-row{padding-left:78px;margin-top:7px}" in _cn_css
-      and 'if("0"==="1")document.documentElement.classList.add("tl");' in page
+      and "html.tl:not(.tl-fs):not(.hz)" not in _cn_css
+      and 'if("0"==="1")root.classList.add("tl");' in page
       and '"1" if (SHELL and IS_MAC) else "0")' in _MILLENAI_SRC
       and '<header id="hz-top" aria-label="Window" data-tauri-drag-region>' in page
       and '<div id="brand-row" data-tauri-drag-region>' in page,
@@ -44666,7 +44289,7 @@ def _mfx_rules(css, js):
             and '{duration:600,easing:"cubic-bezier(.3,0,.2,1)",fill:"forwards"}' in js
             and "t.tm=setTimeout(()=>t.fin(false),ms+80);" in js            # the clock beside every animation: a hidden document never finishes one
             and "hzS.fxFrom=nb?nb.getBoundingClientRect():null;" in js
-            and 'if(!document.documentElement.classList.contains("hz")){hzS.fx.cancel();hzS.fx.to=text;b.textContent=text;return;}' in js
+            and 'classList.contains("hz")' not in js   # (6b775) no Classic path: the name always rolls
             and "neonBase+=(neonTo-neonBase)*(still?1:1-Math.exp(-dn/.4));" in js and "S.neon+=(S.neonTo-S.neon)*.025;" not in js and "neonBase+=(neonTo-neonBase)*.025;" not in js
             and "fx:hzFxCtl(),fxFrom:null};" in js)
 
@@ -44678,14 +44301,10 @@ check("6b540 the mode switch: the roll, the streak, the sweep and the eased neon
       and not _mfx_rules(_hz_css.replace("  .hz .hz-streak,.hz .hz-sweep{display:none}\n}", "}"), _hz_js)
       and not _hz_scoped(_hz_css.replace(".hz .hz-pick.lit{", ".lit{"))
       and _MILLENAI_SRC.count(".hz-streak") == _hz_css.count(".hz-streak") + _hz_js.count(".hz-streak"), "")
-# Classic: the chip's name fades in over 120 ms on a change, outside Horizon's script, and the pinned
-# paint line (22268, 29665) is untouched; still with effects off or reduced motion
-check("6b540 Classic: the chip's name gets a 120 ms fade on a change and nothing else; the paint line it precedes is the one the hooks pin",
-      '  chipNameFade($("#chip-model"),tierLabel());  // Classic: a 120 ms fade on a change (6b540)\n  $("#chip-model").textContent=tierLabel();\n  paintCloudChip();\n}' in _MILLENAI_SRC
-      and 'el._fade=el.animate([{opacity:0},{opacity:1}],{duration:120,easing:"ease-out"});' in _MILLENAI_SRC
-      and 'if(!el||!el.animate||el.textContent===text||!el.textContent||!el.offsetParent)return;' in _MILLENAI_SRC
-      and 'still=still||matchMedia("(prefers-reduced-motion: reduce)").matches;' in _MILLENAI_SRC
-      and "chipNameFade" not in _hz_js and "chipNameFade" not in _hz_css, "")
+# (6b775) Classic's 120 ms chip fade (6b540) is gone with Classic; the paint line the hooks pin is unchanged
+check("6b540: the model chip's paint line is the one the hooks pin, and Classic's fade is gone (6b775)",
+      '  $("#chip-model").textContent=tierLabel();\n  paintCloudChip();\n}' in _MILLENAI_SRC
+      and "chipNameFade" not in _MILLENAI_SRC, "")
 # the switch logic, run in node with stand-in animations: a repaint to the target in hand never cuts
 # the roll; a newer switch finishes the older one at once (its end written once, as cut, its animations
 # cancelled); a task ends once on its animations' finish, or on its clock when nothing finishes
@@ -44741,13 +44360,12 @@ def _c542_levels(js, css, pg, head):
             and 'function hzCalm(){return hzFxLevel()!=="full";}' in js and 'function hzFxBal(){return hzFxLevel()==="balanced";}' in js
             and 'function setFxLevel(v){\n  v=v==="full"?"full":v==="calm"?"calm":"balanced";' in js
             and 'root.classList.toggle("hz-full",lv==="full");root.classList.toggle("hz-bal",lv==="balanced");' in js
-            and 'document.documentElement.classList.add(hzFxl==="full"?"hz-full":hzFxl==="calm"?"hz-calm":"hz-bal");' in head   # before the first paint; unset is Balanced
+            and 'root.classList.add(hzFxl==="full"?"hz-full":hzFxl==="calm"?"hz-calm":"hz-bal");' in head   # before the first paint; unset is Balanced
             and '<select id="fx-level"><option value="calm">Calm</option>' in pg and '<option value="balanced">Balanced</option>' in pg and '<option value="full">Full</option></select>' in pg
             and '<div id="fx-level-note">Balanced is the default. Full is the whole show.</div>' in pg
-            and "html:not(.hz) #fx-level-row,html:not(.hz) #fx-level-note{display:none}" in css
             and "hzFxApply();}   // Horizon's sky follows the switch (6b526); the Effects level reads it (6b542)" in _MILLENAI_SRC
             and 'value="off"' not in pg and "millen.fxlevel\",\"calm\")" not in js)        # no Off level, no migration away from Balanced
-check("6b542 Effects: Calm, Balanced (the default, and what a saved Balanced stays) and Full; hz-full / hz-bal set before the first paint; Classic sees no levels; the mutants are caught",
+check("6b542 Effects: Calm, Balanced (the default, and what a saved Balanced stays) and Full; hz-full / hz-bal set before the first paint; the mutants are caught",
       _c542_levels(_hz_js, _hz_css, page, _hz_head)
       and not _c542_levels(_hz_js.replace('?"calm":"balanced";}catch(e){return "balanced";}', '?"calm":"calm";}catch(e){return "calm";}'), _hz_css, page, _hz_head)
       and not _c542_levels(_hz_js, _hz_css, page, _hz_head.replace('hzFxl==="calm"?"hz-calm":"hz-bal"', 'hzFxl==="calm"?"hz-calm":"hz-full"')), "")
@@ -44820,16 +44438,16 @@ def _c542_gated(js, css, pg):
             # removed outright: the wordmark's glint and glow (any level), the sidebar's counts, the meter
             and '#hz-mark .hz-glint' not in pg and 'id="hz-vmark3"' not in pg and "@keyframes hzGlint{" not in pg
             and ".hz #hz-mark{margin-right:0;position:relative;overflow:visible}" in css
-            and ".hz #telemetry,.hz #sb-today,.hz .cfoot,.hz .ctok,.hz .ctot{display:none}" in css
-            and "const hzq=isHz();   // no token counts beside Horizon's chats" in pg
-            and 'const tk=hzq?{n:0,est:false}:chatTokens(c);if(tk.est&&tk.n)anyEst=true;' in pg
-            and "const hzq=typeof isHz===\"function\"&&isHz();\n  return groups.map(g=>'<div class=\"cday\"><span>'+g.l+'</span>'\n    +(g.n&&!hzq?" in pg)
+            and ".hz #telemetry,.hz #sb-today{display:none}" in css
+            # (6b775) no token count is made at all now: no ctok, ctot or "~ estimated" foot, no chatTokens
+            and "chatTokens" not in pg and 'class="ctok"' not in pg and 'class="ctot"' not in pg and "cfoot" not in pg
+            and "  return groups.map(g=>'<div class=\"cday\"><span>'+g.l+'</span>'\n    +'</div>'+g.rows.map(row).join(\"\")).join(\"\");" in pg)
 check("6b542 Calm and Balanced: Full's show is present and gated behind Effects Full (trace, streak, sweep, rings, arc, glide, the greeting's still warm bloom (6b552), dies, pulse; the comets, ripple, glow and landing ring went with the writing star, 6b544); the wordmark's glint, the sidebar's counts and the meter are gone under Horizon; the calm opening; the mutants are caught",
       _c542_gated(_hz_js, _hz_css, page)
       and not _c542_gated(_hz_js.replace('return hzMotionOK()&&hzFxLevel()==="full";', "return hzMotionOK();"), _hz_css, page)
       and not _c542_gated(_hz_js, _hz_css.replace(".hz:not(.hz-full) #hz-cglow{display:none}", ""), page)
       and not _c542_gated(_hz_js, _hz_css, page + ".hz #hz-mark .hz-glint{animation:hzGlint 11s infinite}")      # the glint back
-      and not _c542_gated(_hz_js, _hz_css, page.replace("const hzq=isHz();   // no token counts beside Horizon's chats", "const hzq=false;")), "")
+      and not _c542_gated(_hz_js, _hz_css, page.replace("  return groups.map(g=>'<div class=\"cday\"><span>'+g.l+'</span>'\n    +'</div>'", "  return groups.map(g=>'<div class=\"cday\"><span>'+g.l+'</span>'\n    +'<span class=\"ctot\">1k</span></div>'")), "")
 # 6b542's Details link went with the column (6b580, per Patrick: "change the dynamics of the right panel ... a cool flow
 # showing what's going on"): the flow beside the answer while there is room, the proof line under it when there is not
 # (the 6b580 block tests both). What stays here: no Details link, no .details fold, anywhere.
@@ -44940,9 +44558,8 @@ check("6b542 one greeting: ONE text node at every level (6b555): Calm shows it a
       and "if(settle)settle();};" in _hz_js and "function hzTraceKill(){if(hzS&&hzS.tracers){hzS.tracers.forEach(k=>k(true));hzS.tracers.clear();}}" in _hz_js
       and "function hzSidebarToggle(){\n  const root=document.documentElement;\n  hzTraceKill();" in _hz_js
       and 'addEventListener("resize",()=>{hzTraceKill();clearTimeout(rz);' in _hz_js
-      and 'function setLook(v,quiet){\n  v=v==="classic"?"classic":"horizon";\n  hzTraceKill();' in _hz_js
       and 'await hzTraceIn(g,HZ_SEEN?{margin:48,speed:980,spread:.5}:{margin:56,speed:620,spread:.9});' in _hz_js   # the one node is what is traced
-      and 'if(hzReady){hzMachinesPaint();const g=$("#hero .greet");if(g&&root.classList.contains("hz")){hzHeadline(g,hzGreeting());hzHeadlineShow(g);}}' in _hz_js
+      and 'if(hzReady){hzMachinesPaint();const g=$("#hero .greet");if(g){hzHeadline(g,hzGreeting());hzHeadlineShow(g);}}' in _hz_js
       and "Update?" not in page, "%r %r %r" % (_c542_g1, _c542_g2, _c542_gm.get("same")))
 # BALANCED (the default): the living touches, each soft, from a real input or the hour, settling;
 # nothing loops but the slow sky (the status dot breathes only while an answer works)
@@ -44998,7 +44615,7 @@ def _names544(pg, src, js, al):
             and "tier = MODE_ALIASES[tier]" in src
             and "Switch to Fast, Thinking or Pro to answer here." in src and "or switch to Fast, Thinking or Pro." in src
             and "Thinking seats one writer and one critic" in src
-            and "<span>Use for Fast, Thinking, Pro and Code</span>" in pg and "Now on Thinking, cloud only." in pg
+            and "Used by Fast, Thinking, Pro and Code." in pg and "Now on Thinking, cloud only." in pg
             and '"Fast, cloud only: "' in pg and '". Fast answered.</div>"' in pg)
 check("6b544 plain names: Fast, Thinking, Pro, Max in the picker (Max out of More modes; Deep gone, 6b765), Extra for the fourth effort, no Greek display name in the page, Deep and every old name an alias that resolves to a tier (Deep's to Max); the mutants are caught",
       _names544(page, _MILLENAI_SRC, _hz_js, _hz_alias["MODE_ALIASES"])
@@ -45136,7 +44753,7 @@ def _star544(pg):
             and 'const a=el.animate([{opacity:1},{opacity:0}],{duration:200,easing:"cubic-bezier(.16,1,.3,1)",fill:"forwards"});' in land and "translate(" not in land   # 6b580: a fade, no flight
             and _jsfn(pg, "function hzStarSweep(body){").startswith("function hzStarSweep(body){\n  return;   // 6b580")   # the pass retired with the dissolve
             and "m.push({len:t.len,t:now});while(m.length>2&&now-m[1].t>200)m.shift();" in pg   # the ink's window: 200 ms (6b580; 320 in 6b555)
-            and 'function hzStarOK(){return isHz()&&typeof hzMotionOK==="function"&&hzMotionOK()&&typeof hzFxLevel==="function"&&hzFxLevel()!=="calm";}' in pg
+            and 'function hzStarOK(){return typeof hzMotionOK==="function"&&hzMotionOK()&&typeof hzFxLevel==="function"&&hzFxLevel()!=="calm";}' in pg
             and ".hz .hz-star{display:none;position:absolute;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;" in pg
             and "s.tx=rr.right-mr.left+6;" in aim                                                                 # 5 px after the word (the 4 px star's edge at +4)
             and ".hz .hz-ink.go{animation:hzWordIn .18s cubic-bezier(.16,1,.3,1) both}" in pg   # the ink (6b580: the fade alone)
@@ -45192,12 +44809,11 @@ check("6b551 Settings look: one neutral glass over a black scrim, champagne hair
 
 
 def _sl_onefx(css, js, pg):
-    return ('<div class="toggle-row" id="fx-toggle"' in pg                              # Classic keeps its switch
-            and ".hz #about-veil #p-about #fx-toggle{display:none}" in css
-            and "function slFxFold(lv){\n  if(!slOn()||typeof setVideo!==\"function\")return;\n  if(lv===\"calm\"&&!noVideo)setVideo(false);else if(lv!==\"calm\"&&noVideo)setVideo(true);\n}" in js
+    return ('id="fx-toggle"' not in pg and "#fx-toggle" not in css                  # (6b775) Classic's switch is gone, page and rule
+            and "function slFxFold(lv){\n  if(typeof setVideo!==\"function\")return;\n  if(lv===\"calm\"&&!noVideo)setVideo(false);else if(lv!==\"calm\"&&noVideo)setVideo(true);\n}" in js
             and 'const lv=hzFxLevel();if(!on&&lv!=="calm")setFxLevel("calm");else if(on&&lv==="calm")setFxLevel("balanced");' in js
             and 'const fsel=$("#fx-level");if(fsel)fsel.addEventListener("change",()=>slFxFold(fsel.value));' in js
-            and 'if(slOn()&&typeof noVideo!=="undefined"&&noVideo&&hzFxLevel()!=="calm")setFxLevel("calm");' in js
+            and 'if(typeof noVideo!=="undefined"&&noVideo&&hzFxLevel()!=="calm")setFxLevel("calm");' in js
             and '  if(typeof slFxSync==="function")slFxSync(on);   // under Horizon, Effects says what is on screen (6b551)\n' in pg)
 
 
@@ -45216,17 +44832,17 @@ try:
     _sl_fx = _node_json(_sl_fx_js, "slfx.js")
 except Exception as _e:
     _sl_fx = repr(_e)
-check("6b551 no Visual effects beside Effects: under Horizon the switch is hidden and folded in (Calm is the old Off; Balanced and Full bring the backdrop back; the palette's switch moves the one control), Classic keeps it; the mutants are caught",
+check("6b551 no Visual effects beside Effects: the switch is folded in (Calm is the old Off; Balanced and Full bring the backdrop back; the palette's switch moves the one control; 6b775: the Classic switch is gone); the mutants are caught",
       _sl_onefx(_sl_css, _sl_js, page)
       and _sl_fx == [["calm", "calm", True], ["full", "full", False], ["balanced", "balanced", False],
                      ["switch off", "calm", True], ["switch on", "balanced", False]]
-      and not _sl_onefx(_sl_css.replace(".hz #about-veil #p-about #fx-toggle{display:none}", ""), _sl_js, page)
+      and not _sl_onefx(_sl_css, _sl_js, page.replace('<div id="fx-level-note">', '<div class="toggle-row" id="fx-toggle"></div><div id="fx-level-note">', 1))
       and not _sl_onefx(_sl_css, _sl_js.replace('if(!on&&lv!=="calm")setFxLevel("calm");', ""), page)
       and not _sl_onefx(_sl_css, _sl_js, page.replace("  if(typeof slFxSync===\"function\")slFxSync(on);", "", 1)), "%r" % (_sl_fx,))
 
 
 def _sl_segs(css, js):
-    return ('function slSelAll(){if(slOn())$$("#about-veil select").forEach(slSel);}' in js      # the panel's selects, Horizon only
+    return ('function slSelAll(){$$("#about-veil select").forEach(slSel);}' in js      # the panel's selects
             and 'sel.classList.add("sl-native");sel.tabIndex=-1;sel.setAttribute("aria-hidden","true");sel.after(host);' in js
             and 'Object.defineProperty(sel,"value",{configurable:true,get(){return slValP.get.call(this);},set(v){slValP.set.call(this,v);slPaint(this);}});' in js
             and 'sel.dispatchEvent(new Event("input",{bubbles:true}));sel.dispatchEvent(new Event("change",{bubbles:true}));' in js
@@ -45236,7 +44852,7 @@ def _sl_segs(css, js):
             and "transform:translateX(calc(var(--i,0) * 100%));background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.06));" in css
             and "box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(232,234,242,.28),0 0 12px -3px rgba(232,234,242,.3);transition:transform .2s var(--sl-out)}" in css
             and not re.search(r"rgba\((?:150,165|110,130|196,140|240,122),|#f07aa6|#f2a6b4|#9b72ff|#ff8b9b|#ffb3be", css)   # silver and one hue: no blue, violet, rose or pink
-            and ".hz #about-veil select.sl-native{display:none!important}" in css and "html:not(.hz) .sl-sel{display:none}" in css
+            and ".hz #about-veil select.sl-native{display:none!important}" in css and "not(.hz)" not in css
             and ".hz #sl-pop{position:fixed;z-index:90;" in css)
 
 
@@ -45251,10 +44867,10 @@ try:
     _sl_kind = _node_json(_sl_kind_js, "slkind.js")
 except Exception as _e:
     _sl_kind = repr(_e)
-check("6b551 segmented controls: Update channel, Look and Effects are the front's control (a lit box that slides), the usage period, the model and the cloud provider glass menus; every select keeps its id, value and handler; the mutants are caught",
+check("6b551 segmented controls: Update channel and Effects (the Look went with Classic, 6b775) are the front's control (a lit box that slides), the usage period, the model and the cloud provider glass menus; every select keeps its id, value and handler; the mutants are caught",
       _sl_segs(_sl_css, _sl_js) and _sl_kind == ["seg", "seg", "seg", "menu", "menu", "menu"]
       and '<select id="upchan"><option value="stable">Stable</option>' in page and '<select id="fx-level"><option value="calm">Calm</option>' in page
-      and '<select id="look-sel"><option value="horizon">Horizon</option>' in page and '<select id="us-range" aria-label="Time period">' in page
+      and 'id="look-sel"' not in page and '<select id="us-range" aria-label="Time period">' in page
       and not _sl_segs(_sl_css.replace("transform:translateX(calc(var(--i,0) * 100%));", ""), _sl_js)
       and not _sl_segs(_sl_css, _sl_js.replace('$$("#about-veil select")', '$$("select")'))
       and not _sl_segs(_sl_css.replace("border-radius:6px;\n  border:1px solid var(--sl-hair2);background:var(--sl-glass)", "border-radius:999px;\n  border:1px solid var(--sl-hair2);background:var(--sl-glass)"), _sl_js), "%r" % (_sl_kind,))
@@ -45328,8 +44944,7 @@ def _ch554_lanes(css, js, pg):
     return (pg.count('role="tablist" aria-label="Lane"') == 1                                  # one lane control in the page
             and '<nav id="hz-lanes" role="tablist" aria-label="Lane" data-m="ai"><i class="hz-seg-hi" aria-hidden="true"></i>' in pg
             and ">Funnels</button>" in pg and 'class="hz-fstar" width="9" height="9"' in pg
-            and ".hz #mode-tabs{display:none}" in pg and not shows_tabs                          # never shown again under Horizon (the rule sits with the sidebar's)
-            and "#mode-tabs{display:flex;gap:0;margin:5px 0 6px;position:relative;" in pg         # Classic keeps its tabs
+            and not shows_tabs and 'id="mode-tabs"' not in pg and "#mode-tabs{" not in pg         # (6b775) the sidebar's Classic tabs are gone, markup and rules
             and 'const nav=$("#hz-lanes");if(nav&&nav.dataset.m!==uiMode)nav.dataset.m=uiMode;' in paint
             and 'e.key==="Home"?0:e.key==="End"?tabs.length-1:-1;' in js
             and ".hz #hz-lanes{position:relative;display:grid;grid-template-columns:repeat(3,1fr);height:32px;box-sizing:border-box;padding:0;margin:0;border-radius:6px;" in css
@@ -45434,7 +45049,7 @@ def _ch554_ink(css, pg):
             and "@keyframes hzLineRise{from{transform:translateY(4px)}to{transform:translateY(0)}}" in css   # a new line rises 4 px, never sideways
             and "@media (prefers-reduced-motion:reduce){.hz .hz-ink,.hz .hz-chg,.hz .msg.ai .body.hz-chgall{animation:none!important}}" in css
             and "fonts.googleapis" not in _MILLENAI_SRC   # (6b692: no Google font sheet any more; it was pinned here)
-            and "hzi?640:300);\n            dripTick();},hzi?220:170);" in _MILLENAI_SRC)       # Classic's swap keeps its 170 / 300
+            and "setTimeout(()=>body.classList.remove(\"swapin\"),640);\n            dripTick();},220);" in _MILLENAI_SRC)       # the dissolve's 220 / 640 (6b775: Classic's 170 / 300 gone)
 def _ch554_tokens(css):
     return all(t in css for t in (
         "--hz-night:#030305; --hz-deep:#0a0a0c;", "--hz-ink:#f4f5fa;", "--hz-ink-2:#c6cde0;", "--hz-ink-3:#9aa6c6;", "--hz-ink-read:#e8ebf5;",
@@ -45449,7 +45064,7 @@ check("6b555 the composer, flat and low: 97 px at rest on the home and 93 on a p
       and _ch554_h["line"] == 24 and _ch554_h["max"] == 156
       and "box-shadow:inset 0 1px 0 var(--hz-spec),var(--hz-glass-inner),var(--hz-shadow);" in _hz_css
       and "--hz-glass-inner:inset 0 -1px 0 rgba(0,0,0,.28),inset 0 -12px 18px -14px rgba(0,0,0,.45);" in _hz_css
-      and "const HZ_PHI=0.618,HZ_HEAD=72;" in _hz_js and 'new ResizeObserver(()=>{if(root.classList.contains("hz"))hzGlowFit();}).observe($("#composer"));' in _hz_js   # re-seated at the golden point as it grows
+      and "const HZ_PHI=0.618,HZ_HEAD=72;" in _hz_js and 'new ResizeObserver(()=>hzGlowFit()).observe($("#composer"));' in _hz_js   # re-seated at the golden point as it grows
       and (_ch554_height(_hz_css.replace("padding:13px 14px 12px 16px;gap:10px;", "padding:18px 14px 12px 16px;gap:10px;")) or {}).get("home") != 97   # taller again
       and (_ch554_height(_hz_css.replace("padding:0 2px;min-height:24px;max-height:156px;", "padding:0 2px;min-height:48px;max-height:156px;")) or {}).get("home") != 97   # two lines at rest
       and (_ch554_height(_hz_css.replace(".hz #crow .cbtn,.hz #crow #model-chip{width:32px;height:32px}", ".hz #crow .cbtn,.hz #crow #model-chip{width:40px;height:40px}")) or {}).get("phone") != 93,
@@ -45465,10 +45080,10 @@ check("6b555 no shine on the composer's keys: send, attach and mic flat at every
       and not _ch554_flat(_hz_css.replace(".hz #mic.rec{animation:none;", ".hz #mic.rec{animation:hzBreathe 2s ease-in-out infinite;"))   # the mic's pulse back
       and not _ch554_flat(_hz_css + ".hz.hz-bal #attach:hover{transform:translateY(-1px)}")                                          # a lift
       and not _ch554_flat(_hz_css + ".hz.hz-ultra .cbtn::after{content:\"\";filter:blur(2px)}"), "")                                  # a sheen by filter
-check("6b555 the lanes, once: Chat, Code and Funnels as the header's glass segmented control (one tablist in the page; the sidebar's #mode-tabs hidden under .hz only, Classic keeps them), 88 px segments (76 on a phone), 32 tall, radius 6 and 4.5; the lit box slides to the chosen lane in 200 ms on --out; arrows, Home and End; Funnels' star twinkles on hover only, never turning; the mutants are caught",
+check("6b555 the lanes, once: Chat, Code and Funnels as the header's glass segmented control (one tablist in the page; the sidebar's Classic #mode-tabs gone, 6b775), 88 px segments (76 on a phone), 32 tall, radius 6 and 4.5; the lit box slides to the chosen lane in 200 ms on --out; arrows, Home and End; Funnels' star twinkles on hover only, never turning; the mutants are caught",
       _ch554_lanes(_hz_css, _hz_js, page)
       and not _ch554_lanes(_hz_css + ".hz #mode-tabs{display:flex}", _hz_js, page)                                                    # the duplicate back
-      and not _ch554_lanes(_hz_css, _hz_js, page.replace('<div id="mode-tabs">', '<div id="mode-tabs" role="tablist" aria-label="Lane">'))   # a second lane tablist
+      and not _ch554_lanes(_hz_css, _hz_js, page.replace('<nav id="hz-lanes"', '<div id="mode-tabs" role="tablist" aria-label="Lane"></div><nav id="hz-lanes"', 1))   # a second lane tablist
       and not _ch554_lanes(_hz_css.replace("transition:transform .2s var(--hz-ease-out),box-shadow .2s var(--hz-ease-out)}", "transition:none}"), _hz_js, page)   # the slide gone
       and not _ch554_lanes(_hz_css.replace("40%{transform:scale(1.35);opacity:1}", "40%{transform:scale(1.35) rotate(45deg);opacity:1}"), _hz_js, page)   # the star turning
       and not _ch554_lanes(_hz_css + ".hz #hz-lanes .hz-fstar{animation:hzFstar 1.4s ease-in-out infinite}", _hz_js, page)            # twinkling at rest
@@ -46460,7 +46075,7 @@ def _b3_hdr_static(css, js, pg):
             # beta 4 had brought it back); the chips' row is gone too (6b765)
             and 'id="hz-history"' not in pg and "function hzHistoryPaint(" not in js and ".hz-row" not in css and ".hz-row" not in js
             and "hzK(" not in js
-            and ".hz #skyline,.hz #skyload,.hz #celebrate{display:none!important}" in css
+            and "#skyline" not in css and "#celebrate" not in css      # (6b775) Classic's backdrop and band are gone
             and "function hzBalanceFor(H,compH){" in js)
 _b3_h_ok = _b3_hdr_run()
 _b3_h_mut = _b3_hdr_run([[_B624_LOOP, ""], ['if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");', ""],
@@ -47355,11 +46970,11 @@ check("6b622 live (headless Chromium, the copy's page, stand-in streams): the ag
       and (_ln_c.get("live") or {}).get("anim") == "none",
       json.dumps({"w": _ln_w, "n": _ln_n, "c": _ln_c})[:1500])
 _ln_mw = [
-    ("the Classic card in Horizon", [["if(isHz())return apHzCard(host,d);", "if(false)return apHzCard(host,d);"]], "balanced", lambda r: not _ln_code_ok(r)),
-    ("the runs never drawn (the empty flow back)", [["if(isHz()&&(root.classList.contains(\"hz-coderun\")||runSteps(steps).length)){", "if(false){"]], "balanced", lambda r: not _ln_code_ok(r)),
+    ("no card at all (6b775: the Classic card is gone)", [["  return apHzCard(host,d);   // flat, under its run (6b622)", "  return;"]], "balanced", lambda r: not _ln_code_ok(r)),
+    ("the runs never drawn (the empty flow back)", [["  if(root.classList.contains(\"hz-coderun\")||runSteps(steps).length){root.classList.add(\"hz-coderun\");", "  if(false){root.classList.add(\"hz-coderun\");"]], "balanced", lambda r: not _ln_code_ok(r)),
     ("the other options left live", [["btns.forEach(el=>{el.disabled=true;el.tabIndex=-1;", "btns.forEach(el=>{"]], "balanced", lambda r: not _ln_fn_ok(r)),
     ("the flight in Calm", [["function fnHzMotion(){return typeof hzMotionOK", "function fnHzMotion(){return true||typeof hzMotionOK"]], "calm", lambda r: not _ln_fn_ok(r, calm=True)),
-    ("a typed answer as a bubble", [["if(!isHz())addMsg(\"user\",text);", "addMsg(\"user\",text);"]], "balanced", lambda r: not _ln_fn_ok(r)),
+    ("a typed answer as a bubble", [["      // one line, whatever was typed: the server reads picks back out", "      addMsg(\"user\",text);\n      // one line, whatever was typed: the server reads picks back out"]], "balanced", lambda r: not _ln_fn_ok(r)),
 ]
 _ln_mr2 = []
 for d_, m_, fx_, caught_ in _ln_mw:
@@ -48355,7 +47970,7 @@ def _px_set_ok(r, phone=False):
             and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-look"] and (r.get("arrow") or [""])[0].startswith("button.snav|Appearance")
             and s_.get("rows") == ["General", "Appearance", "Models", "You", "About"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]
             and s_.get("genCtl") == 6 and s_.get("adv") == [True]   # (beta 4) + the Dictation language menu (6b641) + Clean up dictation (6b700), both in the Microphone group
-            and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes,micwarm-toggle", "look-row,fx-level-row", "sx-aboutline,about-site,set-spec"]
+            and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes,micwarm-toggle", "fx-level-row", "sx-aboutline,about-site,set-spec"]   # (6b775) no Look row
             and bool(re.match(r"ConcordeAI \d.* \(build \d+\)", (s_.get("about") or [""])[0])) and (s_.get("about") or ["", ""])[1] == "none"
             and _px_tight_ok(r.get("tight") or {}, phone)
             and (s_.get("look") or {}).get("notes") == ["none", "none"] and (s_.get("look") or {}).get("knobs") == ["rgb(255, 255, 255)"] * 2
@@ -48391,12 +48006,12 @@ _px_w = _px_live(1440); _px_p = _px_live(390, "settings")
 check("6b625 live (headless Chromium, the copy's page, stand-in streams): fewer words (row labels and group labels at most three words, a pane's line at most five, Local's models by name and size with their purpose on hover under \"Installed\" and \"Available\", Usage with no paragraph, You's \"Name\" and \"Keep in mind\"); Settings in the night edition (a 720 sheet sized to its content, the sky behind blurred, a rail of line icons and 28 px rows, a quiet x that closes it, no footer, General's Updates and Microphone groups under one grey line, the page behind stepped back while open and back after) and tight (five sections: General, Appearance, Models with Local, Cloud, Servers and Usage under it, You, About; General the version with What's new behind its link and Check now, the channel, automatic checks and the microphone; Appearance Look and Effects; You the two optional fields and your chats and folders; About one quiet line and the site; every row one line and 40 high, no helper sentence over six words, no boxed sub-card, the roster one line a model, 24 px padding) and in one language; one switch, one segmented size, neutral notes, the title left; You two optional fields, what to call you and anything to keep in mind, no place, job or units; the account, update channel, look and the rest under one Advanced per pane); the header keeps the status dot, a clean line gear (Settings, ⌘,) and no light/dark button, and ⌘, opens Settings; Settings by the gear fades in (180 ms) and rises, no caps, no mono; focus on the rail, the arrow moves panes, Tab stays inside, Esc fades it out and gives focus back; on a phone the dialog is the screen and the rail a row; no /api/suggest on load; the palette's Code chat and its arrow; the dictation level with no ember send; the host chip, its sheet with the same eight fields, Esc; a danger command's own ember card under its line, Approve not light blue; Funnels' form as the home in place of the composer, back out once it starts, the stage hairline at 1 of 3 and \"Or type your own answer\"",
       _px_full_ok(_px_w) and _px_set_ok(_px_p, phone=True), json.dumps({"w": _px_w, "p": _px_p})[:2500])
 _px_mw = [
-    ("Settings not wired (no fade out, no focus on the rail)", [["function sxBoot(){\n  sxSetWire();", "function sxBoot(){\n  "]]),
+    ("Settings not wired (no fade out, no focus on the rail)", [['  [["settings-dialog",sxSetWire],', "  ["]]),
     ("a Code chat called Chat", [['return l==="code"?"code":l==="funnel"?"funnel":"chat";', 'return "chat";']]),
     ("no level while dictating", [['  if(typeof dictMeter==="function")dictMeter(e.inputBuffer.getChannelData(0));   // the live level (6b625)\n', ""]]),
-    ("the goal form left in the sidebar", [['const on=sxHz()&&typeof uiMode!=="undefined"&&uiMode==="funnel"&&!!$("#hero");', "const on=false;"]]),
+    ("the goal form left in the sidebar", [['const on=typeof uiMode!=="undefined"&&uiMode==="funnel"&&!!$("#hero");', "const on=false;"]]),
     ("no host chip", [["b.hidden=!on;if(!on)return;", "b.hidden=true;return;"]]),
-    ("Settings not simplified (every switch on About's first screen, Account its own section)", [["sxHostWire();sxLanePaint();sxSetSimplify();", "sxHostWire();sxLanePaint();"]]),
+    ("Settings not simplified (every switch on About's first screen, Account its own section)", [['   ["settings-panes",sxSetSimplify],', "   "]]),
     ("About left as four things at once (no General, Appearance or Voice)", [["  sxSetPanes(v,g);\n", ""]]),
     ("⌘, opens nothing in the page", [['  addEventListener("keydown",sxComma,true);\n', ""]]),
     ("the job-shaped prompt back in You", [["ps.placeholder=\"Short, direct answers\";", ""]]),
@@ -48411,7 +48026,7 @@ _px_mw = [
     ("the Close footer back", [[".hz #about-veil #about-foot{display:none}", ".hz #about-veil #about-foot{display:flex}"]]),
     ("no quiet x on the sheet", [["if(card)card.appendChild(x);", ""]]),
     ("General's rows not grouped", [['const g1=sxGroup([g("#sx-ver-row"),g("#beta-row"),g("#autochk-toggle")],"Updates","sx-g-updates");', "const g1=null;"]]),
-    ("the page behind left showing", [['    document.documentElement.classList.toggle("sx-setopen",!x&&sxHz());   // the page behind steps back (6b625, night edition)\n', ""]]),
+    ("the page behind left showing", [['    document.documentElement.classList.toggle("sx-setopen",!x);   // the page behind steps back (6b625, night edition)\n', ""]]),
     ("the GPU badge on a page with no debug spec", [["function sxBoot(){\n", "function sxBoot(){\n  setTimeout(()=>{const b=document.createElement(\"div\");b.id=\"hz-gpub\";b.textContent=\"GPU sky on \\u00b7 119 fps \\u00b7 Apple GPU\";document.body.appendChild(b);},0);\n"]]),
 ]
 _px_mr = []
@@ -51640,7 +51255,8 @@ check("trust: Full autonomy asks before \"systemctl stop ssh\" and \"netplan app
       and _t620_a1[0][0][2] == "" and "netplan try" in _t620_a1[0][1][2]
       and _t620_a1[1] == ["ls -la"]
       and _t620_a2[0] == [] and _t620_a2[1] == ["systemctl stop ssh"]
-      and "netplan try --timeout 120" in _t620_src and 'if(d.hint){const h=document.createElement("div");h.className="aphint"' in page,
+      and "netplan try --timeout 120" in _t620_src and 'if(d.hint&&!rb){const h=document.createElement("p");h.className="aphint";h.textContent=d.hint;' in page
+      and ".hz .apcard .aphint{" in page,
       "%r" % [_t620_a1, _t620_a2])
 
 
@@ -52777,7 +52393,7 @@ _h644_sm = [(d_, _h644_sb_ok(_h644_sb(page.replace(a_, b_, 1))) if a_ in page el
     ("the menu key's open undone by the next resize", "const sa=hzSbState();sa.auto=false;sa.keep=innerWidth<HZ_SB_AUTO;}\n  hzSidebarLabel();", "}\n  hzSidebarLabel();")]]
 check("6b644 a conversation's sidebar folds itself under 900 px without changing the setting and comes back once the window is wide again; the menu key opens it while narrow and that holds until the window is wide; a sidebar shut by hand stays shut; %d mutants caught" % len(_h644_sm),
       _h644_sb_ok(_h644_so) and all(r_ is False for _, r_ in _h644_sm)
-      and 'addEventListener("resize",hzSidebarAuto);' in page and "hzSidebarAuto();hzSkyPaint();" in page, "%r" % [_h644_so, _h644_sm])
+      and 'addEventListener("resize",hzSidebarAuto);' in page and '[["sidebar",hzSidebarAuto],["sky",hzSkyPaint],' in page, "%r" % [_h644_so, _h644_sm])
 # live: the page as the Mac shell at half a screen, in headless Chromium, then in a real WKWebView
 _H644_JS = r'''// THE MAC SHELL AT HALF A SCREEN (6b644, beta 5): headless Chromium over the DevTools protocol, the copy's own page as the
 // Mac shell (html.tl), at the given widths: the header, the composer, the sidebar, Settings and an answer, each control
@@ -53048,7 +52664,7 @@ _H644_W = "940,864,800,720,680,640"
 # removing the old 96 px rule changed nothing; the mutant takes the brand's reservation away instead
 _H644_MUT = [["  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}\n", ""],
              ["  html.tl:not(.tl-fs).hz #about-veil #set-rail{padding-left:96px}\n", ""],
-             ['addEventListener("resize",hzSidebarAuto);', ""], ["hzSidebarAuto();hzSkyPaint();", "hzSkyPaint();"]]
+             ['addEventListener("resize",hzSidebarAuto);', ""], ['[["sidebar",hzSidebarAuto],["sky",hzSkyPaint],', '[["sky",hzSkyPaint],']]
 _h644_dir = tempfile.mkdtemp(prefix="h644-", dir=_SMOKE_TMP)
 open(os.path.join(_h644_dir, "narrow.js"), "w").write(_H644_JS)
 def _h644_run(widths, mutation=None):
@@ -53827,12 +53443,11 @@ _T692 = [
     ".hz #input,.hz #main:not(:where(.home)):not(#_) #input{font-size:16px;line-height:24px}",
     # TYPE-2 (6b760): serif and mono keep their own tracking, tabular figures where numbers line up, the greeting a notch down, the list numbers on the answer's line
     ".hz :is(code,pre,kbd,samp){letter-spacing:0}",
-    ".hz :is(#about-veil,#telemetry,.chat-item,.cfoot,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}",
+    ".hz :is(#about-veil,#telemetry,.chat-item,.cday,.msg.ai .body table){font-variant-numeric:tabular-nums}",
     "{.hz #hero .greet{font-size:clamp(36px,10.4vw,50px);",
     ".hz .msg.ai .body ol>li::before{top:0;font-size:12px;line-height:25.6px}",
     ".imp-title{margin:0;font-family:var(--hz-font-ui);font-weight:600;",
     'ctx.font="600 "+fs+"px Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif";',
-    "px 'Michroma',Inter,sans-serif\";",
     ".vghost{\n  font-family:var(--disp);text-transform:uppercase;\n  font-size:12.5px;letter-spacing:.15em;",
 ]
 _RX692 = re.compile(r"font-size:\s*(\d+\.?\d*)px|\bfont:\s*(?:(?:italic|oblique|normal|bold|small-caps|\d{3})\s+)*(\d+\.?\d*)px")
@@ -55088,7 +54703,7 @@ _D771_WIRE = [
     '(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}',
     '  if(isErr||!full){const lv=aiDiv.querySelector(":scope>aside.behind.live");if(lv)lv.remove();if(stepHost&&aiDiv.contains(stepHost))stepHost=null;}',
     'if(c.w==="server")return machineOf(c);return "Your machines";}',
-    '    if(isHz()){const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}',
+    '    {const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}',
     """:st==="fail"?'<span class="ckx">✗</span>':'<span class="ckn"></span>';""",
     """      +(!st?' <i>· no key</i>':"")+'</div>'""",
     '     if(a<0||a+O.width>R.width-24)rl.scrollLeft=Math.max(0,rl.scrollLeft+a-(R.width-O.width)/2);}}',

@@ -54934,6 +54934,7 @@ body.gen #chip-model{color:var(--accent)}
 .hz .apbtn.no:hover{background:rgba(255,255,255,.09);color:var(--hz-ink)}
 .hz .apbtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--hz-night),0 0 0 4px var(--hz-accent)}
 .hz .apcard .apverdict{font-family:var(--hz-font-ui);font-size:12px;padding:8px 14px 12px}
+.hz .apcard .aphint{margin:0;padding:0 14px 10px;font:12px/1.5 var(--hz-font-ui);color:var(--hz-ink-3)}   /* the safer way (6b620), quiet (6b775) */
 .hz .apcard.ok .apverdict{color:var(--hz-good)}
 /* ---- the Funnels lane: the question in the reading face, options as glass cards */
 .hz .fstage{margin:0 0 16px}
@@ -62493,6 +62494,7 @@ function apHzCard(host,d){
     +'<div class="apverdict" role="status" hidden></div>';
   if(rb)card.querySelector(".apwhy").textContent=cmd.replace(/^REBOOT the server\s*\u2014\s*/,"")||"Reboot the server";   // the run above says "Reboot the server"; the card, why
   else card.querySelector(".apcmd").textContent=lines.join("\n");
+  if(d.hint&&!rb){const h=document.createElement("p");h.className="aphint";h.textContent=d.hint;card.querySelector(".apcmd").after(h);}   /* (6b620) the safer way; 6b775: Classic's card said it, now this one does */
   const ol=host.querySelector(":scope>ol.hz-runs"),row=ol&&d.sid&&ol.querySelector('li.hz-run[data-id="'+d.sid+'"]');
   const li=document.createElement("li");li.className="hz-apli";li.appendChild(card);
   if(row)row.after(li);else if(ol)ol.appendChild(li);else host.insertBefore(li,host.querySelector(":scope>.body"));

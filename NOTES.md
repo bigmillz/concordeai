@@ -25141,3 +25141,73 @@ like Claude, where it's just a control or Apple D or command D, and it starts pu
   the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
 - **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
   monitor): only Patrick's keyboard in the C++ window shows them.
+
+## 6b775 — trim-2: Classic removed; the page is Horizon from its first byte (branch trim-2, from beta-9 3fbdd69, per Patrick: "Yeah, get rid of this legacy mode thing")
+
+**Why.** Pat installed beta 9 on his real data and it opened in the old Classic layout: the PINNED/RECENTS sidebar, the mono
+"model Thinking · Ollama1 only" chip with "• MLX" / "• NVIDIA" chips, the bare "Sends when this answer is done · Open it · Stop it
+and send" line, an unstyled Settings with big rail icons and an Account item. The cause (found on beta-9 by another session): his
+window's `millen.look` was "classic", set through Settings › Appearance › Look. Whatever sets it, nothing can now.
+
+**What Classic was.** One switch: `html.hz`, added by the head script unless `localStorage["millen.look"]==="classic"` (6b526).
+That was the only path that left it off: no Effects level (Calm is a Horizon level and stays), no reduced-motion, width, Windows or
+engine rule did. `setLook("classic")` (the Look row) took the class off live and rebooted the Classic backdrop. Everything else keyed
+off the class: `isHz()`, `sxHz()`, `slOn()` and ~33 `classList.contains("hz")` tests chose a Classic branch; `html:not(.hz)` rules (19)
+styled the Classic side; base rules above the HORIZON block were Classic's look where Horizon did not override them.
+
+**Horizon, unconditional.**
+- The html tag is served as `<html lang="en" class="hz">`. The head script only marks the first paint (the intro, the Effects level,
+  `tl`); its dead-man's switch now also adds `hz-home`. No script reads, adds or removes `hz`.
+- **One feature, one try.** `hzTry(name,fn)` (a hoisted function at the head of the main script) runs a feature's start, logs a throw
+  as `[horizon] <name> failed to start` with the name in `hzFailed`, and goes on. `hzInit` is 21 tries (ring, drawer, header-fit,
+  flow-fit, update, sidebar-state, lanes, keys, lane-menu, machines, settings-key, mode-menu, sidebar-live, effects, composer, pause,
+  resize, glow, work-view, band, start/opening); `hzStart`'s eight paints are one each; it is itself `hzTry("horizon",hzInit)`; the
+  polish's `sxBoot` (settings-dialog, placeholder, host-sheet, lane-paint, settings-panes, server-cards), the Settings selects and
+  `chatInit` too. A test names features in `window.hzBreak` (a name or a list) to make them throw.
+- **The Look setting is gone** (the row, `setLook`, `hzStop`, its css). `millen.look` is off KEEP_LS, so storeBoot's sweep deletes a
+  stored value at the next launch; nothing reads it before then, so "classic" is simply Horizon.
+
+**Deleted, code and all (millenai.py −1827 / +276).** The Classic backdrop (the skyline video, its picker `skyPick`/`skyStockPick`,
+the pantry, the hourly crossfade, the loading bar, `#stars` and the retired warp, the parallax, the brand chameleon) — the server's clip
+cache and `/api/sky/*` stay, Horizon's sky uses them; the window wipe (`winwipe`, `__WIN_WIPE__`; the Python window code is untouched)
+and the rainbow band / cube wave (`rainbowWipe`, `techParty`, `#celebrate`; the setup card still lifts away); the old hero wordmark's
+css and canvas halo (dead since 6.0b2); Classic's greeting bank (`GREETINGS`, `greetPool`, the town) — `greeting()` is Horizon's, the
+served "What's on your mind?" until the block is up; the sidebar's lane tabs (`#mode-tabs`) and the burger (`#mburger`; the header's
+chats key opens the drawer); the composer's chips (`#accel-chip` MLX/NVIDIA, `#srv-chips`, `#cloud-chip`, `cloudChipOn`,
+`chipNameFade`); the Visual effects switch (`#fx-toggle`; the palette's command calls `setVideo`); the sidebar's token counts
+(`chatTokens`, ctok/ctot/cfoot); the Classic server card (`srvCard`, `srvStatus`, `srvSleepHtml`, `srvRelayHtml`, `srvWakeBtn`,
+`SRV_RELAY_HINT`) and approval card body (`AP_RISK`); every `html:not(.hz)` rule; then the css whose classes nothing draws any more
+(42 rules, by a scan of the page's markup and script before and after). Comments that described a Classic branch were rewritten.
+
+**Classic behaviour with no Horizon twin.** The queued line ("Sends when this answer is done", Open it, Stop it and send: 6b698) is
+Horizon's already (`#chat-queued`, styled under `.hz`); Classic showed the same element bare. The one real gap: **6b620's safer way**
+(`d.hint` on a Remote approval) was drawn only by the Classic card; the Horizon card now says it as one quiet line under the command
+(`.aphint`, 12 px, ink-3). The server card's Images/Video chips, the prefer switch and the Code folder note were already the Horizon
+card's.
+
+**Kept, though hidden in Horizon (not Classic-only in code).** The sidebar's telemetry cluster with its server meters and the
+"+N more" all-servers dialog (`#telemetry`, `srvMetersSync`, `srvAll*`): hidden at every level since 6b542, so the usage poll never
+runs, but it is tied to the paused "+N servers more" item; a decision for Pat, not removed here.
+
+**Gauntlet.** New pins: "horizon is the only look" (the served `class="hz"`; no Look, no script deciding the look, no `:not(.hz)`, no
+Classic id or function; 4 mutants) and "one feature, one try" (hzTry run in node: a throw logged and the next started, `hzBreak`; every
+feature name started through it; 6 mutants). Removed, each Classic-only: the dark list; the greeting bank's two checks; three-tab
+glide; the pantry, mask-teardown, canvas-halo and pantry-rotation checks (5); 6b318's picker run and hourly crossfade; 6b348's action
+chips (+4 mutants); 6b334's card subtests (the menu, flyout and badge kept) and the chips run (now "no chips"), 3 card/chip mutants;
+6b354's cloud chip (2 checks, 14 mutants); 6b346's card-markup subtest; 6b430's "in the card" subtest and its mutant; 6b431's
+srvRelayHtml run and 3 Classic-card mutants (the both-cards check is one card); 6b436's wake row block (whole: its layout was the Classic
+card's, 5 mutants); 6b442's relay node part and "glyph back" mutant; 6b424's cloud-chip dot; 6b540's Classic fade. Re-anchored, none
+loosened: the effects switch (two base novideo rules), the drawer, the hero name, the undeclared-perf check, the marginalia, the sky's
+server pins, 6b451's control row, 6b463's switch span, the Test result and its colour mutant (sxSrvCard), the prefer switch and its
+words, 6b356's chips (sxSrvCard) and mutants, the meters hook, the sleep wiring and mutants, the wake words, the relay page pins and
+6b442's relay layout, the 6b526 head and gating, 6b528/6b534/6b542/6b544/6b551/6b555 lines that lost their `isHz()`, 6b551's one
+Effects control and segments, 6b622 and 6b625 live mutants (moved to the per-feature starts), 6b620's hint (now the Horizon card's),
+6b644's sidebar paint, type-2, DETAILS-1, the shell's head line and corner.
+
+**Checked.** Dev copies on 9973 (this tree) and 9972 (beta-9 as it was): no unreplaced token, both scripts pass `node --check`.
+Headless WebKit (wkd) and headless Chromium: every lane and every Settings pane at 1440, 760 and 640 — Horizon, no page error, no
+sideways scroll, Settings styled (16 px rail icons), every pane shows, closes on its x — the same as beta-9's Horizon; a window with
+`millen.look="classic"` stored opens Horizon and the key is gone after boot; each of the 39 feature starts broken in turn
+(`hzBreak`): the page stays Horizon, only that feature is in `hzFailed`, the later blocks start, Settings opens styled and closes
+(with settings-panes broken the rail draws no icons, as expected). Gauntlet: the affected sections, against the dev copy (results
+below).
