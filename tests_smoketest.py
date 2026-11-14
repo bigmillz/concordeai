@@ -18897,9 +18897,9 @@ def _bm_pins(src):
           and '        if not _bench["running"]:\n            _spawn_mlx_engine(label)' in src
           and '"mem_total_gb": round(vm.total / 2 ** 30, 1),' in src
           and 'elif self.path == "/api/bench/running":' in src
-          and src.index("  if(benchOn||generating)return;")
+          and src.index("  if(benchOn||generating){cqOver=null;return;}")
               < src.index('  api("/api/speak",{method:"POST",headers:{"Content-Type":"application/json"},'
-                          '\n    body:JSON.stringify({stop:true})});\n  input.value="";')
+                          '\n    body:JSON.stringify({stop:true})});\n  if(!fromQ){input.value="";')   # (6b777: a queued entry leaves the box as it is)
           and 'try{const r=await api("/api/bench/running");' in src
           and '<div id="bm-busy" hidden></div>' in src
           and '      if(e.bench){\n        chatTrunc=tr;            // nothing was rewound: the next send does it\n'
@@ -18929,8 +18929,8 @@ def _bm_pins(src):
           and "async function send(){\n  if(sendAsking)return;\n" in src
           and "  sendAsking=true;\n  let benchOn=false;\n"
               "  try{benchOn=await benchBusyNow();}finally{sendAsking=false;}\n"
-              "  if(benchOn||generating)return;\n  const text=input.value.trim();" in src
-          and src.index("  if(benchOn||generating)return;") < src.index('if(uiMode==="funnel"&&text&&')
+              "  if(benchOn||generating){cqOver=null;return;}\n  const text=cqText().trim()" in src   # (6b777: a queued entry goes as itself)
+          and src.index("  if(benchOn||generating){cqOver=null;return;}") < src.index('if(uiMode==="funnel"&&text&&')
           and src.count("await benchBusyNow()") == 4
           and "    if(!fnState||fnPicking)return;\n    // a benchmark running: the pick waits, the stage stays (6b331)\n"
               "    fnPicking=true;\n" in src
@@ -19533,7 +19533,7 @@ _BM_MUT = [
     ("a cut model not marked estimated", "    if(bmEst(r))top+=", "    if(false)top+="),
     ("noise shown as a change", 'p>=BM_NOISE?" up":p<=-BM_NOISE?" dn":""', 'p>=.05?" up":p<=-.05?" dn":""'),
     ("rows compared by name alone", "rows.find(o=>o.label===r.label&&o.engine===r.engine&&o.src===r.src)", "rows.find(o=>o.label===r.label)"),
-    ("the composer cleared during a run", "  if(benchOn||generating)return;\n", ""),
+    ("the composer cleared during a run", "  if(benchOn||generating){cqOver=null;return;}\n", ""),
     ("the attachments lost on a refusal", "          pendingImages=sentImages;pendingDocs=sentDocs;paintChips();}", "          }"),
     ("the rail's memory in decimal GB", '"mem_total_gb": round(vm.total / 2 ** 30, 1),', '"mem_total_gb": round(vm.total / 1e9, 1),'),
     # the second review's fixes
@@ -19547,9 +19547,9 @@ _BM_MUT = [
     ("Try again during a run", "    if(await benchBusyNow()||generating)return;\n", ""),
     # the re-verify's
     ("send's flag taken after its await", "async function send(){\n  if(sendAsking)return;\n", "async function send(){\n"),
-    ("send not looking at generating again", "  if(benchOn||generating)return;", "  if(benchOn)return;"),
-    ("a funnel's typed answer cleared during a run", "  if(benchOn||generating)return;\n  const text=input.value.trim();",
-     "  const text=input.value.trim();"),
+    ("send not looking at generating again", "  if(benchOn||generating){cqOver=null;return;}", "  if(benchOn){cqOver=null;return;}"),
+    ("a funnel's typed answer cleared during a run", "  if(benchOn||generating){cqOver=null;return;}\n  const text=cqText().trim()",
+     "  const text=cqText().trim()"),
     ("a funnel pick not asked first", "    try{busy=await benchBusyNow();}finally{fnPicking=false;}\n    if(busy||!fnState||!fnAnswer)return;",
      "    if(!fnState||!fnAnswer)return;"),
     ("a funnel dropped on a benchmark's 409", "  if(d.bench){\n    if(pick){", "  if(false){\n    if(pick){"),
@@ -22945,7 +22945,7 @@ def _p4c_rules(src):
     fn = src[i0:src.index("\n}\n", i0) + 3]
     js = ("let tier='srv:a1b2c3d4',agent='';const po=[];const calls=[];function isSrvMode(t){return t.indexOf('srv:')===0;}"
           "function prefSet(o){po.push(JSON.stringify(o));}function paintAgents(){}function paintModels(){calls.push('paint');}"
-          + fn + "const out={};setAgent('Coding');out.a=[tier,agent,po.slice()];po.length=0;"
+          + fn + "const out={};setAgent('Coding');out.a=[tier,agent,po.slice()];po.length=0;setAgent('');out.e=tier;po.length=0;"
           "tier='Pro';setAgent('Coding');out.b=[tier,po.slice()];po.length=0;"
           "tier='srv:a1b2c3d4';setAgent('');out.c=[tier,po.slice()];po.length=0;setAgent('Workspace',true);out.d=[tier,po.slice()];"
           "process.stdout.write(JSON.stringify(out));")
@@ -22954,7 +22954,8 @@ def _p4c_rules(src):
     except Exception as e_:
         return False, "node: %r" % e_
     got["agent turns Only off"] = (o["a"][0] == "Fast" and o["a"][1] == "Coding"
-                                   and json.loads(o["a"][2][0]) == {"agent": "Coding", "codeagent": "Coding", "tier": "Fast"}
+                                   and json.loads(o["a"][2][0]) == {"agent": "Coding", "codeagent": "Coding"}   # (6b777) not saved
+                                   and o["e"] == "srv:a1b2c3d4"   # (6b777, Pat: "I can't get back to Ollama1 only") back when the agent goes
                                    and o["b"][0] == "Pro" and "tier" not in json.loads(o["b"][1][0])
                                    and o["c"][0] == "srv:a1b2c3d4" and "tier" not in json.loads(o["c"][1][0])
                                    and o["d"][0] == "Fast")
@@ -23786,7 +23787,7 @@ _P2_MUT = [
     ("Only wording a prompt with a model", '    said = _refine_with_model(prev_subject, t, server) if refine else ""', '    said = _refine_with_model(prev_subject, t, server)'),
     ("Only running an agent", '        if agent_name and srv_only_tier(tier):', '        if False:'),
     ("Only's agent not cleared", '            agent_name = ""\n        ag_system, ag_research, ag_remote = "", False, False', '        ag_system, ag_research, ag_remote = "", False, False'),
-    ("an agent leaving Only on", '  if(name&&isSrvMode(tier)){tier="Fast";po.tier="Fast";}\n', ''),
+    ("an agent leaving Only on", '  if(name&&isSrvMode(tier)){globalThis.srvTierKeep=tier;tier="Fast";}\n', ''),
     ("the merge not on the server for a mode", '    if srv_merge and comp not in MODEL_ROUTES and not cloud_only and _pen_kind != "local":', '    if False:'),
     ("the handler not asking for a server merge", 'srv_merge=(tier in TIERS and not cloud_only))', 'srv_merge=False)'),
     ("a server merge over a pen named in Advanced", '    if srv_merge and comp not in MODEL_ROUTES and not cloud_only and _pen_kind != "local":', '    if srv_merge and not cloud_only and _pen_kind != "local":'),
@@ -25838,7 +25839,7 @@ else:
               all(_k570.values()), "%r" % [{k: v for k, v in _k570.items() if not v}, _o570])
         _M570 = [
             ("only the first piece kept", "raw+=dec.decode(value,{stream:true});", "raw=raw||dec.decode(value,{stream:true});"),
-            ("the follow-up swallowed", 'sendQueued=true;const qc=$("#composer");if(qc)qc.classList.add("queued");return;}', "return;}"),
+            ("the follow-up swallowed", "    cqAdd(input.value.trim());return;}", "    return;}"),   # (6b777: the queue)
             ("a stop that says Done", "stopped:wasAborted&&!!full});", "stopped:false});"),
             ("the tier key on the byline", "  const mn=signMode(mode);", '  const mn=mode?modeName(mode):"";'),
         ]
@@ -26156,7 +26157,10 @@ check("server meters (live): in another profile a server of this one reads nothi
 # the real gateway's /v1/sleep-config, through the app's own routes
 _z_nl, _z_ns = len(_o1("/log")["log"]), len(_o1("/stub")["calls"])
 _z0 = _svq("/api/servers/sleep?id=" + _sid34)
-_z1 = _svq("/api/servers/sleep", "POST", {"id": _sid34, "enabled": True, "minutes": 45})
+# (6b777) turning it on without the confirmation's word is refused before anything reaches the server
+_z1n = [_svq("/api/servers/sleep", "POST", dict({"id": _sid34, "enabled": True, "minutes": 45}, **x_))[1]
+        for x_ in ({}, {"confirm": "yes"}, {"confirm": True})]
+_z1 = _svq("/api/servers/sleep", "POST", {"id": _sid34, "enabled": True, "minutes": 45, "confirm": "sleep-on"})
 _z2 = _svq("/api/servers/sleep?id=" + _sid34)
 _z_lg = _o1("/log")["log"][_z_nl:]
 _z_row = (json.load(open(_sfile34))["servers"] or [{}])[0]
@@ -26164,6 +26168,7 @@ _z_pub = (_svq("/api/servers")[1].get("servers") or [{}])[0]
 check("auto sleep (live): the setting is read and saved through the real gateway with signed calls that carry only "
       "the setting, kept with the server's row (0600), and the cards stay off the page",
       _z0 == (200, {"ok": True, "sleep": {"enabled": False, "minutes": 30, "supported": True}, "wakeable": True})
+      and _z1n == [{"ok": False, "kind": "input", "err": "Turning on auto sleep needs your OK in Settings \u203a Models \u203a Servers."}] * 3
       and _z1 == (200, {"ok": True, "sleep": {"enabled": True, "minutes": 45, "supported": True}, "wakeable": True})
       and _z2[1]["sleep"] == {"enabled": True, "minutes": 45, "supported": True}
       and [(r["method"], r["path"], r["access"]) for r in _z_lg] == [("GET", "/v1/sleep-config", True),
@@ -26175,7 +26180,7 @@ check("auto sleep (live): the setting is read and saved through the real gateway
       and _st34.S_IMODE(os.stat(_sfile34).st_mode) == 0o600
       and _z_pub.get("sleep") == {"enabled": True, "minutes": 45} and _z_pub.get("wakeable") is True
       and "02:00:5e:10:00:01" not in json.dumps(_z_pub) and len(_o1("/stub")["calls"]) == _z_ns,
-      "%r" % [_z0, _z1, _z2, _z_lg[:1], _z_row.get("sleep"), _z_pub.get("sleep")])
+      "%r" % [_z0, _z1n, _z1, _z2, _z_lg[:1], _z_row.get("sleep"), _z_pub.get("sleep")])
 _z_nl = len(_o1("/log")["log"])
 _z3 = _svq("/api/servers/sleep", "POST", {"id": _sid34, "minutes": 1})
 _z4 = [_svq("/api/servers/sleep", "POST", dict({"id": _sid34}, **b_))[1] for b_ in
@@ -31776,7 +31781,10 @@ def _w46c_ui(src):
     out["wiring"] = ("    +srvSleepHtml(s,srvSleep[s.id])" in src and "loadServers(true).then(srvSleepLoadAll);" in src
                      and 'srvPost("sleep",body)' in seg and 'api("/api/servers/sleep?id="+encodeURIComponent(s.id))' in seg
                      and "c.disabled=true;" in seg and 'c.dataset.a==="sleepon"' in seg
-                     and "body={id:id,minutes:p.v};" in seg and "body={id:id,enabled:c.checked};" in seg
+                     and "body={id:id,minutes:p.v};" in seg
+                     # (6b777) only a press by hand counts, and on asks first: off is sent from here, on only from the ask
+                     and "if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}" in seg
+                     and 'if(c.dataset.a==="sleepon")body={id:id,enabled:false};' in seg and "body={id:id,enabled:c.checked};" not in seg
                      and ".srv-sleep input:disabled{opacity:.45;cursor:default}" in src)
     out["words"] = not re.search(r"(?i)ollama1|secret|seed|console\.|\bmac\b", seg)
     return all(out.values()), [out, err]
@@ -44799,7 +44807,9 @@ check("6b542 the sky by level: Calm no footage, no neon, no loop (one still on b
 def _c542_gated(js, css, pg):
     return ('function hzFxFull(){return hzMotionOK()&&hzFxLevel()==="full";}' in js
             and 'if(hzFxLevel()==="calm")return;      // Calm shows the words plainly' in js
-            and "if(hzFxFull()){if(hzMotionOK()){hzSendPress();if(from&&from.home)hzGlide(from.comp);}\n    if(from&&from.home)hzArc(from,hzS.liveChat);}\n  else hzStrike();" in js
+            and "if(hzFxFull()){if(hzMotionOK()){hzSendPress();if(from&&from.home)hzGlide(from.comp);}\n    if(from&&from.home)hzArc(from,hzS.liveChat);}\n  else{hzStrike();" in js
+            # (6b777) under the dev layouts the glide plays at every level (one motion from home to chat); the rings and the arc stay Full's
+            and 'else{hzStrike();if((typeof cohOn==="function"&&cohOn())&&hzMotionOK()&&from&&from.home)hzGlide(from.comp);}' in js
             and "cometFor(" not in pg and "rippleAt(" not in pg and "hzLandSweep" not in pg      # the asking flow is the writing star's (6b544)
             and 'if(!w||!hzMotionOK()||hzCalm()||document.documentElement.classList.contains("hz-intro"))return;' in js
             # present still, for Full: the trace, the streak, the sweep, the comets, the ring, the bloom, the sheen, the dies
@@ -45148,7 +45158,7 @@ def _star544(pg):
             and ".hz .hz-star{display:none;position:absolute;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;" in pg
             and "s.tx=rr.right-mr.left+6;" in aim                                                                 # 5 px after the word (the 4 px star's edge at +4)
             and ".hz .hz-ink.go{animation:hzWordIn .18s cubic-bezier(.16,1,.3,1) both}" in pg   # the ink (6b580: the fade alone)
-            and "@keyframes hzWordIn{from{opacity:0;filter:blur(1px)}to{opacity:1;filter:blur(0)}}" in pg
+            and "@keyframes hzWordIn{from{opacity:0}to{opacity:1}}" in pg   # (6b777: no blur, no haze)
             and ".hz .hz-ink.c{animation:hzInkFade .18s ease both}" in pg and ".hz.hz-calm .hz-star,.hz .novideo .hz-star{display:none!important}" in pg
             and ".hz .msg.ai.landed>.hz-proof{animation:hzFadeIn .3s cubic-bezier(.3,0,.2,1) .12s backwards}" in pg   # the proof line in Details' place (6b580)
             and ".hz .msg.ai.landed>.ans-foot .mact{animation:hzFadeIn .3s cubic-bezier(.3,0,.2,1) .24s backwards}" in pg
@@ -45436,7 +45446,7 @@ def _ch554_ink(css, pg):
     blurs = [float(x) for x in re.findall(r"blur\(([\d.]+)px\)", kf)]
     ink_rules = [m.group(0) for m in re.finditer(r"[^{}]*hz-ink[^{}]*\{[^{}]*\}", css)]
     return ("getBoundingClientRect" not in wrap and "style.width" not in wrap and "if(ws>=A&&ws<B)" in wrap and "return ink;" in wrap
-            and kf and blurs and max(blurs) <= 1 and "blur(0)" in kf and "drop-shadow" not in kf and "translate" not in kf
+            and kf and "opacity:0" in kf and all(b_ == 0 for b_ in blurs) and "drop-shadow" not in kf and "translate" not in kf   # (6b777: no haze; was a 1 px blur)
             and "hzInkWght" not in css and "font-variation-settings" not in "".join(ink_rules) and "drop-shadow" not in "".join(ink_rules)
             and ".hz .msg.ai .body,.hz .msg.ai.live .body{text-wrap:wrap;font-kerning:normal}" in css and "font-kerning:none" not in css
             and "@keyframes hzLineRise{from{transform:translateY(4px)}to{transform:translateY(0)}}" in css   # a new line rises 4 px, never sideways
@@ -45486,11 +45496,11 @@ check("6b555 the keyboard's ring, keyboard only: html.hz-kb after Tab, an arrow,
       and not _ch554_kb(_hz_css, _hz_js.replace('addEventListener("pointerdown",()=>root.classList.remove("hz-kb"),true);', ""))       # a click leaves it
       and not _ch554_kb(_hz_css, _hz_js.replace("/^(Tab|Arrow|Home$|End$|Page)/", "/^(Tab|Arrow|Home$|End$|Page|Enter)/"))          # Enter turns it on
       and not _ch554_kb(_hz_css.replace(".hz:not(.hz-kb) .hz-sl:has(input:focus-visible)::after{box-shadow:none}", ""), _hz_js), "")   # the slider's ring after a click
-check("6b580 the ink, no weight morph and no glow: a word fades in 180 ms with a 1 px blur to exactly 0, no width pinned or read, no light, no sideways motion; a new line rises 4 px; text-wrap: wrap and the landing's kerning while it streams; the mutants are caught",
+check("6b580 the ink, no weight morph and no glow: a word fades in 180 ms, no blur (6b777), no width pinned or read, no light, no sideways motion; a new line rises 4 px; text-wrap: wrap and the landing's kerning while it streams; the mutants are caught",
       _ch554_ink(_hz_css, page)
       and not _ch554_ink(_hz_css + '.hz .hz-ink.go{animation:hzWordIn .18s both,hzInkWght .28s both}@keyframes hzInkWght{from{font-variation-settings:"wght" 320}}', page)   # the weight morph back
-      and not _ch554_ink(_hz_css.replace("@keyframes hzWordIn{from{opacity:0;filter:blur(1px)}", "@keyframes hzWordIn{from{opacity:0;filter:blur(1px) drop-shadow(0 0 6px #fff)}"), page)   # the wet-ink light back
-      and not _ch554_ink(_hz_css.replace("@keyframes hzWordIn{from{opacity:0;filter:blur(1px)}", "@keyframes hzWordIn{from{opacity:0;filter:blur(2px)}"), page)   # a softer blur
+      and not _ch554_ink(_hz_css.replace("@keyframes hzWordIn{from{opacity:0}", "@keyframes hzWordIn{from{opacity:0;filter:drop-shadow(0 0 6px #fff)}"), page)   # the wet-ink light back
+      and not _ch554_ink(_hz_css.replace("@keyframes hzWordIn{from{opacity:0}", "@keyframes hzWordIn{from{opacity:0;filter:blur(1px)}"), page)   # the haze back (6b777)
       and not _ch554_ink(_hz_css.replace("{text-wrap:wrap;font-kerning:normal}", "{text-wrap:pretty;font-kerning:normal}"), page)   # pretty re-breaks earlier lines
       and not _ch554_ink(_hz_css, page.replace("if(ws>=A&&ws<B)", "if(ws+w[0].length>A&&ws<B)")), "")                             # a shown word starting over
 check("6b555 no circles or rings in the chrome's css (no 50 % radius, no radial glow, no pill rings, no ring keyframes), and its rules stay under .hz; the mutants are caught",
@@ -46666,9 +46676,9 @@ _B4_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 140000)
   for (let i = 0; i < 300; i++) { await new Promise(r => setTimeout(r, 150)); if (await ev(`!!window.__b4.land`)) break; }
   await new Promise(r => setTimeout(r, 1800));
   const st = await ev(`(()=>{const R=window.__b4,a=[...document.querySelectorAll(".msg.ai")].pop(),b=a.querySelector(".body"),vis=e=>!!e&&e.getBoundingClientRect().width>0&&getComputedStyle(e).display!=="none";
-    const pf=a.querySelector(".hz-proof"),fl=a.querySelector(":scope>aside.behind .fl"),br=b.getBoundingClientRect(),mr=a.getBoundingClientRect();
+    const pf=a.querySelector(".coh-line"),fl=a.querySelector(":scope>aside.behind .fl"),br=b.getBoundingClientRect(),mr=a.getBoundingClientRect();   // (6b777) the one column's finished line
     const moved=[+(br.top-mr.top-R.top).toFixed(2),+(br.height-R.h).toFixed(2)];if(pf){document.querySelector("#chat-scroll").style.scrollBehavior="auto";pf.scrollIntoView({block:"center"});}
-    const chips=pf?[...pf.querySelectorAll(".pf-chip,.srcchip")].map(c=>{const r=c.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!h&&(h===c||c.contains(h));}):[];
+    const chips=pf?[...pf.querySelectorAll(".coh-tog")].map(c=>{const r=c.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!h&&(h===c||c.contains(h));}):[];
     return {land:R.land,moved,cls:R.shifts.filter(s=>s[0]>R.land-300&&s[0]<R.land+1500).reduce((x,s)=>x+s[1],0),ink:R.ink,after:b.querySelectorAll(".hz-ink,.hz-chg").length,
       text:/Stand-in answer complete/.test(b.textContent),table:b.querySelectorAll("table").length,code:b.querySelectorAll(".codecard").length,
       flow:vis(fl),proof:vis(pf),proofH:pf?Math.round(pf.getBoundingClientRect().height):0,chips,sw:document.documentElement.scrollWidth,iw:innerWidth}})()`);
@@ -46694,17 +46704,17 @@ def _b4_stream(fx, width, mutation=None):
         return {"err": repr(e_)}
 def _b4_wide_ok(r):
     return (not r.get("err") and not r.get("errs") and r.get("landed") and r.get("text") and r.get("table") == 1 and r.get("code") == 1
-            and r.get("flow") is True and r.get("proof") is False and r.get("cls", 1) == 0 and r.get("moved") == [0, 0] and 0 < r.get("ink", 0) <= 60 and r.get("after") == 0   # (beta-8) 60: since 6b740 only the changed tail block is revealed (26-35 seen; was 150, the whole answer's)
+            and r.get("flow") is False and r.get("proof") is True and r.get("cls", 1) == 0 and r.get("moved") == [0, 0] and 0 < r.get("ink", 0) <= 60 and r.get("after") == 0   # (6b777) one column at every width: the line, no flow beside. (beta-8) 60: since 6b740 only the changed tail block is revealed (26-35 seen; was 150, the whole answer's)
             and (r.get("hold") or {}).get("held") is True and (r.get("hold") or {}).get("live") is True and (r.get("hold") or {}).get("t0", 0) > 150
             and r.get("sw") == r.get("iw"))
 def _b4_narrow_ok(r):
     return (not r.get("err") and not r.get("errs") and r.get("landed") and r.get("flow") is False and r.get("proof") is True
-            and 0 < r.get("proofH", 0) <= 30 and r.get("chips") and all(r["chips"]) and r.get("cls", 1) == 0 and r.get("moved") == [0, 0] and r.get("sw") == r.get("iw"))
+            and 0 < r.get("proofH", 0) <= 32 and r.get("chips") and all(r["chips"]) and r.get("cls", 1) == 0 and r.get("moved") == [0, 0] and r.get("sw") == r.get("iw"))   # (6b777) the line's one key, 32 tall
 _b4_w = _b4_stream("balanced", 1440); _b4_n = _b4_stream("balanced", 1000)
-check("6b580 live (headless Chromium, a ~560-word stand-in with a list, a table and code): at 1440 the flow beside the answer, no layout shift at the landing, at most 150 word boxes while it streams and none after, a wheel up holds the view; at 1000 the proof line on one line, its chips hittable, the flow folded; nothing scrolls sideways",
+check("6b580 live (headless Chromium, a ~560-word stand-in with a list, a table and code): at 1440 the finished line under the answer (6b777: was the flow beside it), no layout shift at the landing, at most 150 word boxes while it streams and none after, a wheel up holds the view; at 1000 the proof line on one line, its chips hittable, the flow folded; nothing scrolls sideways",
       _b4_wide_ok(_b4_w) and _b4_narrow_ok(_b4_n), json.dumps({"w": _b4_w, "n": _b4_n})[:900])
 _b4_mw = [
-    ("the byline back at the landing", [[".hz .msg.ai.live.writing>.who{display:flex}", ".hz .msg.ai.live.writing>.who{display:none}"]], lambda r: (r.get("moved") or [0])[0] != 0),
+    ("the byline back at the landing", [["html.hz.coh .msg.ai:not(.hz-coderun)>.who,", "html.hz.coh .msg.ai.live:not(.hz-coderun)>.who,"]], lambda r: (r.get("moved") or [0])[0] != 0),   # (6b777) the one column has no byline
     ("the follow ignoring the reader", [["const step=t=>{chatEaseRaf=0;if(!chatPinned)return;", "const step=t=>{chatEaseRaf=0;"],   # (the hold: the view moved up by the wheel, then crept back)
                                         ["if(chatPinned){if(smooth===\"ease\")chatEase();else chatToBottom(smooth);}", "if(smooth===\"ease\")chatEase();else if(chatPinned)chatToBottom(smooth);"]],
      lambda r: (r.get("hold") or {}).get("held") is False),
@@ -47026,7 +47036,7 @@ def _c590_ok(r):
             # fill) and its blur; it was the flat rgb(21,21,23) with no blur (the day's light glass is the home's only)
             mo.get("compBg") == "rgba(0, 0, 0, 0)" and mo.get("compImg") == "linear-gradient(rgba(30, 34, 42, 0.5), rgba(14, 16, 22, 0.58))"
             and mo.get("compR") == "14px" and mo.get("compBlur") == "blur(32px) saturate(1.8)"
-            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "8px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before); the bubble on the one radius since 6b771 (was 14)
+            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "10px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "15px"   # the one composer size since 6b692; 6b777's scale: 15, the bubble's size too, and the bubble on the control radius, 10 (was 8, 6b771; 14 before)
             
             and abs(mo.get("right", 9)) <= 1 and abs(mo.get("left", 9)) <= 1 and str(mo.get("h", "")).endswith("px")
             and "height 0.15s" in mo.get("trans", "") and (mo.get("turn") or {}).get("name") == "chatTurnIn" and (mo.get("turn") or {}).get("dur") == "0.2s")
@@ -47813,12 +47823,12 @@ ch.stderr.on("data", async d => {
     await size(960); await sideTo(false);
     await ev(`document.querySelector("#newchat").click()`); await sleep(300);
     await ask("Give me a long answer on home backups");
-    S.card = await ev(`(async()=>{const s=document.querySelector("#chat-scroll"),line=[...document.querySelectorAll(".msg.ai .hz-proof")].pop();if(!line)return {line:false,flow:document.documentElement.classList.contains("hz-flow")};
+    S.card = await ev(`(async()=>{const s=document.querySelector("#chat-scroll"),line=[...document.querySelectorAll(".msg.ai .coh-line")].pop();if(!line)return {line:false,flow:document.documentElement.classList.contains("hz-flow")};   /* (6b777) the one column's line opens the steps in place */
       s.scrollTop=s.scrollHeight;await new Promise(x=>setTimeout(x,200));
       const c=document.querySelector("#composer").getBoundingClientRect(),lr=line.getBoundingClientRect();s.scrollTop-=(c.top-8-lr.bottom);await new Promise(x=>setTimeout(x,300));
-      line.querySelector(".pf-open").click();await new Promise(x=>setTimeout(x,1000));
-      const card=document.getElementById(line.querySelector(".pf-open").getAttribute("aria-controls")),r=card.getBoundingClientRect(),c2=document.querySelector("#composer").getBoundingClientRect();
-      return {line:true,open:!card.hidden,clear:Math.round(c2.top-(r.top+card.offsetHeight)),top:Math.round(r.top)};})()`);
+      line.querySelector(".coh-tog").click();await new Promise(x=>setTimeout(x,1000));
+      const m=line.closest(".msg.ai"),card=m.querySelector(":scope>aside.behind"),r=card.getBoundingClientRect(),c2=document.querySelector("#composer").getBoundingClientRect();
+      return {line:true,open:m.classList.contains("coh-open")&&getComputedStyle(card).display!=="none",clear:Math.round(c2.top-(r.top+card.offsetHeight)),top:Math.round(r.top)};})()`);
     await size(1440); await sideTo(true);
   }
   if (G.has("side")) {   // the rows: a real ⋯ key, its menu, the right-click, F2, the arrows, Home and End
@@ -47887,7 +47897,7 @@ def _b624_ok(r):
     s_ = S_.get("side") or {}
     # (beta-8) the sidebar's rows are 12 px since 6b760's scale (11/12/14/16/20: no 13)
     k_["side"] = (s_.get("rows", 0) >= 2 and s_.get("key") is True and s_.get("hit") is True and s_.get("label", "").startswith("More for ")
-                  and s_.get("rowH") == 30 and s_.get("font") == "12px" and s_.get("radius") == "8px" and s_.get("menu") is True
+                  and s_.get("rowH") == 30 and s_.get("font") == "12px" and s_.get("radius") == "10px" and s_.get("menu") is True   # (6b777) a row on the control radius
                   and [x.split(":")[1] for x in s_.get("items", [])][1:] == ["Rename", "Delete"] and all(x.startswith("BUTTON:") for x in s_.get("items", [])) and len(s_.get("items", [])) == 3
                   and s_.get("esc") is True and s_.get("ctx") is True and s_.get("ctxClosed") is True and s_.get("f2") is True
                   and s_.get("fieldW", 0) >= s_.get("rowW", 999) - 24 and s_.get("down") is True and s_.get("end") is True and s_.get("home") is True)
@@ -48356,7 +48366,7 @@ def _px_set_ok(r, phone=False):
             and o_.get("veil") == "sxFade" and o_.get("card") == "sxRise"
             and s_.get("bg") == "rgba(26, 26, 30, 0.88)" and s_.get("veil") == "rgba(0, 0, 0, 0.3)"
             and (s_.get("w") == (s_.get("sw") or [0, 0])[1] and s_.get("radius") == "0px" and s_.get("railDir") == "row" if phone
-                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "8px" and s_.get("rail") == 212 and s_.get("railDir") == "column")   # 6b768 / 6b771: the one radius (the sheet, its groups, the server cards, the cloud box and Usage's cards were 16 and 12)
+                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "14px" and s_.get("rail") == 212 and s_.get("railDir") == "column")   # 6b768 / 6b771: the one radius (the sheet, its groups, the server cards, the cloud box and Usage's cards were 16 and 12)
             and (s_.get("lab") or [0] * 5)[4] == "none" and s_.get("caps") == []
             and s_.get("rowH") == 40 and s_.get("rowBg") == "rgba(255, 255, 255, 0.12)" and s_.get("mono") == []
             and (s_.get("focus") or "").startswith("button.snav|General")
@@ -52550,8 +52560,8 @@ def _l631_sky_ok(r):
 def _l631_corner_ok(r):
     f_ = (r.get("S") or {}).get("full") or {}; u_ = f_.get("ultra") or {}; e_ = f_.get("edge") or {}
     return (not r.get("err") and not r.get("errs")
-            and (f_.get("dom") or {}).get("radius") == "8px" and ((r.get("S") or {}).get("bal") or {}).get("dom", {}).get("radius") == "8px"   # 6b768: the one 8 px radius
-            and u_.get("cls") is True and u_.get("radius") == "8px" and u_.get("ulitd") == "none"           # 6b770 (Pat: cut the rim): no lit edge at Ultra
+            and (f_.get("dom") or {}).get("radius") == "14px" and ((r.get("S") or {}).get("bal") or {}).get("dom", {}).get("radius") == "14px"   # 6b777's tokens: the composer on the card radius (6b768's one 8 px before)
+            and u_.get("cls") is True and u_.get("radius") == "14px" and u_.get("ulitd") == "none"           # 6b770 (Pat: cut the rim): no lit edge at Ultra
             and e_.get("lum", 999) < 110 and e_.get("chroma", 999) < 90                                   # the top edge only the quiet hairline, never a luminous rim
             and e_.get("corner", 999) < .5 * e_.get("arc", 0))                                             # the corner rounds: dark outside the arc
 _L631_EDGE_RULES = [".hz #composer{background:var(--chat-surface);border:var(--chat-hw) solid var(--chat-line);border-radius:14px;",
@@ -52563,7 +52573,7 @@ _L631_EDGE_RULES = [".hz #composer{background:var(--chat-surface);border:var(--c
     ".hz #composer>.hz-ulit>i.h{opacity:0;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(207,224,255,.85));"]
 _l631_live = _l631_page()
 _l631_mrays = _l631_page([[".hz:not(.hz-full) #hz-aurw{display:none}", ""], [".hz #hz-moonglow,.hz #hz-cglow{display:none}", ""], ['x.filter="blur(1.25px)";', ""]])
-_l631_mcorner = _l631_page([["html.hz{--lin-r:8px;", "html.hz{--lin-r:3px;"]])   # 6b770: the radius is linear-1's token now
+_l631_mcorner = _l631_page([["--r-chip:6px; --r-ctl:10px; --r-card:14px;", "--r-chip:6px; --r-ctl:10px; --r-card:3px;"]])   # 6b777: the composer's radius is the card token
 _l631_medge = _l631_page([['html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}', ""]])   # 6b770: the lit edge back
 check("6b631 the home's sky, live (headless Chromium, Balanced, 2 am, no footage): no rays outside Full, no CSS moonlight, no glow under the composer, the ground near-black; behind and below the greeting near-black (luminance under 10), neutral (blue excess under 3.5) and unstreaked (column ripple under 1); Full's rays soft; with the rays, the moonlight, the glow and the blur back (served in place) it fails",
       _l631_sky_ok(_l631_live) and _l631_live.get("mutated") == 0
@@ -53246,7 +53256,8 @@ _D665_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 12000
       mactNew:+getComputedStyle(last.querySelector(".mact")).opacity,mactOld:+getComputedStyle(first.querySelector(".mact")).opacity,
       flow:document.documentElement.classList.contains("hz-flow"),sw:document.documentElement.scrollWidth-innerWidth};
     const tg=first.querySelector(":scope>aside.behind .fl-stog");
-    if(r.flow&&tg){const n=tg.closest(".fl-n"),ch=n.querySelector(".fl-chips");r.chips0=getComputedStyle(ch).display;tg.click();await W(80);r.chips1=getComputedStyle(ch).display;r.exp=tg.getAttribute("aria-expanded");}
+    if(!r.flow){const ln=first.querySelector(".coh-line .coh-tog");r.line=ln?ln.textContent:"";if(ln){ln.click();await W(80);}}   /* (6b777) the one column: the line opens the steps in place */
+    if(tg){const n=tg.closest(".fl-n"),ch=n.querySelector(".fl-chips");r.chips0=getComputedStyle(ch).display;tg.click();await W(80);r.chips1=getComputedStyle(ch).display;r.exp=tg.getAttribute("aria-expanded");}
     const pf=first.querySelector(".hz-proof");if(pf&&!r.flow){r.proof=pf.textContent;r.proofPills=pf.querySelectorAll(".srcchip").length;r.srcn=(pf.querySelector(".pf-srcn")||{}).textContent||"";}
     return r;})()`);
   done(0);
@@ -53276,12 +53287,15 @@ def _d665_live_ok(r, fx, width):
             and s.get("dot") == "none" and s.get("gear") is True and s.get("sbSet") == "none" and s.get("rail") == ("none" if wide else "flex")
             and s.get("cday") == "none" and s.get("dotOld") == "none" and s.get("dotNew") != "none" and s.get("whoOld") == "rgba(255, 255, 255, 0.5)"
             and s.get("mactNew") == 1 and s.get("mactOld") == 0 and s.get("sw") == 0
-            and ((s.get("flow") is True and s.get("chips0") == "none" and s.get("chips1") == "flex" and s.get("exp") == "true") if wide
-                 else (s.get("flow") is False and s.get("proofPills") == 0 and s.get("srcn") == "5 sources")))
+            # (6b777) one column at every width: no flow beside; the line says the sources, opens the steps, and they keep the sources folded
+            and s.get("flow") is False and "5 sources" in (s.get("line") or "") and s.get("chips0") == "none" and s.get("chips1") == "flex" and s.get("exp") == "true")
 _d665_l = {k_: _d665_live(k_.split("@")[0], int(k_.split("@")[1])) for k_ in ("balanced@1440", "full@1440", "balanced@760")}
 check("6b665 live (headless Chromium, the copy's page, a seeded chat at Ultra, no model): at Balanced and Full the scrim and the band let the sky through, the chat masked to the composer's top, no header band or composer scrim, no dot, the gear the one Settings (hittable), the fold only the header's above 760, the days in plain case, an earlier byline quiet and dotless, the newest answer's keys there and an earlier one's not, the sources a count key that opens in place (1440) or one \"5 sources\" chip (760), nothing sideways",
       all(_d665_live_ok(v_, k_.split("@")[0], int(k_.split("@")[1])) for k_, v_ in _d665_l.items()), json.dumps(_d665_l)[:1500])
-_D665_LM = [("no mask under the composer", [[_D665_MASK, ""]]), ("the lone dot back", [[_D665_CSS[10], ""]]), ("the sources unfolded", [[_D665_CSS[18], ""]])]
+# (6b777) the one column restates the mask (a 24 px fade under the bar) and the sources' fold: a mutant takes out both
+_C777_MASK = page[page.index("html.hz.coh #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){"):page.index("html.tl:not(.tl-fs).hz.coh #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){")] if "html.hz.coh #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn-stuck){" in page else "(no 6b777 mask)"
+_D665_LM = [("no mask under the composer", [[_D665_MASK, ""], [_C777_MASK, ""]]), ("the lone dot back", [[_D665_CSS[10], ""]]),
+            ("the sources unfolded", [[_D665_CSS[18], ""], ['html.hz.coh .fl-n:not(.sopen) .fl-chips{display:none}', ""]])]
 _d665_lmr = []
 for d_, m_ in _D665_LM:
     r_ = _d665_live("balanced", 1440, m_)
@@ -54063,8 +54077,8 @@ _F720_PINS = [
     ("if(err.name===\"AbortError\"&&!stallCut)wasAborted=true;", "a stall is not a Stop"),
     ("clearInterval(wdT);setTimeout(()=>robOrphan(gid),4000);", "orphan sweep armed"),
     # the queued line
-    ("function robLiveWords(){", "live words"), ("class=\"cq-open\">Open it<", "Open it"), ("class=\"cq-stop\">Stop it and send<", "Stop it and send"),
-    ("if(sendQueued){e.preventDefault();sendQueued=false;", "Escape lets a waiting follow-up go"),
+    ("function robLiveWords(){", "live words"), ("class=\"cq-open\">Open it<", "Open it"), ("<button type=\"button\" data-q=\"now\">Send now</button>", "Send now (6b777: the queue)"),
+    ("if(cqList.some(x=>x.chat===curChat)){e.preventDefault();cqAct(", "Escape brings a waiting follow-up back"),
     ("function robReattach(id){", "a chat opened mid-answer gets the live answer"),
     # the other escapes
     ("const upFail=(why)=>", "update never stuck"), ("const FN_STEP_S=240;", "funnel stage timeout"),
@@ -54142,7 +54156,7 @@ const { chromium } = require(cfg.pw);
       await page.click("#newchat"); await page.waitForTimeout(300);
       await page.evaluate(() => { const i = document.querySelector("#input"); i.value = "send me after"; i.dispatchEvent(new Event("input", { bubbles: true })); });
       await page.keyboard.press("Enter"); await page.waitForTimeout(500);
-      await page.click(".cq-stop");
+      await page.click("#chat-queued .cq-item [data-q=now]");   // (6b777: the queue's Send now, was Stop it and send)
       res.freedC = await free(20000);
       await page.evaluate(() => { window.__caiWd.quiet = 6000; window.__caiWd.stuck = 9000; });
       await page.waitForTimeout(2500);
@@ -54189,7 +54203,7 @@ def _f720_ok(o, real=False):
         "a silent stream is cut, not Stopped, with Try again": o.get("freedA") is True and "The connection dropped" in (o.get("cut") or "") and o.get("tryAgain") is True,
         "a heartbeat over a status that never changes is cut as stuck": o.get("freedB") is True and "Nothing new for 10 minutes" in (o.get("stuck") or ""),
         "the queued line names the wait (a status and a clock) and has both keys, hittable":
-            bool(re.match(r"Sends after the other chat · \w[\w ]* \d+:\d\d", o.get("line") or "")) and o.get("hit") == [True, True],
+            bool(re.match(r"Sends after the other chat · \w[\w ]* \d+:\d\d", o.get("line") or "")) and o.get("hit") == [True, True, True, True],   # (6b777) the entry's Send now, Edit, Remove, and Open it
         "Open it opens the chat with its answer live": (o.get("opened") or {}).get("cur") is True and (o.get("opened") or {}).get("live") is True,
         "Stop it and send stops the other answer and sends this one": o.get("freedC") is True and "send me after" in (o.get("sentAfterStop") or []),
         "Escape lets a waiting follow-up go, its words kept": (o.get("esc") or {}).get("q") is False and (o.get("esc") or {}).get("val") == "never sent",
@@ -54222,9 +54236,9 @@ else:
             ("a stall read as a Stop", ("if(err.name===\"AbortError\"&&!stallCut)wasAborted=true;", "if(err.name===\"AbortError\")wasAborted=true;", ""),
              "a silent stream is cut, not Stopped, with Try again"),
             ("no stuck cut", ("else if(now-wdProg>WD.stuck&&", "else if(0&&", "beat"), "a heartbeat over a status that never changes is cut as stuck"),
-            ("Stop it and send does nothing", ("if(generating&&abortCtl)abortCtl.abort();}   // the follow-up", "void 0;}   // the follow-up", ""),
+            ("Send now does nothing", ("    if(generating&&abortCtl)abortCtl.abort();   // the answer on its way", "    if(0)abortCtl.abort();   // the answer on its way", ""),
              "Stop it and send stops the other answer and sends this one"),
-            ("Escape leaves the follow-up queued", ("if(sendQueued){e.preventDefault();sendQueued=false;", "if(0){e.preventDefault();sendQueued=false;", ""),
+            ("Escape leaves the follow-up queued", ("if(cqList.some(x=>x.chat===curChat)){e.preventDefault();cqAct(", "if(0){e.preventDefault();cqAct(", ""),
              "Escape lets a waiting follow-up go, its words kept"),
             ("the veils' Escape back to the old six", ("if(vs.length){const v=vs[0];", "if(vs.length&&/^#?(bmc|bmv|new|update|about|setup)-veil$/.test(vs[0].id)){const v=vs[0];", ""),
              "Escape closes a veil that had no Escape"),
@@ -55475,13 +55489,14 @@ _L773_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
     await ev(`(()=>{input.focus();input.value=${JSON.stringify(q)};input.dispatchEvent(new Event("input",{bubbles:true}));document.querySelector("#send").click();return 1;})()`); };
   const PROBE = `(()=>{const m=[...document.querySelectorAll("#chat-inner .msg.ai")].pop(),b=m&&m.querySelector(":scope>.lin-work"),bd=m&&m.querySelector(":scope>.body");
     let hit=null;if(b&&!b.classList.contains("lw-out")){const s=b.querySelector(".lw-stop").getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);hit=!!(e&&e.closest&&e.closest(".lin-work .lw-stop"));}
-    return {gen:generating,stage:b?b.querySelector(".lw-stage").textContent:"",hit,box:!!b,text:m?m.innerText:"",
+    const sk=document.querySelector("#send"),sr=sk.getBoundingClientRect(),se=document.elementFromPoint(sr.left+sr.width/2,sr.top+sr.height/2);
+    return {gen:generating,stage:b?b.querySelector(".lw-stage").textContent:"",hit,box:!!b,text:m?m.innerText:"",sendStop:sk.classList.contains("stop")&&!!se&&(se===sk||sk.contains(se)),
       off:m&&bd?Math.round((bd.getBoundingClientRect().top-m.getBoundingClientRect().top)*10)/10:null};})()`;
   // 1. a Pro council, start to landing
   await go("council", "Pro", "Plan a weekend in Lisbon");
   const c = out.council = { stages: [], hit: null };
   for (let i = 0; i < 200; i++) { await sleep(80); const p = await ev(PROBE); if (!p) continue;
-    if (p.stage && c.stages.indexOf(p.stage) < 0) c.stages.push(p.stage); if (p.hit !== null && c.hit !== false) c.hit = p.hit;
+    if (p.stage && c.stages.indexOf(p.stage) < 0) c.stages.push(p.stage); if (p.hit !== null && c.hit !== true) c.hit = p.hit; if (p.box && p.gen) c.sendStop = c.sendStop !== false && p.sendStop;
     if (i > 5 && !p.gen) break; }
   await sleep(900);
   { const p = await ev(PROBE); c.boxAfter = p.box; c.landed = !p.gen && p.text.indexOf("Stand-in answer complete") >= 0; c.vera = /\b(vera|rubin)\b/i.test(p.text); c.L = await ev(`window.__wl`); }
@@ -55496,7 +55511,7 @@ _L773_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
   await go("council", "Max", "Compare three cities for a weekend");
   for (let i = 0; i < 80; i++) { await sleep(80); const p = await ev(PROBE); if (p && /^Drafting 2/.test(p.stage)) break; }
   out.stop = { before: await ev(PROBE) };
-  out.stop.clicked = await ev(`(()=>{const b=document.querySelector(".lin-work .lw-stop");if(!b)return false;const s=b.getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);if(!e)return false;e.click();return true;})()`);
+  out.stop.clicked = await ev(`(()=>{const b=document.querySelector("#send.stop");if(!b)return false;const s=b.getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);if(!e)return false;e.click();return true;})()`);
   await sleep(900);
   { const p = await ev(PROBE); out.stop.gen = p.gen; out.stop.box = p.box; out.stop.ab = await ev(`window.__ab`); }
   out.errs = out.errs.concat(await ev(`window.__errs||[]`) || []);
@@ -55528,20 +55543,22 @@ def _l773_stop_ok(s):
 def _l773_live_ok(r):
     c_, f_, s_ = r.get("council") or {}, r.get("fast") or {}, r.get("stop") or {}
     st_ = c_.get("stages") or []
-    return (not r.get("err") and not r.get("errs") and c_.get("landed") and (c_.get("L") or {}).get("seen", 0) > 0 and c_.get("hit") is True
+    # (6b777) the one column: the live line on every answer (Fast too), Stop only in the composer's send slot (the line's own hidden)
+    return (not r.get("err") and not r.get("errs") and c_.get("landed") and (c_.get("L") or {}).get("seen", 0) > 0 and c_.get("hit") is False and c_.get("sendStop") is True
             and any(x_.startswith("Drafting ") for x_ in st_) and "Reviewing" in st_ and "Checking" in st_ and all(_L773_STAGES.match(x_) for x_ in st_)
             and not (c_.get("L") or {}).get("vera") and not c_.get("vera")
             and _l773_shift_ok(c_) and _l773_fold_ok(c_)
-            and f_.get("landed") and (f_.get("L") or {}).get("seen", 1) == 0
+            and f_.get("landed") and (f_.get("L") or {}).get("seen", 0) > 0
             and _l773_stop_ok(s_))
 _l773_l = _l773_live_run()
-_l773_lm1 = _l773_live_run([["||linWorkFast(runTier))return false;", ")return false;"]])
-_l773_lm2 = _l773_live_run([[".hz .msg.ai>.lin-work{position:absolute;grid-column:1;grid-row:1;", ".hz .msg.ai>.lin-work{position:relative;grid-column:1;"],
-                            ['const b=e.target.closest&&e.target.closest(".lin-work .lw-stop");if(!b||b.disabled)return;\n  if(robStopHere())abortCtl.abort();', 'const b=e.target.closest&&e.target.closest(".lin-work .lw-stop");if(!b||b.disabled)return;'],
+_l773_lm1 = _l773_live_run([['  if(isHz()&&(typeof cohOn==="function"&&cohOn())&&root&&root.classList&&!root.classList.contains("hz-coderun")&&uiMode!=="code")return true;', '']])   # (6b777) no line on Fast
+_l773_lm2 = _l773_live_run([["html.hz.coh .msg.ai>.lin-work{position:sticky;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:4;",
+                             "html.hz.coh .msg.ai>.lin-work{position:relative;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:-1;"],   # the line over the words: they move
+                            ['sendBtn.addEventListener("click",()=>{ robStopHere()?abortCtl.abort():sendSafe();', 'sendBtn.addEventListener("click",()=>{ false?abortCtl.abort():sendSafe();'],   # the composer's Stop dead
                             ["setTimeout(()=>box.remove(),200);", "setTimeout(()=>box.remove(),2000);"]])
-check("6b773 the work box live: a stand-in Pro council shows it (\"Drafting 2 of 3\" on to \"Reviewing\" and \"Checking\", Stop hittable), the answer's place in its message the same with it and after it folds, folded at the landing and gone at its 200 ms timer, no brand or Greek name; a Fast answer with a search and a check never shows it; Stop on it stops a Max council; served without the Fast refusal, in the flow, with a dead Stop or a slow fold, each is caught",
+check("6b773 the work box live (6b777: the one column's live line, on every answer; Stop only in the composer): a stand-in Pro council shows it (\"Drafting 2 of 3\" on to \"Reviewing\" and \"Checking\", its own Stop hidden, the composer's hittable), the answer's place in its message the same with it and after it folds, folded at the landing and gone at its 200 ms timer, no brand or Greek name; a Fast answer with a search and a check never shows it; Stop on it stops a Max council; served without the Fast refusal, in the flow, with a dead Stop or a slow fold, each is caught",
       _l773_live_ok(_l773_l)
-      and _l773_lm1.get("mutated", 0) >= 1 and ((_l773_lm1.get("fast") or {}).get("L") or {}).get("seen", 0) > 0
+      and _l773_lm1.get("mutated", 0) >= 1 and ((_l773_lm1.get("fast") or {}).get("L") or {}).get("seen", 1) == 0
       and _l773_lm2.get("mutated", 0) >= 1 and not _l773_shift_ok(_l773_lm2.get("council") or {}) and not _l773_stop_ok(_l773_lm2.get("stop") or {})
       and not _l773_fold_ok(_l773_lm2.get("council") or {}),
       json.dumps({"ok": _l773_l, "m1": (_l773_lm1.get("fast"), _l773_lm1.get("errs")), "m2": [(_l773_lm2.get("council") or {}).get(k_) for k_ in ("final", "L")] + [_l773_lm2.get("stop"), _l773_lm2.get("errs")]})[:1600])
@@ -56056,7 +56073,7 @@ _MEMAH774 = "- Lives in Bushwick\n- Uses Focal Bathys MG headphones with Audio H
 _QUIET774_JS = r"""
 let NOW=0;const performance={now:()=>NOW};
 const document={createElement:()=>({className:"",textContent:"",remove(){D._q=null;}})};
-const D={_q:null,querySelector(sel){return sel.indexOf("robquiet")>=0?D._q:null;},appendChild(c){D._q=c;}};
+const D={_q:null,classList:{add(){},remove(){}},querySelector(sel){return sel.indexOf("robquiet")>=0?D._q:null;},appendChild(c){D._q=c;}};   // (beta-10) cohesion-1's rob-wait class
 """ + "__FN__" + r"""
 const full="The answer arrived in one burst.";const out={};
 robQuietTick(D,full);
@@ -56813,6 +56830,203 @@ for _mn, _ma, _mb in _C781_MUT:
         _c781.append((_mn, "not caught"))
 check("6b781's rules each break a check when broken (%d mutants)" % len(_C781_MUT), not _c781, "%r" % _c781)
 # ==== 6b781 web via the server: end ====
+
+# ==== 6b777 cohesion-1: begin ====
+print("== cohesion-1 (6b777): the one-column layout, the tokens, auto sleep by hand only, the queue, the stream's edge ==")
+# 6b777, per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with it." The design
+# rules of 2026-11-14 (Claude's desktop app and Linear): one token set; the one-column layout (option A of two, chosen by Pat;
+# B, column and rail, went); and his follow-ups: the server's auto sleep switched on without his meaning to (high priority), a message queue,
+# a clean stream edge, no watchdog line while words still appear, "Ollama1 only" findable and kept.
+
+
+def _c777_lint(css):
+    """Every literal colour, corner radius and font size in the style, outside a custom property's definition (the set
+    itself) and a mask (coverage, not colour): {"color:#fff": n, "radius:8px": n, "size:14px": n}."""
+    out = {}
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    for d_ in re.finditer(r"([-\w]+)\s*:\s*([^;{}]+)", css):
+        prop, val = d_.group(1).lower(), d_.group(2)
+        if prop.startswith("--") or "mask" in prop:
+            continue
+        ks = ["color:" + re.sub(r"\s+", "", c.lower()) for c in re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)", val)]
+        if "radius" in prop:
+            ks += ["radius:" + "".join(r) for r in re.findall(r"(?<![\w.-])(\d*\.?\d+)(px|%|em)", val)]
+        if prop == "font-size":
+            ks += ["size:" + "".join(r) for r in re.findall(r"(?<![\w.-])(\d*\.?\d+)(px|em|rem)", val)]
+        elif prop == "font":
+            m_ = re.search(r"(?<![\w./-])(\d*\.?\d+)(px|em|rem)(?=\s*/|\s+['\"a-zA-Z-])", val)
+            if m_:
+                ks.append("size:" + m_.group(1) + m_.group(2))
+        for k_ in ks:
+            out[k_] = out.get(k_, 0) + 1
+    return out
+
+
+def _c777_ratchet(css, allow):
+    """The literals over the allow-list (a new value, or more of an old one): the list only ever shrinks."""
+    got = _c777_lint(css)
+    return {k: (v, allow.get(k, 0)) for k, v in got.items() if v > allow.get(k, 0)}
+
+
+_c777_css = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", page, re.S))
+_c777_allow = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests_tokens_allow.json")))
+_c777_over = _c777_ratchet(_c777_css, _c777_allow)
+_c777_tot = {k: sum(v for kk, v in _c777_lint(_c777_css).items() if kk.startswith(k)) for k in ("color:", "radius:", "size:")}
+print("  REPORT  token lint: literals outside the set: %d colours, %d radii, %d font sizes (the allow-list ratchets down)"
+      % (_c777_tot["color:"], _c777_tot["radius:"], _c777_tot["size:"]))
+_c777_tok = page[page.index("/* ==== TOKENS (6b777"):page.index("/* ==== TOKENS (6b777): end ==== */")] if "/* ==== TOKENS (6b777" in page else ""
+_c777_coh = page[page.index("/* ==== COHESION-1 (6b777, per Patrick"):page.index("/* ==== COHESION-1 (6b777): end ==== */")] if "/* ==== COHESION-1 (6b777, per Patrick" in page else ""
+check("6b777 the tokens: one set first in the page's style (four greys, one accent, two surfaces and a glass, radii 6/10/14/full, "
+      "type 12/13/15/17, weights 400/560, 4 px steps), the older families named for it; nothing in the page adds a literal colour, "
+      "radius or font size beyond the allow-list, and the tokens and the cohesion block have none at all; the mutants are caught",
+      bool(_c777_tok) and page.index("/* ==== TOKENS (6b777") < page.index("select{color-scheme:dark}")
+      and all(t_ in _c777_tok for t_ in ("--ink-1:#ECECEE; --ink-2:#A0A0A6; --ink-3:#76767D; --ink-4:#4E4E54;", "--accent:#8FB3F5;",
+                                         "--r-chip:6px; --r-ctl:10px; --r-card:14px; --r-full:999px;",
+                                         "--fs-12:12px; --fs-13:13px; --fs-15:15px; --fs-17:17px;", "--fw-1:400; --fw-2:560;", "--col-w:640px;"))
+      and all(t_ in _c777_tok for t_ in ("html.hz:root{", "--hz-ink:var(--ink-1);", "--chat-ink-2:var(--ink-2);", "--hz-font-ui:var(--font-ui);",
+                                         "--lin-r:var(--r-ctl);", "--hz-r-composer:var(--r-card);", "--sans:var(--font-ui);"))
+      and not _c777_over and _c777_lint(_c777_tok) == {} and bool(_c777_coh) and _c777_lint(_c777_coh) == {}
+      and bool(_c777_ratchet(_c777_css + ".hz .x{color:#123457}", _c777_allow))                       # a new literal colour
+      and bool(_c777_ratchet(_c777_css + ".hz .x{border-radius:8px}", _c777_allow))                   # one more 8 px corner
+      and _c777_lint(_c777_coh + "html.hz .y{font:500 13px/16px var(--font-ui)}") != {},               # a literal size in the block
+      "%r" % [list(_c777_over.items())[:8], _c777_lint(_c777_coh)])
+# the one-column layout (Pat chose option A on 2026-11-14; B, the rail, and the trial's flag went)
+_c777_js = page[page.index("// ==== COHESION-1 (6b777): begin ===="):page.index("// ==== COHESION-1 (6b777): end ====")]
+_c777_wants = ("var document={documentElement:{classList:{contains:k=>k==='coh'}}};function isHz(){return true;}var uiMode='ai',runTier='Fast';"
+               "function cohOn(){return document.documentElement.classList.contains('coh');}"
+               "function linWorkFast(t){return t==='Fast';}var steps=[],stepPlan=[];function linWorkMulti(){return false;}function linWorkDrafts(){return [];}var stepRunning=[];"
+               + _jsfn(page, "function linWorkWants(root,el2){")
+               + "const r={classList:{contains:k=>false}},c={classList:{contains:k=>k==='hz-coderun'}};"
+               + "process.stdout.write(JSON.stringify([linWorkWants(r,0),linWorkWants(c,0),(uiMode='code',linWorkWants(r,0))]));")
+try:
+    _c777_wo = _so_node("c777w.js", _c777_wants)
+except Exception as e_:
+    _c777_wo = repr(e_)
+check("6b777 the one column (option A, the only layout): html.coh from the first paint for Horizon, no flag, no palette switch, no rail; "
+      "the column's edges (the column 640 on the pane's axis, the prose filling it, the bubble and the composer on its edges); one "
+      "status line on every answer but a Code run (node: Fast too), the working line and byline gone, its Stop hidden (Stop only in "
+      "the composer's send slot); the composer the same box at home and in a chat with the mode and effort in it; the queue's entries; "
+      "a stopped answer said on the line; one secondary button; the greeting at one height in Chat and Code",
+      '  document.documentElement.classList.add("coh");\n' in page and "millen.layout" in page and "layout=(a|b|off)" not in page
+      and "cohSet(" not in page and "Layout: one column" not in page and "coh-b" not in page and "cohB(" not in page
+      and 'const on=!(typeof cohOn==="function"&&cohOn())&&s.clientWidth>=HZ_FLOW_MIN;' in page
+      # the column's edges
+      and "html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner{max-width:calc(var(--col-w) + 2 * var(--sp-10))}" in _c777_coh
+      and "html.hz.coh .msg.ai{grid-template-columns:minmax(0,var(--col-w));column-gap:0}" in _c777_coh
+      and "html.hz.coh .msg.user{max-width:var(--col-w)}" in _c777_coh and "html.hz.coh .msg.ai .body{max-width:none;" in _c777_coh
+      and "html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer{max-width:var(--col-w);margin:0 auto;flex-direction:column;" in _c777_coh
+      and "html.hz.coh body #main:where(.home):not(#_):not(#_) #composer-wrap{max-width:calc(var(--col-w) + 2 * var(--sp-6))}" in _c777_coh
+      # one status line, Stop only in the composer
+      and _c777_wo == [True, False, False]
+      and "html.hz.coh .msg.ai:not(.hz-coderun)>.who,html.hz.coh .msg.ai:not(.hz-coderun)>.liveline:not(.stopped){display:none}" in _c777_coh
+      and "html.hz.coh .lin-work>.lw-stop,html.hz.coh .lin-work>.lw-load{display:none}" in _c777_coh
+      and "html.hz.coh .msg.ai>.lin-work{position:sticky;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:4;" in _c777_coh
+      and "html.hz.coh .msg.ai>.lin-work.lw-out{margin-bottom:calc(-1 * (var(--sp-8) + var(--sp-4)))}" in _c777_coh
+      and 'b.classList.toggle("stop",!!stop);' in page and "cohStopElsewhere" not in page
+      # the composer, home and chat
+      and 'const home=!!$("#hero")||(typeof cohOn==="function"&&cohOn());' in page
+      and "html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #crow{display:flex;" in _c777_coh
+      and "html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-effort-slot{display:none}" in _c777_coh
+      and 'else{hzStrike();if((typeof cohOn==="function"&&cohOn())&&hzMotionOK()&&from&&from.home)hzGlide(from.comp);}' in page
+      and 'if(over||e&&(e.target!==c||e.propertyName!=="transform"))return;' in page
+      # the queue's entries, the stopped line, the one secondary button, the lanes' greeting
+      and '<div class="cq-item" role="listitem" data-q="' in page and "html.hz #chat-queued .cq-item{" in page
+      and "html.hz.coh .msg.ai>.liveline.stopped{order:4;" in _c777_coh
+      and "html.hz body :is(.uedit-x,.chat-err-go,.msg.ai>.retrybtn,.offerrow button,.rob-go,.trust-go,.srv-ask .about-btn:not(.sx-pri)):not(#_){height:var(--sp-8);" in _c777_coh
+      and "html.hz.coh body #hero #sx-lanehome:not([hidden]):not(#_){position:absolute;top:100%;" in _c777_coh
+      and not re.search(r"html\.hz\.coh-(a|b)\b", _c777_coh),
+      "%r" % [_c777_wo])
+# the trail's rows and the line's words, run in node
+_c777_n = ("var document={documentElement:{classList:{contains:k=>k==='coh'||k===globalThis.__L}}};"
+           + "function cohOn(){return document.documentElement.classList.contains('coh');}"
+           + _jsfn(page, "function cohRows(R,live){")
+           + _jsfn(page, "function cohSummary(o,f){") + _jsfn(page, "function linWorkClock(s){")
+           + "const T='Ollama1',d=i=>({k:'d'+i,t:'x',tag:T,state:'done',nums:[]});"
+           + "const R=[d(0),d(1),d(2),d(3),{k:'polish',t:'Polish',tag:T,state:'done'},{k:'verify',t:'Check',tag:T,state:'done'},{k:'answer',t:'Answer',tag:'',state:'done'}];"
+           + "const out={};out.rest=cohRows(R,false).map(r=>[r.k,r.t,r.tag,r.state,(r.kids||[]).length]);"
+           + "out.live=cohRows([d(0),Object.assign(d(1),{state:'live'}),{k:'answer',t:'Answer',tag:'',state:'wait'}],true).map(r=>[r.k,r.state]);"
+           + "out.mixed=cohRows([d(0),Object.assign(d(1),{tag:'Gemini'})],false).map(r=>[r.k,r.tag]);"
+           + "out.sum=cohSummary({run:{t:123},srcs:[1,2,3,4,5]},{journey:['Searched','Drafted \\u00d74','Reviewed','Polished','Checked']});"
+           + "out.one=cohSummary({secs:3.2,srcs:[]},{journey:['One pass']});"
+           + "out.clock=[linWorkClock(14.7),linWorkClock(123)];"
+           + "process.stdout.write(JSON.stringify(out));")
+
+
+def _c777_trail(js):
+    try:
+        o_ = _so_node("c777.js", js)
+    except Exception as e_:
+        return False, repr(e_)
+    ok_ = (o_["rest"] == [["drafts", "4 drafts", "", "done", 4], ["polish", "Polish", "", "done", 0], ["verify", "Check", "", "done", 0]]
+           and o_["live"] == [["drafts", "live"], ["answer", "wait"]] and o_["mixed"] == [["drafts", "2 machines"]]
+           and o_["sum"] == ["5 sources", "4 drafts", "reviewed", "polished", "checked", "2:03"] and o_["one"] == ["one pass", "0:03"]
+           and o_["clock"] == ["0:14", "2:03"])
+    return ok_, o_
+
+
+_c777_t = _c777_trail(_c777_n)
+check("6b777 the trail, said shorter (node): the drafts are one row (\"4 drafts\", opened on request), the machine said once (not "
+      "\"Ollama1\" on every row), the Answer row gone at rest after a Polish, the line's words (\"4 drafts · polished · checked · "
+      "2:03\"), one timer format (m:ss); the mutants are caught",
+      _c777_t[0]
+      and not _c777_trail(_c777_n.replace("if(all.length===1)R=R.map(", "if(0)R=R.map("))[0]                       # the tag on every row
+      and not _c777_trail(_c777_n.replace("if(d.length>1){", "if(0){"))[0]                                          # four draft rows again
+      and not _c777_trail(_c777_n.replace("return s<60&&!(typeof cohOn===\"function\"&&cohOn())?", "return s<60?"))[0],  # "14 s" beside "2:03"
+      "%r" % (_c777_t[1],))
+# auto sleep only by hand (high priority): the page and the app's server
+_c777_sz = [_ireq(INST, "/api/servers/sleep", method="POST", data=json.dumps(b_).encode(),
+                  headers={"Content-Type": "application/json"}) for b_ in
+            ({"id": "abcdef12", "enabled": True}, {"id": "abcdef12", "enabled": True, "confirm": "yes"},
+             {"id": "abcdef12", "enabled": True, "confirm": "sleep-on"}, {"id": "abcdef12", "enabled": False})]
+_c777_szj = [json.loads(b_ or b"{}") for _s, b_ in _c777_sz]
+_c777_bh = ("var document={hasFocus:()=>true};" + _jsfn(page, "function srvSleepByHand(ev,c){")
+            + "const c={isConnected:true,disabled:false,getClientRects:()=>[1],closest:()=>null},h={isConnected:true,disabled:false,getClientRects:()=>[],closest:()=>null};"
+            + "process.stdout.write(JSON.stringify([srvSleepByHand({isTrusted:true},c),srvSleepByHand({isTrusted:false},c),"
+            + "srvSleepByHand({isTrusted:true},h),srvSleepByHand({isTrusted:true},Object.assign({},c,{closest:()=>({})})),srvSleepByHand(null,c)]));")
+try:
+    _c777_bho = _so_node("c777s.js", _c777_bh)
+except Exception as e_:
+    _c777_bho = repr(e_)
+check("6b777 auto sleep only by hand (Pat's server was switched to sleep twice from his computer): the app's server refuses \"on\" "
+      "without the confirmation's word (before anything reaches the server), off and the minutes need none; the switch counts only "
+      "a real press on a switch on screen (not a dispatched change, not a Space on a switch a closed Settings hid); on asks first "
+      "and names the risk; Settings closing takes the keys out of it; a key aimed at a control off screen is dropped",
+      _c777_szj[0] == _c777_szj[1] == {"ok": False, "kind": "input", "err": "Turning on auto sleep needs your OK in Settings › Models › Servers."}
+      and _c777_szj[2].get("kind") == "gone" and _c777_szj[3].get("kind") == "gone"
+      and _c777_bho == [True, False, False, False, False]
+      and 'if d.get("enabled") is True and d.get("confirm") != SRV_SLEEP_CONFIRM:' in _MILLENAI_SRC
+      and 'SRV_SLEEP_CONFIRM = "sleep-on"' in _MILLENAI_SRC
+      and "if(!srvSleepByHand(ev,c)){c.checked=srvSleepView(z).checked;return;}" in page
+      and 'if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;' in page
+      and page.count('srvPost("sleep",{id:id,enabled:true,confirm:"sleep-on"})') == 1 and page.count("enabled:true") == 1
+      and "? It may not wake over Wi-Fi.</span>" in page and 'data-a="sleepyes">Turn on auto sleep</button>' in page
+      and "if(b.dataset.a===\"sleepno\"||!srvSleepByHand(ev,b)){delete srvSleepAsk[id];paintServers();return;}" in page
+      and 'new MutationObserver(()=>{if(v.hidden&&document.activeElement&&v.contains(document.activeElement)){' in page
+      and '(e.key===" "||e.key==="Enter")&&(t.getClientRects().length===0||t.closest("[hidden]"))' in page,
+      "%r" % [_c777_szj, _c777_bho])
+check("6b777 the queue (Claude's): a follow-up sent while an answer is on its way is its own entry (Send now, Edit, Remove), the box "
+      "free for the next; the landing (and a released flag) sends the next as itself, the box keeping what is being typed; Escape "
+      "brings the newest back; a paste lands as written (line ends, no-break and zero-width spaces made plain, no text substitution)",
+      "    cqAdd(input.value.trim());return;}" in page and "const text=cqText().trim(),fromQ=cqOver!=null;cqOver=null;" in page
+      and page.count("if(!fromQ){input.value=\"\";") == 4 and "  cqDrain();" in page and "  cqDrain();   // (6b777: the queue)" in page
+      and "setTimeout(()=>{if(generating){cqList.unshift(x);cqSync();return;}cqOver=x.text;sendSafe();},60);" in page
+      and '<button type="button" data-q="now">Send now</button><button type="button" data-q="edit">Edit</button>' in page
+      and "sendQueued=true" not in page and "cq-stop" not in page
+      and 'input.setRangeText(t,a,z,"end");' in page and 'execCommand("insertText"' not in page
+      and '.replace(/\\r\\n?/g,"\\n")' in page, "")
+check("6b777 the stream's edge clean, everywhere (Pat: \"just looks sloppy\"): no mask fading the newest lines, no end mark after the "
+      "words, a word fades in with no blur; the waiting line only when the words on the page stand still too, said once on the live line",
+      "html.hz body .msg.ai.live .body:not(#_){-webkit-mask-image:none;mask-image:none}" in page
+      and "html.hz body .msg.ai .hz-star:not(#_){display:none!important}" in page
+      and "@keyframes hzWordIn{from{opacity:0}to{opacity:1}}" in page and "blur(1px)}to{opacity:1;filter:blur(0)}" not in page
+      and 'const bd=div.querySelector(":scope>.body"),shown=bd?bd.textContent.length:0,n=full.length+":"+shown,now=performance.now();' in page
+      and 'set(".lw-stage",root.classList.contains("rob-wait")?"Waiting on the model":stg==="Loading the model"&&/^Loading .+, about \\d+ s$/.test(llt)?llt:stg);' in page, "")
+check("6b777 \"Ollama1 only\" found and kept (Pat: \"I can't get back to Ollama1 only\"): each paired server's own pick and the server "
+      "mode in use are rows of the mode menu; the Code lane's agent no longer saves Fast over it, and it comes back when the agent goes",
+      'const sv=(typeof srvList!=="undefined"?srvList:[]).filter(x=>x&&x.paired);' in page
+      and 'b.textContent=m===base?x.name+" only":tierShown(m);' in page
+      and '  if(name&&isSrvMode(tier)){globalThis.srvTierKeep=tier;tier="Fast";}' in page and 'po.tier="Fast"' not in page, "")
+# ==== 6b777 cohesion-1: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
