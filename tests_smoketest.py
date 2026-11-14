@@ -6093,7 +6093,10 @@ check("loading: while the new model's engine starts, and no longer than it shoul
 # the bar at 0, nothing busy. The card ended there, not never.
 try:
     _lc = _node_json(_ETA_JS + _jsfn(_MILLENAI_SRC, "function offerProgress(started,s){")
-                    + _jsfn(_MILLENAI_SRC, "function offerLine(pr){") + r'''
+                    + _jsfn(_MILLENAI_SRC, "function offerLine(pr){")
+                    # (beta-9) the card's numbers go through 6b771's one size rule: the page's own three lines
+                    + "".join(_MILLENAI_SRC[_MILLENAI_SRC.index(h_):_MILLENAI_SRC.index("\n", _MILLENAI_SRC.index(h_)) + 1]
+                              for h_ in ("function muGB(x){", "function sizeNum(x){", "function sizeLabel(x){")) + r'''
 const S=["Ministral 3 14B","Llama 3.2 1B"],G=1e9;
 const snap=(a,b,have,extra)=>Object.assign({models:[
   Object.assign({label:S[0]},a),Object.assign({label:S[1]},b)],
@@ -46582,7 +46585,7 @@ ch.stderr.on("data", async d => {
         const c=getComputedStyle(i),comp=document.querySelector("#composer"),cc=getComputedStyle(comp),cr=comp.getBoundingClientRect();
         i.value="";i.dispatchEvent(new Event("input"));
         const ub=document.querySelector("#chat-inner>.msg.user .body"),ubc=getComputedStyle(ub),ubr=ub.getBoundingClientRect(),ab=document.querySelector("#chat-inner>.msg.ai .body").getBoundingClientRect();
-        return {h,trans:c.transitionProperty+" "+c.transitionDuration,compBg:cc.backgroundColor,compR:cc.borderTopLeftRadius,compBlur:cc.backdropFilter,
+        return {h,trans:c.transitionProperty+" "+c.transitionDuration,compBg:cc.backgroundColor,compImg:cc.backgroundImage,compR:cc.borderTopLeftRadius,compBlur:cc.backdropFilter,
           bubBg:ubc.backgroundColor,bubR:ubc.borderTopLeftRadius,bubFont:ubc.fontSize,bubShadow:ubc.textShadow,inFont:c.fontSize,
           right:Math.round(ubr.right-cr.right),left:Math.round(ab.left-cr.left)};})()`);
       await ev(`(()=>{const i=document.querySelector("#input");i.value="a new turn 590";i.dispatchEvent(new Event("input"));document.querySelector("#send").click();return 1;})()`);
@@ -46664,7 +46667,10 @@ def _c590_ok(r):
                                                          and (p.get("fold") or {}).get("label") == "Show less")
     if mo:
         ok["flat surfaces, one edge, a turn rises in 200 ms, the box's height eases"] = (
-            mo.get("compBg") == "rgb(21, 21, 23)" and mo.get("compR") == "14px" and mo.get("compBlur") == "none"
+            # (beta-9) the composer is 6b770's one frosted glass now: in a conversation the dark glass (its gradient, no flat
+            # fill) and its blur; it was the flat rgb(21,21,23) with no blur (the day's light glass is the home's only)
+            mo.get("compBg") == "rgba(0, 0, 0, 0)" and mo.get("compImg") == "linear-gradient(rgba(30, 34, 42, 0.5), rgba(14, 16, 22, 0.58))"
+            and mo.get("compR") == "14px" and mo.get("compBlur") == "blur(32px) saturate(1.8)"
             and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "8px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before); the bubble on the one radius since 6b771 (was 14)
             
             and abs(mo.get("right", 9)) <= 1 and abs(mo.get("left", 9)) <= 1 and str(mo.get("h", "")).endswith("px")
