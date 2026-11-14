@@ -27265,7 +27265,7 @@ _FS_MUT = [
     ("warmreuse", "if(micTimer){clearTimeout(micTimer);micTimer=null;}\n  if(micLive()){",
      "if(micLive()){"),
     ("warmtimer", "micTimer=setTimeout(micClose,MIC_WARM_S*1000);", "micTimer=null;"),
-    ("warmreuse", "MIC_WARM_S*1000", "MIC_WARM_S*1000000"),
+    ("warmreuse", "setTimeout(micClose,MIC_WARM_S*1000)", "setTimeout(micClose,MIC_WARM_S*1000000)"),   # 6b772: the stop's keep is the other MIC_WARM_S*1000
     ("warmblur", "  micClose();                          // the warm microphone goes with the focus", ""),
     ("warmnew", "function micGone(){micClose();}", "function micGone(){}"),
     ("warmpage", "if(micTimer){clearTimeout(micTimer);micTimer=null;}\n  try{if(micSrc)micSrc.disconnect();}catch(e){}\n  micSrc=null;\n  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}",
@@ -28922,19 +28922,19 @@ _pk_sh = {
             and "- (NSData*)peekPCMFrom:(NSInteger)n;" in open("cpp/src/mac/voice_sa.h", encoding="utf-8").read(),
     "door": '@"/api/dictate/live/start"' in _PK_VM and '@"/api/dictate/live/audio?sid="' in _PK_VM and '@"/api/dictate/live/cancel?sid="' in _PK_VM
             and '@"/api/dictate/live/warm"' in _PK_VM,
-    "pump": "[_sa peekPCMFrom:_pkSent]" in _PK_VM and "d.length < 1280" in _PK_VM and "100 * NSEC_PER_MSEC" in _PK_VM and "_pkInflight = YES;" in _PK_VM,
+    "pump": "[_sa peekPCMFrom:_pkSent]" in _PK_VM and "d.length < 1280" in _PK_VM and "20 * NSEC_PER_MSEC" in _PK_VM and "_pkInflight = YES;" in _PK_VM,   # 6b772: a 20 ms look (was a 100 ms tick)
     "hold": "if (it->second.pk) return;" in _PK_VM and "it->second.pk = true;" in _PK_VM,
     "fail": "++s->_pkFails >= 2" in _PK_VM and "it->second.pk = false;" in _PK_VM,
     "stop": "[self pkEnd:u];\n  if (_sa) {\n    [_sa finish];" in _PK_VM and "[self pkBegin:u];" in _PK_VM,
     "warm": "[self warmLive];" in _PK_VM and "_pkReady = ok;" in _PK_VM,
     "nonet": not re.search(r"https?://(?!127\.0\.0\.1)", _PK_SA + _PK_VM.replace("https://", "")),
 }
-check("dictation Parakeet (shell): the capture's 16 kHz PCM is posted every 100 ms (one request in flight) to the server's own loopback door only; Apple's partials "
+check("dictation Parakeet (shell): the capture's 16 kHz PCM is posted as it comes (a look every 20 ms since 6b772, one request in flight) to the server's own loopback door only; Apple's partials "
       "are held back while Parakeet answers and return after two failures or a refusal; the stop ends the session before Apple's final; no other address",
       all(_pk_sh.values()), "%r" % _pk_sh)
 _pk_shm = [("pump", _PK_VM, "d.length < 1280", "d.length < 0"), ("hold", _PK_VM, "    if (it->second.pk) return;   // Parakeet is answering: its words stand (6b700)\n", ""),
            ("fail", _PK_VM, "++s->_pkFails >= 2", "++s->_pkFails >= 2000"), ("stop", _PK_VM, "  [self pkEnd:u];\n  if (_sa) {\n    [_sa finish];", "  if (_sa) {\n    [_sa finish];"),
-           ("warm", _PK_VM, "[self warmLive];", ""), ("peek", _PK_SA, "func peekPCM(from n: Int) -> Data { lock.lock()", "func peekPCM(from n: Int) -> Data { ")]
+           ("warm", _PK_VM, "if ([_engine isEqualToString:@\"analyzer\"]) [self warmLive];", ""), ("peek", _PK_SA, "func peekPCM(from n: Int) -> Data { lock.lock()", "func peekPCM(from n: Int) -> Data { ")]
 _pk_shbad = [n_ for n_, src_, a_, b_ in _pk_shm if src_.count(a_) != 1]
 check("dictation Parakeet (shell): the pump's pieces each exist exactly once to be mutated (%d)" % len(_pk_shm), not _pk_shbad, "%r" % _pk_shbad)
 
@@ -29256,6 +29256,168 @@ for _nm, _a, _b in _DLP_MUT:
         _dlp_bad.append("%s survived" % _nm)
 check("dictation first use (page): every mutation of the line's rules changes what it shows (%d mutants)" % len(_DLP_MUT), not _dlp_bad, "%r" % _dlp_bad)
 # ==== 6b700 dictation maximum: end ====
+# ==== 6b772 dictation fluid: begin ====
+print("== dictation fluid (6b772) ==")
+# 6b772, per Patrick: "Let's get the dictation way tighter, like very fluid, very sharp, very quick,
+# because right now it just feels clunky" (slow to start; words lag behind or come in jumps).
+# Measured first with tools/voice_bench/shellprobe (the shell's own voice.mm and voice_sa.swift,
+# no window, no microphone, recorded clips in real time) and flow.py: (1) Parakeet, the fast live
+# words, was in for a press only if the warm before it had found it LOADED, and the page warms once
+# a minute at most, so for the first minute after a launch, and after the server let it go at ten
+# idle minutes, the presses had Apple's words (first word ~0.8 s after the speech, ~0.45 s behind
+# the voice) though Parakeet (~0.25 s, ~20 ms) was there; (2) the pump posted on a fixed 100 ms tick;
+# (3) each Parakeet reading is a whole new guess and 18% of the updates changed a word before the
+# last one ("to be able to do that" for "to be at the"), with a period put at the end of the audio
+# so far and taken away again; (4) the "Keep microphone ready" setting did nothing in the C++ window.
+# Here: the shell asks until Parakeet is in; a 20 ms look and a post the moment a reading comes back;
+# the live words are the readings' agreement plus one word (core/voice_text.hpp LiveText, ctest);
+# the ready window for the shell's microphone, which takes NOTHING while no dictation is live and
+# nothing from before the press; the page's partial path has no throttle, measured at 0.6 ms a partial.
+_LV_VM = open("cpp/src/mac/voice.mm", encoding="utf-8").read()
+_LV_VT = open("cpp/src/core/voice_text.hpp", encoding="utf-8").read()
+_LV_TEST = open("cpp/tests/voice_text_test.cpp", encoding="utf-8").read()
+
+# ---- the live words' rule, in C++: the unit test (also a ctest) on the real header, and its mutants
+def _lv_cpp(hdr):
+    import shutil as _sh
+    cxx = _sh.which("clang++") or _sh.which("c++") or _sh.which("g++")
+    if not cxx:
+        return None
+    d = tempfile.mkdtemp(dir=_si_dir)
+    os.makedirs(os.path.join(d, "core"))
+    open(os.path.join(d, "core", "voice_text.hpp"), "w").write(hdr)
+    open(os.path.join(d, "t.cpp"), "w").write(_LV_TEST)
+    exe = os.path.join(d, "t")
+    c = subprocess.run([cxx, "-std=c++20", "-I", d, os.path.join(d, "t.cpp"), "-o", exe], capture_output=True, text=True, timeout=120)
+    if c.returncode:
+        return "compile: " + c.stderr[:200]
+    r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
+    return r.returncode == 0 and "voice_text: ok" in r.stdout
+
+
+_LV_BASE = _lv_cpp(_LV_VT)
+_LV_MUT = [("burst", "d.assign(t.begin(), t.begin() + std::min(t.size(), a + 1));", "d = t;"),
+           ("keep", "      if (same) d.insert(d.end(), shown.begin() + d.size(), shown.end());\n", ""),
+           ("mark", '        while (e > 1 && std::strchr(".,;:!?", w[e - 1])) --e;\n', ""),
+           ("agree", "      while (a < prev.size() && a < kt.size() && prev[a] == kt[a]) ++a;", "      a = kt.size();")]
+check("dictation fluid: Parakeet's live words are what its last two readings agree on plus one word, nothing shown is taken back unless a "
+      "reading contradicts it, and no sentence mark after the last word (core/voice_text.hpp, the unit test compiled and run)",
+      _LV_BASE is True or _LV_BASE is None, "%r" % _LV_BASE)
+_lv_bad = []
+if _LV_BASE is True:
+    for _nm, _a, _b in _LV_MUT:
+        if _LV_VT.count(_a) != 1:
+            _lv_bad.append("anchor %s x%d" % (_nm, _LV_VT.count(_a)))
+        elif _lv_cpp(_LV_VT.replace(_a, _b)) is True:
+            _lv_bad.append("%s survived" % _nm)
+check("dictation fluid: every mutation of the live words' rule fails the unit test (%d mutants)" % len(_LV_MUT), not _lv_bad, "%r" % _lv_bad)
+check("dictation fluid: the shell passes Parakeet's readings through that rule, per utterance; Apple's partials and the final are untouched",
+      "concorde::voice::LiveText live;" in _LV_VM and "text = it->second.live.feed(t.UTF8String ?: \"\");" in _LV_VM
+      and '@"ev" : @"partial", @"u" : @(u), @"text" : @(whole.c_str())' in _LV_VM and '@"ev" : @"final", @"u" : @(u), @"text" : @(whole.c_str())' in _LV_VM, "")
+
+# ---- ready before the press: Parakeet asked for until it is in; the window's focus warms; nothing captured
+_lv_warm = _LV_VM[_LV_VM.index("- (void)warm:(NSString*)lang reply:"):_LV_VM.index("// ------------------------------------------------------------ start")]
+_lv_pre = {
+    "poll": "if (!ok && here && tries < 40)" in _LV_VM and "[s2 warmLive:tries + 1];" in _LV_VM and "if (_pkPolling.exchange(true)) return;" in _LV_VM,
+    "press": "if (!_pkReady.load()) { [self warmLive]; return; }" in _LV_VM,
+    "cold": "s->_pkReady = false;\n                                    [s warmLive];" in _LV_VM,
+    "focus": 'addEventListener("focus",()=>{try{dictWarm();}catch(e){}});' in _MILLENAI_SRC,
+    "nomic": not any(w_ in _lv_warm for w_ in ("inputNode", "installTap", "startAndReturnError", "prepare]", "requestAccess")),
+}
+check("dictation fluid: pre-warm, never capture: a warm that finds Parakeet loading asks again every half second until it is in, a press that finds it "
+      "out starts that, a cold refusal too, the window's focus warms; the warm itself never touches the microphone (no input node, tap, start or prompt)",
+      all(_lv_pre.values()), "%r" % _lv_pre)
+
+# ---- no capture before the press: the press time is taken first, a block begun before it gives only what came after, no block is taken while nothing is live
+_lv_cap = {
+    "presstime": "- (void)start:(NSString*)lang reply:(void (^)(id))reply {\n  _pressHost = mach_absolute_time();" in _LV_VM,
+    "trim": "if (when && when.hostTimeValid && _pressHost && when.hostTime < _pressHost)" in _LV_VM and "AVAudioPCMBuffer* c = copy_buf(b, skip);" in _LV_VM,
+    "idle": "if (cur > 0) [s audio:b u:cur when:when];" in _LV_VM and "if (_live.load() != u || b.frameLength == 0) return;" in _LV_VM,
+    "window": _LV_VM.count("[self stopCapture:keepMs];") == 1 and "if (s && s->_warmGen == gen && s->_live.load() == 0) [s closeMic];" in _LV_VM
+              and 'else if ([act isEqualToString:@"release"])' in _LV_VM and "std::max(0.0, std::min(60000.0, keep))" in _LV_VM,
+    "page": 'keep:micWarmOn()?MIC_WARM_S*1000:0}' in _MILLENAI_SRC and 'if(!dictNat&&dictNative())dictNatCall({act:"release"});' in _MILLENAI_SRC,
+}
+check("dictation fluid: nothing is taken before the press: the press time comes first, a block the ready microphone began before it gives only what came "
+      "after, every block is dropped while no dictation is live; the ready window exists only after a stop that asks for it (the setting), at most 60 s, "
+      "and closes on its timer or the page's release", all(_lv_cap.values()), "%r" % _lv_cap)
+
+# ---- no throttle: the pump looks every 20 ms and posts again the moment a reading returns; the page shows a partial in the same call
+_lv_thr = {
+    "tick": "dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), 20 * NSEC_PER_MSEC" in _LV_VM and "100 * NSEC_PER_MSEC" not in _LV_VM,
+    "repump": "[s pkPump:u];   // the next reading as soon as there is audio for it" in _LV_VM and "[s pkPump:u];   // the pre-roll at once" in _LV_VM,
+    "page": 'if(ev.ev==="partial"){n.text=String(ev.text||"");dictShow(n.text,false);return;}' in _MILLENAI_SRC,
+}
+_lv_show = _MILLENAI_SRC[_MILLENAI_SRC.index("function dictShow(text,final){"):_MILLENAI_SRC.index("// the session is let go: cancelled on the server")]
+_lv_thr["noshowdelay"] = not any(w_ in _lv_show for w_ in ("setTimeout", "requestAnimationFrame", "debounce", "throttle"))
+check("dictation fluid: no partial throttle: the shell's pump looks every 20 ms (was a 100 ms tick) and posts again the moment a reading comes back; "
+      "the page writes a partial into the composer in the same call (no timer, no frame wait)", all(_lv_thr.values()), "%r" % _lv_thr)
+_lv_shm = [("poll", "if (!ok && here && tries < 40)"), ("press", "if (!_pkReady.load()) { [self warmLive]; return; }"),
+           ("trim", "if (when && when.hostTimeValid && _pressHost && when.hostTime < _pressHost)"), ("idle", "if (cur > 0) [s audio:b u:cur when:when];"),
+           ("repump", "[s pkPump:u];   // the next reading as soon as there is audio for it"), ("live", "text = it->second.live.feed(t.UTF8String ?: \"\");")]
+_lv_shbad = [n_ for n_, a_ in _lv_shm if _LV_VM.count(a_) != 1]
+check("dictation fluid: the shell's new pieces each exist exactly once to be mutated (%d)" % len(_lv_shm), not _lv_shbad, "%r" % _lv_shbad)
+
+# ---- the page, in node on 6b345's stubs: the setting rides the stop, the page's release reaches the shell, a partial shows at once
+_LV_SCEN = _DP_SCEN.split("(async()=>{")[0].replace("dictNat=null;\n  delete window.pywebview;", "dictNat=null;dictRef=null;dictLast=null;\n  delete window.pywebview;") + r"""
+(async()=>{
+const R=(ev)=>window.__concordeVoice(ev);
+const race=(q)=>Promise.race([q,new Promise(r=>realST(r,60))]);
+const dictate=async(warm)=>{
+  reset();natOn();P.mic_warm=warm;
+  await dictStart();
+  R({ev:"level",u:7,rms:.2});R({ev:"partial",u:7,text:"one"});
+  const one=input.value==="one";
+  R({ev:"partial",u:7,text:"one two"});
+  const two=input.value==="one two";
+  NOW+=1000;const p=stopRec();await tick();
+  R({ev:"final",u:7,text:"one two."});R({ev:"done",u:7});
+  await race(p);
+  return one&&two;
+};
+await sec("keep",async()=>{
+  await dictate(true);
+  const a=natCalls.find(c=>c.act==="stop");
+  await dictate(false);
+  const b=natCalls.find(c=>c.act==="stop");
+  o.keep=!!a&&a.keep===15000&&!!b&&b.keep===0;
+});
+await sec("release",async()=>{
+  await dictate(true);
+  natCalls.length=0;micClose();
+  const idle=natCalls.some(c=>c.act==="release");
+  reset();natOn();P.mic_warm=true;await dictStart();natCalls.length=0;micClose();
+  o.release=idle&&!natCalls.some(c=>c.act==="release");
+});
+await sec("instant",async()=>{o.instant=await dictate(false);});
+process.stdout.write(JSON.stringify(o));
+})();"""
+
+
+def _lv_page(js):
+    try:
+        return _node_json(js + _LV_SCEN, "fluid772.js")
+    except Exception as _e:
+        return {"err": str(_e)}
+
+
+_LV_PG = _lv_page(_FS_GLUE)
+check("dictation fluid (page): with Keep microphone ready on, the stop asks the shell to keep its microphone ready 15 s, off it asks for 0; the page's "
+      "letting go (blur, a new chat...) reaches the shell when no dictation is live and never during one; each partial is in the composer when the call returns (node)",
+      all(_LV_PG.get(n_) is True for n_ in ("keep", "release", "instant")), "%r" % _LV_PG)
+_LV_PMUT = [("keep", ",keep:micWarmOn()?MIC_WARM_S*1000:0}", "}"),
+            ("release", '  if(!dictNat&&dictNative())dictNatCall({act:"release"});\n', ""),
+            ("release", 'if(!dictNat&&dictNative())dictNatCall', 'if(dictNative())dictNatCall'),
+            ("instant", 'if(ev.ev==="partial"){n.text=String(ev.text||"");dictShow(n.text,false);return;}',
+             'if(ev.ev==="partial"){n.text=String(ev.text||"");setTimeout(()=>dictShow(n.text,false),16);return;}')]
+_lv_pbad = []
+for _nm, _a, _b in _LV_PMUT:
+    if _FS_GLUE.count(_a) != 1:
+        _lv_pbad.append("anchor %r x%d" % (_a[:40], _FS_GLUE.count(_a)))
+        continue
+    if _lv_page(_FS_GLUE.replace(_a, _b)).get(_nm) is not False:
+        _lv_pbad.append("%s survived" % _nm)
+check("dictation fluid (page): every mutation breaks the scenario aimed at it (%d mutants, node)" % len(_LV_PMUT), not _lv_pbad, "%r" % _lv_pbad)
+# ==== 6b772 dictation fluid: end ====
 
 
 

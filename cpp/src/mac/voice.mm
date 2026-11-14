@@ -10,7 +10,10 @@
 //                    | {ok:false, code:"mic-denied"|"speech-denied"|"no-mic"|"no-engine"}
 //                      capture starts at once; what is said before the
 //                      recognizer is ready is held (the pre-roll)
-//     stop  {u}     -> {ok:true}; the final follows as an event
+//     stop  {u, keep} -> {ok:true}; the final follows as an event. keep (ms, 6b772): the
+//                      "Keep microphone ready" window, the engine left running with
+//                      nothing taken from it so the next start is at once; 0: let go now
+//     release {}    -> {ok:true}; a ready microphone let go now (blur, a new chat...)
 //     cancel{u}     -> {ok:true}; nothing more for u
 //   events, window.__concordeVoice(ev):
 //     {ev:"listening",u,ms,engine,locale}  {ev:"level",u,rms} (~20 Hz, capture only)
@@ -46,6 +49,8 @@
 #include <string>
 #include <thread>
 
+#include <mach/mach_time.h>
+
 #include "core/voice_text.hpp"
 #import "voice_sa.h"
 
@@ -67,17 +72,22 @@ NSString* clean_lang(id v) {
   return [s rangeOfCharacterFromSet:bad].location == NSNotFound ? s : @"";
 }
 
-// a copy the recognizer may hold past the tap's own block
-AVAudioPCMBuffer* copy_buf(AVAudioPCMBuffer* b) {
-  AVAudioPCMBuffer* c = [[AVAudioPCMBuffer alloc] initWithPCMFormat:b.format frameCapacity:b.frameLength];
+// a copy the recognizer may hold past the tap's own block, from frame `skip` on
+// (6b772: a block the ready microphone began before the press gives only what
+// came after it)
+AVAudioPCMBuffer* copy_buf(AVAudioPCMBuffer* b, AVAudioFrameCount skip = 0) {
+  if (skip >= b.frameLength) return nil;
+  AVAudioFrameCount n = b.frameLength - skip;
+  AVAudioPCMBuffer* c = [[AVAudioPCMBuffer alloc] initWithPCMFormat:b.format frameCapacity:n];
   if (!c) return nil;
-  c.frameLength = b.frameLength;
+  c.frameLength = n;
   const AudioBufferList* src = b.audioBufferList;
   AudioBufferList* dst = c.mutableAudioBufferList;
   for (UInt32 i = 0; i < src->mNumberBuffers && i < dst->mNumberBuffers; ++i) {
-    UInt32 n = std::min(src->mBuffers[i].mDataByteSize, dst->mBuffers[i].mDataByteSize);
-    memcpy(dst->mBuffers[i].mData, src->mBuffers[i].mData, n);
-    dst->mBuffers[i].mDataByteSize = n;
+    UInt32 per = src->mBuffers[i].mDataByteSize / std::max<AVAudioFrameCount>(1, b.frameLength);
+    UInt32 len = std::min(n * per, dst->mBuffers[i].mDataByteSize);
+    memcpy(dst->mBuffers[i].mData, (const char*)src->mBuffers[i].mData + (size_t)skip * per, len);
+    dst->mBuffers[i].mDataByteSize = len;
   }
   return c;
 }
@@ -100,6 +110,7 @@ struct Utt {
   concorde::voice::Segments seg;
   std::string sent;  // the last text sent, so a repeat isn't
   bool pk = false;   // Parakeet is answering for this utterance: Apple's partials are held back (6b700)
+  concorde::voice::LiveText live;  // Parakeet's readings made steady (6b772)
   double t0 = 0, tCap = 0, tLevel = 0, tPartial = 0, tStop = 0;
   std::string locale;
   bool ended = false;
@@ -137,6 +148,15 @@ struct Utt {
   NSInteger _pkSent;
   BOOL _pkInflight, _pkStarting;
   int _pkFails;
+  std::atomic<bool> _pkPolling;  // a warm asking until Parakeet is loaded (6b772)
+  // the microphone kept ready after a dictation (6b772, the "Keep microphone
+  // ready" setting, which the page sends with the stop): the engine and its tap
+  // stay up for that long, NOTHING is taken from them (the tap drops every
+  // block while no utterance is live), and the next start finds them running
+  BOOL _warmOpen;
+  long _warmGen;
+  AVAudioFormat* _tapFmt;
+  uint64_t _pressHost;  // the host time of the start: a block begun before it gives nothing from before it
 }
 
 - (instancetype)initWithWeb:(WKWebView*)web {
@@ -145,6 +165,7 @@ struct Utt {
   _live = 0;
   _pkQ = dispatch_queue_create("concorde.voice.parakeet", DISPATCH_QUEUE_SERIAL);
   _pkReady = false;
+  _pkPolling = false;
   _fileStop = false;
   NSString* force = nil;
 #ifdef CONCORDE_PROBE
@@ -179,7 +200,12 @@ struct Utt {
   if ([act isEqualToString:@"warm"]) [self warm:lang reply:reply];
   else if ([act isEqualToString:@"start"]) [self start:lang reply:reply];
   else if ([act isEqualToString:@"stop"]) {
-    [self stop:u];
+    // keep: ms the microphone stays ready after it (the page's "Keep microphone ready"; 0 lets it go now)
+    double keep = [cmd[@"keep"] isKindOfClass:NSNumber.class] ? [cmd[@"keep"] doubleValue] : 0;
+    [self stop:u keep:std::max(0.0, std::min(60000.0, keep))];
+    reply(@{@"ok" : @YES});
+  } else if ([act isEqualToString:@"release"]) {  // the page let the microphone go (blur, hidden, a new chat, the setting off)
+    if (_live.load() == 0) [self closeMic];
     reply(@{@"ok" : @YES});
   } else if ([act isEqualToString:@"cancel"]) {
     [self cancel:u];
@@ -314,22 +340,45 @@ struct Utt {
 // start opens a session, the PCM is pumped every ~100 ms (one request in flight, the rest waits and
 // goes with the next), and each reply's partial is the utterance so far. Two failures in a row, or
 // a refusal, and Apple's partials are the words again. Nothing leaves the computer.
+// A warm that finds Parakeet still loading (the first after a launch, or after the
+// server let it go at ten idle minutes) ASKS AGAIN every half second until it is in
+// (6b772): before, the answer of that one warm ("not yet") stood until the page's
+// next warm, a minute or more later, so the presses meanwhile all had Apple's
+// slower words. One asker at a time; a start that finds it not ready starts one.
 - (void)warmLive {
+  if (_pkPolling.exchange(true)) return;
+  [self warmLive:0];
+}
+
+- (void)warmLive:(int)tries {
   NSMutableURLRequest* r = [self localPost:@"/api/dictate/live/warm" body:nil];
-  if (!r) return;
+  if (!r) { _pkPolling = false; return; }
   r.timeoutInterval = 10;
   __weak CCVoice* me = self;
   [[[self localSession] dataTaskWithRequest:r
                           completionHandler:^(NSData* d, NSURLResponse*, NSError* e) {
                             NSDictionary* j = (!e && d) ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
-                            BOOL ok = [j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue] && [j[@"ready"] boolValue];
+                            BOOL isd = [j isKindOfClass:NSDictionary.class];
+                            BOOL ok = isd && [j[@"ok"] boolValue] && [j[@"ready"] boolValue];
+                            BOOL here = isd && [j[@"here"] boolValue];   // installed, still loading
                             CCVoice* s = me;
-                            if (s) s->_pkReady = ok;
+                            if (!s) return;
+                            s->_pkReady = ok;
+                            if (!ok && here && tries < 40) {
+                              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC),
+                                             dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                                               CCVoice* s2 = me;
+                                               if (s2) [s2 warmLive:tries + 1];
+                                             });
+                              return;
+                            }
+                            s->_pkPolling = false;
                           }] resume];
 }
 
 - (void)pkBegin:(long)u {
-  if (!_pkReady.load() || !_sa) return;
+  if (!_sa) return;
+  if (!_pkReady.load()) { [self warmLive]; return; }   // in for the next press (6b772)
   dispatch_async(_pkQ, ^{
     if (self->_pkTimer) return;  // one at a time: the previous stop/cancel clears it
     NSMutableURLRequest* r = [self localPost:@"/api/dictate/live/start" body:nil];
@@ -342,8 +391,11 @@ struct Utt {
     self->_pkStarting = YES;
     self->_pkFails = 0;
     self->_pkTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, self->_pkQ);
-    dispatch_source_set_timer(self->_pkTimer, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), 100 * NSEC_PER_MSEC,
-                              10 * NSEC_PER_MSEC);
+    // NO FIXED PACE (6b772): the pump looks every 20 ms and posts whatever new audio
+    // there is (40 ms at least) whenever no reading is in flight, and again the
+    // moment a reading comes back; it was a 100 ms tick, so new words waited for it
+    dispatch_source_set_timer(self->_pkTimer, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), 20 * NSEC_PER_MSEC,
+                              5 * NSEC_PER_MSEC);
     __weak CCVoice* me = self;
     dispatch_source_set_event_handler(self->_pkTimer, ^{ [me pkPump:u]; });
     dispatch_resume(self->_pkTimer);
@@ -355,8 +407,16 @@ struct Utt {
                                 NSDictionary* j = (!e && d) ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
                                 NSString* sid = ([j isKindOfClass:NSDictionary.class] && [j[@"ok"] boolValue]) ? j[@"sid"] : nil;
                                 s->_pkStarting = NO;
-                                if ([sid isKindOfClass:NSString.class] && s->_pkU == u) s->_pkSid = sid;
-                                else [s pkDrop:u tell:NO apple:YES];
+                                if ([sid isKindOfClass:NSString.class] && s->_pkU == u) {
+                                  s->_pkSid = sid;
+                                  [s pkPump:u];   // the pre-roll at once
+                                } else {
+                                  [s pkDrop:u tell:NO apple:YES];
+                                  if ([j isKindOfClass:NSDictionary.class] && ![j[@"ok"] boolValue]) {   // cold: let go by the server
+                                    s->_pkReady = false;
+                                    [s warmLive];
+                                  }
+                                }
                               });
                             }] resume];
   });
@@ -391,23 +451,25 @@ struct Utt {
             s->_pkFails = 0;
             NSString* t = [j[@"partial"] isKindOfClass:NSString.class] ? j[@"partial"] : @"";
             if (t.length) [s pkText:t u:u];
+            [s pkPump:u];   // the next reading as soon as there is audio for it
           });
         }] resume];
 }
 
 // the partial from Parakeet, as the utterance so far (any queue)
 - (void)pkText:(NSString*)t u:(long)u {
-  std::string text = t.UTF8String ?: "";
+  std::string text;
   {
     std::lock_guard<std::mutex> g(_m);
     auto it = _utts.find(u);
     if (it == _utts.end() || it->second.ended) return;
     it->second.pk = true;
-    if (text == it->second.sent) return;
+    text = it->second.live.feed(t.UTF8String ?: "");   // agreed words + one (6b772)
+    if (text.empty() || text == it->second.sent) return;
     it->second.sent = text;
     if (!it->second.tPartial) it->second.tPartial = now_ms();
   }
-  [self emit:@{@"ev" : @"partial", @"u" : @(u), @"text" : t}];
+  [self emit:@{@"ev" : @"partial", @"u" : @(u), @"text" : @(text.c_str())}];
 }
 
 // on _pkQ: the session over (stop, cancel, or it failed); tell the server
@@ -463,6 +525,7 @@ struct Utt {
 // ------------------------------------------------------------ start
 
 - (void)start:(NSString*)lang reply:(void (^)(id))reply {
+  _pressHost = mach_absolute_time();   // nothing from before this moment is ever taken (6b772)
   long prev = _live.load();
   if (prev) [self cancel:prev > 0 ? prev : -prev];  // one microphone: a new start drops the one capturing
   long u = ++_u;
@@ -530,6 +593,7 @@ struct Utt {
   AVAudioFormat* fmt = nil;
   AVAudioFile* af = nil;
   AVAudioInputNode* in = nil;
+  BOOL reuse = NO;  // the microphone is still up from the last dictation (the ready window)
   if (file) {
     af = [[AVAudioFile alloc] initForReading:[NSURL fileURLWithPath:file] error:nil];
     if (!af) return fail(@"no-mic");
@@ -537,8 +601,11 @@ struct Utt {
   } else {
     if (!_audio) _audio = [AVAudioEngine new];
     in = _audio.inputNode;
-    fmt = [in outputFormatForBus:0];
+    reuse = _warmOpen && _tapped && _audio.running && _tapFmt;
+    fmt = reuse ? _tapFmt : [in outputFormatForBus:0];
   }
+  _warmOpen = NO;
+  ++_warmGen;  // the ready window's timer has nothing left to close
   if (!fmt || fmt.sampleRate <= 0 || fmt.channelCount == 0) return fail(@"no-mic");
   {
     std::lock_guard<std::mutex> g(_m);
@@ -616,7 +683,11 @@ struct Utt {
       // real time: each block is delivered when it would have been captured;
       // past the file's end, silence, as a quiet room keeps giving a
       // microphone (so a pause can end a toggle), until the stop
-      const AVAudioFrameCount chunk = 1024;
+      // a tap's block: 1024 frames, or CONCORDE_VOICE_BLOCK_MS of audio (the bench, NOTES 6b772: a tap
+      // on the input node delivers 100 ms blocks whatever it asks for)
+      AVAudioFrameCount chunk = 1024;
+      if (const char* bm = getenv("CONCORDE_VOICE_BLOCK_MS"))
+        if (atof(bm) > 0) chunk = std::max<AVAudioFrameCount>(16, (AVAudioFrameCount)(fmt.sampleRate * atof(bm) / 1000));
       auto t0 = std::chrono::steady_clock::now();
       long frames = 0;
       bool eof = false;
@@ -647,15 +718,24 @@ struct Utt {
         [s audio:b u:u];
       }
     });
-  } else {
+  } else if (!reuse) {
+    if (_tapped) {  // left from a ready window whose engine stopped under it (a device change)
+      [in removeTapOnBus:0];
+      _tapped = NO;
+    }
+    if (_audio.running) [_audio stop];
     __weak CCVoice* me = self;
     [in installTapOnBus:0
              bufferSize:1024
                  format:fmt
                   block:^(AVAudioPCMBuffer* b, AVAudioTime* when) {
-                    [me audio:b u:u];
+                    CCVoice* s = me;
+                    if (!s) return;
+                    long cur = s->_live.load();
+                    if (cur > 0) [s audio:b u:cur when:when];   // no utterance live (the ready window): dropped untouched
                   }];
     _tapped = YES;
+    _tapFmt = fmt;
     [_audio prepare];
     NSError* e = nil;
     if (![_audio startAndReturnError:&e]) {
@@ -674,8 +754,17 @@ struct Utt {
 
 // one captured block (the audio thread, or the file reader's)
 - (void)audio:(AVAudioPCMBuffer*)b u:(long)u {
+  [self audio:b u:u when:nil];
+}
+
+- (void)audio:(AVAudioPCMBuffer*)b u:(long)u when:(AVAudioTime*)when {
   if (_live.load() != u || b.frameLength == 0) return;
-  AVAudioPCMBuffer* c = copy_buf(b);
+  AVAudioFrameCount skip = 0;
+  if (when && when.hostTimeValid && _pressHost && when.hostTime < _pressHost) {   // begun before the press
+    double before = [AVAudioTime secondsForHostTime:_pressHost - when.hostTime];
+    skip = (AVAudioFrameCount)std::min<double>(b.frameLength, std::ceil(before * b.format.sampleRate));
+  }
+  AVAudioPCMBuffer* c = copy_buf(b, skip);
   if (!c) return;
   double rms = -1;
   SFSpeechAudioBufferRecognitionRequest* req = nil;
@@ -755,9 +844,31 @@ struct Utt {
 // ------------------------------------------------------------ stop, cancel
 
 - (void)stopCapture {
+  [self stopCapture:0];
+}
+
+// keepMs > 0 (the stop of a dictation with "Keep microphone ready" on): the
+// engine stays up that long with nothing taken from it, then closes; else now
+- (void)stopCapture:(double)keepMs {
   _live = 0;
   _fileStop = true;
   if (_fileThread.joinable()) _fileThread.join();
+  if (keepMs > 0 && _tapped && _audio.running) {
+    _warmOpen = YES;
+    long gen = ++_warmGen;
+    __weak CCVoice* me = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(keepMs * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+      CCVoice* s = me;
+      if (s && s->_warmGen == gen && s->_live.load() == 0) [s closeMic];
+    });
+    return;
+  }
+  [self closeMic];
+}
+
+- (void)closeMic {
+  _warmOpen = NO;
+  ++_warmGen;
   if (_tapped) {
     [_audio.inputNode removeTapOnBus:0];
     _tapped = NO;
@@ -765,9 +876,9 @@ struct Utt {
   if (_audio.running) [_audio stop];  // the microphone (and its indicator) off
 }
 
-- (void)stop:(long)u {
+- (void)stop:(long)u keep:(double)keepMs {
   if (!u || _live.load() != u) return;  // not capturing (already stopped, or another one)
-  [self stopCapture];
+  [self stopCapture:keepMs];
   SFSpeechAudioBufferRecognitionRequest* req = nil;
   double tStop = 0;
   NSString* locale = @"";

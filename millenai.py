@@ -68203,6 +68203,8 @@ function micDetach(keep){
 function micClose(force){
   // a recording or a start under way is not the warm window's to cut
   if(micCap||micGum||(!force&&dictStarting))return;
+  // the C++ shell's own microphone, kept ready after a dictation (6b772), goes with the same events
+  if(!dictNat&&dictNative())dictNatCall({act:"release"});
   if(micTimer){clearTimeout(micTimer);micTimer=null;}
   try{if(micSrc)micSrc.disconnect();}catch(e){}
   micSrc=null;
@@ -68262,7 +68264,9 @@ async function dictNatStop(){
   if(typeof dictMeterOff==="function")dictMeterOff();
   dictRef={u:n.u,text:null,done:false,res:null};   // whisper's second reading is on its way (6b693)
   const done=new Promise(res=>{n.res=res;setTimeout(res,DICT_NAT_WAIT_MS);});
-  const r=await dictNatCall({act:"stop",u:n.u});
+  // "Keep microphone ready" holds for the shell's own microphone too (6b772): it stays up MIC_WARM_S
+  // after the stop with nothing taken from it, so the next press listens at once
+  const r=await dictNatCall({act:"stop",u:n.u,keep:micWarmOn()?MIC_WARM_S*1000:0});
   if(r&&r.ok)await done;
   if(dictNat===n)dictNat=null;
   let text=String(n.final!=null?n.final:n.text||"").trim();
@@ -68573,6 +68577,10 @@ function micWarmPaint(){
 // launch (6b641: the first press of a session no longer pays the spawn), so
 // a press finds it listening; once a minute at most
 input.addEventListener("focus",dictWarm);
+// ...and when the window comes back (6b772): the models the server let go after ten idle minutes are
+// loaded again before the press, not by it (Parakeet takes 1.5 s; the press meanwhile had Apple's slower
+// words). Getting ready only: nothing is captured, the microphone stays closed
+addEventListener("focus",()=>{try{dictWarm();}catch(e){}});
 setTimeout(function dictBootWarm(k){   // once the settings are in, so it warms in the chosen language
   if(!prefsReady&&k<20){setTimeout(()=>dictBootWarm(k+1),250);return;}
   try{dictWarm();}catch(e){}},1200,0);

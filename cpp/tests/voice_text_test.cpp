@@ -44,6 +44,20 @@ int main() {
     s.result(true, "");
     eq(s.whole(), "", "empty final");
   }
+  {  // Parakeet's readings (6b772): agreed words + one, nothing taken back that isn't contradicted
+    concorde::voice::LiveText L;
+    eq(L.feed("So,"), "So", "the first reading: one word, no mark after it");
+    eq(L.feed("So he's not going to be able to do"), "So he's", "a burst of guesses: what agrees, and one more");
+    eq(L.feed("So the idea."), "So the", "a word contradicted is replaced");
+    eq(L.feed("So the idea"), "So the idea", "agreed");
+    eq(L.feed("So the idea is simple."), "So the idea is", "one new word at a time past the agreement");
+    eq(L.feed("So the idea is simple. When"), "So the idea is simple. When", "a period inside stays");
+    eq(L.feed("So the idea is"), "So the idea is simple. When", "a shorter reading takes nothing back");
+    eq(L.feed("So the idea is simple, when I"), "So the idea is simple, When", "a mark changed on an agreed word shows; the word after it stays as shown");
+    L.clear();
+    eq(L.feed("Hey."), "Hey", "cleared: a new utterance");
+    eq(L.feed(""), "Hey", "an empty reading takes nothing back");
+  }
   eq(tidy("  a \n\t b  "), "a b", "tidy");
   eq(tidy("¿Qué tal?  Bien."), "¿Qué tal? Bien.", "utf-8 untouched");
   std::printf("%s\n", fails ? "voice_text: FAILED" : "voice_text: ok");

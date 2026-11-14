@@ -24515,3 +24515,112 @@ statement against the served page with no copies (base and branch compared); `no
 unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
 on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
 there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
+
+## 6b772 — voice-4: dictation starts ready and the live words hold still (7.0 beta 9+, per Patrick: "Let's get the dictation way tighter, like very fluid, very sharp, very quick, because right now it just feels clunky")
+
+Branch `voice-4` from beta-8 (92e620b, which has voice-2 and voice-3). Asked what is clunky, Patrick picked **slow to start** and
+**words lag behind** (late, or in jumps); not the finish, not the look. His bar is Wispr Flow. The id is the one the lead gave.
+
+**Measured first, with no window and no microphone.** `tools/voice_bench/shellprobe/` compiles the shell's OWN `voice.mm` and
+`voice_sa.swift` (CONCORDE_PROBE on) into a command-line probe and drives them through the page's bridge (`-handle:reply:` warm /
+start / stop); the probe's file input feeds recorded clips in real time, block by block, into the same conversion and recognizer
+path a tap feeds, and every event the page would get is stamped. `--door` points the shell's loopback door at a windowless dev copy
+(pk-venv, MILLENAI_SEARCH_STUB, HF_HUB_OFFLINE: Parakeet, whisper and the cleaner were already on disk; nothing was fetched).
+`CONCORDE_VOICE_BLOCK_MS` (probe builds only) sets the block: **100 ms**, what a tap on the input node really delivers whatever
+`bufferSize` asks (Apple's range is 100-400 ms; the old probe fed 64 ms blocks). `flow.py` scores a run: start, first partial after the
+speech starts, lag* (6b693's estimate), the gap between updates, words per update, **edits** (an update that takes back anything shown,
+a comma included) and **jumps** (an update that changes a word before the last one shown), WER of the live text, the final and the
+refinement. Clips: the 48 of 6b693 (`clips48`) and 8 new 7-9 s ones (`gen_long.py`: a dictated message's length). M4 Pro, macOS 27.2.
+`page_flow.js` replays a run's partials into the real served page in headless Chromium (Playwright's, mock keychain, closed after).
+
+**What was wrong.**
+1. **Parakeet was hardly ever on.** The shell took Parakeet for a press only if the last warm had found it LOADED; the page warms 1.2 s
+   after load (Parakeet then takes ~2 s to load) and after that at most once a minute, on the composer's focus. So for the first minute
+   after a launch, and after the server let Parakeet go at ten idle minutes, every press had Apple's words: the first word ~0.8 s after
+   the speech, ~0.45 s behind the voice, an update every ~0.2 s. Measured (launch, presses every ~4.5 s): **0 of 8** presses in the first
+   34 s used Parakeet, though it was there.
+2. **Parakeet's words jumped.** The server reads the speech so far again at every post, so each reading is a new guess; a reading cut
+   mid-word guesses on ("to be able to do that" for "to be at the", "the channel is a very good thing", "So he's not going to be able
+   to do" 0.45 s in), puts a period at the end of the audio so far and takes it away at the next one. **18%** of the updates changed a
+   word before the last one (14% on the long clips), and **82%** took back something shown.
+3. **A fixed 100 ms pump tick** (the shell's post to Parakeet), on top of 100 ms capture blocks.
+4. **"Keep microphone ready" did nothing in the C++ window** (Patrick has it on): the shell closed the engine at every stop and opened it
+   again at every press. His default input is a Bluetooth headset (Bathys MG, 16 kHz: the headset's call profile), where opening the
+   microphone is the slow part (below).
+Not the cause: the recognizer at the press (the warm prepares the analyzer: 174-281 ms cold, off the press; press to capture running
+0-2 ms in the probe), a permission check (`authorizationStatus` is a read), the page (a partial takes **0.6 ms** median, 2 ms at most, from
+the bridge into the composer, written in the same call; no debounce, throttle or frame wait; `fitInput` runs twice, cheap), the cleanup
+(after the stop only, unchanged).
+
+**The fix.**
+- `voice.mm`: a warm that finds Parakeet installed but still loading **asks again every 0.5 s until it is in** (one asker; 20 s at most); a
+  press that finds it out starts that ask; a cold refusal (the server let it go) too. The page also warms on the **window's focus** (once a
+  minute at most, as before), so the ten-minute let-go is undone before the press, not by it. Getting ready only: no capture.
+- The pump looks every **20 ms** and posts again **the moment a reading comes back** (and at once after the session starts); one request in
+  flight, at least 40 ms of new audio, as before.
+- `core/voice_text.hpp` **LiveText** (ctest): Parakeet's live words are what its **last two readings agree on, plus one word** of the newest
+  (a new word still shows at once), **nothing shown is taken back unless the newest reading contradicts it**, and **no sentence mark after the
+  last word** (the final has them). Apple's partials, the final and whisper's refinement are untouched. Tried offline on the recorded
+  readings first (`v4bench/sim*.py`, not shipped): freezing agreed words (whisper-streaming's LocalAgreement) cut jumps as much but doubled the
+  live WER (wrong early words kept); this rule keeps the live WER.
+- **The ready window for the shell's microphone** (the setting): the page's stop sends `keep: 15000` when "Keep microphone ready" is on;
+  the engine and its tap stay up that long and the next press reuses them (no engine start, no headset switch). **Nothing is taken from
+  it**: the tap drops every block while no utterance is live, and the press time (`mach_absolute_time`, the first thing a start does) trims
+  any block begun before the press to what came after it. The page's own letting go (blur, hidden, a new chat, a profile change, the setting
+  off: `micClose`) sends `{act:"release"}`; the timer closes it otherwise; the bridge caps `keep` at 60 s. The macOS indicator stays on for
+  those 15 s, as the setting's note says. Off (the default): exactly as before.
+
+**Before and after** (the shell's own code, recorded clips in real time, 100 ms blocks; Parakeet rows on a dev copy with it loaded):
+
+| | before | after |
+|---|---|---|
+| presses on Parakeet, first 34 s after a launch | 0 of 8 (Apple's words) | **7 of 8** (from the second press, 7 s in) |
+| first word after the speech starts, med / p95: Apple (what those presses got) | 815 / 1032 ms | (the same, 830 / 1047, when Apple is used) |
+| first word, med / p95: Parakeet, 48 clips | 252 / 357 ms | 254 / 370 ms |
+| lag* behind the voice: Apple / Parakeet 48 / Parakeet long | 455 / 18 / 51 ms | 466 / 27 / 69 ms |
+| gap between updates, med / p95: Parakeet | 103 / 306 ms | 107 / 320 ms (the 100 ms capture block sets it) |
+| updates changing an earlier word (jumps): Parakeet 48 / long | 18.1% / 13.6% | **8.8% / 7.4%** (Apple: 4.6%) |
+| updates taking back anything shown: Parakeet 48 / long | 81.6% / 69.8% | **46.6% / 46.5%** |
+| WER, final / refined: 48 clips; long | 14.7 / 1.8%; 7.2 / 1.4% | 14.7 / 1.8%; 7.2 / 1.4% (unchanged) |
+| WER of the live text at the stop: Parakeet 48 / long | 8.4% / 1.9% | 9.4% / 1.9% |
+| press to capture running / to the first block (file input: no hardware) | 0-2 / 105 ms | 0-2 / 108 ms |
+
+With 20 ms blocks instead of 100 (Apple, 48 clips): first level 105 -> 25 ms, first word 815 -> 754 ms, lag 455 -> 416 ms. Getting
+them needs an `AVAudioSinkNode` (the I/O cycle's own ~10 ms buffers) in place of the tap: **not done**, because nothing here can check it on
+a real microphone; it is the next step for the words, worth ~50-60 ms.
+
+A trace (Parakeet, the long clip "So the idea is simple. When I press the key, it should start listening right away…", ms from the press,
+speech from 301): before `553 So` `654 So,` `761 So he's not going to be able to do` `865 So he I` `957 So the idea.` `1056 So the idea`
+`1263 So the idea is.` `1362 So the idea is` `1464 So the idea is simple.` `1561 …simple` `1658 …simple.`; after `560 So` `795 So he's`
+`872 So he` `1001 So the` `1088 So the idea` `1278 So the idea is` `1485 So the idea is simple` `2481 …simple. When`.
+
+**Not measured (no microphone, no window, by the rules).** The engine start and the first block on real hardware, and above all the
+**Bluetooth headset**: opening the input of a headset in its music profile switches it to the call profile, typically about 0.5-1.5 s*
+before audio flows, and his audio drops to call quality while it is open (*an estimate from how macOS and headsets behave, not measured
+here). The ready window removes that for a press within 15 s of the last; a first press still pays it. WKWebView's bridge time (Blink
+was measured). The new capture code (the ready window, the press trim, the tap's `cur > 0` guard) was compiled and is pinned, but runs
+only with a microphone.
+
+**Gauntlet.** New `# ==== 6b772 dictation fluid` (9 checks): LiveText's unit test compiled and run on the real header, with 4 mutants
+(burst shown, shown words taken back, the trailing mark, no agreement); the shell's readings go through it, Apple's partials and the final
+don't; the pre-warm (asks until in, at a press, at a cold refusal, the window's focus; the warm itself never touches the input node, a tap,
+a start or a prompt); no capture before the press (the press time first, the trim, every block dropped while nothing is live, the ready
+window only from a stop that asks, at most 60 s, closed by its timer or the page's release); no partial throttle (the 20 ms look, the
+re-post on reply, the page's partial written in the same call, no timer or frame wait in `dictShow`); the shell's anchors once each; a node
+scenario on 6b345's stubs (the setting rides the stop, 15 000 or 0; the page's release reaches the shell only when nothing is live; each
+partial in the composer when the call returns) with 4 mutants. Moved pins: 6b700's pump pin (`100 * NSEC_PER_MSEC` -> `20 * NSEC_PER_MSEC`,
+the check's words), its warm mutant's anchor (`[self warmLive];` is no longer unique: the warm's own line), 6b345's `warmreuse` mutant
+anchor (`MIC_WARM_S*1000` is now twice: `setTimeout(micClose,MIC_WARM_S*1000)`, the same mutation). Run: the preamble, 6b338, 6b345, 6b543,
+6b641, 6b693, 6b700 and 6b772 as a trimmed copy on 9974-9976: **114/114**. The four profile lints: clean (container 48, write 160, ctx-arg
+135, callers 27). `node --check` on both served scripts, no unreplaced token. Not the full gauntlet. C++: Release build (universal) and
+`ctest` (voice_text with the new cases, rewrite).
+
+**For Patrick.**
+- **Bluetooth headset or the Mac's microphone.** His default input is the Bathys headset. Using the Mac's own microphone for dictation
+  when the input is Bluetooth would make every press start at once and leave his music alone, at the cost of a microphone farther away.
+  His call; not built.
+- **The ready window is on for him** (he turned "Keep microphone ready" on): in the C++ window the microphone now stays open 15 s after each
+  dictation (the orange dot; with the headset, the call profile for those 15 s). Nothing is taken. Turning the setting off restores the old
+  behaviour.
+- Parakeet stays loaded while he uses the window (the focus warm), ~1.1 GB, let go after ten idle minutes as before.
+- Copy: nothing changed on screen.
