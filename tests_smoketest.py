@@ -55809,6 +55809,173 @@ check("6b769 follow-up: the day footage without posterizing: a sub-step of noise
       and not _m769_post(_hz_js, _m769_m, _m769_h.replace("kCVPixelFormatType_64RGBAHalf", "kCVPixelFormatType_32BGRA")), "")                              # 8-bit RGB before the lift
 # ==== 6b769 magic-1: end ====
 
+# ==== beta-9 a lived-in boot: begin ====
+print("== a lived-in boot (beta-9, after Pat's real app came up in Classic): a server-only tier, pinned chats with sources, the beta channel, dictation settings; no page error, the look kept, nothing written without a click ==")
+# Pat's own data (a server-only mode on a paired server, pinned chats with sources, the beta channel, dictation and effects
+# settings, an update just behind it) is not what a fresh gauntlet copy holds. This copy boots on such a set, in headless
+# Chromium, the plain page and the shell's native sky; it opens Settings and walks every pane, then closes it. It fails on
+# any page error (an exception, an unhandled rejection, console.error), on html.hz going or millen.look being written, on a
+# rail glyph drawn bigger than a glyph (Settings unstyled), and on any POST that changes a setting or a server (the sleep
+# switch, prefs, a look) when nothing was clicked.
+def _lv_seed(home):
+    now_ms = int(time.time() * 1000)
+    prefs = {"tier": "srv:5b346919:think", "council": ["Ollama1 · gemma4:12b"], "agent": "", "codeagent": "Coding",
+             "update_channel": "beta", "beta_updates": True, "auto_update_check": True, "mic_warm": True,
+             "dict_lang": "en-US", "dict_clean": True, "dict_mic": "builtin", "fx_level": "full", "seen_opening": True,
+             "wizard_done": True, "last_version": "7.0.0", "last_ident": "7.0 beta 4", "user_name": "Alex", "persona": "Short answers.",
+             "length": 3, "turbo": False, "no_limits": False, "include_giants": False}
+    json.dump(prefs, open(os.path.join(home, "prefs.json"), "w"))
+    os.chmod(os.path.join(home, "prefs.json"), 0o600)
+    chats = []
+    for i in range(14):
+        msgs = [{"role": "user", "content": "Question %d about home backups and the NAS" % i},
+                {"role": "assistant", "content": "**Three copies**, two kinds of storage, one offsite [1].\n\n- a NAS\n- a cloud bucket",
+                 "sources": [{"t": "Backups 101", "u": "https://example.test/backup-%d" % i}],
+                 "run": {"mode": "Thinking", "who": "Ollama1"}, "steps": [], "usage": []}]
+        chats.append({"id": "c%04d" % i, "lane": "code" if i % 5 == 4 else "ai", "title": "Backups %d" % i, "named": True,
+                      "ts": now_ms - i * 3600000, "messages": msgs, "pin": i < 3, "unread": i == 1})
+    json.dump({"v": 2, "chats": chats, "gone": []}, open(os.path.join(home, "chats.v2.json"), "w"))
+    os.chmod(os.path.join(home, "chats.v2.json"), 0o600)
+    # a paired server that can't be reached (TEST-NET-1, port 9): no wake address, no relay, no secrets
+    srv = {"v": 1, "servers": [{"id": "5b346919", "name": "Ollama1", "url": "http://192.0.2.1:9", "device_id": "d" * 16,
+                                "public_key": "A" * 43, "device_name": "Test Mac", "paired_at": int(time.time()) - 86400,
+                                "added_at": int(time.time()) - 86500, "models": ["gemma4:12b", "gpt-oss:20b", "qwen3.6:35b"],
+                                "wake": [], "sleep": {"enabled": False, "minutes": 30}, "gen": {"image": False, "video": False},
+                                "quiet": {"enabled": True, "start": "23:00", "end": "08:00", "tz": "America/New_York", "sleep_minutes": 12},
+                                "seed": "A" * 43}]}
+    json.dump(srv, open(os.path.join(home, "servers.json"), "w"))
+    os.chmod(os.path.join(home, "servers.json"), 0o600)
+_LV_CDP = r'''// argv: <chromium> <base> <cookie name> <key> <token> <native 0|1>
+const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
+const [exe, base, ckName, key, tok, nat] = process.argv.slice(2);
+const ud = fs.mkdtempSync(path.join(os.tmpdir(), "smk-lived-"));
+const ch = spawn(exe, ["--headless", "--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1", "--remote-debugging-port=0", "--user-data-dir=" + ud, "--no-first-run",
+  "--no-default-browser-check", "--enable-unsafe-swiftshader", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const out = { errs: [], posts: [] };
+const done = () => { try { ch.kill("SIGKILL"); } catch (e) {} try { fs.rmSync(ud, { recursive: true, force: true }); } catch (e) {}
+  process.stdout.write(JSON.stringify(out)); process.exit(0); };
+setTimeout(() => { out.errs.push("timeout"); done(); }, 110000);
+let buf = "";
+ch.stderr.on("data", async d => {
+  buf += d; const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/); if (!m || out.ws) return; out.ws = 1;
+  const port = new URL(m[1]).port;
+  let list = []; for (let i = 0; i < 50 && !list.find(t => t.type === "page"); i++) { try { list = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json(); } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  const pg = list.find(t => t.type === "page"); if (!pg) { out.errs.push("no page"); return done(); }
+  const ws = new WebSocket(pg.webSocketDebuggerUrl); let id = 0; const wait = new Map();
+  const send = (method, params) => new Promise(res => { const i = ++id; wait.set(i, res); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+  ws.onmessage = ev => { const msg = JSON.parse(ev.data);
+    if (msg.id && wait.has(msg.id)) { wait.get(msg.id)(msg.result || { error: msg.error }); wait.delete(msg.id); return; }
+    if (msg.method === "Runtime.exceptionThrown") { const e = msg.params.exceptionDetails; out.errs.push("exception: " + ((e.exception && e.exception.description) || e.text || "").slice(0, 300)); }
+    if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") out.errs.push("console.error: " + msg.params.args.map(a => a.value || a.description || "").join(" ").slice(0, 300));
+    if (msg.method === "Network.requestWillBeSent" && msg.params.request.method === "POST") out.posts.push([msg.params.request.url.replace(base, "").split("?")[0], (msg.params.request.postData || "").slice(0, 2000)]);
+  };
+  await new Promise(r => { ws.onopen = r; });
+  await send("Runtime.enable"); await send("Network.enable");
+  await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
+  await send("Page.enable");
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: (nat === "1" ? "window.__skyNative=true;" : "") +
+    `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)}),sky:p=>Promise.resolve(true),skyclip:c=>Promise.resolve(true)}};
+     addEventListener("unhandledrejection",e=>console.error("unhandledrejection",String(e.reason&&e.reason.stack||e.reason)));` });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1320, height: 861, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: base + "/" });
+  const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); return r && r.result ? r.result.value : undefined; };
+  let ready = false; for (let i = 0; i < 150 && !ready; i++) { await new Promise(r => setTimeout(r, 200)); ready = await ev(`!!window.hzReady&&!!document.querySelector("#input")`); }
+  for (let i = 0; i < 40; i++) { if (await ev(`document.querySelectorAll("#chat-list .chat-item").length>=10`)) break; await new Promise(r => setTimeout(r, 200)); }   // the list comes from /api/chats
+  await new Promise(r => setTimeout(r, 2500));
+  out.postsBoot = out.posts.length;
+  out.boot = await ev(`({hz:document.documentElement.classList.contains("hz"),ready:!!window.hzReady,look:localStorage.getItem("millen.look"),initErr:window.hzInitErr||null,
+    pinned:document.querySelectorAll("#chat-list .chat-item").length})`);
+  out.panes = await ev(`(async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const g=document.querySelector("#hz-settings")||document.querySelector("#settings-btn");g.click();await sl(900);
+    const rail=[...document.querySelectorAll("#set-rail .snav")].filter(b=>b.offsetParent);const o=[];
+    for(const b of rail){b.click();await sl(450);const ic=[...document.querySelectorAll("#set-rail svg")].map(s=>Math.round(s.getBoundingClientRect().width)).filter(w=>w>0);
+      o.push({pane:b.textContent.trim(),maxIcon:Math.max(0,...ic),hz:document.documentElement.classList.contains("hz")});}
+    const x=document.querySelector("#about-veil #sx-x");if(x)x.click();await sl(600);
+    return {rail:o,closed:!!document.querySelector("#about-veil")&&document.querySelector("#about-veil").hidden};})()`);
+  await new Promise(r => setTimeout(r, 1200));
+  out.after = await ev(`({hz:document.documentElement.classList.contains("hz"),look:localStorage.getItem("millen.look")})`);
+  done();
+});
+'''
+_lv_dir = tempfile.mkdtemp(prefix="lived-", dir=_SMOKE_TMP)
+open(os.path.join(_lv_dir, "lived.js"), "w").write(_LV_CDP)
+def _lv_run(inst, nat):
+    exe = _b3_chromium()
+    if not exe:
+        return {"err": "no headless Chromium (Playwright's) on this machine"}
+    try:
+        r_ = subprocess.run(["nice", "-n", "15", "node", os.path.join(_lv_dir, "lived.js"), exe, inst.base, "millen_key_%d" % inst.port,
+                             inst.key, inst.token, "1" if nat else "0"], capture_output=True, text=True, timeout=150)
+        return json.loads(r_.stdout)
+    except Exception as e_:
+        return {"err": repr(e_)}
+# a POST that changes something the person owns, made with nothing clicked (the boot's own: the speech stop, the dictation
+# warm, the web store clean-up, the sky's seen clip, an engine or a sky fetch, are not settings)
+_LV_QUIET = ("/api/speak", "/api/dictate/warm", "/api/webstore/clean", "/api/sky/seen", "/api/sky/fetch", "/api/prefs/adopt")
+_LV_BOOK = {"seen_models", "seen_opening", "remind_models_ts"}   # the boot's own bookkeeping in prefs.json, not a setting
+def _lv_loud(post):
+    if post[0] in _LV_QUIET:
+        return False
+    if post[0] == "/api/prefs":
+        try:
+            return not set(json.loads(post[1])) <= _LV_BOOK
+        except ValueError:
+            return True   # cut short: a big body is not bookkeeping
+    return True
+def _lv_bad(r):
+    """what of the lived-in boot failed, by name (empty: all held)"""
+    b_, a_, p_ = r.get("boot") or {}, r.get("after") or {}, r.get("panes") or {}
+    rail_ = p_.get("rail") or []
+    k_ = {"no error": not r.get("err") and not r.get("errs"), "html.hz at boot": b_.get("hz") is True, "Horizon ready": b_.get("ready") is True,
+          "no look written": b_.get("look") is None and a_.get("look") is None, "no init error": b_.get("initErr") is None,
+          "the chats drawn": b_.get("pinned", 0) >= 10, "every pane": len(rail_) >= 5 and all(x.get("hz") for x in rail_),
+          "Settings styled": bool(rail_) and all(0 < x.get("maxIcon", 0) <= 24 for x in rail_), "Settings closed": p_.get("closed") is True,
+          "html.hz after": a_.get("hz") is True, "nothing changed unasked": not [x for x in r.get("posts", []) if _lv_loud(x)]}
+    return [n_ for n_, v_ in k_.items() if not v_]
+def _lv_ok(r):
+    return not _lv_bad(r)
+_LV = Instance(_free_gauntlet_port(9903, 9902, 9901), "LIVED", seed=_lv_seed).start()
+try:
+    _lv_p = _lv_run(_LV, False)
+    _lv_n = _lv_run(_LV, True)
+    try:
+        _lv_srv = json.load(open(os.path.join(_LV.home, "servers.json")))["servers"][0].get("sleep")
+    except Exception as e_:
+        _lv_srv = repr(e_)
+finally:
+    _LV.stop()
+check("a lived-in boot (headless Chromium, the page and the native sky): a server-only tier, pinned chats with sources, the beta channel and dictation settings boot with no page error, html.hz and no millen.look written, Settings styled on every pane (no glyph over 24 px) and closed again, and no setting or server changed with nothing clicked (the sleep switch untouched)",
+      _lv_ok(_lv_p) and _lv_ok(_lv_n) and _lv_srv == {"enabled": False, "minutes": 30},
+      json.dumps({"bad": [_lv_bad(_lv_p), _lv_bad(_lv_n)], "sleep": _lv_srv, "errs": [_lv_p.get("errs"), _lv_n.get("errs")],
+                  "loud": [[x for x in r_.get("posts", []) if _lv_loud(x)] for r_ in (_lv_p, _lv_n)], "plain": _lv_p})[:1500])
+# and the check bites: a page whose Horizon wiring throws (served in place) still keeps html.hz and says so (initErr),
+# and the check fails on it
+def _lv_mut_ok():
+    exe = _b3_chromium()
+    if not exe:
+        return None
+    js_ = _LV_CDP.replace('await send("Page.enable");', 'await send("Page.enable");\n  await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });\n'
+                          '  ws.addEventListener("message", async ev => { const msg = JSON.parse(ev.data); if (msg.method !== "Fetch.requestPaused") return; const p = msg.params;\n'
+                          '    const b = await send("Fetch.getResponseBody", { requestId: p.requestId }); let html = b.base64Encoded ? Buffer.from(b.body, "base64").toString("utf8") : b.body;\n'
+                          '    out.mutated = html.indexOf("function hzInit(){\\n  const root=document.documentElement;") >= 0;\n'
+                          '    html = html.replace("function hzInit(){\\n  const root=document.documentElement;", "function hzInit(){\\n  const root=document.documentElement;hzNoSuchThing();");\n'
+                          '    await send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "text/html; charset=utf-8" }], body: Buffer.from(html, "utf8").toString("base64") }); });', 1)
+    open(os.path.join(_lv_dir, "lived-mut.js"), "w").write(js_)
+    inst_ = Instance(_free_gauntlet_port(9903, 9902, 9901), "LIVEDM", seed=_lv_seed).start()
+    try:
+        r_ = json.loads(subprocess.run(["nice", "-n", "15", "node", os.path.join(_lv_dir, "lived-mut.js"), exe, inst_.base, "millen_key_%d" % inst_.port,
+                                        inst_.key, inst_.token, "0"], capture_output=True, text=True, timeout=150).stdout)
+    except Exception as e_:
+        r_ = {"err": repr(e_)}
+    finally:
+        inst_.stop()
+    return r_
+_lv_m = _lv_mut_ok()
+check("a lived-in boot: a Horizon wiring that throws (served in place) is caught by the check, and the page keeps html.hz and says why (window.hzInitErr) instead of ending its script",
+      _lv_m is not None and _lv_m.get("mutated") is True and not _lv_ok(_lv_m)
+      and (_lv_m.get("boot") or {}).get("hz") is True and "hzNoSuchThing" in str((_lv_m.get("boot") or {}).get("initErr")),
+      json.dumps(_lv_m)[:900])
+# ==== beta-9 a lived-in boot: end ====
+
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
 for n, o, d in RESULTS:

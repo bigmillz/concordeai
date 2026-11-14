@@ -75915,7 +75915,10 @@ function hzInit(){
     else if(!root.classList.contains("hz-intro")){root.classList.add("hz-home");hzWashBloom();}
   }
 }
-hzInit();
+// (beta-9) a throw anywhere in Horizon's wiring is said and stays there: before, it ended this script at this line, so
+// everything after it (Settings' controls, the rest of the page's wiring) was never run. The look itself (html.hz and its
+// sheet) never depended on it; what is wired before the throw stays wired.
+try{hzInit();}catch(e){window.hzInitErr=String(e&&e.message||e);console.error("[hz] init failed:",e&&e.stack||e);}
 /* ---- SETTINGS LOOK (6b551, per Patrick). Under Horizon no <select> in Settings shows bare: each stays in
    the page with its id, its value and its listeners, hidden (.sl-native), and beside it is drawn the front's
    segmented control (two to four short choices: Update channel, Look, Effects) or a glass menu (more, or

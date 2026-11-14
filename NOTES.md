@@ -24379,6 +24379,31 @@ C++: built (Release, no warnings), ctest 2/2, `sky_spike --still` draws the five
   merges (the dictation blocks with 6b772, 6b555, 6b590, 6b624, 6b644, 6b767 to 6b773): 126/126. C++ built, ctest 2/2 (rewrite,
   voice_text), the five sky scenes draw.
 
+### 6b766 follow-up 4 (beta-9): Pat's real app came up in Classic
+
+The signed beta-9 install (labelled 7.0 beta 6) showed Settings as raw stacked text with huge rail glyphs, and after it the main
+window in the Classic layout (Pinned/Recents, the mono model chip with its MLX and NVIDIA dies, the queued line's links).
+- **What it was**: not a page error. A copy of Pat's prefs, chats, memory, profile and know/ (and servers.json with the address,
+  the wake MACs, the relay and every secret blanked) booted clean on beta-9 in headless Chromium and in a real WKWebView, the plain
+  page and the native sky, the shell's html.tl, and the "just updated" path: no exception, no rejection, no console error, html.hz
+  kept, Settings styled on every pane at Pat's 1320 x 861. A JS failure could not have drawn it either: the Horizon look is html.hz
+  and its sheet, put on in the head script before any feature runs, and nothing but setLook takes it off.
+- **The evidence**: the window's WebKit store (com.millen.millenai, the 127.0.0.1 origin both builds share) holds
+  `millen.look = "classic"`, and has never held "horizon". setLook is the only writer, and it runs only from the Look control's
+  change (a click on Classic, its menu, or an arrow key on the focused control). So the Look was switched to Classic during the
+  beta-9 session, by a click or a key; the server's sleep switch, changed at the same minute, has one writer too (its checkbox's
+  change, a click or Space). Nothing at boot or in drawing Settings posts either.
+- **Why it looked broken**: Classic is the look before Horizon, and Settings' sheet has been Horizon's alone since 6b550, so
+  Settings under Classic is the unstyled markup. The restored beta 5 shares the store, so it opens in Classic too until the Look is set
+  back (Settings, Appearance, Look: Horizon).
+- **Changed**: a throw in Horizon's wiring (hzInit) is caught and said (`window.hzInitErr`, console.error) instead of ending the
+  page's script there. A gauntlet check boots a lived-in set (a server-only tier on a paired, unreachable server; 14 chats with
+  sources, 3 pinned; the beta channel; dictation and Full effects; an update behind it), the plain page and the native sky, walks
+  every Settings pane and closes it: no page error, html.hz kept, no millen.look written, no glyph over 24 px, the sleep setting
+  untouched, nothing posted but the boot's own; and a mutant (hzInit throwing) is caught.
+- **Not changed, for Pat to decide**: Classic's Settings stays unstyled. Either retire Classic (the Look row and the stored value)
+  or give Settings its sheet under Classic too.
+
 ## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
 
 **What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,
