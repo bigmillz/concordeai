@@ -24334,6 +24334,23 @@ beta-7 itself in the same harness (a beta-7 copy on 9964): 6b580 live and its mu
 Release, Ninja, no warnings), ctest 2/2, and `sky_spike --still` draws the ultra, day_full, day_sky, film and bal scenes (the MSL
 compiles at run time); not signed or notarized. No globe, no Earth slots, no NASA maps anywhere.
 
+### 6b766 follow-up (beta-8): the full run's eight reds (d1d2e2a, 1767/1775)
+
+- **Undeclared names**: Proxy, btoa and HTMLCanvasElement (the native sky's GL recorder, 6b695/6b731; all on window in WKWebView,
+  WebView2 and Qt) and `__HZ_DEV__` (a placeholder the server fills, like `__HZ_DEBUG__`) are named in `_PAGE_HOST`.
+- **The storeBoot cluster** (ISO-10, the early pick, Q10, adopt): not the page. The node stand-ins run the segment from `PREF_OF` to
+  the state marker, and trim-1's applyPrefs reads `MODE_GONE`, declared just above it: a ReferenceError, no JSON. Both stand-ins
+  take the page's own `MODE_GONE` line now; Q10 was the same failure one step later (the prefs the first runs should have set).
+- **6b621 live**: the aurora's one-hump test (notch at most 1) failed one run in two on beta-7 as well: 40 reads averaged 8-10 %
+  wiggles into the hump. 120 reads (42 s, the CDP's own watchdog 180 s): notch 0-1 in every run, the same criterion. And my
+  motes edit had put `lit` and `after` behind a mid-line `#` comment; they are checked again.
+- **6b623 live** (layout shift at the landing, also on beta-7): since 6b740 the notes section was kept as the body's last block and
+  moved down by every new line (CLS .0024 at 760, .0038 at 390). mdPatch draws the notes again under a changed block, as before 6b740.
+- **6b580 live** (moved 25.6 px, flaky on beta-7): the landing redrew the body within 30 ms of the drip's last paint, so a frame
+  could go from the last-but-one words straight to the landing. The landing waits 100 ms after the catch-up (8/8 runs clean).
+- **6b580's reveal mutant** wasn't caught: since 6b740 only the changed tail block is revealed, 26-35 word boxes, so the mutant
+  (91-95) never passed the old 150 bound. The bound is 60 now, check and mutant (tighter, not looser).
+
 ## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
 
 **What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,

@@ -2876,6 +2876,10 @@ _PAGE_HOST |= {"HTMLSelectElement"}  # 6b551: Settings' controls watch a select'
 # (HTMLElement, HTMLTextAreaElement): all four on window in WKWebView, WebView2 and Qt
 _PAGE_HOST |= {"Float64Array", "Uint16Array", "HTMLElement", "HTMLTextAreaElement"}
 _PAGE_HOST |= {"console"}   # 6b621 (f76348a): the GPU sky says why it could not start (console.error), never silent
+# sky-metal / ultra-film (6b695, 6b731): the native sky's GL recorder (a Proxy standing in for the context, btoa for a
+# packet's float arrays, HTMLCanvasElement for the star texture, behind a typeof guard), all three on window in WKWebView,
+# WebView2 and Qt; and __HZ_DEV__, the dev copy's run id the server fills in before the page is sent (as __HZ_DEBUG__)
+_PAGE_HOST |= {"Proxy", "btoa", "HTMLCanvasElement", "__HZ_DEV__"}
 _undecl = _jsscan.undeclared(_jsscan.page_script(_MILLENAI_SRC))
 _brand = _MILLENAI_SRC.split("the brand chameleon runs on its own gentle clock")[1][:600]
 check("the page has no reference to an undeclared perf",
@@ -10599,6 +10603,8 @@ check("ISO-10: the clean-up runs once, takes LocalStorage once after the keys ar
 # prefs.json (Q10). A change made after first run comes back from
 # /api/prefs after a restart, and nothing is written to browser storage
 _sbseg = page[page.index("const PREF_OF="):page.index("/* ------------------------------------------------------------- state */")]
+# (beta-8) applyPrefs reads MODE_GONE (6b765: a saved Deep lands on Max), declared above PREF_OF: the page's own line rides along
+_sbseg = re.search(r"const MODE_GONE=\{[^}]*\};\n", page).group(0) + _sbseg
 _sbjs = os.path.join(_SMOKE_TMP, "storeboot24.js")
 with open(_sbjs, "w", encoding="utf-8") as fh:
     fh.write(r"""
@@ -17200,6 +17206,7 @@ check("the web store at a switch: WebView2 clears now (all but LocalStorage and 
 # ---- the page: storeBoot adopts nothing for an account; the pane's button only with the window
 _sb9js = os.path.join(_SMOKE_TMP, "storeboot9.js")
 _pg9 = _S9[_S9.index("const PREF_OF="):_S9.index("/* ------------------------------------------------------------- state */")]
+_pg9 = re.search(r"const MODE_GONE=\{[^}]*\};\n", _S9).group(0) + _pg9   # (beta-8) applyPrefs reads it (6b765)
 with open(_sb9js, "w", encoding="utf-8") as fh:
     fh.write(r"""
 const run=JSON.parse(require('fs').readFileSync(0,'utf8'));
@@ -46301,7 +46308,7 @@ def _b4_stream(fx, width, mutation=None):
         return {"err": repr(e_)}
 def _b4_wide_ok(r):
     return (not r.get("err") and not r.get("errs") and r.get("landed") and r.get("text") and r.get("table") == 1 and r.get("code") == 1
-            and r.get("flow") is True and r.get("proof") is False and r.get("cls", 1) == 0 and r.get("moved") == [0, 0] and 0 < r.get("ink", 0) <= 150 and r.get("after") == 0
+            and r.get("flow") is True and r.get("proof") is False and r.get("cls", 1) == 0 and r.get("moved") == [0, 0] and 0 < r.get("ink", 0) <= 60 and r.get("after") == 0   # (beta-8) 60: since 6b740 only the changed tail block is revealed (26-35 seen; was 150, the whole answer's)
             and (r.get("hold") or {}).get("held") is True and (r.get("hold") or {}).get("live") is True and (r.get("hold") or {}).get("t0", 0) > 150
             and r.get("sw") == r.get("iw"))
 def _b4_narrow_ok(r):
@@ -46315,7 +46322,7 @@ _b4_mw = [
     ("the follow ignoring the reader", [["const step=t=>{chatEaseRaf=0;if(!chatPinned)return;", "const step=t=>{chatEaseRaf=0;"],   # (the hold: the view moved up by the wheel, then crept back)
                                         ["if(chatPinned){if(smooth===\"ease\")chatEase();else chatToBottom(smooth);}", "if(smooth===\"ease\")chatEase();else if(chatPinned)chatToBottom(smooth);"]],
      lambda r: (r.get("hold") or {}).get("held") is False),
-    ("the reveal's window never closing", [["while(m.length>2&&now-m[1].t>200)m.shift();", "while(m.length>2&&now-m[1].t>600000)m.shift();"]], lambda r: r.get("ink", 0) > 150),
+    ("the reveal's window never closing", [["while(m.length>2&&now-m[1].t>200)m.shift();", "while(m.length>2&&now-m[1].t>600000)m.shift();"]], lambda r: r.get("ink", 0) > 60),   # past the check's bound (91-95 seen)
 ]
 _b4_mr2 = []
 for d_, m_, caught_ in _b4_mw:
@@ -48389,7 +48396,7 @@ check("6b621 Ultra at full strength, its css: the lit glass edge (the line of li
 # minutes of aurora time (aurspeed=40): its centre of mass about the middle, one hump; the arrival: the held breath (the
 # knob's settle), the release, the rim's reveal from +400 ms; the motes; then a conversation at Ultra: the sky at 60 %
 # on the working ground, the band fitted to the column, the field short-lived and centred, nothing of the home's show
-_U621_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000);").replace('urlPattern: base + "/"', 'urlPattern: base + "/*"') + r'''
+_U621_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 180000);").replace('urlPattern: base + "/"', 'urlPattern: base + "/*"') + r'''
   const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","2");}catch(e){}
     (function(){const real=window.fetch.bind(window);window.__errs=[];addEventListener("error",e=>window.__errs.push(String(e.message)));
@@ -48407,7 +48414,9 @@ _U621_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 12000
   if (!ready) { out.errs.push("page not ready"); return done(0); }
   await sleep(2500);
   const coms = [], profs = [];
-  for (let i = 0; i < 40; i++) { const r = await ev(`(()=>{const p=hzS.sky.aurProfile();return p?{com:p.com,bins:p.bins}:null;})()`); if (r && r.bins.some(v => v > 0)) { coms.push(r.com); profs.push(r.bins); } await sleep(350); }
+  // (beta-8) 120 reads, not 40: 40 averaged 8-10 % wiggles into the hump and its one-hump test failed one run in two, on
+  // beta-7 as well (notch 2); at 120 it held in every run (notch 0-1, the same criterion)
+  for (let i = 0; i < 120; i++) { const r = await ev(`(()=>{const p=hzS.sky.aurProfile();return p?{com:p.com,bins:p.bins}:null;})()`); if (r && r.bins.some(v => v > 0)) { coms.push(r.com); profs.push(r.bins); } await sleep(350); }
   const mean = coms.reduce((a, b) => a + b, 0) / Math.max(1, coms.length), prof = new Array(32).fill(0);
   profs.forEach(b => b.forEach((v, i) => prof[i] += v / profs.length));
   const mx = Math.max(...prof), pk = prof.indexOf(mx); let notch = 0;
@@ -48445,7 +48454,7 @@ def _u621_live(mutation=None):
     if mutation:
         open(os.path.join(d_, "mut.json"), "w").write(json.dumps(mutation)); args.append(os.path.join(d_, "mut.json"))
     try:
-        r_ = subprocess.run(args, capture_output=True, text=True, timeout=150)
+        r_ = subprocess.run(args, capture_output=True, text=True, timeout=240)   # (beta-8) the 120 aurora reads take 42 s
         return json.loads(r_.stdout)
     except Exception as e_:
         return {"err": repr(e_)}
@@ -48472,7 +48481,7 @@ def _u621_conv_ok(r):
     c, st = r.get("conv") or {}, r.get("rest") or {}
     box, fs = c.get("box") or [0, 0, 1, 1], c.get("fspan") or [0, 9e9]
     w = box[2] - box[0]
-    return (st.get("motes", 0) == 0 and st.get("field") == 196   # no motes at Ultra (6b731 follow-up 14: they read as specks; were > 0) and st.get("lit") is True and st.get("after") == "none"
+    return (st.get("motes", 0) == 0 and st.get("field") == 196 and st.get("lit") is True and st.get("after") == "none"   # no motes at Ultra (6b731 follow-up 14; were > 0)
             and c.get("work") is True and abs(c.get("scrim", 0) - .18) < .02 and c.get("scrimBg") == "rgb(14, 14, 16)"   # 6b665: the sky behind the conversation (was .4)
             and abs(c.get("band", 0) - .55) < .02 and "rgba(14, 14, 16, 0.93)" in (c.get("bandImg") or "") and abs((c.get("bcx") or 0) - (c.get("colCx") or 1e9)) <= 2
             and c.get("sign") == 0 and c.get("shoot") is False and c.get("shower") == 0 and c.get("cons") == 0

@@ -63703,6 +63703,9 @@ function mdPatch(body,parts){
   let a=0;const m=Math.min(old.length,n);
   while(a<m&&old[a].h===parts[a])a++;
   let b=0;while(b<m-a&&old[old.length-1-b].h===parts[n-1-b])b++;
+  // (beta-8) the notes under a block that changed are drawn again, as before 6b740: a kept notes section was moved down by
+  // every new line, a layout shift (6b623's landing pin); a fresh one is where it belongs, nothing kept is moved
+  if(a<n-b||a<old.length-b)while(b>0&&old[old.length-b].h.startsWith('<section class="fnotes"'))b--;
   let ref=null;
   for(let i=old.length-b;i<old.length&&!ref;i++)ref=old[i].ns[0]||null;
   let gone=0;
@@ -65083,6 +65086,9 @@ async function send(){
     // let the reveal catch up (capped — a hidden window throttles rAF)
     for(let w=0;w<110&&dripShown<full.length;w++)
       await new Promise(r=>setTimeout(r,30));
+    // (beta-8) the last words' frame stays up a beat before the landing redraws the body: the catch-up ended within 30 ms of
+    // the drip's last paint, so a frame could go from the stream's last-but-one words straight to the landing (6b580's pin)
+    await new Promise(r=>setTimeout(r,100));
     // the swap's height pin and classes go with the stream (6b539)
     body.style.minHeight="";body.classList.remove("swapwait","swapout","swapin");
   }catch(err){
