@@ -24422,3 +24422,93 @@ in-process sections were re-run (exec'd statement by statement, no copies); the 
 
 **Left.** A Mac without internet still reads as "asleep" (a DNS or connect failure and a tunnel with no connector are the
 same "offline"); a wake from the Mac's own Settings button isn't in `status.waking` (the page follows that one itself).
+
+## 6b768 — linear-1: home at once, the fluff cut, the quirks (branch linear-1, from beta-8 d1d2e2a, per Patrick after beta 8 in the C++ window: "it doesn't have that fit and finish… There's too much extra fluff, and there are quirks. If I want to go right back to the home screen, then I can't do that quickly enough.")
+
+The benchmark he chose is Linear: dark, crisp hairlines, one radius, one accent, quiet hovers, dense type, instant, keyboard
+everywhere. The sky and Ultra's arrival were approved and are untouched; this is the chrome on top, the quirks and the way home.
+Everything was measured in an offscreen WKWebView (the wkd capture tool) on a windowless dev copy with seeded chats.
+
+**1. Home.** What existed: Cmd+N (the sidebar's new-chat key, the lane's own fresh page); no clickable wordmark (its tooltip
+still said "MillenAI"); Esc did nothing once the layers were closed. Why it was slow: every new home re-ran the arrival's light
+trace on the greeting (invisible for ~870 ms, fading in to ~1.2 s, the afterglow animating to ~2.9 s), the dimmer behind a
+conversation faded over 0.8 to 1.2 s, and Cmd+N from Settings left Settings open over the new home; from Code or Funnels it
+stayed in that lane. Measured (click or key to the frame where the home is up and still, WebKit): before 2.86 to 2.92 s from
+every state (the DOM swapped in 10 to 40 ms); after 4 to 15 ms from a chat, a scrolled chat or the mode menu, and 120 to
+146 ms from Code, Funnels or Settings (the lanes' highlight and the sheet's fade finish at 120 ms). Now `linHome` (the
+LINEAR-1 home block at the end of the page's script): every layer closed (the palette, the mode, lane and engine menus, every
+`*-veil` sheet with its own close kept for bmc and gear, find, the server sheets, the narrow drawer), the Chat lane, a fresh
+chat (an answer on its way keeps going in its own chat, 6b624's path), the top, the keys in the composer. Reached by:
+- the wordmark, header and sidebar, a real key now (role=button, Enter/Space, a 6 % wash on hover drawn as a spread so
+  `hzHeaderFit` never counts it), tooltip "Home (⌘⇧H)";
+- Cmd+Shift+H (Ctrl+Shift+H on a PC), and G then H within 1.2 s when not typing (Linear's go-to);
+- Esc, once there is nothing left to close: it backs out of a chat, Code or Funnels; a draft keeps it, another field keeps its
+  own Esc (Funnels' empty question counts as the lane's composer), the narrow drawer closes first; the answer on its way is
+  stopped by the Esc before (robStopHere), so Esc, Esc from a streaming chat is stop, then home;
+- Home in the ⌘K palette.
+Cmd+N stays the lane's new chat and closes what is open first. The greeting's trace is the arrival's, once a session
+(`linHomeSeen`, set when the first trace finishes); a later home shows it at once with its still afterglow (`.lin-now`).
+`html.lin-jump` (400 ms, set by `linJump` before anything closes) puts the dimmer, the header, the sidebar, the hero, the
+composer, the list and the lanes' highlight on 120 ms transitions and drops the lane line's and Settings' closing animations.
+
+**2. Cut or merged** (the LINEAR-1 css block after PERFECT-2; Balanced and Ultra both walked):
+- icon keys drawn in a box (attach, mic, the gear, the menu key, the sidebar's pen): no border, ring or fill, one 6 % wash on
+  hover; Balanced's hairline ring on hover (6b553) gone from icon keys, the mode and an answer's keys;
+- the gear boxed while the menu key wasn't: both plain;
+- the mode pill's border and fill: a name and a chevron; the sliders key beside it (More modes) stays its own small key
+  beside the effort, plain like the other icon keys, named by its tooltip and label "More modes", and a keyboard key now
+  (role=button, Enter or Space). (A first cut moved it into the mode menu as a last row; Pat asked for the key back.)
+- the effort bar (220 x 16 track, square knob, bloom, halo, spark, rays, marquee, notches, the purple flow at Ultra, the
+  gradient "Ultra" label): a 112 px (96 compact) 4 px track, a round 12 px knob, a flat fill (silver; the ice accent at
+  Ultra), the level's name in plain 12 px beside it (the accent at Ultra);
+- Ultra on the composer: the blurred copy of the rim (the glow), the four corner sparks and the glow line under the box gone;
+  the turning rim stays as a crisp line; Ultra's sky, the arrival and the pull-back untouched;
+- the composer's drop shadow; the sidebar search's shadow;
+- the card under the home list at night Ultra (the day card stays: it is for reading over bright footage, 6b731);
+- the star in "✦ Funnels" (the lanes and the folded lane menu);
+- the wordmark in 12.5 px wide-tracked Michroma caps at 72 %: "ConcordeAI" in the UI face, 14 px 600, the lockup's bold AI kept;
+- the mode menu's translucent glass (the greeting showed through its rows): opaque #0e1120;
+- Settings: the pane's restated subtitle ("Updates and the microphone.") gone; the sheet, its groups and its keys on the one
+  radius;
+- one radius: 8 px for the composer (and `--hz-r-composer`, so Ultra's rim follows), the mode menu, the lanes' track (6 px
+  segments inside it), Settings, the palette.
+Kept on purpose: modes, effort, mic, attach, servers, chats, lanes; the answer's marginalia (the run's trail, sources, Show
+the numbers); Settings' 40 px control family and 56 px rows (6b762); Code's lane line (it names the agent: Coding,
+Workspace, Remote and its approvals); the greeting and its afterglow; the type families and the 11/12/14/16/20 scale.
+
+**3. Quirks** (driven with keys and clicks, `elementFromPoint` on every control at 1440 and 760, home, chat, sidebar,
+mode menu, Code, Funnels, Settings):
+- going home replayed the arrival's trace and took ~2.9 s (above);
+- Cmd+N with Settings open left Settings over the new home;
+- the wordmark looked like the way home and did nothing; its tooltip said "MillenAI";
+- the narrow drawer had no Esc (and Esc in a chat behind it would have gone home with the drawer still open): Esc closes it
+  first, and going home closes it;
+- switching to Funnels (or Cmd+N there) left the keys nowhere: the hidden composer kept focus, so `laneFocus` would not move
+  it; it lets go now and the question takes it;
+- Esc on the engine menu left the keys on the page: they go back to the More modes key (`linEngBack`);
+- the mode menu and More modes' menu could stand open together (both keys stop their clicks, so neither outside-click closer
+  saw the other), and Esc then closed the wrong one first: each now closes the other;
+- adding padding to the wordmark folded the header (`hzHeaderSides` reads its scrollWidth): the hover is a box-shadow spread.
+Every control hittable except where something covers it by design (content scrolled under the header, the drawer over the
+page). Left: the drawer covers the menu key at 760 (as designed: the exposed strip of chat closes it, and the drawer's wordmark
+now goes home and closes it); a range slider keeps Esc to itself.
+
+**"Stayed on your machines", once (Pat's follow-up).** It was a chip on every answer's proof line (and a line in the flow
+beside it). Now it is said on the first answer that stayed on your machines and again only when that changes (the answer
+after one that used the cloud, the web or a map); a run of local answers says it once (`linSafeMark` marks each answer
+`lin-local`; `lin-same` hides the repeat). An answer that left your machines says nothing, as before. The proof line's
+place for a local answer says "On your machines" (was "On this Mac" / "On this PC"), Pat's copy rule.
+
+**Copy, old to new (Pat approved the first set on 2026-11-14; the last two are his follow-ups):** wordmark tooltip "MillenAI" -> "Home (⌘⇧H)" (header and sidebar; the HTML
+title is "Home"); the More modes key: its tooltip "More modes" kept, now also its label; new palette action "Home"; the General pane's subtitle "Updates and the microphone." no longer shown; "✦ Funnels" -> "Funnels"; the
+wordmark "CONCORDEAI" (caps by CSS) -> "ConcordeAI" as written; the proof line "On this Mac" / "On this PC" -> "On your
+machines"; "Stayed on your machines" shown once per run of local answers instead of on each.
+
+**Pins (tests_smoketest.py).** New block `6b768 linear-1`: home in node on the block itself with a stand-in page (layers,
+lane, fresh chat, focus, jump class, Esc's rules, G then H, the greeting; six mutants), nineteen wiring lines and the stale
+tooltip (each taken out caught), nineteen LINEAR-1 rules (each changed caught), the badge-once rule in node (one mutant).
+6b580's pure check expects "On your machines" for a local one-pass answer (was "On this Mac"). Affected sections re-run statement by
+statement against the served page with no copies (base and branch compared); `node --check` on every served script; no
+unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
+on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
+there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
