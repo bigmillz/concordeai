@@ -47754,7 +47754,7 @@ ch.stderr.on("data", async d => {
     const samp = ev(`new Promise(res=>{const seen=[],t0=performance.now();const tick=()=>{const g=document.querySelector(".hz-ghost");
       if(g&&+getComputedStyle(g).opacity>.02){const a=g.getBoundingClientRect(),row=[...document.querySelectorAll("#chat-list .chat-item")].find(r=>r.dataset.id===hzS.liveChat),ct=row&&row.querySelector(".ct"),b=ct&&ct.getBoundingClientRect();
         seen.push({gl:a.left,gr:a.right,gy:(a.top+a.bottom)/2,rl:b&&b.left,ry:b&&(b.top+b.bottom)/2,sb:document.querySelector("#sidebar").getBoundingClientRect().right,held:((document.getElementById("hz-arc-hold")||{}).textContent||"").indexOf(hzS.liveChat)>=0?0:1});}
-      if(performance.now()-t0<1600)setTimeout(tick,25);else res(seen);};tick();})`);
+      if(performance.now()-t0<3000)setTimeout(tick,25);else res(seen);};tick();})`);   // (beta-9) 3 s, not 1.6: on a loaded machine the flight was still landing at the last sample
     await ask("Give me a long answer on home backups", false);
     const gs = await samp; const last = gs[gs.length - 1] || null;
     S.ghost = { n: gs.length, last, held: gs.length ? Math.min(...gs.slice(0, Math.ceil(gs.length / 2)).map(x => x.held)) : null };
@@ -53778,7 +53778,7 @@ _T691 = [
     ".hz :is(#new-veil,#update-veil) #about-card{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:8px;width:min(400px,calc(100vw - 32px));height:auto}",
     ".hz :is(#new-veil,#update-veil) #about-card>button{margin-top:8px;order:1}",
     ".hz #adv-comp{height:36px;box-sizing:border-box}",
-    "[hidden]{display:none!important}",
+    "#setup-card) [hidden]{display:none!important}",   # (beta-9) tight-2's own rule: 6b772's #dictmic-row[hidden] holds the bare text too
     ".hz :is(#bmc-card,#srvset-card,#wiz-card) input[type=checkbox]{width:16px;height:16px;flex:none}",
     ".hz #sidebar{box-shadow:8px 0 40px rgba(0,0,0,.45),0 0 0 100vmax rgba(0,0,0,0);transition:transform .28s ease,box-shadow .28s ease}",
     ".hz body.sbopen #sidebar{box-shadow:8px 0 40px rgba(0,0,0,.45),0 0 0 100vmax rgba(0,0,0,.5)}",

@@ -24404,6 +24404,17 @@ window in the Classic layout (Pinned/Recents, the mono model chip with its MLX a
 - **Not changed, for Pat to decide**: Classic's Settings stays unstyled. Either retire Classic (the Look row and the stored value)
   or give Settings its sheet under Classic too.
 
+### 6b766 follow-up 5 (beta-9): the run on 3fbdd69 (1819/1822)
+
+- **6b691** "each rule removed is caught": a stale anchor from voice-4's merge. `[hidden]{display:none!important}` is also the tail
+  of 6b772's `#dictmic-row[hidden]{...}`, which comes first in the page, so removing the first copy took voice-4's and left
+  tight-2's. The pin names tight-2's own rule (`#setup-card) [hidden]{...}`).
+- **6b624's ghost** (5 px short of its title at the last sample, the second time): the sampling window is 3 s, not 1.6; on a
+  loaded machine the flight was still landing when the samples stopped. The landing rule is the same.
+- **benchmark (live)**: not changed. Both measured rows were "crowded" (the machine at 60 % memory pressure while the stand-in
+  engine ran on it: the run shared the machine with the real app's engines and a WKWebView probe), so no row could have its memory
+  rise, and the check wants one. It is the load, not the port clash (the copy that failed ran on its own port).
+
 ## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
 
 **What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,
