@@ -27409,7 +27409,7 @@ check("mic warm pref: an account's choice sits in its own local.json and never r
       _mw_acct())
 _MW_PROF = _prof_sect("profile")
 _mw_mut = [
-    ("class", "local", '"lend", "lend_pick", "studio_opts.*.neg", "mic_warm",\n    "cloud_balance", "comps", "dict_lang", "dict_clean"))', '"lend", "lend_pick", "studio_opts.*.neg",\n    "cloud_balance", "comps", "dict_lang", "dict_clean"))'),
+    ("class", "local", '"lend", "lend_pick", "studio_opts.*.neg", "mic_warm",\n    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))', '"lend", "lend_pick", "studio_opts.*.neg",\n    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))'),   # 6b772 added dict_mic
     ("bool", "bool", "                k in LOCAL_BOOL and not isinstance(v, bool)) or (", "                False) or ("),
 ]
 _mw_bad = []
@@ -28286,8 +28286,8 @@ else:
 
 # ---- the language as a setting, and the start route reading it
 check("dictation polished: the dictation language is a setting of this profile, validated (a malformed one is ignored), "
-      "and Settings shows it", '"cloud_balance", "comps", "dict_lang", "dict_clean"))' in _MILLENAI_SRC
-      and 'k == "dict_lang" and not dict_lang_ok(v)):' in _MILLENAI_SRC
+      "and Settings shows it", '"cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))' in _MILLENAI_SRC
+      and 'k == "dict_lang" and not dict_lang_ok(v)) or (' in _MILLENAI_SRC
       and '<select id="dict-lang"><option value="">Same as this computer</option>' in page
       and 'prefSet({dict_lang:sel.value});' in page, "")
 _dp_s = json.loads(req("/api/dictate/start", "POST", {"lang": "es-MX"})[2])
@@ -28769,10 +28769,10 @@ check("dictation cleanup: the refinement's text comes back cleaned ('cleaned': t
 _dc_pf = json.loads(req("/api/prefs")[2])
 check("dictation cleanup: the setting 'dict_clean' is this profile's own on this computer, a boolean, and the page shows 'Clean up dictation' "
       "in Settings > General > Microphone, on unless it was turned off", _dc_pf.get("dict_clean") is True
-      and 'dict_clean"))' in _MILLENAI_SRC and 'LOCAL_BOOL = ("mic_warm", "dict_clean")' in _MILLENAI_SRC
+      and '"dict_clean", "dict_mic"))' in _MILLENAI_SRC and 'LOCAL_BOOL = ("mic_warm", "dict_clean")' in _MILLENAI_SRC
       and "<span>Clean up dictation</span>" in _MILLENAI_SRC and 'id="dictclean-toggle"' in _MILLENAI_SRC
       and "return !(typeof P===\"object\"&&P&&P.dict_clean===false);" in _MILLENAI_SRC
-      and 'sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row")],"Microphone","sx-g-mic")' in _MILLENAI_SRC, "%r" % _dc_pf.get("dict_clean"))
+      and 'sxGroup([g("#micwarm-toggle"),g("#dictclean-toggle"),g("#dictlang-row"),g("#dictmic-row")],"Microphone","sx-g-mic")' in _MILLENAI_SRC, "%r" % _dc_pf.get("dict_clean"))   # 6b772: the microphone row
 
 # ---- Parakeet's live words: the session on a stand-in model (what it reads, from where, when it does not), the routes on the test engine
 _PK_SRC = _MILLENAI_SRC[_MILLENAI_SRC.index("DICT_PK_REPO = "):_MILLENAI_SRC.index("# @dictclean-begin")]
@@ -29278,7 +29278,10 @@ _LV_VT = open("cpp/src/core/voice_text.hpp", encoding="utf-8").read()
 _LV_TEST = open("cpp/tests/voice_text_test.cpp", encoding="utf-8").read()
 
 # ---- the live words' rule, in C++: the unit test (also a ctest) on the real header, and its mutants
-def _lv_cpp(hdr):
+_LV_RING = open("cpp/src/core/capture_ring.hpp", encoding="utf-8").read()
+
+
+def _lv_cpp(hdr, ring=None):
     import shutil as _sh
     cxx = _sh.which("clang++") or _sh.which("c++") or _sh.which("g++")
     if not cxx:
@@ -29286,12 +29289,16 @@ def _lv_cpp(hdr):
     d = tempfile.mkdtemp(dir=_si_dir)
     os.makedirs(os.path.join(d, "core"))
     open(os.path.join(d, "core", "voice_text.hpp"), "w").write(hdr)
+    open(os.path.join(d, "core", "capture_ring.hpp"), "w").write(ring if ring is not None else _LV_RING)
     open(os.path.join(d, "t.cpp"), "w").write(_LV_TEST)
     exe = os.path.join(d, "t")
     c = subprocess.run([cxx, "-std=c++20", "-I", d, os.path.join(d, "t.cpp"), "-o", exe], capture_output=True, text=True, timeout=120)
     if c.returncode:
         return "compile: " + c.stderr[:200]
-    r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
+    try:
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:   # a mutant that loses the reader's place spins: that is a failure too
+        return False
     return r.returncode == 0 and "voice_text: ok" in r.stdout
 
 
@@ -29311,6 +29318,23 @@ if _LV_BASE is True:
         elif _lv_cpp(_LV_VT.replace(_a, _b)) is True:
             _lv_bad.append("%s survived" % _nm)
 check("dictation fluid: every mutation of the live words' rule fails the unit test (%d mutants)" % len(_LV_MUT), not _lv_bad, "%r" % _lv_bad)
+# ---- the sink's ring (the audio thread copies into it, dictation's queue drains it): the same unit test, its own mutants
+_LV_RMUT = [("full", "      if (h - tail_.load(std::memory_order_acquire) >= kSlots) {", "      if (false) {"),
+            ("split", "      off += n;\n    }\n    return true;", "      off += n;\n      break;\n    }\n    return true;"),
+            ("mono", "        const float* src = ch[std::min(c, nch ? nch - 1 : 0)];", "        const float* src = c < nch ? ch[c] : nullptr;"),
+            ("order", "  void release() { tail_.store(tail_.load(std::memory_order_relaxed) + 1, std::memory_order_release); }",
+             "  void release() { tail_.store(tail_.load(std::memory_order_relaxed) + 2, std::memory_order_release); }")]
+_lv_rbad = []
+if _LV_BASE is True:
+    for _nm, _a, _b in _LV_RMUT:
+        if _LV_RING.count(_a) != 1:
+            _lv_rbad.append("anchor %s x%d" % (_nm, _LV_RING.count(_a)))
+        elif _lv_cpp(_LV_VT, _LV_RING.replace(_a, _b)) is True:
+            _lv_rbad.append("%s survived" % _nm)
+check("dictation fluid: the sink's ring keeps every frame once and in order across threads, splits a long block into dated slots, drops (counted, "
+      "never waiting) when full, fills both channels from a mono source; every mutation fails the unit test (%d mutants)" % len(_LV_RMUT),
+      not _lv_rbad, "%r" % _lv_rbad)
+
 check("dictation fluid: the shell passes Parakeet's readings through that rule, per utterance; Apple's partials and the final are untouched",
       "concorde::voice::LiveText live;" in _LV_VM and "text = it->second.live.feed(t.UTF8String ?: \"\");" in _LV_VM
       and '@"ev" : @"partial", @"u" : @(u), @"text" : @(whole.c_str())' in _LV_VM and '@"ev" : @"final", @"u" : @(u), @"text" : @(whole.c_str())' in _LV_VM, "")
@@ -29357,6 +29381,56 @@ _lv_shm = [("poll", "if (!ok && here && tries < 40)"), ("press", "if (!_pkReady.
 _lv_shbad = [n_ for n_, a_ in _lv_shm if _LV_VM.count(a_) != 1]
 check("dictation fluid: the shell's new pieces each exist exactly once to be mutated (%d)" % len(_lv_shm), not _lv_shbad, "%r" % _lv_shbad)
 
+# ---- the Mac's own microphone (Patrick's call): found by its transport type, set on the engine's input unit only, the default input otherwise
+_lv_mic = {
+    "builtin": "t != kAudioDeviceTransportTypeBuiltIn) continue;" in _LV_VM and "if (!has_input(d)) continue;" in _LV_VM
+               and "kAudioDevicePropertyDeviceIsAlive" in _LV_VM,
+    "lid": 'CFSTR("AppleClamshellState")' in _LV_VM and "if (lid_closed()) return kAudioObjectUnknown;" in _LV_VM,
+    "fallback": "AudioObjectID dev = want != kAudioObjectUnknown ? want : default_input();" in _LV_VM
+                and "if (d != kAudioObjectUnknown && [au setDeviceID:d error:nil]) _micUsed = @\"default\";" in _LV_VM,
+    "unit_only": "[au setDeviceID:dev error:nil]" in _LV_VM and "AudioObjectSetPropertyData" not in _LV_VM
+                 and "AudioHardwareSetProperty" not in _LV_VM,
+    "page": '_mic = [cmd[@"mic"] isEqual:@"default"] ? @"default" : @"builtin";' in _LV_VM
+            and 'const r=await dictNatCall({act:"start",lang:dictLang(),mic:dictMic()});' in _MILLENAI_SRC
+            and 'return v==="default"?"default":"builtin";' in _MILLENAI_SRC,
+    "setting": '<label id="dictmic-row" hidden><span>Microphone</span>' in _MILLENAI_SRC
+               and '<select id="dict-mic"><option value="builtin">This Mac</option><option value="default">System default</option></select></label>' in _MILLENAI_SRC
+               and "#dictmic-row[hidden]{display:none!important}" in _MILLENAI_SRC and "row.hidden=!dictNative();" in _MILLENAI_SRC
+               and 'prefSet({dict_mic:v});P.dict_mic=v;\n    if(!dictNat&&dictNative())dictNatCall({act:"release"});' in _MILLENAI_SRC,
+    "pref": '"dict_lang", "dict_clean", "dict_mic"))' in _MILLENAI_SRC and 'DICT_MICS = ("builtin", "default")' in _MILLENAI_SRC
+            and 'k == "dict_mic" and v not in DICT_MICS):' in _MILLENAI_SRC,
+}
+check("dictation fluid: dictation listens on the Mac's own microphone (found by its built-in transport, with an input, alive; none, or the lid closed: "
+      "the default input), set on the engine's input unit only and never as the system's default; Settings > Microphone 'This Mac' / 'System default', "
+      "shown only in the C++ window, a profile-local 'builtin' | 'default', a change lets the ready microphone go", all(_lv_mic.values()), "%r" % _lv_mic)
+
+# ---- the sink, the tap its fallback: each way it can fail ends on the tap, and the audio thread only copies
+_lv_rt = _LV_VM[_LV_VM.index("initWithReceiverBlock:^OSStatus("):]
+_lv_rt = _lv_rt[:_lv_rt.index("    }];")]
+_lv_rt = re.sub(r"//[^\n]*", "", _lv_rt)   # the code, not its comments
+_lv_sink = {
+    "order": "if (![self startSink:in format:fmt] && ![self startTap:in format:fmt]) {" in _LV_VM,
+    "format": "if (fmt.commonFormat != AVAudioPCMFormatFloat32 || fmt.interleaved || fmt.channelCount > CaptureRing::kMaxCh) return NO;" in _LV_VM
+              and 'if (_sinkBad || !NSClassFromString(@"AVAudioSinkNode")) return NO;' in _LV_VM,
+    "throw": "} @catch (NSException* x) {" in _LV_VM and "[_audio connect:in to:sink format:fmt];" in _LV_VM,
+    "start": "  if (![_audio startAndReturnError:&e]) {\n    [self closeMic];\n    _sinkBad = YES;\n    return NO;" in _LV_VM,
+    "watchdog": "400 * NSEC_PER_MSEC" in _LV_VM and "s->_sinkCalls.load() == 0) [s sinkSilent];" in _LV_VM
+                and "if (!fmt || fmt.sampleRate <= 0 || fmt.channelCount == 0 || ![self startTap:in format:fmt]) {" in _LV_VM,
+    "hatch": '@"ConcordeVoiceCapture"] isEqualToString:@"tap"]' in _LV_VM,
+    "rt": "ring->push(" in _lv_rt and "if (live->load(std::memory_order_relaxed) <= 0 || !abl || !n) return noErr;" in _lv_rt
+          and not any(w_ in _lv_rt for w_ in ("@\"", "alloc]", "dispatch_", "lock_guard", "mutex", "NSLock", "@synchronized", ".lock()", "NSLog", "self", "printf", "new ", "malloc")),
+    "drain": "dispatch_sync(_capQ, ^{});" in _LV_VM and "5 * NSEC_PER_MSEC), 5 * NSEC_PER_MSEC" in _LV_VM and "if (b) [self audio:b u:cur when:when];" in _LV_VM,
+    "close": "[_audio detachNode:_sink];" in _LV_VM and "if (keepMs > 0 && (_tapped || _sink) && _audio.running) {" in _LV_VM,
+}
+check("dictation fluid: capture is an AVAudioSinkNode (~10 ms blocks) whose audio-thread block only copies into the ring when a dictation is live; the tap "
+      "takes over when the sink class is missing, the format won't do, attach or connect throws, the engine won't start, or nothing comes in 400 ms "
+      "(and for the rest of the run); `ConcordeVoiceCapture tap` forces the tap; the drain is over before the ring goes", all(_lv_sink.values()), "%r" % _lv_sink)
+_lv_sm = [("order", "if (![self startSink:in format:fmt] && ![self startTap:in format:fmt]) {"), ("watchdog", "s->_sinkCalls.load() == 0) [s sinkSilent];"),
+          ("idle", "if (live->load(std::memory_order_relaxed) <= 0 || !abl || !n) return noErr;"), ("lid", "if (lid_closed()) return kAudioObjectUnknown;"),
+          ("builtin", "t != kAudioDeviceTransportTypeBuiltIn) continue;"), ("barrier", "dispatch_sync(_capQ, ^{});")]
+_lv_smbad = [n_ for n_, a_ in _lv_sm if _LV_VM.count(a_) != 1]
+check("dictation fluid: the microphone's and the sink's pieces each exist exactly once to be mutated (%d)" % len(_lv_sm), not _lv_smbad, "%r" % _lv_smbad)
+
 # ---- the page, in node on 6b345's stubs: the setting rides the stop, the page's release reaches the shell, a partial shows at once
 _LV_SCEN = _DP_SCEN.split("(async()=>{")[0].replace("dictNat=null;\n  delete window.pywebview;", "dictNat=null;dictRef=null;dictLast=null;\n  delete window.pywebview;") + r"""
 (async()=>{
@@ -29389,6 +29463,12 @@ await sec("release",async()=>{
   o.release=idle&&!natCalls.some(c=>c.act==="release");
 });
 await sec("instant",async()=>{o.instant=await dictate(false);});
+await sec("mic",async()=>{
+  await dictate(false);const a=natCalls.find(c=>c.act==="start");
+  reset();natOn();P.dict_mic="default";await dictStart();const b=natCalls.find(c=>c.act==="start");
+  reset();natOn();P.dict_mic="usb\"><x";await dictStart();const c=natCalls.find(c=>c.act==="start");
+  o.mic=!!a&&a.mic==="builtin"&&!!b&&b.mic==="default"&&!!c&&c.mic==="builtin";
+});
 process.stdout.write(JSON.stringify(o));
 })();"""
 
@@ -29402,11 +29482,14 @@ def _lv_page(js):
 
 _LV_PG = _lv_page(_FS_GLUE)
 check("dictation fluid (page): with Keep microphone ready on, the stop asks the shell to keep its microphone ready 15 s, off it asks for 0; the page's "
-      "letting go (blur, a new chat...) reaches the shell when no dictation is live and never during one; each partial is in the composer when the call returns (node)",
-      all(_LV_PG.get(n_) is True for n_ in ("keep", "release", "instant")), "%r" % _LV_PG)
+      "letting go (blur, a new chat...) reaches the shell when no dictation is live and never during one; each partial is in the composer when the call returns; "
+      "the start names the microphone: 'builtin' unless the setting says 'default' (node)",
+      all(_LV_PG.get(n_) is True for n_ in ("keep", "release", "instant", "mic")), "%r" % _LV_PG)
 _LV_PMUT = [("keep", ",keep:micWarmOn()?MIC_WARM_S*1000:0}", "}"),
             ("release", '  if(!dictNat&&dictNative())dictNatCall({act:"release"});\n', ""),
             ("release", 'if(!dictNat&&dictNative())dictNatCall', 'if(dictNative())dictNatCall'),
+            ("mic", 'return v==="default"?"default":"builtin";', 'return "builtin";'),
+            ("mic", 'lang:dictLang(),mic:dictMic()}', 'lang:dictLang()}'),
             ("instant", 'if(ev.ev==="partial"){n.text=String(ev.text||"");dictShow(n.text,false);return;}',
              'if(ev.ev==="partial"){n.text=String(ev.text||"");setTimeout(()=>dictShow(n.text,false),16);return;}')]
 _lv_pbad = []
@@ -36555,7 +36638,7 @@ def _mc_server(src):
     # the prefs key: this profile's, on this computer; a value it can't be is ignored
     cn = {}
     exec(src[src.index("def comps_ok(v) -> bool:"):src.index("# KEY-2: every value a synced key may hold.")], cn)
-    got["comps is this profile's, checked"] = ('"cloud_balance", "comps", "dict_lang", "dict_clean"))' in src and cn["comps_ok"]({"Thinking": "gemini", "srv:a1b2c3d4:max": "Desk · q"})
+    got["comps is this profile's, checked"] = ('"cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))' in src and cn["comps_ok"]({"Thinking": "gemini", "srv:a1b2c3d4:max": "Desk · q"})
                                               and not cn["comps_ok"]({"Thinking": 3}) and not cn["comps_ok"](["x"]) and not cn["comps_ok"]({"": "x"})
                                               and not cn["comps_ok"]({"k%d" % i: "x" for i in range(65)})
                                               and '                k == "comps" and not comps_ok(v)) or (\n' in src)   # fx_level (6b621) and dict_lang (6b641) follow
@@ -36889,7 +36972,7 @@ _MC_MUT = [
      '           "comp": cloud_comp_choices(plan)}'),
     ("a server's mode offered the cloud with cloud power off", "    if cloud_allowed():\n        rows += _comp_cloud_cands(compositor_ladder(), CLOUD_STRENGTH)",
      "    if True:\n        rows += _comp_cloud_cands(compositor_ladder(), CLOUD_STRENGTH)"),
-    ("comps not this profile's", '    "cloud_balance", "comps", "dict_lang", "dict_clean"))', '    "cloud_balance", "dict_lang", "dict_clean"))'),   # 6b641 added dict_lang, 6b700 dict_clean
+    ("comps not this profile's", '    "cloud_balance", "comps", "dict_lang", "dict_clean", "dict_mic"))', '    "cloud_balance", "dict_lang", "dict_clean", "dict_mic"))'),   # 6b641 added dict_lang, 6b700 dict_clean, 6b772 dict_mic
     ("comps unchecked", "    return (isinstance(v, dict) and len(v) <= 64\n", "    return True or (isinstance(v, dict) and len(v) <= 64\n"),
     # a server's Max
     ("a server's Max not parsed", '_SRV_ONLY_RX = re.compile(r"srv:([0-9a-f]{8})(?::(fast|think|pro|max))?")', '_SRV_ONLY_RX = re.compile(r"srv:([0-9a-f]{8})(?::(fast|think|pro))?")'),

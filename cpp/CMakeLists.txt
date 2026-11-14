@@ -135,6 +135,7 @@ if(APPLE)
     "-Wl,-rpath,/usr/lib/swift")
   target_link_libraries(ConcordeAI PRIVATE concorde_core "-framework Cocoa" "-framework WebKit"
     "-framework AVFoundation" "-framework Speech" "-framework CoreMedia"
+    "-framework CoreAudio" "-framework IOKit"
     "-framework Metal" "-framework QuartzCore" "-framework CoreVideo" "-framework ImageIO")
   if(CONCORDE_PROBE)
     target_compile_definitions(ConcordeAI PRIVATE CONCORDE_PROBE=1)

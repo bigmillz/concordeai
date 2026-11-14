@@ -24586,8 +24586,8 @@ the bridge into the composer, written in the same call; no debounce, throttle or
 | press to capture running / to the first block (file input: no hardware) | 0-2 / 105 ms | 0-2 / 108 ms |
 
 With 20 ms blocks instead of 100 (Apple, 48 clips): first level 105 -> 25 ms, first word 815 -> 754 ms, lag 455 -> 416 ms. Getting
-them needs an `AVAudioSinkNode` (the I/O cycle's own ~10 ms buffers) in place of the tap: **not done**, because nothing here can check it on
-a real microphone; it is the next step for the words, worth ~50-60 ms.
+them needs an `AVAudioSinkNode` (the I/O cycle's own ~10 ms buffers) in place of the tap: done in the addendum below, with the tap
+as its fallback.
 
 A trace (Parakeet, the long clip "So the idea is simple. When I press the key, it should start listening right away…", ms from the press,
 speech from 301): before `553 So` `654 So,` `761 So he's not going to be able to do` `865 So he I` `957 So the idea.` `1056 So the idea`
@@ -24615,12 +24615,50 @@ anchor (`MIC_WARM_S*1000` is now twice: `setTimeout(micClose,MIC_WARM_S*1000)`, 
 135, callers 27). `node --check` on both served scripts, no unreplaced token. Not the full gauntlet. C++: Release build (universal) and
 `ctest` (voice_text with the new cases, rewrite).
 
+**6b772 addendum (Patrick's answers, relayed by the lead).** (1) Keep the 15 s ready window. (2) Dictation uses **the Mac's own
+microphone**, not the system's default input. (3) Do the next step: `AVAudioSinkNode`, smaller blocks, the tap as the fallback.
+- **The built-in microphone** (`voice.mm`, `pickMic:`): found among CoreAudio's devices by **transport type built-in**, with an input stream,
+  alive; set on the engine's own input unit only (`AUAudioUnit setDeviceID:`), so **the system's default input is never changed** and a
+  Bluetooth headset keeps playing as it was (no call profile, no slow start). **None** (a Mac mini, a desktop Mac) or **the lid closed**
+  (`AppleClamshellState`: the Mac cuts that microphone off in hardware): the default input, as before; a built-in one that gives no format:
+  the default too. Every start chooses again (a device plugged in or out). Property reads only: choosing opens nothing. On this Mac
+  (`shellprobe --mics`, nothing opened): `{"builtin":"MacBook Pro Microphone","default":"Bathys MG","lid_closed":false}`. The listening
+  event says which (`mic: builtin|default`) and how (`cap: sink|tap`).
+- **Settings > General > Microphone, a fourth row, the C++ window only** (the one whose microphone this is; hidden elsewhere):
+  **"Microphone"** with **"This Mac"** (the default) / **"System default"**. New copy, those three strings; nothing else reworded. The
+  setting is `dict_mic`, PROFILE_LOCAL, `"builtin"` or `"default"` (anything else ignored by `split_prefs`); the start carries it; a change
+  lets a ready microphone go, so the next press opens the one chosen. Headless Chromium on a dev copy, the shell's bridge stubbed: the row
+  is 56 px in the Microphone group (4 rows; 3 without the shell, where it is hidden), hittable, a change saves `default` and sends `release`.
+- **The sink** (`startSink:`): an `AVAudioSinkNode` on the input node gets each I/O cycle's own buffer (~10 ms) on the real-time audio
+  thread. Its block only bumps a counter, returns at once when no dictation is live (nothing taken), and copies into
+  `core/capture_ring.hpp` **CaptureRing** (single producer, single consumer, 64 slots of 4096 frames allocated before the engine starts, two
+  atomics and memcpy: no allocation, lock or Objective-C message on that thread; a full ring drops and counts, never waits; a long buffer is
+  split into dated slots). `_capQ` drains it every 5 ms into the same path the tap's blocks take (the press trim, the level, the recognizer,
+  the PCM for Parakeet and whisper). **The tap takes over** when the sink class is missing, the format is not float non-interleaved of one or
+  two channels, attach or connect throws, the engine won't start with it, or **no buffer arrives within 400 ms of the start** (the watchdog
+  moves the live dictation to the tap, and the tap is used for the rest of the run). `defaults write <bundle id> ConcordeVoiceCapture tap`
+  forces the tap (for comparing the two). Closing stops the engine, detaches the sink and waits out a drain under way before the ring may go.
+  Expected from the bench (20 ms blocks against 100 ms, Apple's words): the first level ~80 ms sooner, the first word ~60 ms sooner, ~40 ms less
+  lag; Parakeet's posts no longer wait on 100 ms blocks either.
+- **Proved here:** the ring's unit test (ctest; 200 000 frames across two threads arrive once each, in order; split, dated, full, mono into two
+  channels); the sink's API against the SDK (offline manual rendering: the input node's format is float32 non-interleaved, attach and connect
+  take the sink; offline rendering never pulls a sink, so its callback is not exercised there); the file-input probe after the change (the
+  recognizer path unchanged). **Not proved:** anything on a real microphone: the sink's callback, the watchdog's switch, the built-in
+  microphone's selection while a headset is the default. The lead tests both with Patrick in the window.
+- **Gauntlet**, added to `# ==== 6b772 dictation fluid` (now 13 checks): the ring's unit test with 4 mutants (never full, no split, mono not
+  filled, the reader's place lost: a mutant that hangs counts as caught); the microphone's rules (built-in transport, an input, alive, the lid,
+  the default fallback, the unit only and never `AudioObjectSetPropertyData`, the page's `mic`, the row's strings, its `[hidden]` rule, the
+  pref's validation); the sink's fallbacks, the escape hatch, the drain's barrier, and the audio thread's block (comments stripped) free of
+  allocation, locks, `self`, `dispatch_` and logging; anchors once each; the node scenario's `mic` (builtin, default, a malformed one is
+  builtin) with 2 more mutants. Moved pins: PROFILE_LOCAL's text in 6b429's class mutant, 6b641's language check, 6b700's `dict_clean` and
+  Microphone-group checks, the accounts step's `comps` check and its mutant (`"dict_mic"` added; `dict_lang`'s validation line now continues
+  with `or (`). Trimmed run (preamble, 6b338, 6b345, 6b543, 6b641, 6b693, 6b700, 6b772) on 9974-9976: **118/118**. The four profile lints:
+  clean (48, 160, 135, 27). `node --check` on both served scripts, no unreplaced token. Release build (universal) and `ctest` 2/2.
+
 **For Patrick.**
-- **Bluetooth headset or the Mac's microphone.** His default input is the Bathys headset. Using the Mac's own microphone for dictation
-  when the input is Bluetooth would make every press start at once and leave his music alone, at the cost of a microphone farther away.
-  His call; not built.
-- **The ready window is on for him** (he turned "Keep microphone ready" on): in the C++ window the microphone now stays open 15 s after each
-  dictation (the orange dot; with the headset, the call profile for those 15 s). Nothing is taken. Turning the setting off restores the old
-  behaviour.
+- Dictation now listens on the Mac's own microphone (his call). His Bathys headset keeps playing music as it was; "System default" in
+  Settings > General > Microphone goes back to the headset's microphone.
+- **The ready window is on for him** ("Keep microphone ready"): in the C++ window the microphone stays open 15 s after each dictation (the
+  orange dot). Nothing is taken. With the Mac's own microphone, the headset isn't involved.
 - Parakeet stays loaded while he uses the window (the focus warm), ~1.1 GB, let go after ten idle minutes as before.
-- Copy: nothing changed on screen.
+- Copy, new: Settings > General > Microphone: "Microphone" / "This Mac" / "System default". Nothing else changed on screen.

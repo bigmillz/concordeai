@@ -10,6 +10,7 @@
 // With --door PORT KEY TOKEN the shell's loopback door is a dev copy's, so
 // Parakeet's live words and whisper's refinement run as they do in the app.
 //
+//   probe --mics   (the built-in and the default input by name; nothing is opened)
 //   probe CLIPDIR OUT.json [--door PORT KEY TOKEN] [--only id,id] [--tail S]
 //         [--idle S] [--boot-warm S] [--no-warm] [--presses N]
 //
@@ -55,6 +56,11 @@ static double now_ms() {
 
 int main(int argc, char** argv) {
   @autoreleasepool {
+    if (argc == 2 && std::string(argv[1]) == "--mics") {   // which microphones dictation would take (nothing opened)
+      printf("%s\n", [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:[CCVoice micInfo] options:0 error:nil]
+                                           encoding:NSUTF8StringEncoding].UTF8String);
+      return 0;
+    }
     if (argc < 3) {
       fprintf(stderr, "usage: probe CLIPDIR OUT.json [--door PORT KEY TOKEN] [--only ids] [--tail S] [--idle S] [--boot-warm S] [--no-warm] [--presses N]\n");
       return 2;

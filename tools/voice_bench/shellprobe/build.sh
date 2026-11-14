@@ -15,6 +15,7 @@ clang++ -std=c++20 -O2 -fobjc-arc -arch arm64 -mmacosx-version-min=11.3 -DCONCOR
   -I "$SRC" -I "$SRC/mac" "$HERE/probe.mm" "$SRC/mac/voice.mm" "$TMP/voice_sa.o" \
   -L "$SDK/usr/lib/swift" -L "$TC/../lib/swift/macosx" -Wl,-rpath,/usr/lib/swift \
   -framework Foundation -framework AVFoundation -framework Speech -framework WebKit -framework CoreMedia \
+  -framework CoreAudio -framework IOKit \
   -o "$OUT"
 rm -rf "$TMP"
 echo "$OUT"
