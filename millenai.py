@@ -58857,16 +58857,16 @@ html.hz #about-veil .set-h+.sx-sub2{display:none}
 /* ==== LINEAR-2 (6b770, per Patrick at day Ultra over the ocean: "We can go way cleaner here."): one quiet composer ====
    One surface at every level, day and night: a frosted glass (a dark tint that still reads where nothing can be blurred
    behind it, the native sky in the Mac window) with a device-pixel hairline; no bright outline, no inner tint, no shadow.
-   Ultra keeps its turning rim as a whisper. No halo behind any label. Send is faint while there is nothing to send and
+   Ultra's turning rim and Calm's still rim are cut (Pat, after seeing it live). No halo behind any label. Send is faint while there is nothing to send and
    lit once there is. One row on one centre line: 32 px keys 4 px apart, so every glyph-to-glyph gap is 20 px (a key's
    8 px inside, the 4 px between); the placeholder starts on the first glyph's edge; the placeholder and every idle
    icon at one ink. */
-html.hz{--lin2-glass:rgba(12,14,20,.62);--lin2-edge:rgba(255,255,255,.12);--lin2-idle:rgba(255,255,255,.6)}
-html.hz body #composer{background:var(--lin2-glass);-webkit-backdrop-filter:blur(32px) saturate(1.8);backdrop-filter:blur(32px) saturate(1.8);border:var(--chat-hw,1px) solid var(--lin2-edge);box-shadow:none;padding:12px}
-html.hz body #composer:focus-within,html.hz body #composer.drop{border-color:rgba(255,255,255,.2);box-shadow:none}
+html.hz{--lin2-glass:linear-gradient(180deg,rgba(30,34,42,.5),rgba(14,16,22,.58));--lin2-edge:rgba(255,255,255,.12);--lin2-idle:rgba(255,255,255,.6);--lin2-lit:inset 0 1px 0 rgba(255,255,255,.08)}
+html.hz body #composer{background:var(--lin2-glass);-webkit-backdrop-filter:blur(32px) saturate(1.8);backdrop-filter:blur(32px) saturate(1.8);border:var(--chat-hw,1px) solid var(--lin2-edge);box-shadow:var(--lin2-lit);padding:12px}
+html.hz body #composer:focus-within,html.hz body #composer.drop{border-color:rgba(255,255,255,.2);box-shadow:var(--lin2-lit)}
 html.hz body #composer>.hz-uitint{display:none!important}
-html.hz.hz-ultra:not(.hz-calm) body #composer>.hz-ulit,html.hz.hz-ultra:not(.hz-calm) body #composer>.hz-urim{opacity:.2}
-html.hz body #composer::after{filter:opacity(.25)}   /* Calm's still rim (and effects off) at the same whisper; a filter, so its in and out animations keep their own opacity */
+html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}
+html.hz:is(.hz-ultra,.hz-ultra-out) body #composer::after{display:none!important}   /* Calm's still rim (and effects off) */
 html.hz body #hz-effort .hz-elevel::before,html.hz body #hz-effort .hz-elevel::after{display:none!important}
 html.hz body #send:not(.stop){background:transparent;color:rgba(255,255,255,.28)}
 html.hz body #composer.hastext #send:not(.stop){background:#eceef3;color:#0b0c10}
@@ -58897,6 +58897,30 @@ html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_)
    outside the shell, so its controls sat 4 px above the sidebar's top row), the conversation still 32 px below it */
 html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #hz-top{height:72px}
 html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #chat-inner,html.hz:not(.tl) body #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:104px}
+/* LIGHTER AND CLEARER OVER BRIGHT FOOTAGE (Pat, at day Ultra in the Mac window: "Lighter and clearer."). Over the bright
+   shallows (html.hz-fday) the footage under the box is L 0.80 to 0.90, so a dark tint light enough to look clear can't carry
+   white text (white on a .4 tint is under 3:1), and the page can't blur the native sky. By day the home's composer is a light
+   glass with dark ink instead: a white gradient (.66 to .52) with a luminous top edge and a white hairline; text #0f1a1e
+   (about 16:1 on it), the placeholder and idle icons at 62 % of that ink (about 4.8:1), the level's name and the fill in a
+   deeper ice; Send dark when lit. A conversation keeps the dark glass (its band dims the footage). */
+html.hz.hz-fday body #main:where(.home):not(#_) #composer{--lin2-ink:#0f1a1e;--lin2-idle:rgba(15,26,30,.62);
+  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.52));border-color:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.75)}
+html.hz.hz-fday body #main:where(.home):not(#_) #composer:focus-within{border-color:rgba(255,255,255,.85)}
+html.hz.hz-fday body #main:where(.home):not(#_) #input{color:var(--lin2-ink);caret-color:var(--lin2-ink)}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-pick b{color:var(--lin2-ink)}
+html.hz.hz-fday body #main:where(.home):not(#_) :is(#attach,#mic:not(.rec),#model-chip,#hz-effort .hz-pick):hover{background:rgba(15,26,30,.07)}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-sl-track{background:rgba(15,26,30,.16)}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-sl-fill{background:#3f5f8f!important}
+html.hz.hz-fday.hz-ultra body #main:where(.home):not(#_) #hz-effort .hz-sl-fill{background:#2f62d6!important}
+html.hz.hz-fday body #main:where(.home):not(#_) #hz-effort .hz-elevel{color:rgba(15,26,30,.62)}
+html.hz.hz-fday.hz-ultra body #main:where(.home):not(#_) #hz-effort .hz-elevel{color:#2457c8}
+html.hz.hz-fday body #main:where(.home):not(#_) #send:not(.stop){color:rgba(15,26,30,.32)}
+html.hz.hz-fday body #main:where(.home):not(#_) #composer.hastext #send:not(.stop){background:#0f1a1e;color:#fff}
+/* THE DAY GREETING'S SHADOW, NEUTRAL (Pat's live capture: a reddish fringe in it): 6b731's shadow was warm brown
+   (46,28,14 and kin), which reads as mauve against the turquoise; the same three falloffs in a cool near-black, and no warm
+   bloom behind the letters by day (white haze only lowered the white letters' contrast on bright water) */
+html.hz.hz-film.hz-fday body #hero .greet{filter:drop-shadow(0 1px 1px rgba(3,12,16,.55)) drop-shadow(0 2px 9px rgba(3,12,16,.5)) drop-shadow(0 0 1.5px rgba(3,12,16,.6))}
+html.hz.hz-film.hz-fday body #hero .greet::before{display:none}
 /* ==== LINEAR-2 (6b770): end ==== */
 </style>
 </head>
@@ -66984,7 +67008,6 @@ document.addEventListener("keydown",e=>{
   if(mod&&e.key.toLowerCase()==="n"){
     e.preventDefault();linLayersClose();$("#newchat").click();return;
   }
-  if(linGoKey(e,mod,typing))return;   // G then H, Linear's go-to (6b768)
   if(e.key==="Escape"){
     if(!palette.hidden){palClose();return;}
     if(srvAllClose()){e.preventDefault();return;}
@@ -77194,11 +77217,11 @@ function wkAdopt(list){
 // HOME, AT ONCE (6b768, per Patrick after beta 8: "If I want to go right back to the home screen, then I can't do that quickly
 // enough"). One call from anywhere: every layer closed (the palette, the menus, Settings and every sheet, find), the Chat
 // lane, a fresh chat (an answer on its way keeps going in its own chat, 6b624), the top of the page and the keyboard in the
-// composer. Reached by the wordmark (header and sidebar, a real button now), Cmd+Shift+H (Ctrl+Shift+H on a PC), G then H,
+// composer. Reached by the wordmark (header and sidebar, a real button now), Cmd+Shift+H (Ctrl+Shift+H on a PC) (G then H went in 6b770: it fired on "paragraph"),
 // and Esc once nothing is left to close. Cmd+N stays the lane's own new chat, and closes what is open first. Nothing animates
 // past 120 ms: the greeting's light trace is the arrival's, once a session (hzHeadlineShow); a later home shows it with its
 // still afterglow at once, and the dimmer behind a conversation lifts at the jump's speed (html.lin-jump, the LINEAR-1 css).
-var linHomeSeen=false,linHomeT=0,linGAt=0;
+var linHomeSeen=false,linHomeT=0;
 function linJump(){const r=document.documentElement;r.classList.add("lin-jump");clearTimeout(linHomeT);linHomeT=setTimeout(()=>r.classList.remove("lin-jump"),400);}
 function linGreetNow(g){
   g.classList.add("lin-now","shown");
@@ -77240,13 +77263,29 @@ function linEscHome(e){
   if(!curChat&&!messages.length&&uiMode==="ai"&&$("#hero"))return false;
   e.preventDefault();linHome();return true;
 }
-function linGoKey(e,mod,typing){
-  if(mod||e.altKey||typing||!palette.hidden)return false;
-  const k=(e.key||"").toLowerCase(),now=performance.now();
-  if(k==="g"){linGAt=now;return false;}
-  if(k==="h"&&now-linGAt<1200){linGAt=0;e.preventDefault();linHome();return true;}
-  return false;
+// TYPING NEVER FALLS ON THE FLOOR (6b770, seen live in the Mac window: "In three short paragraphs" typed into the empty
+// home composer landed as "In s,"): the box had lost the keys after the first word, the letters went to the page, and the
+// G in "paragraph" then the H took linear-1's G-then-H home, which focused the box again for the "s". G then H is gone;
+// and a character typed while nothing holds the keys (the page itself has focus, no dialog, menu or palette open) now
+// focuses the lane's own field first, in the keydown's capture, so the character lands in it, caret at the end. A named
+// key (Enter, Tab, an arrow, F1) and anything with Cmd, Ctrl or Alt are left alone; a field, a key or a menu item that
+// has the keys keeps them.
+function linTypeKey(e){
+  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return false;
+  const k=String(e.key||"");
+  if(!(k.length===1||(k.length>1&&!/^[A-Z][A-Za-z0-9]*$/.test(k))))return false;   // a character, or a typed run of them
+  const a=document.activeElement;
+  if(a&&a!==document.body&&a!==document.documentElement)return false;
+  if(!palette.hidden||document.querySelector('[id$="-veil"]:not([hidden])'))return false;
+  const m=$("#hz-menu");if(m&&m.classList&&m.classList.contains("open"))return false;
+  if(typeof engMenu!=="undefined"&&engMenu&&!engMenu.hidden)return false;
+  const g=$("#fn-goal"),t=uiMode==="funnel"&&g&&g.offsetWidth?g:input;
+  if(!t||!t.offsetWidth||t.disabled)return false;
+  t.focus({preventScroll:true});
+  try{const n=String(t.value||"").length;t.setSelectionRange(n,n);}catch(x){}
+  return true;
 }
+document.addEventListener("keydown",linTypeKey,true);
 {const k=(typeof IS_PC!=="undefined"&&IS_PC)?"Ctrl+Shift+H":"⌘⇧H";
  for(const el of [$("#hz-mark"),$("#brand-row .vghost")]){if(!el)continue;
    el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label","Home");el.title="Home ("+k+")";

@@ -24583,3 +24583,59 @@ end, a mutant putting the card back); follow-up 11 (the list's observer and its 
 `lin-jump` list and its night-card rule. Affected sections re-run statement by statement against the served page with no
 copies, base and branch compared; the live 6b555 header check passes on the branch (52 cases); `node --check` on every
 served script; no unreplaced tokens. The full gauntlet was not run.
+
+**6b770, after Pat saw it live in the Mac window (day Ultra over the ocean).** The list, the gear and the spacing landed.
+His verdicts and the changes:
+- **"Lighter and clearer."** Over the bright shallows the .62 dark tint read as a flat grey-green slab: the native sky is a
+  Metal layer under the web view, so `backdrop-filter` blurs nothing there. Measured on his capture, the footage behind
+  the box is L 0.80 to 0.90 (95th percentile #deF4ee), so no dark tint light enough to look clear carries white text
+  (white on a .4 tint is 3.0:1, on .5 4.0:1). By day over that footage (html.hz-fday) the home's composer is now a light
+  glass with dark ink: a white gradient .66 to .52, a white hairline and a luminous 1 px top edge; text #0f1a1e, the
+  placeholder and idle icons at 62 % of it, the level's name and the fill in a deeper ice (#2457c8 / #2f62d6 at Ultra),
+  Send dark when lit. Contrast, measured on the rendered frame: typed text 16.9:1, placeholder and icons about 4.8:1
+  (4.4:1 at 58 %, before the bump); computed with no blur over the brightest footage, the same within 0.1. Night (and a
+  conversation, whose band dims the footage) keeps the dark glass, now lighter: a gradient .50 to .58 with a 1 px luminous
+  top edge; placeholder and icons 7.3:1, text 16.2:1.
+  **Native blur** (a blurred copy of the sky behind the composer's rect, drawn by the shell): feasible, since sky.mm already
+  runs a separable blur chain for its bloom and the page already sends the sky a uniforms packet each frame, but not done
+  here: it needs a new uniform (the rect and radius), a composite step in sky_msl and the page's packet, in files magic-1
+  is editing, and it can only be judged in the window, which these runs never open. Proposed for magic-1 or a later
+  round: uniform `glass` = (x, y, w, h) in points plus `glassR`, the composite sampling the bloom chain's H2/V2 inside the
+  rounded rect; the page would then drop its tint to a whisper where `hzS.nat` is on.
+- **Cut the Ultra rim**: the turning rim (`.hz-ulit`), its comet (`.hz-urim`) and Calm's still rim (`#composer::after` at
+  Ultra) are not shown at all. The arrival keeps everything else (the held breath, the release, the sky).
+- **Tabs**: pane-centred when the sidebar is open, as before.
+- **The day greeting's pink fringe**: 6b731's shadow was three warm-brown drop shadows (46,28,14 / 34,26,20 / 30,18,8)
+  over turquoise, which reads as mauve around the letters; the same three falloffs in a cool near-black (3,12,16), and no
+  warm-white bloom behind the letters by day (it only hazed the white letters on bright water). The shadow's readability
+  is the same.
+Pins: 6b770's list follows (the glass, the day glass, the rim cut, the neutral greeting; the "no glow" scan sets the
+greeting's own shadow aside); 6b631's live corners re-anchored to the one 8 px radius (6b768; it still wanted 14) and to no
+lit edge (the top edge under 110, the corner arc measured at the box's own radius), its mutants now the radius token at 3 px
+and the rim put back; 6b621's live arrival no longer wants the line of light but the lit edge never shown, its mutants the
+rim put back (and with its discs unclipped, for the sideways check).
+
+**6b770: the composer dropped the first keystrokes** (the lead, live in the Mac window built from 66d032b: "In three
+short paragraphs, describe…" typed into the empty home composer landed as "In s, describe…" and once "In threes,
+describe…"). Driven headless with real key events (a WebKit window offscreen; NSEvents through the window, 10 and 90 ms
+apart), the composer kept every key when it had focus, so the empty-to-text change (the Send key's state, the hastext
+class, the box's fitting) loses nothing. The loss is the keys landing on the page itself: with the composer's focus
+dropped before typing, 66d032b kept exactly "s, describe what it felt like", because every letter went to the body until
+the G and then the H of "paragraph" fired linear-1's G-then-H, which went "home" and focused the box again for the "s".
+That is the live result to the letter (the focus went after "In " the first time, after "In three" the second). What took
+the focus away in the Mac window was not found: it does not happen in the offscreen WebKit window at rest, during the
+first-launch opening, during Ultra's arrival (day and night), with the chats re-read, re-rendered or the window resized
+mid-typing, or with multi-character key events (how some typing tools send a run). Fixed where the keys go:
+- **G then H is gone** (it fired on ordinary words whenever the box didn't have the keys, and took the page home mid-
+  sentence); home stays on the wordmark, Cmd+Shift+H, Esc and the palette.
+- **A character typed while nothing holds the keys goes to the box** (`linTypeKey`, in the keydown's capture): with the
+  page itself focused, no dialog, menu or palette open, a printable key (or a typed run) focuses the lane's field (the
+  composer, Funnels' question), caret at the end, so the character lands there. Named keys, chords and any field, key or
+  menu item that has the keys are left alone.
+Verified: the same real-key typing at 10 and 90 ms, focused and with the focus dropped first, on the home, in a chat and in
+Funnels: every character arrives, 12 of 12 (66d032b: the dropped-focus runs keep only "s, describe…").
+Pins: the 6b768 node block tests `linTypeKey` (a letter and a typed run go to the box; Enter, an arrow, a chord, a focused
+field, an open dialog and the palette don't; Funnels' question in its lane) with three new mutants, and the wiring wants
+the listener and no `linGoKey`; a new live check types the line one key event at a time, 10 ms apart, in headless
+Chromium into the empty composer on the home and in a chat, focused and with the keys on the page, and wants every
+character in the box and the view unmoved; the served mutant without the listener loses the drifted runs.

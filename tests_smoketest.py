@@ -48442,7 +48442,7 @@ _U621_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 18000
   // the arrival, sampled on a timer while it runs
   out.arr = await ev(`new Promise(res=>{const S=[],t0=performance.now(),root=document.documentElement,lit=document.querySelector("#composer>.hz-ulit"),core=document.querySelector("#hz-effort .hz-sl-core");
     hzEffortSet(4);const tick=()=>{const t=performance.now()-t0;S.push({t,ant:root.classList.contains("hz-ant"),ign:root.classList.contains("hz-ignite"),
-      rev:lit?getComputedStyle(lit).getPropertyValue("--hz-urev").trim():"",anim:core?getComputedStyle(core).animationName:"",sk:(({atw,births,shower,sign,waveLit})=>({atw,births,shower,sign,waveLit}))(hzS.sky.state())});if(t<2600)setTimeout(tick,40);else res(S);};tick();})`);
+      rev:lit?getComputedStyle(lit).getPropertyValue("--hz-urev").trim():"",litd:lit?getComputedStyle(lit).display:"",anim:core?getComputedStyle(core).animationName:"",sk:(({atw,births,shower,sign,waveLit})=>({atw,births,shower,sign,waveLit}))(hzS.sky.state())});if(t<2600)setTimeout(tick,40);else res(S);};tick();})`);
   await sleep(4500);
   out.restSk = await ev(`(({atw,deep,field,wave})=>({atw,deep,field,wave}))(hzS.sky.state())`);
   out.rest = await ev(`({motes:document.querySelectorAll("#hz-motes>i").length,field:hzS.sky.state().field,lit:!!document.querySelector("#composer>.hz-ulit"),after:getComputedStyle(document.querySelector("#composer"),"::after").display})`);
@@ -48484,8 +48484,7 @@ def _u621_arr_ok(r):
     early = [s for s in S if s["t"] < 100]; mid = [s for s in S if 600 <= s["t"] <= 1000]; late = [s for s in S if s["t"] >= 1150]
     return (bool(early) and bool(late) and any(s["ant"] for s in early) and not any(s["ign"] for s in early)   # the held breath first: the knob settles, nothing fires
             and any(s["ign"] for s in S) and all(s["anim"] == "none" for s in S)                               # the release (6b768: the slim knob is plain, no flash or settle at any time; was its one hzKnobLit flash)
-            and all(deg(s) < 1 for s in S if s["t"] < 330) and any(0 < deg(s) < 360 for s in mid)              # the line of light starts at +400 ms and runs round
-            and all(abs(deg(s) - 360) < 1 for s in late))
+            and bool(mid) and all(s.get("litd") == "none" for s in S))                                         # 6b770 (Pat: cut the rim): no line of light, the lit edge never shown
 def _u621_push_ok(r):
     S, rs = r.get("arr") or [], r.get("restSk") or {}
     sk = [s.get("sk") or {} for s in S]
@@ -48506,15 +48505,15 @@ def _u621_conv_ok(r):
             and (c.get("sw") or [0, 1])[0] == (c.get("sw") or [0, 1])[1]
             and len(r.get("homeSw") or []) == 2 and len(r.get("convSw") or []) == 2 and all(a == b for a, b in (r.get("homeSw") or []) + (r.get("convSw") or [])))   # no sideways scroll at 760 or 1440 (390's home is 19 px wide at every level before 6b621 too)
 _u621_l = _u621_live()
-check("6b621 live (headless Chromium, the copy's page, Full at 1440): the curtain read back over 8 minutes of aurora time centred (centre of mass within 4 % of the middle) in one hump; the arrival's held breath, the release and the line of light from +400 ms; no motes (6b731); a conversation at Ultra: the sky at 60 % on #0e0e10, the band fitted to the column, the field short-lived and centred, no star signs, shooting stars, showers or constellations; nothing scrolls sideways at 1440 or 760; no page error",
+check("6b621 live (headless Chromium, the copy's page, Full at 1440): the curtain read back over 8 minutes of aurora time centred (centre of mass within 4 % of the middle) in one hump; the arrival's held breath and the release (since 6b770 no line of light: the rim is cut); no motes (6b731); a conversation at Ultra: the sky at 60 % on #0e0e10, the band fitted to the column, the field short-lived and centred, no star signs, shooting stars, showers or constellations; nothing scrolls sideways at 1440 or 760; no page error",
       _u621_aur_ok(_u621_l) and _u621_arr_ok(_u621_l) and _u621_conv_ok(_u621_l) and not _u621_l.get("errs"), json.dumps(_u621_l)[:1500])
 check("6b621 live, the landing pushed (per Patrick: \"More twist ... More stars, more pretty, more fantastic\"): in the swell the curtains fold deeper (x1.3 at least) and twist (a lean of about 24 deg, changing sign along them, and a phase push), stars are born in the hang (six or more), a meteor shower crosses, and resting Ultra keeps a gentle twist (about 6 deg) and the deeper star layer (30)",
       _u621_push_ok(_u621_l), json.dumps({k: _u621_l.get(k) for k in ("restSk",)})[:600] + json.dumps([s_.get("sk") for s_ in (_u621_l.get("arr") or [])])[:900])
 _u621_lm = [
     ("no twist (the old landing)", [["const aTw=[(1+ATW_AMP*surgeNow)*", "const aTw=[(1+0*surgeNow)*"], ["gl.uniform1f(pA.U.tws,aTw[2]);", "gl.uniform1f(pA.U.tws,0.);"]], _u621_push_ok),
     ("the aurora biased (the old left lean)", [[".5+.11*Math.sin(2*Math.PI*wt/140", ".64+.11*Math.sin(2*Math.PI*wt/140"]], _u621_aur_ok),
-    ("the rim at once (no line of light)", [["transition:--hz-urev .6s cubic-bezier(.45,0,.2,1) .4s,opacity .1s linear .4s}", "transition:none}"]], _u621_arr_ok),
-    ("the rim's turning discs unclipped (the page wider than the window)", [["border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;overflow:hidden;", "border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;"]], _u621_conv_ok),
+    ("the rim back (6b770 cut it)", [['html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}', ""]], _u621_arr_ok),
+    ("the rim back with its turning discs unclipped (the page wider than the window)", [['html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}', ""], ["border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;overflow:hidden;", "border-radius:calc(var(--hz-r-composer) + 1px);padding:1.5px;"]], _u621_conv_ok),
     ("the sky not receding behind a conversation", [[".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:.18}", ".hz.hz-full.hz-ultra #main:not(:where(.home)):not(#_) #hz-scrim,.hz.hz-full.hz-work.hz-ultra #hz-scrim{opacity:0}"]], _u621_conv_ok),   # 6b665's rule decides it now
 ]
 _u621_lmr = []
@@ -52133,7 +52132,7 @@ ch.stderr.on("data", async d => {
       await ev(`hzEffortSet(4)`); await sleep(3500);
       const c = await R("#composer"); S.c = c;
       S.ultra = await ev(`(()=>{const c=document.querySelector("#composer"),u=c.querySelector(":scope>.hz-ulit"),r=u&&u.querySelector(":scope>i.r");
-        return {cls:document.documentElement.classList.contains("hz-ultra"),radius:getComputedStyle(c).borderTopLeftRadius,ulit:u?getComputedStyle(u).opacity:null,
+        return {cls:document.documentElement.classList.contains("hz-ultra"),radius:getComputedStyle(c).borderTopLeftRadius,ulit:u?getComputedStyle(u).opacity:null,ulitd:u?getComputedStyle(u).display:null,
           ring:r?[getComputedStyle(r).borderTopLeftRadius,getComputedStyle(r).paddingTop]:null};})()`);
       if (c) {
         const L0 = Math.round(c[0]), T0 = Math.round(c[1]), im = await shot(L0 - 4, T0 - 4, Math.round(c[2] - c[0]) + 8, 40);
@@ -52141,8 +52140,8 @@ ch.stderr.on("data", async d => {
         let edge = 0, chroma = 0, k = 0;
         for (let x = 40; x < im.W - 40; x += 2) { let best = null; for (let y = 2; y <= 7; y++) { const p = im.at(x, y); if (!best || lum(p) > lum(best)) best = p; }
           edge += lum(best); chroma += Math.max(...best) - Math.min(...best); k++; }
-        // the corner: the box's own corner pixel (outside a 14 px arc) against the arc's midpoint (at 45 deg)
-        const cornerPx = im.at(4 + 1, 4 + 1), arc = im.at(4 + Math.round(14 - 14 * Math.SQRT1_2), 4 + Math.round(14 - 14 * Math.SQRT1_2));
+        // the corner: the box's own corner pixel (outside the arc) against the arc's midpoint (at 45 deg), at the box's own radius (6b770: 8 px since 6b768)
+        const RR = parseFloat(S.ultra && S.ultra.radius) || 14, cornerPx = im.at(4 + 1, 4 + 1), arc = im.at(4 + Math.round(RR - RR * Math.SQRT1_2), 4 + Math.round(RR - RR * Math.SQRT1_2));
         S.edge = { lum: edge / k, chroma: chroma / k, corner: lum(cornerPx), arc: lum(arc) };
       }
     }
@@ -52175,9 +52174,9 @@ def _l631_sky_ok(r):
 def _l631_corner_ok(r):
     f_ = (r.get("S") or {}).get("full") or {}; u_ = f_.get("ultra") or {}; e_ = f_.get("edge") or {}
     return (not r.get("err") and not r.get("errs")
-            and (f_.get("dom") or {}).get("radius") == "14px" and ((r.get("S") or {}).get("bal") or {}).get("dom", {}).get("radius") == "14px"
-            and u_.get("cls") is True and u_.get("radius") == "14px" and u_.get("ulit") == "1" and u_.get("ring") == ["15px", "1.5px"]
-            and e_.get("lum", 0) > 110 and e_.get("chroma", 999) < 90                                     # a luminous silver hairline (ice at most)
+            and (f_.get("dom") or {}).get("radius") == "8px" and ((r.get("S") or {}).get("bal") or {}).get("dom", {}).get("radius") == "8px"   # 6b768: the one 8 px radius
+            and u_.get("cls") is True and u_.get("radius") == "8px" and u_.get("ulitd") == "none"           # 6b770 (Pat: cut the rim): no lit edge at Ultra
+            and e_.get("lum", 999) < 110 and e_.get("chroma", 999) < 90                                   # the top edge only the quiet hairline, never a luminous rim
             and e_.get("corner", 999) < .5 * e_.get("arc", 0))                                             # the corner rounds: dark outside the arc
 _L631_EDGE_RULES = [".hz #composer{background:var(--chat-surface);border:var(--chat-hw) solid var(--chat-line);border-radius:14px;",
     "--hz-r-composer:14px;",
@@ -52188,13 +52187,13 @@ _L631_EDGE_RULES = [".hz #composer{background:var(--chat-surface);border:var(--c
     ".hz #composer>.hz-ulit>i.h{opacity:0;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(207,224,255,.85));"]
 _l631_live = _l631_page()
 _l631_mrays = _l631_page([[".hz:not(.hz-full) #hz-aurw{display:none}", ""], [".hz #hz-moonglow,.hz #hz-cglow{display:none}", ""], ['x.filter="blur(1.25px)";', ""]])
-_l631_mcorner = _l631_page([["--hz-r-composer:14px", "--hz-r-composer:3px"], ["border-radius:14px;\n  -webkit-backdrop-filter:none;backdrop-filter:none;", "border-radius:3px;\n  -webkit-backdrop-filter:none;backdrop-filter:none;"]])
-_l631_medge = _l631_page([[".hz.hz-ultra:not(.hz-calm) #composer>.hz-ulit{opacity:1;", ".hz.hz-ultra:not(.hz-calm) #composer>.hz-ulit{opacity:0;"]])
+_l631_mcorner = _l631_page([["html.hz{--lin-r:8px;", "html.hz{--lin-r:3px;"]])   # 6b770: the radius is linear-1's token now
+_l631_medge = _l631_page([['html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}', ""]])   # 6b770: the lit edge back
 check("6b631 the home's sky, live (headless Chromium, Balanced, 2 am, no footage): no rays outside Full, no CSS moonlight, no glow under the composer, the ground near-black; behind and below the greeting near-black (luminance under 10), neutral (blue excess under 3.5) and unstreaked (column ripple under 1); Full's rays soft; with the rays, the moonlight, the glow and the blur back (served in place) it fails",
       _l631_sky_ok(_l631_live) and _l631_live.get("mutated") == 0
       and _l631_mrays.get("mutated", 0) >= 1 and not _l631_sky_ok(_l631_mrays),
       json.dumps({"live": _l631_live.get("S"), "errs": _l631_live.get("errs"), "mut": (_l631_mrays.get("S") or {}).get("bal"), "mut_full": ((_l631_mrays.get("S") or {}).get("full") or {}).get("dom"), "merr": _l631_mrays.get("errs")})[:1400])
-check("6b631 THE CORNERS AND THE EDGE (per Patrick: \"I love these corners. They're so sexy.\"): the composer's radius is 14 px at rest and at Ultra; at Ultra its lit edge is on (a 1.5 px ring at 15 px) and draws a luminous silver hairline along its top (luminance over 110, chroma under 90) while the box's corner pixel stays dark (an arc, not a square); its rules kept to the letter; a 3 px corner and an unlit edge (served in place) both fail",
+check("6b631 THE CORNERS AND THE EDGE (per Patrick: \"I love these corners. They're so sexy.\"; since 6b768 one 8 px radius, since 6b770 no lit edge, per Patrick: cut the rim): the composer's radius is 8 px at rest and at Ultra; at Ultra no lit edge is shown and its top is the quiet hairline (luminance under 110, chroma under 90) while the box's corner pixel stays dark (an arc, not a square); its rules kept to the letter; a 3 px corner and an unlit edge (served in place) both fail",
       _l631_corner_ok(_l631_live) and all(r_ in page for r_ in _L631_EDGE_RULES)
       and _l631_mcorner.get("mutated", 0) >= 1 and not _l631_corner_ok(_l631_mcorner)
       and _l631_medge.get("mutated", 0) >= 1 and not _l631_corner_ok(_l631_medge),
@@ -54482,7 +54481,7 @@ check("6b767 the page (its STEP hooks, wkAdopt, srvFreshen and the words, in nod
 print("== linear-1 (6b768): home at once, the fluff cut, the quirks ==")
 # 6b768, per Patrick after beta 8: "it doesn't have that fit and finish… There's too much extra fluff, and there are quirks.
 # If I want to go right back to the home screen, then I can't do that quickly enough." (1) HOME: linHome from anywhere (the
-# wordmark, Cmd+Shift+H, G then H, Esc once nothing is left to close) closes every layer, takes the Chat lane, a fresh chat,
+# wordmark, Cmd+Shift+H, Esc once nothing is left to close; G then H went in 6b770) closes every layer, takes the Chat lane, a fresh chat,
 # the top and the composer; nothing past 120 ms (the greeting's trace is the arrival's, once a session). In node on the block
 # itself, with a stand-in page; six mutants. (2) THE WIRING: the keys, the Esc chain, the wordmark, the palette, the
 # greeting's early return, More modes in the mode menu, the keys given back; each line taken out in turn is caught.
@@ -54497,8 +54496,8 @@ const cls=()=>{const s=new Set();return {add:(...a)=>a.forEach(x=>s.add(x)),remo
 const mk=(id,o)=>Object.assign({id,hidden:false,classList:cls(),attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(){},
   focus(){document.activeElement=this;},blur(){document.activeElement=document.body;},offsetWidth:100,value:"",querySelectorAll:()=>[],closest:()=>null},o||{});
 const veilA=mk("about-veil"),veilB=mk("srv-veil"),veilC=mk("bmc-veil"),veilD=mk("gone-veil",{hidden:true});
-const document={documentElement:mk("html"),body:mk("body"),activeElement:null,addEventListener(){},querySelectorAll:q=>q==='[id$="-veil"]'?[veilA,veilB,veilC,veilD]:[]};
-const palette=mk("palette"),input=mk("input"),inner=mk("chat-inner"),engMenu=mk("engmenu",{hidden:true}),scroller={scrollTop:300};
+let VEIL=null;const document={documentElement:mk("html"),body:mk("body"),activeElement:null,addEventListener(){},querySelector:q=>VEIL,querySelectorAll:q=>q==='[id$="-veil"]'?[veilA,veilB,veilC,veilD]:[]};
+const palette=mk("palette"),input=mk("input",{setSelectionRange(){}}),inner=mk("chat-inner"),engMenu=mk("engmenu",{hidden:true}),scroller={scrollTop:300};
 let uiMode="code",curChat="c1",messages=[1],pendingImages=[],pendingDocs=[],srvSheetAt=null,impAskRun=false,hzS={reduced:false},noVideo=false,hero=false,NOW=1000;
 const log=[],IS_PC=false,window={},performance={now:()=>NOW};
 function hzMenuClose(){log.push("menu");} function hzLaneMenuOpen(){log.push("lanemenu");} function engMenuEsc(){log.push("eng");return false;}
@@ -54522,8 +54521,15 @@ const e1=ev("Escape");o.chat=[linEscHome(e1),e1.pd,log.includes("fresh"),curChat
 o.athome=linEscHome(ev("Escape"));
 uiMode="funnel";hero=true;curChat=null;messages=[];o.lane=linEscHome(ev("Escape"));
 const fq=mk("fn-goal",{closest:()=>({})});uiMode="funnel";fq.value="studio";o.fnfull=linEscHome(ev("Escape",fq));fq.value="";o.fnempty=linEscHome(ev("Escape",fq));
-o.go=[linGoKey(ev("g"),false,false),(NOW+=500,linGoKey(ev("h"),false,false)),linGoKey(ev("g"),false,false),(NOW+=2000,linGoKey(ev("h"),false,false)),
-  linGoKey(ev("g"),false,true),linGoKey(ev("h"),false,true),linGoKey(ev("g"),true,false)];
+const kev=(k,x)=>Object.assign({key:k,defaultPrevented:false,metaKey:false,ctrlKey:false,altKey:false,isComposing:false},x||{});
+uiMode="ai";palette.hidden=true;VEIL=null;const B=()=>{document.activeElement=document.body;};
+B();o.type=[linTypeKey(kev("t")),document.activeElement===input];
+B();o.type.push(linTypeKey(kev("three")));
+B();o.type.push(linTypeKey(kev("Enter")),linTypeKey(kev("ArrowUp")),linTypeKey(kev("k",{metaKey:true})));
+document.activeElement=mk("chat-q");o.type.push(linTypeKey(kev("t")));
+B();VEIL={};o.type.push(linTypeKey(kev("t")));VEIL=null;
+B();palette.hidden=false;o.type.push(linTypeKey(kev("t")));palette.hidden=true;
+uiMode="funnel";const fgo=els["#fn-goal"]=mk("fn-goal",{setSelectionRange(){}});B();o.type.push(linTypeKey(kev("t")),document.activeElement===fgo);uiMode="ai";
 const g=mk("greet");linGreetNow(g);o.greet=["lin-now","shown","aglow"].map(c=>g.classList.contains(c));
 process.stdout.write(JSON.stringify(o));
 '''
@@ -54546,7 +54552,7 @@ def _l768_ok(o):
                 and o.get("draft") is False and o.get("field") is False and o.get("drawer") == [True, False, False]
                 and o.get("chat") == [True, True, True, None] and o.get("athome") is False and o.get("lane") is True
                 and o.get("fnfull") is False and o.get("fnempty") is True
-                and o.get("go") == [False, True, False, False, False, False, False] and o.get("greet") == [True, True, True])
+                and o.get("type") == [True, True, True, False, False, False, False, False, False, True, True] and o.get("greet") == [True, True, True])
 _l768_o = _l768_run(page)
 _L768_MUT = [
     ("a layer left open", "  document.querySelectorAll('[id$=\"-veil\"]').forEach(v=>{if(v.hidden)return;", "  [].forEach(v=>{if(v.hidden)return;"),
@@ -54554,15 +54560,17 @@ _L768_MUT = [
     ("the keys left on the page", "  try{input.focus({preventScroll:true});}catch(e){}\n", ""),
     ("a draft thrown away", "  if(input.value.trim()||pendingImages.length||pendingDocs.length)return false;\n", ""),
     ("the drawer not first", '  if(document.body.classList.contains("sbopen")){document.body.classList.remove("sbopen");e.preventDefault();return true;}', ""),
-    ("G then H at any distance", "now-linGAt<1200", "now-linGAt<1e9"),
+    ("a typed letter taken from a field that has the keys (6b770)", "  if(a&&a!==document.body&&a!==document.documentElement)return false;\n", ""),
+    ("a named key typed into the box (6b770)", "!/^[A-Z][A-Za-z0-9]*$/.test(k)", "true"),
+    ("a letter taken while a dialog is open (6b770)", "if(!palette.hidden||document.querySelector('[id$=\"-veil\"]:not([hidden])'))return false;", "if(!palette.hidden)return false;"),
 ]
 _l768_m = [(n_, _l768_ok(_l768_run(page.replace(a_, b_, 1))) if a_ in page else "anchor missing") for n_, a_, b_ in _L768_MUT]
-check("6b768 home from anywhere (in node on the block): every layer closed (Settings and every sheet, a menu's own close kept), the narrow drawer shut, the Chat lane, a fresh chat, the top, the keys in the composer, the jump class on; Esc goes home from a chat or another lane with nothing left open, keeps a draft and another field's Esc, closes the drawer first, does nothing at home; G then H within 1.2 s, never while typing or with a modifier; a later greeting shown at once; %d mutants caught" % len(_L768_MUT),
+check("6b768 home from anywhere (in node on the block): every layer closed (Settings and every sheet, a menu's own close kept), the narrow drawer shut, the Chat lane, a fresh chat, the top, the keys in the composer, the jump class on; Esc goes home from a chat or another lane with nothing left open, keeps a draft and another field's Esc, closes the drawer first, does nothing at home; (6b770: G then H is gone) a character typed while the page itself has the keys goes to the lane's field (the composer, Funnels' question), a typed run too, never a named key, a chord, a field that has the keys, an open dialog or the palette; a later greeting shown at once; %d mutants caught" % len(_L768_MUT),
       _l768_ok(_l768_o) and all(r_ is False for _, r_ in _l768_m), "%r %r" % (_l768_o, _l768_m))
 _L768_WIRE = [
     '  if(mod&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="h"){e.preventDefault();linHome();return;}   // home (6b768)\n',
     '    e.preventDefault();linLayersClose();$("#newchat").click();return;\n',
-    "  if(linGoKey(e,mod,typing))return;   // G then H, Linear's go-to (6b768)\n",
+    'document.addEventListener("keydown",linTypeKey,true);',
     "    if(linEscHome(e))return;   // nothing left open: Esc backs out to home (6b768)\n    return;\n  }\n",
     "  linJump();                        // the home lands at once (6b768)\n  pendingEdit=null;",
     "  if(linHomeSeen){linGreetNow(g);return;}   // LINEAR-1 (6b768): the trace is the arrival's, once a session; every later home is there at once\n",
@@ -54581,8 +54589,8 @@ _L768_WIRE = [
     '$("#newchat").addEventListener("click",()=>setTimeout(()=>{if(typeof laneFocus==="function")laneFocus();},0));',
 ]
 def _l768_wire_ok(pg):
-    return all(w_ in pg for w_ in _L768_WIRE) and 'title="MillenAI"' not in pg
-check("6b768 the wiring: Cmd+Shift+H and G then H go home, Cmd+N closes what is open first, Esc's last step is home, a fresh chat jumps, the greeting's trace once a session, the wordmark (header and sidebar) a Home key with its shortcut in the tooltip (no stale \"MillenAI\"), Home in the palette, More modes its own named key beside the effort (tooltip and label \"More modes\", Enter or Space opens it, and it and the mode menu close each other), Esc on its menu gives the keys back, \"Stayed on your machines\" marked once for a run of local answers, the proof line's \"On your machines\", Funnels' form takes the keys from a hidden composer, the new-chat key leaves them in the lane's field",
+    return all(w_ in pg for w_ in _L768_WIRE) and 'title="MillenAI"' not in pg and "linGoKey" not in pg
+check("6b768 the wiring: Cmd+Shift+H goes home (G then H gone in 6b770, a typed character with nothing focused goes to the box), Cmd+N closes what is open first, Esc's last step is home, a fresh chat jumps, the greeting's trace once a session, the wordmark (header and sidebar) a Home key with its shortcut in the tooltip (no stale \"MillenAI\"), Home in the palette, More modes its own named key beside the effort (tooltip and label \"More modes\", Enter or Space opens it, and it and the mode menu close each other), Esc on its menu gives the keys back, \"Stayed on your machines\" marked once for a run of local answers, the proof line's \"On your machines\", Funnels' form takes the keys from a hidden composer, the new-chat key leaves them in the lane's field",
       _l768_wire_ok(page), str([w_[:60] for w_ in _L768_WIRE if w_ not in page]))
 _l768_wm = [page.replace(w_, "", 1) for w_ in _L768_WIRE] + [page.replace('title="Home">', 'title="MillenAI">', 1)]
 check("6b768 each wiring line taken out (and the stale tooltip back) is caught", all(m_ != page and not _l768_wire_ok(m_) for m_ in _l768_wm),
@@ -54668,11 +54676,17 @@ _l770_gm = [page + "<nav id=\"hz-history\"></nav>", page + "function hzHistoryPa
 check("6b770 each piece of the list put back is caught", all(m_ != page and not _l770_gone_ok(m_) for m_ in _l770_gm),
       str([i_ for i_, m_ in enumerate(_l770_gm) if m_ == page or _l770_gone_ok(m_)]))
 _L770_CSS = [
-    "html.hz{--lin2-glass:rgba(12,14,20,.62);--lin2-edge:rgba(255,255,255,.12);--lin2-idle:rgba(255,255,255,.6)}",
-    "html.hz body #composer{background:var(--lin2-glass);-webkit-backdrop-filter:blur(32px) saturate(1.8);backdrop-filter:blur(32px) saturate(1.8);border:var(--chat-hw,1px) solid var(--lin2-edge);box-shadow:none;padding:12px}",
+    "html.hz{--lin2-glass:linear-gradient(180deg,rgba(30,34,42,.5),rgba(14,16,22,.58));--lin2-edge:rgba(255,255,255,.12);--lin2-idle:rgba(255,255,255,.6);--lin2-lit:inset 0 1px 0 rgba(255,255,255,.08)}",
+    "html.hz body #composer{background:var(--lin2-glass);-webkit-backdrop-filter:blur(32px) saturate(1.8);backdrop-filter:blur(32px) saturate(1.8);border:var(--chat-hw,1px) solid var(--lin2-edge);box-shadow:var(--lin2-lit);padding:12px}",
     "html.hz body #composer>.hz-uitint{display:none!important}",
-    "html.hz.hz-ultra:not(.hz-calm) body #composer>.hz-ulit,html.hz.hz-ultra:not(.hz-calm) body #composer>.hz-urim{opacity:.2}",
-    "html.hz body #composer::after{filter:opacity(.25)}",
+    "html.hz body #composer>.hz-ulit,html.hz body #composer>.hz-urim{display:none!important}",
+    "html.hz:is(.hz-ultra,.hz-ultra-out) body #composer::after{display:none!important}",
+    "html.hz.hz-fday body #main:where(.home):not(#_) #composer{--lin2-ink:#0f1a1e;--lin2-idle:rgba(15,26,30,.62);",
+    "background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.52));border-color:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.75)}",
+    "html.hz.hz-fday body #main:where(.home):not(#_) #input{color:var(--lin2-ink);caret-color:var(--lin2-ink)}",
+    "html.hz.hz-fday body #main:where(.home):not(#_) #composer.hastext #send:not(.stop){background:#0f1a1e;color:#fff}",
+    "html.hz.hz-film.hz-fday body #hero .greet{filter:drop-shadow(0 1px 1px rgba(3,12,16,.55)) drop-shadow(0 2px 9px rgba(3,12,16,.5)) drop-shadow(0 0 1.5px rgba(3,12,16,.6))}",
+    "html.hz.hz-film.hz-fday body #hero .greet::before{display:none}",
     "html.hz body #hz-effort .hz-elevel::before,html.hz body #hz-effort .hz-elevel::after{display:none!important}",
     "html.hz body #send:not(.stop){background:transparent;color:rgba(255,255,255,.28)}",
     "html.hz body #composer.hastext #send:not(.stop){background:#eceef3;color:#0b0c10}",
@@ -54692,6 +54706,7 @@ _L770_CSS = [
     "html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #hz-top{height:72px}",
     "html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #chat-inner,html.hz:not(.tl) body #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:104px}",
 ]
+_L770_GREET = "html.hz.hz-film.hz-fday body #hero .greet{filter:drop-shadow(0 1px 1px rgba(3,12,16,.55)) drop-shadow(0 2px 9px rgba(3,12,16,.5)) drop-shadow(0 0 1.5px rgba(3,12,16,.6))}"
 _L770_NARROW = "{padding-left:96px;padding-right:96px}\n  /* 6b770 (LINEAR-2): the lights' zone is the brand's own 76 px, the header 20 px each side, so the gear sits on the corner */\n  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}\n  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}\n}"
 def _l770_css_ok(pg):
     try:
@@ -54700,13 +54715,13 @@ def _l770_css_ok(pg):
         return False
     c_ = pg[a_:b_]
     return (all(r_ in c_ for r_ in _L770_CSS) and pg.index("/* ==== LINEAR-2 (6b770") > pg.index("/* ==== LINEAR-1 (6b768): end ==== */")   # after linear-1, so it wins
-            and not re.search(r"text-shadow:(?!none)|drop-shadow|glow|0 0 (?:[2-9]|\d\d)px", re.sub(r"/\*.*?\*/", "", c_, flags=re.S))   # no glow or halo in the block
+            and not re.search(r"text-shadow:(?!none)|drop-shadow|glow|0 0 (?:[2-9]|\d\d)px", re.sub(r"/\*.*?\*/", "", c_.replace(_L770_GREET, ""), flags=re.S))   # no glow or halo in the block (the day greeting's own shadow aside)
             and _L770_NARROW in pg)                                                                                 # under 760: the same corner, in 6b644's one 760 px block
-check("6b770 the composer and the top bar (LINEAR-2 css, after LINEAR-1): the Mac window's header 20 px each side with the lights' zone inside the brand (the gear on the corner), one 72 px header everywhere; one frosted surface with a hairline (the dark tint reads where nothing is blurred behind it), no shadow, Ultra's inner tint gone and its turning rim at .2 (Calm's still rim at .25), no halo behind the level's name, Send faint until there is text, the placeholder and idle icons at one ink, 32 px keys 4 px apart (20 px glyph to glyph), the placeholder on the first glyph's edge, a conversation's field exactly 40 px (no scrollbar beside the text); no glow in the block",
+check("6b770 the composer and the top bar (LINEAR-2 css, after LINEAR-1): the Mac window's header 20 px each side with the lights' zone inside the brand (the gear on the corner), one 72 px header everywhere; one frosted surface with a hairline and a luminous top edge (the tint reads where nothing is blurred behind it), by day over bright footage a light glass with dark ink, Ultra's inner tint, turning rim and Calm's still rim all cut, the day greeting's shadow neutral (no warm fringe), no halo behind the level's name, Send faint until there is text, the placeholder and idle icons at one ink, 32 px keys 4 px apart (20 px glyph to glyph), the placeholder on the first glyph's edge, a conversation's field exactly 40 px (no scrollbar beside the text); no glow in the block",
       _l770_css_ok(page), str([r_[:60] for r_ in _L770_CSS if r_ not in page]))
 def _l770_chg(r_):
     i_ = page.rindex(r_)
-    m_ = (r_.replace("rgba(12,14,20,.62)", "rgba(21,21,23,1)").replace("blur(32px)", "blur(0px)").replace("display:none!important", "display:block").replace("opacity:.2", "opacity:1").replace("filter:opacity(.25)", "filter:none")
+    m_ = (r_.replace("rgba(30,34,42,.5)", "rgba(21,21,23,1)").replace("rgba(255,255,255,.66)", "rgba(12,14,20,.62)").replace("#0f1a1e", "#ffffff").replace("color:var(--lin2-ink)", "color:#fff").replace("rgba(3,12,16", "rgba(46,28,14").replace("display:none}", "display:block}").replace("blur(32px)", "blur(0px)").replace("display:none!important", "display:block").replace("opacity:.2", "opacity:1").replace("filter:opacity(.25)", "filter:none")
           .replace("background:transparent;color:rgba(255,255,255,.28)", "background:rgba(255,255,255,.06);color:#fff").replace("#eceef3", "transparent").replace("var(--lin2-idle)", "#fff")
           .replace("gap:4px", "gap:12px").replace("32px", "36px").replace("padding:0 8px", "padding:0 12px").replace("margin-left:8px", "margin-left:0").replace("min-width:0", "min-width:48px")
           .replace("padding:8px}", "padding:9px 6px}").replace("padding-left:20px;padding-right:20px", "padding-left:96px;padding-right:96px")
@@ -54715,6 +54730,69 @@ def _l770_chg(r_):
 _l770_cm = [_l770_chg(r_) for r_ in _L770_CSS] + [page.replace(_L770_NARROW, _L770_NARROW.replace("padding-left:20px;padding-right:20px", "padding-left:96px;padding-right:96px"), 1)]
 check("6b770 each of those rules, changed in turn, is caught", all(m_ != page and not _l770_css_ok(m_) for m_ in _l770_cm),
       str([i_ for i_, m_ in enumerate(_l770_cm) if m_ == page or _l770_css_ok(m_)]))
+# EVERY KEY ARRIVES (6b770, seen live in the Mac window: "In three short paragraphs" typed into the empty home composer
+# landed as "In s,"): headless Chromium types the line one key event at a time, 10 ms apart, into the empty composer on the
+# home and in a conversation, with the composer focused and with the keys left on the page (the drift seen live); every
+# character must land in the box, and nothing may leave the view (the old G then H took the page home at "paragrap-h").
+# The served mutant without the type-to-focus listener loses the drifted run.
+_L770_TYPE_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
+  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+    try{localStorage.setItem("millen.fxlevel","balanced");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","1");}catch(e){}
+    window.__errs=[];addEventListener("error",e=>window.__errs.push(String(e.message)));`;
+  await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await send("Page.navigate", { url: base + "/" });
+  const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); return r && r.result ? r.result.value : undefined; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let ready = false; for (let i = 0; i < 200 && !ready; i++) { await sleep(200); ready = await ev(`typeof hzS!=="undefined"&&!!hzS&&!!document.querySelector("#input")&&typeof linHome==="function"`); }
+  if (!ready) { out.errs.push("page not ready"); return done(0); }
+  await sleep(1500);
+  const TXT = "In three short paragraphs, describe what it felt like";
+  out.cases = {};
+  for (const where of ["home", "chat"]) for (const drift of [false, true]) {
+    await ev(where === "home" ? `linHome()` : `(()=>{let c=chats.find(x=>x&&x.messages&&x.messages.length);
+      if(!c){c={id:"c"+"t".repeat(26),title:"A stand-in chat",ts:Date.now(),lane:"ai",messages:[{role:"user",content:"Hi"},{role:"assistant",content:"Hello there."}]};chats.unshift(c);}
+      loadChat(c.id);})()`); await sleep(700);
+    await ev(`(()=>{input.value="";input.dispatchEvent(new Event("input"));input.focus();${drift ? "document.activeElement.blur();" : ""}return 1;})()`); await sleep(150);
+    for (const chr of TXT) {
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: chr, text: chr, unmodifiedText: chr });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: chr });
+      await sleep(10);
+    }
+    await sleep(300);
+    out.cases[where + (drift ? "-drift" : "")] = await ev(`({v:input.value,home:!!document.getElementById("hero"),focus:document.activeElement===input})`);
+  }
+  out.errs = out.errs.concat(await ev(`window.__errs||[]`) || []);
+  done(0);
+});
+ch.on("exit", () => { if (!out.ws) { out.errs.push("browser did not start"); done(0); } });
+"""
+def _l770_type_run(mutation=None):
+    exe = _b3_chromium()
+    if not exe:
+        return {"err": "no headless Chromium (Playwright's) on this machine"}
+    d_ = tempfile.mkdtemp(prefix="l770t-", dir=_SMOKE_TMP)
+    open(os.path.join(d_, "cdp.js"), "w").write(_L770_TYPE_CDP)
+    args = ["nice", "-n", "15", "node", os.path.join(d_, "cdp.js"), exe, BASE, K.split("=", 1)[0], K.split("=", 1)[1], TOKEN, "balanced"]
+    if mutation:
+        open(os.path.join(d_, "mut.json"), "w").write(json.dumps(mutation)); args.append(os.path.join(d_, "mut.json"))
+    try:
+        return json.loads(subprocess.run(args, capture_output=True, text=True, timeout=150).stdout)
+    except Exception as e_:
+        return {"err": repr(e_)}
+_L770_TXT = "In three short paragraphs, describe what it felt like"
+def _l770_type_ok(r):
+    c_ = r.get("cases") or {}
+    return (not r.get("err") and not r.get("errs") and set(c_) == {"home", "home-drift", "chat", "chat-drift"}
+            and all(v.get("v") == _L770_TXT and v.get("focus") is True for v in c_.values())
+            and c_["home"]["home"] is True and c_["home-drift"]["home"] is True and c_["chat"]["home"] is False and c_["chat-drift"]["home"] is False)
+_l770_t = _l770_type_run()
+_l770_tm = _l770_type_run([['document.addEventListener("keydown",linTypeKey,true);', ""]])
+check("6b770 every key arrives: typed one key event at a time, 10 ms apart, into the empty composer on the home and in a conversation, focused and with the keys left on the page, every character of \"In three short paragraphs, describe what it felt like\" lands in the box and the view stays where it was; without the type-to-focus listener (served in place) the drifted run is lost",
+      _l770_type_ok(_l770_t) and _l770_tm.get("mutated", 0) >= 1 and not _l770_type_ok(_l770_tm)
+      and any(v.get("v") != _L770_TXT for v in (_l770_tm.get("cases") or {}).values()),
+      json.dumps({"ok": _l770_t, "mut": (_l770_tm.get("cases"), _l770_tm.get("errs"))})[:1200])
 # ==== 6b770 linear-2: end ====
 
 
