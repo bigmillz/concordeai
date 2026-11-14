@@ -58863,6 +58863,8 @@ html.hz body #chat-q{box-shadow:none}
 html.hz body .msg.ai.lin-same :is(.pf-safe,.fl-safe){display:none}
 /* Settings: the one radius on the sheet, its groups and its keys; the pane's restated subtitle goes */
 html.hz #about-veil #about-card,html.hz #about-veil .sx-group,html.hz #about-veil .about-btn,html.hz #palette .pbox{border-radius:var(--lin-r)}
+/* (beta-9) except the phone sheet: under 640 px Settings is the whole window, edge to edge, so it has no corners (6b625) */
+@media (max-width:640px){html.hz #about-veil #about-card{border-radius:0}}
 html.hz #about-veil .set-h+.sx-sub2{display:none}
 /* ==== LINEAR-1 (6b768): end ==== */
 /* ==== DETAILS-1 (6b771, per Patrick after beta 8: "let's focus on getting the rest of the details right"): the conversation, the sidebar, Settings and the lanes to Linear's standard ====
@@ -75572,7 +75574,7 @@ function hzDiveVeil(ms){
   (hzS.veil||[]).forEach(a=>{try{a.cancel();}catch(e){}});hzS.veil=[];
   if(ms===0||hzS.reduced||!document.documentElement.animate)return;
   const T=2900,kf=[{opacity:1,easing:"cubic-bezier(.3,0,.2,1)"},{opacity:0,offset:320/T},{opacity:0,offset:2100/T,easing:"cubic-bezier(.4,0,.2,1)"},{opacity:1}];
-  hzS.veil=["#hz-top","#chat-scroll","#composer-wrap","#hz-history","#sidebar"].map(s=>$(s)).filter(Boolean).map(e=>e.animate(kf,{duration:T}));
+  hzS.veil=["#hz-top","#chat-scroll","#composer-wrap","#sidebar"].map(s=>$(s)).filter(Boolean).map(e=>e.animate(kf,{duration:T}));
 }
 function hzOnStream(){if(hzReady&&hzS.sky&&hzS.sky.live)hzS.sky.live("stream");}   // the first words of an answer: the sky's slow living motion (6b769)
 function hzOnLand(aborted){

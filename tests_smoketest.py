@@ -52691,7 +52691,9 @@ r.start()
 app.run()
 '''
 _H644_W = "940,864,800,720,680,640"
-_H644_MUT = [["  html.tl:not(.tl-fs).hz body:where(.hero-on):not(#_):not(#_):not(.sbopen) #hz-top,\n  html.tl:not(.tl-fs).hz body:not(:where(.hero-on)):not(#_):not(#_):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}\n", ""],
+# (beta-9) the header's narrow reservation is 6b770's now: the brand keeps the lights' 76 px (the header 20 px each side), so
+# removing the old 96 px rule changed nothing; the mutant takes the brand's reservation away instead
+_H644_MUT = [["  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}\n", ""],
              ["  html.tl:not(.tl-fs).hz #about-veil #set-rail{padding-left:96px}\n", ""],
              ['addEventListener("resize",hzSidebarAuto);', ""], ["hzSidebarAuto();hzSkyPaint();", "hzSkyPaint();"]]
 _h644_dir = tempfile.mkdtemp(prefix="h644-", dir=_SMOKE_TMP)
@@ -55167,7 +55169,7 @@ def _m769_veil(js):
     except ValueError:
         return {"err": "no hzDiveVeil"}
     src = r"""let reduced=false;const hzS={get reduced(){return reduced;}};const made=[];
-const els={};["#hz-top","#chat-scroll","#composer-wrap","#hz-history","#sidebar","#main",".hz-lb"].forEach(s=>els[s]={animate(kf,o){const a={kf,o,s,cancelled:false,cancel(){this.cancelled=true;}};made.push(a);return a;}});
+const els={};["#hz-top","#chat-scroll","#composer-wrap","#sidebar","#main",".hz-lb"].forEach(s=>els[s]={animate(kf,o){const a={kf,o,s,cancelled:false,cancel(){this.cancelled=true;}};made.push(a);return a;}});
 const $=s=>els[s]||null;const document={documentElement:{animate(){}}};
 """ + fn + r"""
 hzDiveVeil();const first=made.map(a=>a.s),kf=made[0].kf,T=made[0].o.duration;
@@ -55180,7 +55182,8 @@ process.stdout.write(JSON.stringify({first,out:kf[1].offset*T,back:kf[2].offset*
         return {"err": repr(e_)}
 def _m769_veil_ok(r, js):
     try:
-        return (r["first"] == ["#hz-top", "#chat-scroll", "#composer-wrap", "#hz-history", "#sidebar"]                        # the page steps aside; #main (the bars live there) does not
+        return (r["first"] == ["#hz-top", "#chat-scroll", "#composer-wrap", "#sidebar"]   # (beta-9) no home list since 6b770
+                                       # the page steps aside; #main (the bars live there) does not
                 and 250 <= r["out"] <= 400 and 1800 <= r["back"] <= 2300 and 2600 <= r["T"] <= 3100 and r["ends"] == [1, 0, 0, 1]   # out quickly, back as the camera breaks out under the last deck
                 and r["cancelled"] and r["reducedNone"]
                 and "if(pbDay&&pbAt)hzDiveVeil();" in js and "if(!on)hzDiveVeil(0);" in js)                                     # only the day's dive; leaving Ultra brings the page back
@@ -55189,7 +55192,7 @@ def _m769_veil_ok(r, js):
 _m769_v = _m769_veil(_hz_js)
 check("6b769 follow-up: the dive's veil (run in node): during the day's cloud dive the header, the greeting and conversation, the composer, the list and the sidebar fade out in about 320 ms and come back from 2.1 to 2.9 s; the film bars stay; leaving Ultra or reduced motion: none; the mutants are caught",
       _m769_veil_ok(_m769_v, _hz_js)
-      and not _m769_veil_ok(_m769_veil(_hz_js.replace('["#hz-top","#chat-scroll","#composer-wrap","#hz-history","#sidebar"]', '["#main"]')), _hz_js)   # the bars hidden too
+      and not _m769_veil_ok(_m769_veil(_hz_js.replace('["#hz-top","#chat-scroll","#composer-wrap","#sidebar"]', '["#main"]')), _hz_js)   # the bars hidden too
       and not _m769_veil_ok(_m769_veil(_hz_js.replace("{opacity:0,offset:2100/T,", "{opacity:0,offset:700/T,")), _hz_js)                                # the page back inside the clouds
       and not _m769_veil_ok(_m769_veil(_hz_js.replace("if(ms===0||hzS.reduced||", "if(ms===0||")), _hz_js), json.dumps(_m769_v)[:300])                 # reduced motion fading the page
 def _m769_level(js):
