@@ -58906,7 +58906,7 @@ html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(
 /* Settings: the rail on one 44 px pitch (Local, Cloud, Servers and Usage were 42); one radius on every card, field, menu,
    rail row and key (10, 12 and 20 were left), the segmented keys 6 inside the 8 track */
 html.hz #about-veil #snav-models-kids{row-gap:4px}
-html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,.ros-row,#cloudkey-box,.srv-none,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}
+html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,.ros-row,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}
 html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}
 /* the sidebar's row menu on the one radius */
 html.hz #sb-menu{border-radius:var(--lin-r)}
@@ -58922,6 +58922,27 @@ html.hz #sx-fnhome :is(textarea,input,select):focus{outline:0}
 /* the mode key in the Code lane's composer: the keyboard's ring is ice, as everywhere else */
 html.hz.hz-kb .hz-pick:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}
 html.hz:not(.hz-kb) .hz-pick:focus-visible{box-shadow:none}
+/* the cloud board: a row per provider on one 28 px pitch, the names on one edge (the marks were 0 to 13 px wide), the notes
+   upright in the meta grey ("In use" was a slanted Inter), the balance row under the name */
+html.hz #about-veil #ck-models{gap:0}
+html.hz #about-veil .ckm{min-height:28px;padding:0;gap:8px}
+html.hz #about-veil .ckm>span:first-child{flex:none;width:16px;display:inline-flex;justify-content:center;align-items:center}
+html.hz #about-veil .ckm i{font-style:normal}
+html.hz #about-veil .ckm:not(.rest) i{color:rgba(255,255,255,.5)}
+html.hz #about-veil .ckbal{margin-left:24px}
+/* every dialog and sheet on the one radius: the cards were 16 (the wizard 12), their keys 18 px pills */
+html.hz :is(#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#clean-card,#setup-card,#task-card,#wiz-card,#new-veil #about-card,#update-veil #about-card),html.hz :is(#sx-host-sheet,#imp-sheet){border-radius:var(--lin-r)}
+html.hz :is(#adv-card,#bmc-card,#srvset-card,#srvall-card,#bmv-card,#gear-card,#updated-card,#setup-card,#new-veil #about-card,#update-veil #about-card,#task-card) :is(.about-btn,.sh-foot button,#adv-foot button,#setup-foot button){border-radius:var(--lin-r)}
+/* Advanced's compositor menu: the app's chevron and field, not the system's double arrow on a 5 px box */
+html.hz #adv-comp{-webkit-appearance:none;appearance:none;width:100%;padding:0 30px 0 12px;border-radius:var(--lin-r);font:450 14px/1 var(--hz-font-ui);
+  background:rgba(0,0,0,.3) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238e8e8e' stroke-width='1.4' stroke-linecap='round'/></svg>") no-repeat right 12px center/10px 6px}
+/* the undo toast on the one radius (a 999 px pill around an inner pill) */
+html.hz #undobar{border-radius:var(--lin-r)}
+html.hz #undobar button{border-radius:6px}
+/* Settings at 640: the rail along the top stops 48 px short of the close key (its 52 px end padding only cleared the key
+   once scrolled to the end; at rest the key sat on "Servers"), and fades at its edge to say it scrolls */
+@media (max-width:640px){html.hz #about-veil #set-rail{margin-right:48px;padding-right:12px;scroll-padding-inline:12px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}}
 /* ==== DETAILS-1 (6b771): end ==== */
 </style>
 </head>
@@ -66260,6 +66281,8 @@ function deleteChat(id){
     chatOps([{op:"delete",id}]).catch(()=>loadChatsFromDisk());
     const t=$("#undobar");
     t.querySelector(".ut").textContent="Deleted";
+    // centred over the composer, as the jump key is (6b771: the window's centre put it 16 px off the column in a chat)
+    if(isHz()){const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}
     t.hidden=false;
     clearTimeout(undoTimer);
     undoTimer=setTimeout(()=>{t.hidden=true;undoStash=null;},6000);
@@ -69348,9 +69371,10 @@ function ckBoard(provs,active,bal){
     // of the red ✗ that means "go and fix your key" (6b235)
     const rest=st==="ok"&&cool>0;
     const bal=(provs[id]||{}).balance||"";
-    const mark=rest?'<span class="ckz">⏳</span>'
+    // every row keeps a mark's slot, so the names line up; resting is a drawn clock, not the hourglass emoji (6b771)
+    const mark=rest?'<span class="ckz"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.2 1.4"/></svg></span>'
       :st==="ok"?'<span class="ckt">✓</span>'
-      :st==="fail"?'<span class="ckx">✗</span>':"";
+      :st==="fail"?'<span class="ckx">✗</span>':'<span class="ckn"></span>';
     return '<div class="ckm'+(rest?" rest":st==="ok"?" on"
         :st==="fail"?" bad":"")
       +'">'+mark+label
@@ -69358,7 +69382,8 @@ function ckBoard(provs,active,bal){
           :' <i>· resting '+Math.ceil(cool/60)+'m</i>')
         :st==="ok"&&id===active?' <i>In use</i>':"")
       +(st==="ok"&&bal?' <i>· '+esc(bal)+'</i>':"")
-      +(st==="fail"&&note?' <i>· '+esc(note)+'</i>':"")+'</div>'
+      +(st==="fail"&&note?' <i>· '+esc(note)+'</i>':"")
+      +(!st?' <i>· no key</i>':"")+'</div>'
       +(st==="ok"?ckBalHtml(id,(ckBalLast||{})[id]):"");
   }).join("");
 }
@@ -71061,6 +71086,10 @@ function settingsPane(id){
   const mg=$("#snav-models");if(mg)mg.classList.toggle("has-on",kid);
   $$(".spane").forEach(p=>p.classList.toggle("on",p.id===id));
   const bd=$("#about-body"); if(bd)bd.scrollTop=0;
+  // at 640 the rail runs along the top and scrolls: the chosen pane's key is brought into it (6b771: it stayed off the edge)
+  {const rl=$("#about-veil #set-rail"),on=rl&&rl.querySelector('.snav.on[data-pane="'+id+'"]');
+   if(on&&rl.scrollWidth>rl.clientWidth+1){const R=rl.getBoundingClientRect(),O=on.getBoundingClientRect(),a=O.left-R.left;
+     if(a<0||a+O.width>R.width-24)rl.scrollLeft=Math.max(0,rl.scrollLeft+a-(R.width-O.width)/2);}}
   if(id==="p-know")knowRefresh();      // your stuff (6b530): fresh on every visit
   if(id==="p-usage")loadUsage();      // fresh numbers on every visit (6b325)
   if(id==="p-usage")loadBench();      // and the benchmark's runs (6b331)
