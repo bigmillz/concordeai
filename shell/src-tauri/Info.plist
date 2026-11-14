@@ -8,6 +8,8 @@
   <string>ConcordeAI listens only while you dictate. Your voice stays on your computer.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>ConcordeAI turns what you say into text on your computer. Nothing is sent anywhere.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>ConcordeAI controls only the apps you turn on in Settings, one step at a time.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

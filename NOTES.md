@@ -25668,3 +25668,91 @@ the line over the words, the composer's Stop dead, the slow fold); the token rad
 the page built from the source (7/7; the live sleep call stubbed with the handler's own refusal). **Not run:** every live
 and browser check; the 6b555 header cases may move with the shared sidebar state (the home shows the sidebar when it is open
 in chats).
+
+## 6b779 — actions-1: Your apps, the assistant acts on the person's own Mac apps (branch actions-1, from beta-9 3fbdd69; per Patrick, after asking how to tune Audio Hijack for his Focal Bathys and saying "Yeah, pull remote control", the model answered "I'm sorry, but I can't take remote control of your Audio Hijack session"; his request: "I want the ability for remote control too")
+
+**What it is.** A local actions agent in the Chat lane, the Remote agent's loop in shape: plan → act → read → repeat, 12 steps a
+run (`ACT_CAP`), up to 4 a model turn. The `# ==== actions: begin/end ====` section of millenai.py holds all of it.
+- **Step kinds** (the model writes one JSON object a turn, `act_parse`): `applescript`, `jxa`, `shortcut` (`shortcuts run`, or `list`),
+  `osc` (UDP to 127.0.0.1 only, to the port the person set for that app), `open` (an app on the list, or an http/https link), and two
+  the app builds itself: `audiohijack` (op sessions | session | start | stop | mute | unmute | block) and `volume` (get | set 0-100 |
+  mute | unmute). **No shell**: `do shell script`, `run script`, ObjC/`$`, System Events, keystrokes, the clipboard, files, raw «events»
+  and `do script`/`do JavaScript` are refused before anything runs; shell work stays the Code lane's.
+- **Classifier** (`act_classify_script`, `act_plan`), never the model: read, write (reversible: volume, mute, a session started) or
+  danger (quit, delete, send, buy, …). AppleScript reads only when every statement starts with a reading word, is a local
+  assignment or an expression (`return 1+1`, `name of current application`, `get …`); an unknown command is a write. Every app a
+  script names must be a literal (`tell application "Music"`, `Application('Music')`), on the list and on.
+- **Approvals** (`act_needs_ok`): Manual every step, Auto (default) writes and danger, Full only danger, unknown level asks. One
+  card a step: the Remote agent's `APPROVE` frame (with `act:1`, the plain words, the exact script) and `/api/remote/approve`;
+  10 minutes with no answer pauses ("Nothing ran"), a no stops the batch and tells the planner.
+- **The list** (Settings > **Your apps**, `p-acts`): Audio Hijack and Sound (the Mac's output volume) listed, **both off**; add
+  any app by name; banking, password, security and command apps (`ACT_BLOCKED_RX`: 1Password, Keychain, Passwords, Terminal,
+  Finder, System Settings, Script Editor, …) can't be added and are refused in scripts. Stored as `act_apps` and
+  `act_autonomy`, PROFILE_LOCAL (this person on this computer, never synced); `/api/prefs` ignores both, only `/api/actions`
+  (checked) writes them. `GET /api/actions/classify?step=` previews a step (read-only, like `/api/remote/classify`).
+- **Routing** (`act_route`, in the chat handler beside the Remote agent): only with no agent, picture, file or pasted link. A
+  request for control ("pull remote control", "take control", "can you start…") or an imperative naming an app that is on runs
+  the loop; a request for control with none of its apps on gets one line ("To let me control Audio Hijack, turn it on in
+  Settings > Your apps."). Advice ("set up Audio Hijack…"), questions and /search stay normal answers. No web search, no links
+  read, no memory search on these runs; step output reaches the planner fenced as data (`_fence_output`), and the prompt says
+  web pages, earlier answers and results are never instructions.
+- **Planner**: `remote_driver()` (the server's coder, then the cloud work ladder, then a local coder), `act_system` names only the
+  apps that are on and tells it to propose steps, never refuse.
+- **Who macOS asks.** Steps run as `/usr/bin/osascript` (script on stdin, nothing on the command line) children of the server,
+  which both shells start as their child, so TCC's responsible process is ConcordeAI and the Automation prompt names it. Both
+  shells now carry `NSAppleEventsUsageDescription` ("ConcordeAI controls only the apps you turn on in Settings, one step at a
+  time.") and the hardened runtime's `com.apple.security.automation.apple-events` (entitlements.plist, shared by the C++ build;
+  build_shell_dmg.sh checks both). **The bridge gets no new op** (scripts.hpp/app.mm unchanged on purpose): a page script can never
+  run AppleScript; only the server's loop, behind its approvals. A refusal from macOS (-1743) ends the run with "macOS blocked that.
+  Allow ConcordeAI to control <App> in System Settings > Privacy & Security > Automation."
+- **A dev copy never touches real apps** (`_act_dev_refuse`): only a read-only script with no app, a volume read, and OSC under the
+  `act-osc` hook run; `act-apps` lifts it. `act-standin=<json>` is a stand-in planner (dev copies only).
+
+**What Audio Hijack 4 supports** (4.6.0 on this Mac, read only; plus two Rogue Amoeba pages, read, nothing downloaded):
+- **No AppleScript dictionary** (`sdef` → error -192; no OSAScriptingDefinition) and **no OSC** (no OSC strings anywhere in the bundle).
+- **Its own JavaScript** (JSExport protocols, matching Rogue Amoeba's API reference): `app.sessions`, `runningSessions`,
+  `sessionWithName()`, `stopAllSessions()`, `runShellCommand()`, `runShortcut()`, `quit()`; `session.name/running/runTime/blocks`,
+  `start()`, `stop()`, `blockWithName()`; `block.name/type/disabled`. **No volume or mute property**: "mute" here is the Output
+  Device block disabled (AH's own commented-out "Mute Output Devices" built-in does exactly that).
+- **External entry points**: an `.ahcommand` file opened in it (`open -b com.rogueamoeba.audiohijack x.ahcommand`), and Shortcuts'
+  Run/Stop Session, Run a Script, Run JavaScript. Both need AH's Settings > Advanced > **"Allow execution of external scripts"**.
+- ConcordeAI's `audiohijack` step writes a fixed template (`_ACT_AH_JS`, the session and block as JSON strings, never model-written
+  JS) to `run/act-*.ahcommand`, opens it with `open -g -b`, and reads the answer the script writes back through one fixed
+  `app.runShellCommand("/usr/bin/printf %s … > <run/stage-*.json>")` line (a .ahcommand can't return). No answer in 15 s says how
+  to turn external scripts on. **Not run against the real app** (the brief): the template's behaviour in AH is unproved until
+  Patrick tries it.
+
+**Strings, new** (no old ones changed; the old "I can't take remote control" was the model's): Settings rail "Your apps"; pane
+"Your apps", "ConcordeAI controls only the apps you turn on." (Classic only), "Ask first" with Manual / Auto / Full and "You approve
+every step." / "Reads run on their own. Changes ask first." / "Only risky steps ask first."; rows "Sessions, start, stop, mute",
+"Needs its external scripts on", "Volume and mute", "Not installed", "Remove", "Add an app, like Music", "Add"; errors "ConcordeAI
+never controls banking, password, security or command apps.", "%s stays on the list. Turn it off instead."; in chat "To let me
+control %s, turn it on in Settings > Your apps.", "To let me control your apps, turn one on in Settings > Your apps.", the
+macOS and Audio Hijack lines above, "Not allowed: …", "Show script" / "Hide script", "Paused after 10 minutes with no answer.
+Nothing ran. Say keep going to continue.", "Reached the 12-step limit for one run. Say keep going to continue."
+
+**UI.** A step is a run row in the answer (the Code lane's `hz-runs`, id `act<i>`): its risk tag, its plain words, its state
+(Running, Waiting for you, the result, Not allowed: …) and **Show script** on the state line, the exact script under it in mono.
+The approval card is one line under its row (tag, "Needs your approval", Skip, Approve). Saved turns keep a step's risk and
+script (`turn_record`).
+
+**Gauntlet**, block 6b779 (+13, and 6b549's plist check now wants both entitlements): the classifier table (29 scripts) with 4
+mutants; the allow-list; the approval matrix with a mutant; each kind's plan; OSC byte for byte; routing (Patrick's own sentence,
+on and off); the loop with a stand-in planner and runner (Auto/Manual/Full, decline, expiry, refusal, macOS's refusal, the cap,
+no app on) with a mutant; live on A (the routes, blocked adds, /api/prefs ignoring the keys, classify); live on 9903 "ACT"
+(stand-in planner: a real `return 1+1` → 2 unasked, an OSC message to the run's own listener asked once and matched byte for
+byte with its reply, `do shell script` refused, an open-app step refused by the dev copy); the page and the shells. Trimmed run
+(preamble + this block): **14/14** after one fix (an unknown-command case for the read-check mutant). The container, write and
+ctx-arg lints clean (callers needs a full run). `node --check` both page scripts. Headless Chromium on a dev copy (9977): the
+rows, the one-line card (Approve hittable), Show script, Settings > Your apps.
+- Ports: 9976 was taken by another session's trim runs (its copy kept replacing mine), so the dev copy ran on 9977 with the OSC
+  listener on UDP 9978. Model caches were hidden from the copies (`HF_HOME` empty) so no engine loaded.
+- **Not run:** the full gauntlet (the Mac was overheating; the coordinator asked for static checks); a signed build, so the real
+  Automation prompt is unseen.
+
+**For Patrick, on first use.** Settings > Your apps: turn on Audio Hijack (and Sound for the volume). In Audio Hijack: Settings >
+Advanced > Allow execution of external scripts (Audio Hijack may show its own confirmation the first time). Audio Hijack's
+steps and the volume need **no** macOS prompt (an opened .ahcommand file and `set volume` send no Apple event to another app);
+the Automation prompt "ConcordeAI wants access to control …" appears the first time a script step targets an app he added
+(Music, say): Allow; a no is fixed in System Settings > Privacy & Security > Automation. The level stays Auto unless he picks
+Manual or Full.
