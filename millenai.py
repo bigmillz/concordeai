@@ -58897,10 +58897,11 @@ html.hz .msg.ai .mact{margin-left:-6px}
    "Thinking" line, for the whole wait) */
 html.hz .msg.ai .hz-star:not([style*="translate"]){animation:none;opacity:0}
 /* the sidebar: the wordmark on the rows' text edge (16; it sat at 12); "Nothing matches" in the rows' neutral grey on
-   their edge (it was the blue-grey ink at 18); the rename field keeps the title where it was (18 -> 16) under a 1 px ring
+   their edge (it was the blue-grey ink at 18), and the search's word and glass in the same neutral family (blue-grey); the rename field keeps the title where it was (18 -> 16) under a 1 px ring
    (a 2 px gap and a 2 px ring spilled over the next row) */
 html.hz #brand-row{padding-left:8px}
 html.hz #sidebar .cempty{color:#7c7e86;padding:8px}
+html.hz #chat-search input::placeholder,html.hz #chat-search svg{color:#8a8c94}
 html.hz #sidebar .chat-item .crename{padding:0 4px}
 html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}
 /* Settings: the rail on one 44 px pitch (Local, Cloud, Servers and Usage were 42); one radius on every card, field, menu,
@@ -62434,7 +62435,7 @@ function flowRows(o){
   const w=st("wake");if(w)R.push({k:"wake",t:run(w)?"Waking your server":(w.l||"Woke your server"),state:run(w)?"live":"done",nums:[]});
   const s1=st("search")||st("read"),webs=srcs.filter(s=>!/^know:/.test(s.u||""));
   if(s1||webs.length){const c=take(x=>x.r==="search"),going=run(st("search"))||run(st("read"));
-    R.push({k:"search",t:"Sources",meta:srcs.length?srcs.length+(srcs.length===1?" source":" sources"):(going?"searching":""),state:going?"live":"done",tag:"",nums:nums(c),srcs:srcs});}
+    R.push({k:"search",t:"Sources",meta:srcs.length?srcs.length+(srcs.length===1?" source":" sources"):(going?"searching":"none found"),state:going?"live":"done",tag:"",nums:nums(c),srcs:srcs});}
   const pl=st("geo")||st("places");if(pl){const c=take(x=>x.r==="places");R.push({k:"places",t:"Places",state:run(pl)?"live":"done",nums:nums(c)});}
   real.forEach((d,i)=>{const c=take(x=>x.r==="draft"&&x.m===d.m)||{m:d.m,w:String(d.m).indexOf(SRV_SEP)>0?"server":"local"};
     R.push({k:"d"+i,t:(ORDINAL[i]||"Next")+" draft",tag:flowTag(c),state:"done",nums:nums(c)});});

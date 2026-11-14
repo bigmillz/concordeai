@@ -24515,3 +24515,63 @@ statement against the served page with no copies (base and branch compared); `no
 unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
 on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
 there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
+
+## 6b771 — details-1: the conversation, the sidebar, Settings and the lanes to Linear's standard (branch details-1, from beta-8 92e620b, per Patrick after beta 8: "We have the performance, but we don't have the rest yet… let's focus on getting the rest of the details right")
+
+Linear is still the benchmark (6b768): one radius, one accent, quiet hovers, every edge on one line. Home, the composer and the
+recent list (linear-2, 6b770) and the sky, the arrival and the effects (magic-1, 6b769) were left to their branches. Everything was
+walked in an offscreen WKWebView (the wkd tool) on a windowless dev copy (9976) with a richer seed: an answer with every markdown
+element, a very long URL and an unbroken word, a 30-exchange chat, long and URL-only chat titles across every date group, two
+stand-in servers (`wake-standin`, a 50-character name), at 1440, 760 and 640; measured with `elementFromPoint`, ranges, computed
+style and a radius census, hover and focus by copying each `:hover`/`:focus` rule onto a class. A stand-in `/api/chat` drove the
+stream, Stop, a dropped connection, an unreachable app and a 503. (A first pass let the page's title call through and the dev
+copy loaded Gemma 4 26B; it was stopped at once, and the harness now answers `/api/title`, warm and download calls itself.)
+
+**Fixed, by screen** (the DETAILS-1 css block after LINEAR-1, and the script lines named):
+- **The conversation.** A code card's sideways bar sat inside the code box: under a classic scrollbar (Windows, a Mac with a mouse)
+  the box scrolled both ways and the last line was cut (4 lines in 73 px); the pre scrolls now and the card grows by the bar. Your
+  message hugged nothing: `text-wrap:pretty` broke its first line early and left the bubble ~80 px wider than its words (`wrap`;
+  the bubble on the one radius, 14 to 8). A footnote mark stood 2 px off its word. An answer's keys sat 6 px inside the text's edge
+  (the first icon's ink is on it now). The jump key was 16 px left of the composer's centre: `chatJumpPlace` subtracted 16 and the
+  css's own `margin-left:-16px` subtracted it again. The live flow said "Answer 0.4 s" over the foot's "0.4 s": the answer counts
+  words only (Polish keeps its seconds). A request that failed before the stream (offline, a 503) or was cut with no steps left a
+  live flow beside the error, "Answer 8 words · 2.6 s" with an unfinished node, the error line counted as the answer; it goes with
+  the error now and the 200 ms clock lets go of it (it would have rebuilt it: no `streamDone` on that path). The writing star
+  (6b544) breathed at the message's corner for the whole "Thinking" wait (a later `hzEndBreath` animation outran its opacity:0);
+  it waits unseen until it has words. A search that found nothing left a bare "Sources" node: "none found".
+- **The sidebar.** The wordmark sat at 12 while every row's text is at 16 (it is at 16; on a Mac with traffic lights it is hidden
+  anyway). "Nothing matches" was the blue-grey ink at 18 px; the search's placeholder and glass the same blue-grey in a neutral
+  sidebar: both the rows' neutral greys, on the rows' edge. Rename moved the title 2 px right and drew a 2 px gap and 2 px ring that
+  spilled over the next row: the title stays put under a 1 px ice ring. The row menu on the one radius.
+- **Settings.** The rail's Models children were on a 42 px pitch beside 44 for the rest: one 44. Radii were 8, 10, 12 and 20
+  (rail rows, menus, fields, segmented tracks, roster rows, server cards, the cloud box, Usage's cards, and the 20 px pills that
+  LINEAR-1's `.about-btn` rule lost to their id rules): all 8, the segmented keys 6 inside. The cloud board: the marks were 0 to
+  13 px wide, so the names wandered; an unset provider was a bare name; "In use" was a slanted Inter; resting was the ⏳ emoji.
+  Every row has a 16 px mark slot on a 28 px pitch, unset says "no key", the notes are upright meta grey, resting is a drawn clock,
+  the balance row sits under the name. At 640 the rail runs along the top and the close key sat on "Servers" at rest (6b653's
+  52 px end padding only cleared it once scrolled to the end): the rail stops 48 px short of the key, fades at its edge, and
+  `settingsPane` brings the chosen pane's key into view.
+- **Funnels.** The card 14 to 8; Requirements was 12 px under a 14 px question (14); the two menus had no chevron and read as
+  fields; Effort sat in the first column with its keys in the second (it is a field like the others now, its name over its keys);
+  a focused field drew an ember outline inside the ice ring (the ring alone). The Code lane's mode key kept the ember ring under
+  the keyboard (ice, as everywhere since 6b762).
+- **Dialogs, toasts, menus.** Every small dialog card (16), the wizard (12), the two sheets (16) and their 18 px pill keys: the one
+  radius. Advanced's compositor was the system's double-arrow popup on a 5 px box: the app's field and chevron. The undo toast
+  centred on the window, 16 px off the composer in a chat, as a 999 px pill round an inner pill: centred on the composer, 8 and 6.
+
+**Left, and why:** the empty "Thinking" wait's light is magic-1's; home's no-model notice and the composer are linear-2's (the
+notice was not walked); the first-run wizard keeps its Michroma lockup (first-run identity, not asked); "This Mac ran out of
+memory" and the mode menu's "This Mac" tooltip name the one machine that did it; Funnels' "Include cloud models" stays 14/500
+(PERFECT-2 matched it to Settings' switch rows); the Local pane is titled "Models" under a rail item "Local" (copy, asked of Pat);
+the models' sizes read "15.4G" (copy, asked); the Usage filters stop short of the cards' right edge to clear the close key; the
+sheet's 0.5 px hairline puts its content on half pixels (crisp at 2x). The full gauntlet was not run (another was on 9901-9903).
+
+**Copy, old to new (for Pat):** a local node's tag in the flow "Your Mac" / "Your PC" -> "Your machines"; a cloud provider with
+no key: (its name alone) -> "Gemini · no key"; a search that found nothing: "Sources" -> "Sources · none found"; the live answer
+node before its first word: "0.4 s" -> (nothing; the foot's clock says the time); resting: the ⏳ emoji -> a drawn clock.
+
+**Pins (tests_smoketest.py).** New block `6b771 details-1`: the DETAILS-1 rules (each changed caught), the wiring lines (each
+taken out caught, and the double offset put back), in node flowTick's answer counter and ckBoard's rows (three mutants).
+Re-anchored, same strength: 6b580's council tags ("Your machines"); 6b590 live's bubble radius (8); 6b625 live's sheet radius
+(8, LINEAR-1's) and its groups' radius (8: the server cards, the cloud box and Usage's cards are on it now). The new block and
+6b580's section ran statement by statement against the served page; `node --check` on both served scripts; no unreplaced tokens.

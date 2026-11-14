@@ -46636,7 +46636,7 @@ def _c590_ok(r):
     if mo:
         ok["flat surfaces, one edge, a turn rises in 200 ms, the box's height eases"] = (
             mo.get("compBg") == "rgb(21, 21, 23)" and mo.get("compR") == "14px" and mo.get("compBlur") == "none"
-            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "14px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before)
+            and mo.get("bubBg") == "rgb(31, 31, 34)" and mo.get("bubR") == "8px" and mo.get("bubShadow") == "none" and mo.get("inFont") == "16px"   # the one composer size since 6b692 (it was 15 before); the bubble on the one radius since 6b771 (was 14)
             
             and abs(mo.get("right", 9)) <= 1 and abs(mo.get("left", 9)) <= 1 and str(mo.get("h", "")).endswith("px")
             and "height 0.15s" in mo.get("trans", "") and (mo.get("turn") or {}).get("name") == "chatTurnIn" and (mo.get("turn") or {}).get("dur") == "0.2s")
@@ -47866,7 +47866,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
       p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,#fx-level-note,#micwarm-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
       if(id==="p-models")o.rosH=Math.max(0,...[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null).map(e=>Math.round(e.getBoundingClientRect().height)));
       p.querySelectorAll(".us-card:not(.us-chart),.plan-card,.set-card,#acct-card").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopWidth!=="0px")o.cards.push(id+" boxed "+(e.id||e.className));});
-      p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="12px")o.cards.push(id+" group "+(e.id||e.className));});
+      p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="8px")o.cards.push(id+" group "+(e.id||e.className));});
       p.querySelectorAll(":scope>.sx-group>.toggle-row,:scope>.sx-group>#beta-row,:scope>.sx-group>#look-row,:scope>.sx-group>#fx-level-row,:scope>.sx-group>.sx-row:not(#sx-ver-row),:scope>.toggle-row,:scope>.sx-row:not(#sx-ver-row)").forEach(e=>{if(e.offsetParent!==null)o.rows.push(Math.round(e.getBoundingClientRect().height));});}
     o.pad=getComputedStyle(v.querySelector("#about-body")).paddingLeft;
     o.nrows=o.rows.length;o.rows=[...new Set(o.rows)];
@@ -47966,7 +47966,7 @@ def _px_set_ok(r, phone=False):
             and o_.get("veil") == "sxFade" and o_.get("card") == "sxRise"
             and s_.get("bg") == "rgba(26, 26, 30, 0.88)" and s_.get("veil") == "rgba(0, 0, 0, 0.3)"
             and (s_.get("w") == (s_.get("sw") or [0, 0])[1] and s_.get("radius") == "0px" and s_.get("railDir") == "row" if phone
-                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "16px" and s_.get("rail") == 212 and s_.get("railDir") == "column")
+                 else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "8px" and s_.get("rail") == 212 and s_.get("railDir") == "column")   # 6b768 / 6b771: the one radius (the sheet, its groups, the server cards, the cloud box and Usage's cards were 16 and 12)
             and (s_.get("lab") or [0] * 5)[4] == "none" and s_.get("caps") == []
             and s_.get("rowH") == 40 and s_.get("rowBg") == "rgba(255, 255, 255, 0.12)" and s_.get("mono") == []
             and (s_.get("focus") or "").startswith("button.snav|General")
@@ -54628,6 +54628,123 @@ _l768_sm = _l768_safe(page.replace('div.classList.toggle("lin-same",!!local&&!!p
 check("6b768 \"Stayed on your machines\" once: said on the first answer that stayed home, hidden on the next local one, not said on one that used the cloud, said again on the local answer after it (in node); the mutant that hides it after any answer is caught",
       _l768_so == _L768_SAFE_WANT and _l768_sm != _L768_SAFE_WANT, "%r %r" % (_l768_so, _l768_sm))
 # ==== 6b768 linear-1: end ====
+# ==== 6b771 details-1: begin ====
+print("== details-1 (6b771): the conversation, the sidebar, Settings and the lanes to Linear's standard ==")
+# 6b771, per Patrick after beta 8: "We have the performance, but we don't have the rest yet... let's focus on getting the rest of
+# the details right." Measured in an offscreen WKWebView at 1440, 760 and 640. (1) THE RULES: the DETAILS-1 css block (a code
+# card that scrolls one way, the bubble that hugs its words, the footnote mark on its word, an answer's keys on the text's edge,
+# the writing star unseen until it has words, the sidebar's edges and greys, Settings' 44 px rail and one radius, Funnels'
+# field, menus and Effort, every dialog and the undo toast on the one radius, the 640 rail clear of the close key); each changed
+# in turn caught. (2) THE WIRING: the jump key centred once, the answer's live count in words only, a flow that never settled
+# leaving with its error, "Your machines" beside a local node, the undo toast over the composer, the cloud board's mark slot and
+# "no key", the 640 rail bringing the chosen pane in; each line taken out caught. (3) IN NODE: flowTick's answer counter and
+# ckBoard's rows, a mutant each.
+_D771_CSS = [
+    "html.hz .codecard pre{overflow-x:auto;overflow-y:hidden}",
+    "html.hz .codecard pre code{overflow:visible;flex:1 0 auto;min-width:0}",
+    "html.hz .msg.user .body{text-wrap:wrap;border-radius:var(--lin-r)}",
+    "html.hz .msg.ai .body sup.fnref{margin-left:0;padding:0 1px 0 0}",
+    "html.hz .msg.ai .mact{margin-left:-6px}",
+    'html.hz .msg.ai .hz-star:not([style*="translate"]){animation:none;opacity:0}',
+    "html.hz #brand-row{padding-left:8px}",
+    "html.hz #sidebar .cempty{color:#7c7e86;padding:8px}",
+    "html.hz #chat-search input::placeholder,html.hz #chat-search svg{color:#8a8c94}",
+    "html.hz #sidebar .chat-item .crename{padding:0 4px}",
+    "html.hz #sidebar .chat-item input.crename:focus{box-shadow:inset 0 0 0 1px rgba(159,192,255,.8)}",
+    "html.hz #about-veil #snav-models-kids{row-gap:4px}",
+    "html.hz #about-veil :is(.snav,.sl-menu,.sl-seg,input,textarea,select,.rin,.ros-row,#cloudkey-box,.srv-none,.srv,.us-grid,.us-card,.about-btn,.bm-btn):not(#_){border-radius:var(--lin-r)}",
+    "html.hz #about-veil :is(.sl-hi,.sl-seg button):not(#_){border-radius:6px}",
+    "html.hz #sb-menu{border-radius:var(--lin-r)}",
+    "html.hz #sx-fnhome #funnel-wrap{border-radius:var(--lin-r)}",
+    "html.hz #sx-fnhome #fn-reqs{font-size:14px}",
+    "no-repeat right 12px center/10px 6px;padding-right:30px}",
+    "html.hz #sx-fnhome #funnel-wrap>div.fq{grid-column:1/-1;align-self:auto;height:16px;margin-bottom:-6px}",
+    "html.hz #sx-fnhome #fn-effort{grid-column:1/2}",
+    "html.hz #sx-fnhome :is(textarea,input,select):focus{outline:0}",
+    "html.hz.hz-kb .hz-pick:focus-visible{box-shadow:0 0 0 1px rgba(159,192,255,.8)}",
+    "html.hz:not(.hz-kb) .hz-pick:focus-visible{box-shadow:none}",
+    "html.hz #about-veil #ck-models{gap:0}",
+    "html.hz #about-veil .ckm{min-height:28px;padding:0;gap:8px}",
+    "html.hz #about-veil .ckm>span:first-child{flex:none;width:16px;display:inline-flex;justify-content:center;align-items:center}",
+    "html.hz #about-veil .ckm i{font-style:normal}",
+    "html.hz #about-veil .ckm:not(.rest) i{color:rgba(255,255,255,.5)}",
+    "html.hz #about-veil .ckbal{margin-left:24px}",
+    "#new-veil #about-card,#update-veil #about-card),html.hz :is(#sx-host-sheet,#imp-sheet){border-radius:var(--lin-r)}",
+    "#update-veil #about-card,#task-card) :is(.about-btn,.sh-foot button,#adv-foot button,#setup-foot button){border-radius:var(--lin-r)}",
+    "html.hz #adv-comp{-webkit-appearance:none;appearance:none;width:100%;padding:0 30px 0 12px;border-radius:var(--lin-r);font:450 14px/1 var(--hz-font-ui);",
+    "html.hz #undobar{border-radius:var(--lin-r)}",
+    "html.hz #undobar button{border-radius:6px}",
+    "@media (max-width:640px){html.hz #about-veil #set-rail{margin-right:48px;padding-right:12px;scroll-padding-inline:12px;",
+]
+def _d771_css_ok(pg):
+    try:
+        a_ = pg.index("/* ==== DETAILS-1 (6b771"); b_ = pg.index("/* ==== DETAILS-1 (6b771): end ==== */")
+    except ValueError:
+        return False
+    return all(r_ in pg[a_:b_] for r_ in _D771_CSS)
+check("6b771 the details (DETAILS-1 css): a code card scrolls one way in its pre, your message hugs its words, a footnote mark on its word, an answer's keys on the text's edge, the writing star unseen before its words, the sidebar's wordmark, empty line, search and rename on one edge and one grey, Settings on a 44 px rail and one radius, Funnels' card, field, menus, Effort and focus, the Code lane's ring ice, the cloud board on one edge, every dialog and the undo toast on the one radius, the 640 rail clear of the close key",
+      _d771_css_ok(page), str([r_[:60] for r_ in _D771_CSS if r_ not in page]))
+def _d771_chg(r_):
+    i_ = page.rindex(r_)
+    m_ = r_.replace(":", ":x-", 1) if "{" not in r_ else r_.replace("{", "{x-", 1)
+    return page[:i_] + m_ + page[i_ + len(r_):]
+_d771_cm = [_d771_chg(r_) for r_ in _D771_CSS]
+check("6b771 each of those rules, changed in turn, is caught", all(m_ != page and not _d771_css_ok(m_) for m_ in _d771_cm),
+      str([i_ for i_, m_ in enumerate(_d771_cm) if m_ == page or _d771_css_ok(m_)]))
+_D771_WIRE = [
+    '  b.style.left=Math.round(c.offsetLeft+c.offsetWidth/2)+"px";\n}',
+    '(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}',
+    '  if(isErr||!full){const lv=aiDiv.querySelector(":scope>aside.behind.live");if(lv)lv.remove();if(stepHost&&aiDiv.contains(stepHost))stepHost=null;}',
+    'if(c.w==="server")return machineOf(c);return "Your machines";}',
+    '    if(isHz()){const cr=$("#composer")&&$("#composer").getBoundingClientRect();t.style.left=cr&&cr.width?Math.round(cr.left+cr.width/2)+"px":"";}',
+    """:st==="fail"?'<span class="ckx">✗</span>':'<span class="ckn"></span>';""",
+    """      +(!st?' <i>· no key</i>':"")+'</div>'""",
+    '     if(a<0||a+O.width>R.width-24)rl.scrollLeft=Math.max(0,rl.scrollLeft+a-(R.width-O.width)/2);}}',
+    ':(going?"searching":"none found"),',
+]
+def _d771_wire_ok(pg):
+    return all(w_ in pg for w_ in _D771_WIRE) and "offsetWidth/2-16)" not in pg and "⏳" not in pg[pg.index("function ckBoard("):pg.index("function ckBoard(") + 3000]
+check("6b771 the wiring: the jump key centred once (no second -16), the answer's live count words only, an unsettled flow leaves with its error and the clock lets go, \"Your machines\" beside a local node, the undo toast over the composer, every cloud row a mark slot and \"no key\" when unset (no hourglass emoji), the 640 rail brings the chosen pane in, a search that found nothing says so",
+      _d771_wire_ok(page), str([w_[:60] for w_ in _D771_WIRE if w_ not in page]))
+_d771_wm = [page.replace(w_, "", 1) for w_ in _D771_WIRE] + [page.replace("offsetWidth/2)+\"px\";\n}", "offsetWidth/2-16)+\"px\";\n}", 1)]
+check("6b771 each wiring line taken out (and the double offset back) is caught", all(m_ != page and not _d771_wire_ok(m_) for m_ in _d771_wm),
+      str([i_ for i_, m_ in enumerate(_d771_wm) if m_ == page or _d771_wire_ok(m_)]))
+# in node: flowTick's live counter (the answer says words or nothing; polish keeps its seconds) and ckBoard's rows
+_D771_NODE = r'''
+function fmtSecs(s){return s.toFixed(1)+" s";}
+let stepHost=null;
+const mkN=k=>{const c={textContent:"x"};return {dataset:{k:k},querySelector:()=>c,c:c};};
+const nA=mkN("answer"),nP=mkN("polish");
+const box={_starts:{},querySelectorAll:()=>[nA,nP],querySelector:()=>null,classList:{contains:()=>false}};
+globalThis.performance={now:()=>5000};
+flowTick(box,0);
+const tick=[nA.c.textContent,/ s$/.test(nP.c.textContent)];
+stepHost={textContent:"two words"};flowTick(box,0);tick.push(nA.c.textContent);
+const html={innerHTML:""};
+function $(q){return q==="#ck-models"?html:null;}
+function esc(s){return String(s);}
+function ckBalHtml(){return "";}
+let ckBalLast={};
+ckBoard({gemini:{status:"ok"},groq:{status:"fail",note:"bad key"},claude:{status:"ok",cool:600}},"gemini",{});
+const rows=html.innerHTML.split('<div class="ckm').slice(1);
+process.stdout.write(JSON.stringify({tick:tick,n:rows.length,slot:rows.every(r=>/^[^>]*"><span class="ck[tnxz]">/.test(r)),
+  nokey:rows.map(r=>/no key/.test(r)),clock:/<svg/.test(rows[2]||"")&&!/⏳/.test(html.innerHTML)}));
+'''
+def _d771_node(pg):
+    try:
+        cp_ = pg.index("const CK_PROVS=")
+        return _node_json(_jsfn(pg, "function flowTick(box,secs){") + pg[cp_:pg.index(";", cp_) + 1] + "\n"
+                          + _jsfn(pg, "function ckBoard(provs,active,bal){") + _D771_NODE, "d771.js")
+    except Exception as e_:
+        return {"err": repr(e_)[:200]}
+_D771_WANT = {"tick": ["", True, "2 words"], "n": 4, "slot": True, "nokey": [False, False, False, True], "clock": True}
+_d771_no = _d771_node(page)
+_d771_nm = [_d771_node(page.replace('(k==="answer"?"":fmtSecs((now-box._starts[k])/1000));}', 'fmtSecs((now-box._starts[k])/1000);}', 1)),
+            _d771_node(page.replace(""":'<span class="ckn"></span>';""", ':"";', 1)),
+            _d771_node(page.replace("""      +(!st?' <i>· no key</i>':"")+'</div>'""", """      +'</div>'""", 1))]
+check("6b771 in node: the answer's live counter is its words or nothing (\"Answer 0.4 s\" over the clock's \"0.4 s\" is gone), Polish keeps its seconds; every cloud row has a mark slot, an unset one says \"no key\", resting is a drawn clock; three mutants caught",
+      _d771_no == _D771_WANT and all(m_ != _D771_WANT for m_ in _d771_nm), "%r %r" % (_d771_no, _d771_nm))
+# ==== 6b771 details-1: end ====
 
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
