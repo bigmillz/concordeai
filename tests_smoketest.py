@@ -53515,7 +53515,7 @@ def _u696_msl(js, msl, host):
     names = "pcam,pcm2,film,pan".split(",")
     return ("uniform vec4 pcam,pcm2,film,pan,orb,orb2;" in sky and "float4 orb, orb2;" in msl and "simd_float4 orb, orb2;" in host
             and "SF(ShowU, orb, 4)" in host and "SF(ShowU, orb2, 4)" in host and "_show.orb = {0, 0, 0, 0};" in host
-            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 560," in host
+            and "float4 pcam, pcm2, film, pan;" in msl and "simd_float4 pcam, pcm2, film, pan;" in host and "static_assert(sizeof(ShowU) == 576," in host
             and all("SF(ShowU, %s, 4)" % n_ in host for n_ in names)
             and "static inline float2 camP(constant ShowU& u, float2 p, float z, float k) {" in msl
             and "float2 pN = camP(u, pc, u.pcam.x, 1.), pM = camP(u, pc, u.pcam.y, .7), pF = camP(u, pc, u.pcam.z, .45);" in msl
@@ -53529,7 +53529,7 @@ check("6b730 the Metal mirror: the page's four new uniforms exist in the MSL str
       _u696_msl(_hz_js, _u696_m, _u696_h)
       and not _u696_msl(_hz_js, _u696_m.replace("float4 pcam, pcm2, film, pan;", "float4 pcam, pcm2, film;"), _u696_h)                           # a uniform left out
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("SF(ShowU, pan, 4)", "SF(ShowU, mon, 1)"))                                              # a name the host never fills
-      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 560,", "static_assert(sizeof(ShowU) == 512,"))         # a stale size
+      and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("static_assert(sizeof(ShowU) == 576,", "static_assert(sizeof(ShowU) == 560,"))         # a stale size
       and not _u696_msl(_hz_js, _u696_m.replace("* hz * (.4 + .6 * s)", "* hz * (.8 + .6 * s)"), _u696_h)                                          # a haze the GLSL lacks
       and not _u696_msl(_hz_js, _u696_m, _u696_h.replace("_show.pcam = {1, 1, 1, 1};", "")), "")                                                 # a camera that is zero until the page speaks
 def _u696_native(js, msl, host):
@@ -53581,7 +53581,7 @@ def _u732_day(js, css, msl, host):
             and "const dm=ss5(Math.max(0,Math.min(1,(hr-6.5)/1.5)))*(1-ss5(Math.max(0,Math.min(1,(hr-17)/1.5))))" in sky
             and "_edr = getenv(\"SKY_EDR\") && atoi(getenv(\"SKY_EDR\")) == 1;" in host and "_layer.wantsExtendedDynamicRangeContent = YES;" in host        # EDR behind a flag
             and "MTLPixelFormatRGBA16Float" in host and "kCGColorSpaceExtendedSRGB" in host and "_edrK += (1.f - _edrK) * (1.f - expf(-dtp / .25f));" in host   # ramped over ~.25 s
-            and "static_assert(sizeof(ShowU) == 560," in host
+            and "static_assert(sizeof(ShowU) == 576," in host
             and ".hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}" in css)
 check("6b731 the day variant (procedural turquoise shallows with sun glitter, native; a sparse-glitter fallback), the EDR path (float16 layer behind SKY_EDR=1, highlights above 1 only for the sun core, the glints and the city peaks, ramped), the greeting's soft shadow at Ultra; the mutants are caught",
       _u732_day(_hz_js, _hz_css, _u696_m, _u696_h)
@@ -55670,7 +55670,7 @@ def _m769_shaders(js, msl, host):
             and "if (u.cps.x > .001) col = cloudPass(u, pc, col, mix(earth, clean, u.orb2.x));" in msl and "pc.y += u.liv.y * em * exp(-ry * ry / (u.liv.w * u.liv.w)) * sin(ry * .05);" in msl
             and "shk += u.arv.w * (" in msl and "b0 += u.arv.w * (" in msl and "col *= 1. - u.arv.x * (1. - rw) * (.6 + .4 * smth(.55, .85, uv.y));" in msl
             and "simd_float4 cps, liv, lv2;" in host and "simd_float4 arv;" in host and "SF(ShowU, cps, 4)" in host and "SF(ShowU, liv, 4)" in host and "SF(AurU, arv, 4)" in host
-            and "static_assert(sizeof(ShowU) == 560," in host and "static_assert(sizeof(AurU) == 128," in host
+            and "static_assert(sizeof(ShowU) == 576," in host and "static_assert(sizeof(AurU) == 128," in host
             and "_show.cps = {0, 0, 0, 0};" in host and "_show.liv = {0, 0, 0, 1};" in host and "_aur.arv = {0, 0, 0, 0};" in host
             and "if (rich) su.cps.w = 1.f;" in host                                                                                  # the native sky's own quality, the page's under SKY_PARITY=1
             and "cloudLayer" not in msl and "cloudDensity" not in msl)                                                                # the rejected sheets stay gone
@@ -55784,7 +55784,7 @@ def _m769_level_ok(r, js, msl, host):
                 and "col=mix(texture2D(snap,uv).rgb,col,m)" in sky and "col = mix(GLT(tSnap, uv).rgb, col, m)" in msl
                 and "*(utr.y>0.?.03:.015)*exp(-sq((dd-R)/.06))*sin(3.14159*utr.x);}" in sky                                       # a breath of light on the front, never a flash
                 and "texture2d<float> tSnap [[texture(8)]]" in msl and "simd_float4 utr, utr2;" in host and "SF(ShowU, utr, 4), SF(ShowU, utr2, 4)" in host
-                and "static_assert(sizeof(ShowU) == 560," in host and "_layer.framebufferOnly = NO;" in host and "[bl copyFromTexture:tex toTexture:_tSnap];" in host
+                and "static_assert(sizeof(ShowU) == 576," in host and "_layer.framebufferOnly = NO;" in host and "[bl copyFromTexture:tex toTexture:_tSnap];" in host
                 and "snapReq = _havePkt ? _toShow.utr2.x : _show.utr2.x;" in host and "id<MTLTexture> texs[9] = {" in host)
     except Exception:
         return False
@@ -55832,7 +55832,7 @@ def _m776_clean(js, msl):
     i_col = sky.find('+"col=mix(col,clean,orb2.x);"'); i_comp = sky.find("vec3 col=screen(screen(screen(sky*(1.-gx.z*wf*fw*ef),earth),moonL),"); i_wave = sky.find('+"if(wr>.001){vec3 wc=')
     return (bool(lv) and .1 <= float("." + lv.group(1)) <= .3 and float("." + lv.group(1)) + float("." + lv.group(2)) <= 1. and .6 <= float("." + lv.group(3)) < 1.   # a clean black point and white point inside the clip's range; mids lifted, never darkened
             and "x+=(x*x*(3.-2.*x)-x)*.35;x+=(l0-lb)*.45;" in cg and "ox=vec2(14./csz.x,0.),oy=vec2(0.,14./csz.y)" in cg                                     # an S and clarity on a wide radius (the water, not the blocks)
-            and "x=min(x,.88+.12*(1.-exp(-max(x-.88,0.)/.12)));" in cg and "*min(1.,2.*foot*fw);}" in cg and "*min(1.,wf*fw)" not in cg                       # a soft shoulder; the footage's own strength, no fade toward the top
+            and "x=min(x,.88+.12*(1.-exp(-max(x-.88,0.)/.12)));" in cg and "*min(1.,2.*foot*fw);" in cg and "*min(1.,wf*fw)" not in cg                       # a soft shoulder; the footage's own strength, no fade toward the top
             and 0 < i_comp < i_col < i_wave                                                                                                               # after the layered composite (no moon, aurora or night sky screened over the day), before what is drawn over
             and '+"if(cps.x>.001)col=cloudPass(pc,col,mix(earth,clean,orb2.x));"' in sky
             and "float3 x = pow(clamp((cv - .22) / .66, 0., 1.), float3(.75));" in mg and "x += (x * x * (3. - 2. * x) - x) * .35;" in mg and "x += (l0 - lb) * .45;" in mg
@@ -55842,7 +55842,7 @@ check("6b776 the clean grade (per Patrick: \"Looks muddy\"): where the shipped a
       _m776_clean(_hz_js, _m769_m)
       and not _m776_clean(_hz_js.replace('+"col=mix(col,clean,orb2.x);"', '+""'), _m769_m)                                                          # the milky layers back
       and not _m776_clean(_hz_js.replace("vec3 x=pow(clamp((cv-.22)/.66,0.,1.),vec3(.75));", "vec3 x=pow(clamp((cv-.02)/.66,0.,1.),vec3(1.2));"), _m769_m)   # the clip's lifted floor kept, the mids darkened
-      and not _m776_clean(_hz_js.replace("*min(1.,2.*foot*fw);}", "*min(1.,wf*fw);}"), _m769_m)                                                        # the dark top back
+      and not _m776_clean(_hz_js.replace("*min(1.,2.*foot*fw);", "*min(1.,wf*fw);"), _m769_m)                                                        # the dark top back
       and not _m776_clean(_hz_js, _m769_m.replace("col = mix(col, clean, u.orb2.x);", "")), "")                                                   # the Metal sky muddy
 def _m776_rest(js, msl, css):
     sky = _m776_sky(js)
@@ -55864,6 +55864,37 @@ check("6b776 the rest of clean: a whisper of vignette and a third of the grain o
       and not _m776_rest(_hz_js, _m769_m, _hz_css.replace(".hz.hz-film #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,6,14,.55)) drop-shadow(0 0 10px rgba(0,6,14,.22))}", ".hz.hz-film #hero .greet{filter:drop-shadow(0 1px 2px rgba(0,6,14,.55)) drop-shadow(0 4px 28px rgba(0,6,14,.62))}"))   # the 28 px smudge back
       and not _m776_rest(_hz_js, _m769_m, _hz_css.replace("drop-shadow(0 1px 2px rgba(0,34,44,.45))", "drop-shadow(0 1px 2px rgba(46,28,14,.45))"))   # brown
       and not _m776_rest(_hz_js.replace("FS.vig*=1-.7*FS.hero*dm;", ""), _m769_m, _hz_css), "")                                                  # the day's corners grey
+def _m776_dive(js, msl, host):
+    sky = _m776_sky(js)
+    dj = re.search(r"if\(jd&&FS\.hero\)\{const mj=nowT-pbAt,u=cl[^\n]*\}", sky); lc = re.search(r"else if\(TR\.on&&TR\.dir>0&&dm>\.5&&FS\.hero\)\{[^\n]*\}", sky)
+    if not (dj and lc):
+        return False
+    src = "const ss5=u=>u*u*u*(u*(u*6-15)+10),cl=x=>Math.max(0,Math.min(1,x));let TR={on:false,dir:1,p:0};\n" + r"""
+function day(ms){const FS={hero:1,sk:1},jd=true,pbAt=0,nowT=ms,dm=1,ae=1;""" + dj.group(0) + r"""return [FS.dP,FS.dR,FS.dH,FS.dA,FS.sk];}
+function lvl(p){const FS={hero:1},jd=false,dm=1;TR={on:true,dir:1,p};if(jd){}""" + lc.group(0) + r"""return [FS.dP,FS.dR,FS.dH,FS.dA];}
+const D=[];for(let ms=0;ms<=3900;ms+=10)D.push(day(ms));
+const pm=D.map(x=>x[0]),rl=D.map(x=>x[1]),hh=D.map(x=>x[2]);
+process.stdout.write(JSON.stringify({p0:pm[0],pEnd:pm[pm.length-1],pMono:pm.every((v,i)=>i===0||v<=pm[i-1]+1e-9),r0:rl[0],rEnd:Math.abs(rl[rl.length-1]),rMax:Math.max(...rl),hEnd:hh[hh.length-1],hMono:hh.every((v,i)=>i===0||v<=hh[i-1]+1e-9),
+  sk:D[200][4],l0:lvl(0),l1:lvl(1)}));"""
+    try:
+        r = _node_json(src, "m776dive.js")
+    except Exception:
+        return False
+    return (1.0 <= r["p0"] <= 1.35 and r["pEnd"] < 1e-6 and r["pMono"] and -.2 <= r["r0"] < 0 and r["rEnd"] < 1e-6 and .1 <= r["rMax"] <= .25      # out of the haze looking ahead, banked; bends down onto the water through a bank, level at the end
+            and abs(r["hEnd"] - .625) < 1e-6 and r["hMono"] and r["sk"] < .1                                                                         # descending onto the clip as it was (1/1.6); the high sky's haze gives way
+            and r["l0"][0] > .3 and abs(r["l1"][0]) < 1e-6 and abs(r["l1"][1]) < 1e-6 and abs(r["l1"][2] - .625) < 1e-6                               # the level change's shorter bend, level at its end
+            and '+"uniform vec4 dvc;"' in sky and "if(dvc.w>.001)uV=diveUV(uV,dsk,dsc,dsh);" in sky and "float far=smoothstep(1.05,1.9,max(wa.x,wa.y))" in sky   # a square fade into the sea-haze: never a round island (no globe)
+            and "length(w-.5)" not in sky and "vec3 r=vec3(q.x,q.y*cp+sp,q.y*sp-cp);" in sky and "gl.uniform4f(pS.U.dvc,fm.dP,fm.dR,fm.dH,fm.dA);" in sky
+            and "clean=mix(clean*mix(1.,dsh,dvc.w),dsc,dsk*dvc.w);" in sky
+            and "float4 dvc;" in msl and "if (u.dvc.w > .001) uV = diveUV(u, uV, dsk, dsc, dsh);" in msl and "float3 r = float3(q.x, q.y * cp + sp, q.y * sp - cp);" in msl
+            and "float far = smth(1.05, 1.9, max(wa.x, wa.y))" in msl and "return 1. - abs(1. - (w - 2. * floor(w / 2.)));" in msl
+            and "SF(ShowU, dvc, 4)" in host and "_show.dvc = {0, 0, .625f, 0};" in host and "static_assert(sizeof(ShowU) == 576," in host)
+check("6b776 the dive (per Patrick of the \"Heaven\" reference: \"the dive, the bend, everything\"; run in node): by day the camera comes out of the clouds looking ahead at the sea (pitched about 72 deg, banked), descends the whole journey and bends down onto the water through a bank, landing level on the clip exactly as it was; the level change into Ultra by day a shorter bend; the water plane in both shaders with a square fade into the sea-haze (never a round island); the mutants are caught",
+      _m776_dive(_hz_js, _m769_m, _m769_h)
+      and not _m776_dive(_hz_js.replace("FS.dP=1.26*(1-ss5(u));", "FS.dP=1.26*(1-.9*ss5(u));"), _m769_m, _m769_h)                         # never landing level: the clip tilted for good
+      and not _m776_dive(_hz_js.replace("float far=smoothstep(1.05,1.9,max(wa.x,wa.y))", "float far=smoothstep(1.05,1.9,length(w-.5)*2.)"), _m769_m, _m769_h)   # a round island
+      and not _m776_dive(_hz_js.replace("FS.dR=-.12*(1-ss5(u))+.19*Math.sin(Math.PI*u)*(1-.25*u);", "FS.dR=-.12*(1-ss5(u))+.6*Math.sin(Math.PI*u)*(1-.25*u);"), _m769_m, _m769_h)   # a lurch, not a bank
+      and not _m776_dive(_hz_js, _m769_m.replace("if (u.dvc.w > .001) uV = diveUV(u, uV, dsk, dsc, dsh);", ""), _m769_h), "")             # the Metal sky without the dive
 # ==== 6b776 magic-2: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)

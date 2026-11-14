@@ -45,6 +45,7 @@ struct ShowU {
   float4 skyTop, skyMid, skyLow, gS, gM, gH, gx, wv;
   float4 orb, orb2;   // the orbital sunrise (the Earth): amount / closeness / the sun's crest / the turn; limb gain / tilt
   float4 pcam, pcm2, film, pan;   // the film moment (6b730): the camera, the haze and roll, the rest's grain, the footage's pan
+  float4 dvc;   // 6b776 the dive: pitch, roll (rad), the camera's height over the water, on
   float4 utr, utr2;   // 6b769 the level change: progress, direction (1 into Ultra, -1 out), the knob (css px); the frame's id, on
   float4 cps, liv, lv2;   // 6b769 (lv2: behind a conversation, the reading column's left and right, the share, the edges' breath): the cloud pass (amount, the camera's height in the deck, the sun's shafts, quality: the host sets 1), the living ripple (front y, lift, glow, width)
   float2 px, res, mpos, ctw, cam, mup;
@@ -346,6 +347,22 @@ static inline float2 cDenL(float2 X, float i, float n, float t, float2 e, float 
 static inline float2 cDeck(float2 uc, float h, float i, float cz, float t) {
   return uc * (h * 7. + .1) + float2(.30, .12) * (cz + .3) * 3. + float2(i * 3.7 + t * .010 * (1. + i * .4), i * 1.9 - t * .006);
 }
+// THE DIVE (6b776): see diveUV in millenai.py's SHOW. The footage as the water plane under a pitched, banked camera, mirrored past the clip's
+// edges, hazed with distance into the sky above the horizon; at rest exactly the clip
+static inline float2 diveUV(constant ShowU& u, float2 uv, thread float& dsk, thread float3& dsc, thread float& dsh) {
+  float asp = u.res.x / u.res.y, k = 1.6, cp = cos(u.dvc.x), sp = sin(u.dvc.x), cr = cos(u.dvc.y), sr = sin(u.dvc.y);
+  float2 q = (uv - .5) * float2(asp, 1.);
+  q = float2(cr * q.x - sr * q.y, sr * q.x + cr * q.y) * k;
+  float3 r = float3(q.x, q.y * cp + sp, q.y * sp - cp);
+  float el = r.z / length(r), t = u.dvc.z / max(-r.z, .02);
+  float2 w = .5 + t * r.xy / float2(asp, 1.);
+  float2 wa = abs(w - .5) * 2.;
+  float far = smth(1.05, 1.9, max(wa.x, wa.y)), hz = smth(-.07, .01, el);   // beyond the clip's own square a luminous aqua sea-haze (the mirror never shows), the horizon's haze
+  dsk = max(far, hz);
+  dsc = mix(mix(float3(.52, .80, .80), float3(.97, .97, .94), smth(-.35, -.01, el)), mix(float3(.97, .97, .94), float3(.45, .70, .95), smth(0., .3, el)), hz);
+  dsh = 1.;
+  return 1. - abs(1. - (w - 2. * floor(w / 2.)));   // GLSL's mod (floored), mirrored
+}
 static inline float3 cloudPass(constant ShowU& u, float2 pc, float3 col, float3 earth) {
   float2 CS = u.res / u.dscale;
   float Q = u.cps.w, A = u.cps.x, cz = u.cps.y, N = 4., no = 4. + 2. * Q, t = u.time, dn = u.orb2.w;
@@ -446,6 +463,9 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
   float3 moonL = (mg.rgb * mg.a + float3(.86, .86, .88) * shafts * (1. - u.calm)) * u.moon * mix(1., .75, u.calm);
   float2 pV = camP(u, pc, u.pcam.w, .3) + u.pan.xy;
   float2 uV = float2((pV.x - u.cam.x) / (u.res.x / u.dscale), 1. - (pV.y - u.cam.y) / (u.res.y / u.dscale));
+  float dsk = 0., dsh = 1.;
+  float3 dsc = float3(0.);
+  if (u.dvc.w > .001) uV = diveUV(u, uV, dsk, dsc, dsh);   // the dive (6b776)
   float4 tc = GLT(tTrail, uV);
   // NO FLASHES: the footage's lights may not rise faster than the trails' attack limiter; the loop seam dissolves
   float2 vuv = uV * u.vmap.xy + u.vmap.zw;
@@ -487,10 +507,11 @@ fragment float4 show_fs(VOut in [[stage_in]], constant ShowU& u [[buffer(0)]],
     x += (l0 - lb) * .45;
     x.g -= .06 * max(x.g - max(x.r, x.b), 0.);
     float lx = dot(x, lw7);
-    x = lx + (x - lx) * .9;
+    x = lx + (x - lx) * 1.02;
     x *= 1. + float3(.025, .005, -.03) * clamp((lx - .55) * 2.2, 0., 1.);
     x = min(x, .88 + .12 * (1. - exp(-max(x - .88, 0.) / .12)));
-    clean = screenB(clamp(x, 0., 1.), (g1 * .35 + g2 * .5) * .3) * min(1., 2. * u.foot * u.fw);   // the footage's own strength (dimmed behind a conversation), without the fade toward the top
+    clean = screenB(clamp(x, 0., 1.), (g1 * .35 + g2 * .5) * .3) * min(1., 2. * u.foot * u.fw);
+    clean = mix(clean * mix(1., dsh, u.dvc.w), dsc, dsk * u.dvc.w);   // the dive's cloud shadows, haze and sky   // the footage's own strength (dimmed behind a conversation), without the fade toward the top
   }
   col = mix(col, clean, u.orb2.x);
   if (wr > .001) {

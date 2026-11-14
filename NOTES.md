@@ -25198,3 +25198,47 @@ the composite; the vignette and grain, night's curtain and moonlight, the greeti
 6b769's cloud-pass call (its sea from the clean grade), its sea haze and colours, the aurora's `arv` line.
 **Not done:** a live `screencapture` of the window (no window may open here); the surf clip's encode (5.2 Mbit/s) is still the limit on fine foam
 detail: a re-encode from the Pexels original would need a download.
+
+### 6b776 follow-up 1 (magic-2): the dive, from Patrick's "Heaven" reference
+
+Patrick sent a screen recording of an Avicii "Heaven" tribute (scratchpad/dive-ref: vivid teal and turquoise water, white surf on dark rocks,
+aerials over a reef and white sand, sun through palms, letterbox bars; a drone that comes in low and tilts down onto the surf, then top-down
+over the water onto the sand): "have this dive in effect on Ultra", "Capture this look with the dive, the bend, everything." The recording is
+a look reference only; nothing from it is in the app.
+- **The dive** (both shaders: `diveUV`; uniform `dvc` = pitch, roll, height, on; ShowU 576): the shipped aerial is a top-down shot, so it
+  becomes the water plane under a camera that can look ahead. Each footage coordinate is where the camera's ray meets the plane: pitched toward
+  the horizon, banked about the view, at a height, with a 1.6 wider field so the horizon shows. Past the clip's edges it is mirrored. Beyond the
+  clip's own square (1.05 to 1.9 of its half-widths, a square fade so it never reads as a round island or a globe) it gives way to a luminous
+  aqua sea-haze, which pales to a warm white along the horizon under a clear blue sky. At rest (pitch 0, roll 0, height 1/1.6) the mapping is
+  exactly the clip as it was, so the dive ends with no jump.
+  - A first try let the mirrored clip run to the horizon: its bright and dark halves repeated as stripes in perspective. Cloud shadows did not
+    hide them, so the far plane is the sea-haze instead.
+- **The day arrival:** the camera comes out of the clouds looking ahead at the sea and its hazy horizon (pitched 72 deg, banked -7 deg). The
+  high sky's white haze gives way from 1.1 s, and the camera descends the whole journey (from 2.4x the clip's height). From 1.8 s it bends down
+  onto the water over 2.1 s on the smootherstep, banking through +11 deg and levelling as it lands on the clip. The length and the bars are
+  unchanged, and the cloud pass over it too.
+- **The level change into Ultra by day:** a shorter bend inside the opening front (40 deg, a 9 deg bank, 1.2 s; it starts once the hero clip's
+  first frame is up).
+- **The grade:** the clean grade's colour goes to 1.02, toward the reference's teal (the water in the reference reads at saturation about .44;
+  ours .38-.40 before this step).
+- **Cost** (`sky_spike --bench`, ms mean / p95, the machine loaded):
+
+  | moment | 1980x1290 | 2592x1676 |
+  |---|---|---|
+  | the dive's widest moment (2.1 s) | 3.02 / 3.06 | 5.21 / 5.92 |
+  | mid-bend | 2.16 / 2.21 | 3.71 / 4.20 |
+  | at rest | 1.95 / 2.03 | 3.34 / 3.80 |
+
+  All are inside the 8.3 ms of a 120 Hz frame, with no late frames.
+- **Parity** (SKY_PARITY=1): a pitched, banked scene, mean |d| .005; the only differing pixels are the page fallback's glitter.
+- **Pins:** "6b776 the dive" (run in node over the page's own lines, 4 mutants):
+  - the day curve: pitch about 72 deg falling monotonically to 0, a bank that ends level, the height falling to exactly 1/1.6, the high sky's
+    haze gone;
+  - the level change's bend, level at its end;
+  - the plane and the square fade in both shaders, never a round fade;
+  - the host's name, default and size.
+
+  ShowU 560 → 576 was re-anchored in 6b730, 6b731 and 6b769; the stale-size mutant is now 560.
+- **Footage:** our two shipped clips are top-down; the reference's best moments are oblique surf on dark rocks and a slow tilt from horizon to
+  nadir. The dive gives the tilt from our clips. For the rocks-and-surf look, a third clip would be needed: proposed for Patrick's yes (a
+  download), not fetched.
