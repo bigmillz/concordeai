@@ -729,7 +729,7 @@ print("== access control ==")
 # 6b310, per Patrick: nobody's chats may reach another user. Only this
 # launch's own window gets in: the right Host AND the launch key.
 s, h, b = req("/", cookie=False)
-check("no launch key -> 403, no page", s == 403 and b"skyline" not in b)
+check("no launch key -> 403, no page", s == 403 and b"hz-sky" not in b)   # (beta-10) the page's marker is the Horizon sky (Classic's #skyline went in 6b775)
 s, h, b = req("/api/chats", cookie=False)
 check("no launch key -> chats refused", s == 403 and b"messages" not in b)
 s, h, b = req("/api/prefs", "POST", {"length": 3}, cookie=False)
@@ -809,13 +809,13 @@ _kboth = req("/?key=" + urllib.parse.quote(KEY))
 check("ISO-14: /?key= with the real key gets 403 and sets no cookie",
       _kno[0] == 403 and "Set-Cookie" not in _kno[1]
       and _kck[0] == 403 and "Set-Cookie" not in _kck[1]
-      and _kboth[0] != 200 and b'id="skyline"' not in _kboth[2]
+      and _kboth[0] != 200 and b'id="hz-sky"' not in _kboth[2]
       and 'startswith("/?key=")' not in _MILLENAI_SRC,
       "%r" % [_kno[0], _kck[0], _kboth[0]])
 s, h, b = req("/?key=wrong", cookie=False)
 check("wrong key link -> 403", s == 403)
 s, h, b = req("/", token=False)
-check("with the key -> app (the page needs no token)", s == 200 and b"id=\"skyline\"" in b)
+check("with the key -> app (the page needs no token)", s == 200 and b"id=\"hz-sky\"" in b)
 # 6b310 review: a 127.0.0.1 cookie goes to EVERY port on 127.0.0.1, so
 # the page may load only from itself and https — never plain http
 _csp = h.get("Content-Security-Policy", "")
@@ -892,7 +892,7 @@ _dbs = (_dbm.group(0) if _dbm and "        self.ctx = switch_ctx()\n"
 check("one identity: a forged millen_user reads the root and makes no users/; nothing gets in through a proxy",
       [x[0] for x in _px] == [200] * 3 and [x[2] for x in _px] == [x[2] for x in _pl]
       and _CANARY_A.encode() in _px[0][2]
-      and _pg[0] == 200 and b'id="skyline"' in _pg[2]
+      and _pg[0] == 200 and b'id="hz-sky"' in _pg[2]
       and b"continue as guest" not in _pg[2].lower()
       and (json.loads(_pm[2]) if _pm[0] == 200 else {}).get("kind") == "owner"
       and _pnk == [403, 403, 403] and _pk == [403] * 18
@@ -1061,7 +1061,7 @@ _gb = _MILLENAI_SRC[_MILLENAI_SRC.index('        if self.path == "/"'):
 _pleak = [n for n, v in (("token", TOKEN), ("key", KEY), ("name", _cn), ("town", _cc))
           if v.encode() in _pg1[2]]
 check("ISO-14: the page carries no token, no key, no name or town, and sets no cookie",
-      _pg1[0] == 200 and b'id="skyline"' in _pg1[2] and not _pleak
+      _pg1[0] == 200 and b'id="hz-sky"' in _pg1[2] and not _pleak
       and "Set-Cookie" not in _pg1[1]
       and _pr1.get("user_name", "").startswith(_cn) and _pr1.get("home_area", "").startswith(_cc)
       and "API_TOKEN" not in _gb and "ACCESS_KEY" not in _gb and "load_prefs" not in _gb
