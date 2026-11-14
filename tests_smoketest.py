@@ -45965,7 +45965,11 @@ const MEASURE = `(()=>{
   const clipped=(br&&br.scrollWidth>br.clientWidth+1?["#hz-brand"]:[]).concat(mv&&m.scrollWidth>Math.ceil(mv.r-mv.l)+1?["#hz-mark"]:[]);
   const t=document.querySelector("#hz-title"),tv=V("#hz-title"),title=tv?Math.round(tv.r-tv.l):0;
   const g=document.querySelector("#hz-settings"),gv=V("#hz-settings"),ge=gv?document.elementFromPoint((gv.l+gv.r)/2,(gv.t+gv.b)/2):null;
-  return {over,inZone,clipped,below,offc,sw:root.scrollWidth-innerWidth,title,marks:!!mv,lanes:!!V("#hz-lanes"),gear:!!(g&&ge&&g.contains(ge)),gearTitle:g?g.title:"",
+  // 6b770: the gear's inset from the window's right edge, the menu key's from the left, and one centre line for the header's
+  // controls and the sidebar's top row (the new-chat key) when it shows
+  const sbv=V("#hz-sb"),nc=V("#newchat"),cys=B.map(b=>(b.t+b.b)/2).concat(nc?[(nc.t+nc.b)/2]:[]);
+  const gearIn=gv?Math.round((innerWidth-gv.r)*10)/10:null,sbIn=sbv?Math.round(sbv.l*10)/10:null,cyS=cys.length?Math.round((Math.max(...cys)-Math.min(...cys))*10)/10:0;
+  return {over,inZone,clipped,below,offc,gearIn,sbIn,cyS,sw:root.scrollWidth-innerWidth,title,marks:!!mv,lanes:!!V("#hz-lanes"),gear:!!(g&&ge&&g.contains(ge)),gearTitle:g?g.title:"",
     badge:!!V("#hz-update"),badgeText:(document.querySelector("#hz-update")||{}).textContent||"",gearMark:!!(g&&g.classList.contains("hz-upd")&&getComputedStyle(g,"::after").display!=="none"),cls:document.querySelector("#hz-top").className,bsw:[br.scrollWidth,br.clientWidth],okNow:hzHeaderOK(document.querySelector("#hz-top"))};})()`;
 let buf = "";
 ch.stderr.on("data", async d => {
@@ -46071,8 +46075,7 @@ def _b3_hdr_badge_ok(r):
             and not b_["w760"]["badge"] and b_["w760"]["gearMark"] and not b_["w390"]["badge"] and b_["w390"]["gearMark"])
 def _b3_home_ok(r):
     h_ = r.get("home") or {}
-    return set(h_) == {"w1440", "w390"} and all(v["hero"] and v["chats"] >= 1 and 1 <= v["rows"] <= 3 and v.get("chips", 1) == 0
-                                                and v.get("rowW") is not None and abs(v["rowW"]) <= 1 and 0 < v.get("below", 0) <= 40
+    return set(h_) == {"w1440", "w390"} and all(v["hero"] and v["chats"] >= 1 and v["rows"] == 0 and v.get("chips", 1) == 0   # chats saved, none listed on the home (6b770)
                                                 and abs(v["off"]) <= .5 for v in h_.values())
 # 6b624: the fit's loop, per side (re-pinned from 6b555's one loop)
 _B624_LOOP = 'for(const k of HZ_HD){const f=hzHeaderSides(top);if(!f.l&&!f.r)break;\n      if(!top.classList.contains(k)&&((f.l&&HZ_HD_SIDE[k].includes("l"))||(f.r&&HZ_HD_SIDE[k].includes("r"))))top.classList.add(k);}'
@@ -46095,9 +46098,10 @@ def _b3_hdr_static(css, js, pg):
             and "const on=!f.hidden" in upd and "api(" not in upd and 'g.title="Settings ("+(hzIsPC()?"Ctrl+,":"⌘,")+")";' in js
             and ".hz #hz-top.hz-hd4 #hz-update{display:none}" in css and ".hz #hz-top.hz-hd4 #hz-settings.hz-upd::after{display:block}" in css
             and not re.search(r"#hz-(settings|update)[^{}]*\{[^{}]*(text-shadow|filter:|animation:)", css)     # no shine, no glow
-            # the home's recent-chat list is gone, code and all; the chips' row is gone too (6b765)
-            and '<nav id="hz-history" aria-label="Recent chats" hidden></nav>' in pg and ".sort((a,b)=>(+b.ts||0)-(+a.ts||0)).slice(0,3);" in js
-            and ".hz .hz-row .k" not in css and "hzK(" not in js                                            # no counts on the rows (beta 4)
+            # the home's recent-chat list is gone, code and all (6b770, per Patrick: "we totally throw out the suggestions";
+            # beta 4 had brought it back); the chips' row is gone too (6b765)
+            and 'id="hz-history"' not in pg and "function hzHistoryPaint(" not in js and ".hz-row" not in css and ".hz-row" not in js
+            and "hzK(" not in js
             and ".hz #skyline,.hz #skyload,.hz #celebrate{display:none!important}" in css
             and "function hzBalanceFor(H,compH){" in js)
 _b3_h_ok = _b3_hdr_run()
@@ -46105,11 +46109,22 @@ _b3_h_mut = _b3_hdr_run([[_B624_LOOP, ""], ['if(top.getBoundingClientRect().widt
                          [".hz #hz-sb,.hz #hz-mark,.hz #hz-right,.hz #hz-lanes{flex:none}\n", ""], [".hz #hz-mark{min-width:max-content}\n", ""]])
 _b3_h_mut2 = _b3_hdr_run([['<button id="hz-settings" type="button" class="hz-ib"', '<button id="hz-settings" type="button" class="hz-ib" style="display:none"'],
                           ['["#update-flag","#up-go"].forEach(q=>{const e=$(q);if(e)mo.observe(e,{attributes:true,attributeFilter:["hidden","disabled"]});});', ""],
-                          ['  box.hidden=!mine.length;\n', '  box.hidden=true;\n']])
+                          ['<div id="composer-wrap">', '<div id="composer-wrap"><button type="button" class="hz-row" style="display:block;width:200px;height:40px">a recent chat</button>']])   # 6b770: a row back on the home
 _b3_h_mut3 = _b3_hdr_run([[".hz #hz-top.hz-hd5 #hz-lanes{display:none;position:absolute;", ".hz #hz-top.hz-hd5 #hz-lanes{position:absolute;"],
                           [".hz #hz-top.hz-hd5 #hz-lanemenu{display:inline-flex}", ""]])
 _b3_h_mut4 = _b3_hdr_run([[".hz #hz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:16px;padding:0 24px}", ""]])
-check("6b555 the header, one row, with Settings and updates in it, over the home (one to three quiet recent-chat rows the composer's width under it, no suggestion chips; the composer at the golden point; beta 4): at 1440, 1100, 900, 760, 600 and 390 (the Mac shell's at 1440, 1100, 940, 864, 720 and 640), home and a conversation with a long title, the sidebar open and closed, the menu, the wordmark, the title, the lanes, the update pill and the right group never intersect, nothing is clipped or in the traffic-light zone, nothing scrolls sideways, the Settings gear is there and hittable; the title shows where there is room; \"Update ready\" only while an update is pending, a mark on the gear when narrow; the mutants (no fit; no gear and no badge) are caught",
+# 6b770: the Mac window's right reservation back (the gear 96 px in) and the conversation's header back at 64 (its controls
+# 4 px above the sidebar's top row), served in place of the page
+_b3_h_mut5 = _b3_hdr_run([["html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}", "html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_) #hz-top{padding-left:96px;padding-right:96px}"],
+                          ["  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}", ""],
+                          ["html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #hz-top{height:72px}", ""]])
+def _b3_corner_ok(r):
+    # 6b770: the gear 16-24 px from the right edge everywhere (24 beside the plain window's 24 px menu inset, 20 at the Mac
+    # window's lights, 16 with the narrow drawer open), and every control of the top (and the sidebar's top row) on one
+    # centre line
+    cs_ = r.get("cases") or []
+    return bool(cs_) and all(c.get("gearIn") is not None and 16 <= c["gearIn"] <= 24 and c.get("cyS", 9) <= .5 for c in cs_)
+check("6b555 the header, one row, with Settings and updates in it, over the home (no list under the composer since 6b770, no suggestion chips; the composer at the golden point; since 6b770 the gear 16 to 24 px from the right edge in every case, the Mac window no longer reserving the lights' 96 px on the right, and one centre line for the top's controls and the sidebar's top row): at 1440, 1100, 900, 760, 600 and 390 (the Mac shell's at 1440, 1100, 940, 864, 720 and 640), home and a conversation with a long title, the sidebar open and closed, the menu, the wordmark, the title, the lanes, the update pill and the right group never intersect, nothing is clipped or in the traffic-light zone, nothing scrolls sideways, the Settings gear is there and hittable; the title shows where there is room; \"Update ready\" only while an update is pending, a mark on the gear when narrow; the mutants (no fit; no gear and no badge) are caught",
       _b3_hdr_static(_hz_css, _hz_js, page) and not _b3_hdr_static(_hz_css.replace(".hz #hz-mark{min-width:max-content}", ""), _hz_js, page)
       and not _b3_hdr_static(_hz_css, _hz_js.replace(_B624_LOOP, ""), page)
       and not _b3_hdr_static(_hz_css.replace(".hz #hz-settings{width:32px;height:32px;border-radius:8px;", ".hz #hz-settings{width:32px;height:32px;border-radius:8px;filter:drop-shadow(0 0 6px #fff);"), _hz_js, page)   # a glowing gear
@@ -46120,8 +46135,10 @@ check("6b555 the header, one row, with Settings and updates in it, over the home
       and _b3_h_mut.get("mutated", 0) >= 1 and len(_b3_hdr_bad(_b3_h_mut)) >= 1
       and _b3_h_mut3.get("mutated", 0) >= 1 and any(c.get("below") for c in _b3_h_mut3.get("cases", []))           # 6b624: the lanes' own row, on the answer
       and _b3_h_mut4.get("mutated", 0) >= 1 and any(c.get("offc", 0) > 1 for c in _b3_h_mut4.get("cases", []))     # 6b624: the lanes off the centre
+      and _b3_corner_ok(_b3_h_ok) and _b3_h_mut5.get("mutated", 0) >= 1 and not _b3_corner_ok(_b3_h_mut5)
+      and any((c.get("gearIn") or 0) > 24 for c in _b3_h_mut5.get("cases", [])) and any(c.get("cyS", 0) > .5 for c in _b3_h_mut5.get("cases", []))   # 6b770: both caught
       and _b3_h_mut2.get("mutated", 0) >= 1 and not all(c["gear"] for c in _b3_h_mut2.get("cases", [])) and not _b3_hdr_badge_ok(_b3_h_mut2)
-      and not _b3_home_ok(_b3_h_mut2) and all(v.get("rows", 1) == 0 for v in (_b3_h_mut2.get("home") or {}).values()),
+      and not _b3_home_ok(_b3_h_mut2) and all(v.get("rows", 0) >= 1 for v in (_b3_h_mut2.get("home") or {}).values()),
       json.dumps({"bad": _b3_hdr_bad(_b3_h_ok)[:4], "err": _b3_h_ok.get("err") or _b3_h_ok.get("errs"), "badge": {k: [v.get("badge"), v.get("gearMark")] for k, v in (_b3_h_ok.get("badge") or {}).items()}, "home": _b3_h_ok.get("home"), "mut_bad": len(_b3_hdr_bad(_b3_h_mut)), "mut3": len(_b3_hdr_bad(_b3_h_mut3)), "mut4": len(_b3_hdr_bad(_b3_h_mut4))})[:900])
 # ==== beta-3 the sky and Ultra (6b555): end ====
 
@@ -53286,21 +53303,19 @@ check("6b731 the day journey: one camera from a bright sky haze (no globe, no cl
       and not _u735_journey(_hz_js.replace("DJ={DIVE:3000,FADE0:1900,", "DJ={DIVE:3000,FADE0:600,"), _u696_m)                                  # the footage over the sky at once
       and not _u735_journey(_hz_js.replace(",still?0:ultraE*FS.fvis);", ",ultraE*FS.fvis);"), _u696_m), "")                                                        # a journey in Calm
 def _u736_scrim(js, css):
-    # THE LIST IN THE COMPOSER'S MATERIAL OVER BRIGHT FOOTAGE (6b731 follow-up 9): a frosted-glass card, no scrim shape
+    # THE DAY LOOK OVER BRIGHT FOOTAGE (6b731 follow-up 9): no scrim shape, the bars retract; the list's glass card went with the list (6b770)
     return ('root.classList.toggle("hz-fday",fday);' in js and 'const fday=ult&&!!hzS.clip&&(hzS.clip.t==="Turquoise shallows from above"||hzS.clip.t==="Breaking surf from above");' in js
-            and ".hz.hz-fday #hz-history{background:color-mix(in srgb,color-mix(in srgb,var(--chat-surface) 72%,#262d4a) 80%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.15);backdrop-filter:blur(24px) saturate(1.15);border-color:var(--chat-line);" in css
-            and ".hz.hz-fday .hz-row .w{color:rgba(255,255,255,.86)}" in css and ".hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}" in css
-            and "::before{background:rgba(3,9,13" not in css and "-webkit-mask-composite:source-in" not in css.split("THE LIST IN THE COMPOSER")[1].split("*/")[1][:900]
+            and "#hz-history" not in css and ".hz-row" not in css                                                                      # no card, no rows (6b770)
+            and "::before{background:rgba(3,9,13" not in css and "-webkit-mask-composite:source-in" not in css.split("/* ---- the film bars (6b730): end */")[1][:900]
             and '.hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}' in css and '.hz.hz-film.hz-film-open .hz-lb.b{transform:translateY(100%)}' in css
             and 'root.classList.toggle("hz-film-open",fopen&&due<=0);' in js
             and "hz-lb.t::after" not in css and "hz-lb::after" not in css
             and ".hz.hz-uday #hz-top::before{content:\"\";position:absolute;left:0;right:0;top:0;height:112px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,20,.5),rgba(3,14,20,.26) 55%,transparent)}" in css
             and ".hz.hz-uday #hz-top .hz-ib,.hz.hz-uday #hz-top #hz-brand{filter:drop-shadow(0 1px 1.5px rgba(2,10,16,.7))" in css
             and "#hero .greet{filter:drop-shadow(0 1px 1px rgba(46,28,14,.55)) drop-shadow(0 2px 9px rgba(34,26,20,.5))" in css)                       # glass, bars retract, no feathered bar edge
-check("6b731 follow-up 9: the home list over day-Ultra footage is a frosted-glass card in the composer's material (blur, a slight dark tint, a hairline, no scrim shape), the film bars retract once the journey settles (no feathered edge), the greeting's shadow tight; the mutants are caught",
+check("6b731 follow-up 9: over day-Ultra footage no scrim shape (and since 6b770 no list or card under the composer), the film bars retract once the journey settles (no feathered edge), the greeting's shadow tight; the mutants are caught",
       _u736_scrim(_hz_js, _hz_css)
-      and not _u736_scrim(_hz_js, _hz_css.replace("backdrop-filter:blur(24px) saturate(1.15);border-color", "border-color"))                                  # glass with no blur
-      and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-fday .hz-row{color:rgba(255,255,255,.94)}", ""))                                          # ink not lifted
+      and not _u736_scrim(_hz_js, _hz_css + "\n.hz.hz-fday #hz-history{background:rgba(20,22,30,.8)}")                                          # the card back (6b770)
       and not _u736_scrim(_hz_js, _hz_css.replace(".hz.hz-film.hz-film-open .hz-lb.t{transform:translateY(-100%)}", ""))                            # bars that never retract
       and not _u736_scrim(_hz_js.replace('(hzS.clip.t==="Turquoise shallows from above"||', '(true||'), _hz_css)                                     # glass on every footage
       and not _u736_scrim(_hz_js.replace("fopen&&due<=0", "fopen"), _hz_css)
@@ -53311,8 +53326,9 @@ check("6b731 follow-up 11: a dev copy's watched window has Ctrl+Alt+1/2/3 (shall
       and 'const HZ_DEV="";' in page   # this copy is windowless
       and "Digit1:\"11:30:00,clip=89\",Digit2:\"11:30:00,clip=90\",Digit3:\"23:30:00,clip=17\"" in _MILLENAI_SRC and "e.code===\"KeyR\"" in _MILLENAI_SRC
       and "__HZ_DEV__" not in page and "const HZ_DEV=" in page, "")
-check("6b731 follow-up 11: the home's balance is re-run by a ResizeObserver on the recent-chats card, so a first start does not stand the composer 145 px low",
-      "box._hzRO=new ResizeObserver(()=>{setTimeout(()=>{if(typeof hzBalance===\"function\")hzBalance();},0);});box._hzRO.observe(box);" in _MILLENAI_SRC, "")
+check("6b731 follow-up 11 / 6b770: nothing under the composer moves it any more: the list's ResizeObserver and its share of the balance are gone with the list, and the balance reads only the empty state's line",
+      "box._hzRO=new ResizeObserver(" not in _MILLENAI_SRC and "hiH" not in _jsfn(_MILLENAI_SRC, "function hzBalance(){")
+      and "const pb=Math.max(16,hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);" in _jsfn(_MILLENAI_SRC, "function hzBalance(){"), "")
 check("6b731 follow-up 12: Ultra toned down about a quarter (the greeting's bloom smaller and fainter, the composer's lit edge and glow softer, the starburst and glints fewer and dimmer in both shaders, less saturation and exposure lift, the day arrival about 65 % as long, the arrival once per launch, the bars' own timer); the mutants are caught",
       all(x in _hz_css for x in ("{left:-14%;right:-14%;top:-50%;bottom:-50%}", "{--hz-ag-rest:.5;--hz-ag-close:.27}", "{filter:opacity(.7)}", "rgba(80,130,255,.15),0 2px 30px rgba(159,192,255,.08)"))
       and all(x in _MILLENAI_SRC for x in ("1.+.28*orb2.x", "pan.z*2.1;}", "FS.dm*(still?0:ultraE)*FS.fvis)", "DJ={DIVE:3000,FADE0:1900,FADE:900,CAM0:1900,PUSH:250,OUT:1800}", "hzS.openT=setTimeout(hzFilm,", "footHold(nowT)", "mj>5200?1:footHold(nowT)"))
@@ -54576,7 +54592,7 @@ _L768_CSS = [
     "html.hz #hero .greet.lin-now{transition:none}",
     "html.hz:not(.hz-calm) #hero .greet.lin-now.aglow::before{animation:none}",
     "html.hz.lin-jump #hz-scrim,html.hz.lin-jump #hz-band{transition-duration:.12s!important;transition-delay:0s!important}",
-    "html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-history,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}",
+    "html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}",
     "html.hz :is(#hz-mark,#brand-row .vghost) b{font:600 14px/16px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;color:var(--hz-ink)}",
     "html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);",
     "html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}",
@@ -54587,7 +54603,6 @@ _L768_CSS = [
     "html.hz body #hz-effort :is(.hz-sl-bloom,.hz-sl-halo,.hz-sl-spark,.hz-sl-rays,.hz-sl-led,.hz-sl-dot){display:none!important}",
     "html.hz.hz-ultra body #hz-effort .hz-sl-fill{background:var(--lin-accent)!important}",
     "html.hz body #composer>.hz-ulit>b,html.hz body #composer>.hz-ulit>em,html.hz body #composer>.hz-uline,html.hz body #composer>.hz-uglow{display:none!important}",
-    "html.hz.hz-film:not(.hz-fday) body #hz-history{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:transparent;padding:0}",
     "html.hz #hz-lanes .hz-fstar,html.hz #hz-lanemenu .hz-fstar{display:none}",
     "html.hz #hz-menu{border-radius:var(--lin-r);background:#0e1120;-webkit-backdrop-filter:none;backdrop-filter:none}",
     "html.hz #about-veil .set-h+.sx-sub2{display:none}",
@@ -54598,7 +54613,7 @@ def _l768_css_ok(pg):
     except ValueError:
         return False
     return all(r_ in pg[a_:b_] for r_ in _L768_CSS)
-check("6b768 the cuts (LINEAR-1 css): one 8 px radius and one accent, the wordmark in the UI face (14 px, the scale's own), icon keys unboxed (More modes too), the composer without its drop shadow, the mode a name without a pill, a 4 px effort track with a round knob and no bloom, halo, spark, rays, marquee or notches (the accent at Ultra), Ultra's blurred rim copy, corner sparks and glow line gone, no card under the night list, no star on Funnels, the mode menu opaque, the Settings subtitle gone, \"Stayed on your machines\" hidden on an answer that repeats it; the jump at 120 ms",
+check("6b768 the cuts (LINEAR-1 css): one 8 px radius and one accent, the wordmark in the UI face (14 px, the scale's own), icon keys unboxed (More modes too), the composer without its drop shadow, the mode a name without a pill, a 4 px effort track with a round knob and no bloom, halo, spark, rays, marquee or notches (the accent at Ultra), Ultra's blurred rim copy, corner sparks and glow line gone, no star on Funnels, the mode menu opaque, the Settings subtitle gone, \"Stayed on your machines\" hidden on an answer that repeats it; the jump at 120 ms",
       _l768_css_ok(page), str([r_[:60] for r_ in _L768_CSS if r_ not in page]))
 def _l768_chg(r_):
     i_ = page.rindex(r_)
@@ -54628,6 +54643,79 @@ _l768_sm = _l768_safe(page.replace('div.classList.toggle("lin-same",!!local&&!!p
 check("6b768 \"Stayed on your machines\" once: said on the first answer that stayed home, hidden on the next local one, not said on one that used the cloud, said again on the local answer after it (in node); the mutant that hides it after any answer is caught",
       _l768_so == _L768_SAFE_WANT and _l768_sm != _L768_SAFE_WANT, "%r %r" % (_l768_so, _l768_sm))
 # ==== 6b768 linear-1: end ====
+
+# ==== 6b770 linear-2: begin ====
+print("== linear-2 (6b770): no list under the composer, one quiet composer ==")
+# 6b770, per Patrick at day Ultra over the ocean: "We can go way cleaner here. And I think we totally throw out the
+# suggestions." (1) THE LIST: the recent chats under the composer (beta 4) and everything that only served them are gone:
+# the markup, the painter and its callers, the click, the day and night glass cards (6b731, 6b768), the ResizeObserver and
+# the balance's share; chats stay in the sidebar and the palette. (2) THE COMPOSER: one frosted surface with a hairline at
+# every level, day and night; Ultra's inner tint gone and its turning rim a whisper; no halo behind the level's name; Send
+# faint until there is something to send; 32 px keys 4 px apart; the placeholder on the first glyph's edge; one idle ink.
+# Each rule changed in turn, and the list's pieces put back one at a time, is caught.
+_L770_GONE = ['id="hz-history"', "function hzHistoryPaint(", "hzHistoryPaint", ".hz-row", "#hz-history", "function hzWhen(", "_hzRO", "hiH"]
+def _l770_gone_ok(pg):
+    return (not any(g_ in pg for g_ in _L770_GONE)
+            and 'if(globalThis.hzReady)hzLanePaint();   // Horizon\'s lanes' in pg
+            and "  hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();" in pg
+            and "const pb=Math.max(16,hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);" in pg)
+check("6b770 the list under the composer is gone, code and all: no #hz-history, no painter or callers, no rows, no day or night card, no observer, no share of the balance (the composer on the golden point on its own); chats stay in the sidebar and the palette",
+      _l770_gone_ok(page) and '<aside id="sidebar">' in page and "chats.slice(0,8).forEach(c=>out.push(" in page,
+      str([g_ for g_ in _L770_GONE if g_ in page]))
+_l770_gm = [page + "<nav id=\"hz-history\"></nav>", page + "function hzHistoryPaint(){}", page + "<style>.hz .hz-row{display:grid}</style>",
+            page.replace("hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);", "hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH-hiH);", 1),
+            page.replace("  hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();", "  hzHistoryPaint();hzMachinesPaint();hzLanePaint();hzModesPaint();hzTitlePaint();hzGlowFit();", 1)]
+check("6b770 each piece of the list put back is caught", all(m_ != page and not _l770_gone_ok(m_) for m_ in _l770_gm),
+      str([i_ for i_, m_ in enumerate(_l770_gm) if m_ == page or _l770_gone_ok(m_)]))
+_L770_CSS = [
+    "html.hz{--lin2-glass:rgba(12,14,20,.62);--lin2-edge:rgba(255,255,255,.12);--lin2-idle:rgba(255,255,255,.6)}",
+    "html.hz body #composer{background:var(--lin2-glass);-webkit-backdrop-filter:blur(32px) saturate(1.8);backdrop-filter:blur(32px) saturate(1.8);border:var(--chat-hw,1px) solid var(--lin2-edge);box-shadow:none;padding:12px}",
+    "html.hz body #composer>.hz-uitint{display:none!important}",
+    "html.hz.hz-ultra:not(.hz-calm) body #composer>.hz-ulit,html.hz.hz-ultra:not(.hz-calm) body #composer>.hz-urim{opacity:.2}",
+    "html.hz body #composer::after{filter:opacity(.25)}",
+    "html.hz body #hz-effort .hz-elevel::before,html.hz body #hz-effort .hz-elevel::after{display:none!important}",
+    "html.hz body #send:not(.stop){background:transparent;color:rgba(255,255,255,.28)}",
+    "html.hz body #composer.hastext #send:not(.stop){background:#eceef3;color:#0b0c10}",
+    "html.hz body #input::placeholder{color:var(--lin2-idle)}",
+    "html.hz body :is(#attach,#mic:not(.rec),#model-chip,#hz-effort .hz-pick svg){color:var(--lin2-idle)}",
+    "html.hz body #crow{gap:4px;align-items:center}",
+    "html.hz body :is(#attach,#mic,#send,#model-chip){width:32px;height:32px;flex:none}",
+    "html.hz body #hz-effort{gap:4px;align-items:center}",
+    "html.hz body #hz-effort .hz-pick{height:32px;padding:0 8px;gap:6px}",
+    "html.hz body #hz-effort .hz-sl{margin-left:8px}",
+    "html.hz body #hz-effort .hz-elevel{min-width:0;margin:0 8px 0 4px}",
+    "html.hz body #main:where(.home):not(#_) #input{padding:0 8px}",
+    "html.hz body #main:not(:where(.home)):not(#_) #composer{column-gap:4px;align-items:center}",
+    "html.hz body #main:not(:where(.home)):not(#_) #input{padding:8px}",
+    "html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}",
+    "html.tl:not(.tl-fs).hz.sbhide body:not(:where(.hero-on)):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}",
+    "html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #hz-top{height:72px}",
+    "html.hz:not(.tl) body #main:not(:where(.home)):not(#_) #chat-inner,html.hz:not(.tl) body #main:where(.hd5):not(#_):not(.zz):not(:where(.home)):not(#_) #chat-inner{padding-top:104px}",
+]
+_L770_NARROW = "{padding-left:96px;padding-right:96px}\n  /* 6b770 (LINEAR-2): the lights' zone is the brand's own 76 px, the header 20 px each side, so the gear sits on the corner */\n  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top{padding-left:20px;padding-right:20px}\n  html.tl:not(.tl-fs).hz body:not(.sbopen):not(#_):not(#_):not(#_) #hz-top>#hz-brand{padding-left:76px}\n}"
+def _l770_css_ok(pg):
+    try:
+        a_ = pg.index("/* ==== LINEAR-2 (6b770"); b_ = pg.index("/* ==== LINEAR-2 (6b770): end ==== */")
+    except ValueError:
+        return False
+    c_ = pg[a_:b_]
+    return (all(r_ in c_ for r_ in _L770_CSS) and pg.index("/* ==== LINEAR-2 (6b770") > pg.index("/* ==== LINEAR-1 (6b768): end ==== */")   # after linear-1, so it wins
+            and not re.search(r"text-shadow:(?!none)|drop-shadow|glow|0 0 (?:[2-9]|\d\d)px", re.sub(r"/\*.*?\*/", "", c_, flags=re.S))   # no glow or halo in the block
+            and _L770_NARROW in pg)                                                                                 # under 760: the same corner, in 6b644's one 760 px block
+check("6b770 the composer and the top bar (LINEAR-2 css, after LINEAR-1): the Mac window's header 20 px each side with the lights' zone inside the brand (the gear on the corner), one 72 px header everywhere; one frosted surface with a hairline (the dark tint reads where nothing is blurred behind it), no shadow, Ultra's inner tint gone and its turning rim at .2 (Calm's still rim at .25), no halo behind the level's name, Send faint until there is text, the placeholder and idle icons at one ink, 32 px keys 4 px apart (20 px glyph to glyph), the placeholder on the first glyph's edge, a conversation's field exactly 40 px (no scrollbar beside the text); no glow in the block",
+      _l770_css_ok(page), str([r_[:60] for r_ in _L770_CSS if r_ not in page]))
+def _l770_chg(r_):
+    i_ = page.rindex(r_)
+    m_ = (r_.replace("rgba(12,14,20,.62)", "rgba(21,21,23,1)").replace("blur(32px)", "blur(0px)").replace("display:none!important", "display:block").replace("opacity:.2", "opacity:1").replace("filter:opacity(.25)", "filter:none")
+          .replace("background:transparent;color:rgba(255,255,255,.28)", "background:rgba(255,255,255,.06);color:#fff").replace("#eceef3", "transparent").replace("var(--lin2-idle)", "#fff")
+          .replace("gap:4px", "gap:12px").replace("32px", "36px").replace("padding:0 8px", "padding:0 12px").replace("margin-left:8px", "margin-left:0").replace("min-width:0", "min-width:48px")
+          .replace("padding:8px}", "padding:9px 6px}").replace("padding-left:20px;padding-right:20px", "padding-left:96px;padding-right:96px")
+          .replace("padding-left:76px", "padding-left:0").replace("height:72px", "height:64px").replace("padding-top:104px", "padding-top:96px"))
+    return page[:i_] + m_ + page[i_ + len(r_):]
+_l770_cm = [_l770_chg(r_) for r_ in _L770_CSS] + [page.replace(_L770_NARROW, _L770_NARROW.replace("padding-left:20px;padding-right:20px", "padding-left:96px;padding-right:96px"), 1)]
+check("6b770 each of those rules, changed in turn, is caught", all(m_ != page and not _l770_css_ok(m_) for m_ in _l770_cm),
+      str([i_ for i_, m_ in enumerate(_l770_cm) if m_ == page or _l770_css_ok(m_)]))
+# ==== 6b770 linear-2: end ====
 
 
 passed = sum(1 for _n, o, _d in RESULTS if o)

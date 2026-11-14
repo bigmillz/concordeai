@@ -24515,3 +24515,71 @@ statement against the served page with no copies (base and branch compared); `no
 unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
 on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
 there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
+
+## 6b770 — linear-2: no list under the composer, one quiet composer, the gear on its corner (branch linear-2, from beta-8 92e620b, for beta 9; per Patrick at day Ultra over the ocean footage: "We can go way cleaner here. And I think we totally throw out the suggestions."; and of the top-right corner: "why is this settings button over here?")
+
+Measured in an offscreen WKWebView on a windowless dev copy whose sky folder links the cached Apple aerials, so the day
+Ultra home really is the turquoise shallows (clip 89 at 11:30) and the night the orbital sunrise's sky (clip 17 at 23:30);
+Balanced, Full and Calm, Medium and Ultra, 1440 and 760.
+
+**1. The list is gone.** The "suggestions" are the recent chats under the composer (beta 4) and their day glass card. Gone
+at every level, with everything that only served them: the `#hz-history` markup, `hzHistoryPaint` and `hzWhen`, their
+callers (`modeShow`, `renderChats`, `hzHomePaint`, a resize listener), the row click, the `.hz-row` rules and the keyboard
+ring's entry, the day and night cards (6b731, 6b731 follow-up 13, 6b768) with the rows' day ink, follow-up 11's
+ResizeObserver, `lin-jump`'s entry and the list's share of `hzBalance`. Chats stay in the sidebar and the ⌘K palette. The
+composer sits on the golden point on its own (6b542's balance; the greeting centred in the room above), which with nothing
+under it puts the greeting and the composer together a little above the window's middle; nothing else was moved.
+
+**2. One quiet composer** (the LINEAR-2 css block after LINEAR-1):
+- one frosted surface at every level, day and night: `rgba(12,14,20,.62)` with a 32 px blur and 1.8 saturation, a device-
+  pixel hairline at 12 % white (20 % focused), no shadow. The tint is the part that reads where nothing can be blurred
+  behind the page (the Mac window's native sky is a layer under the web view, which `backdrop-filter` can't reach);
+- Ultra: the inner blue tint (`.hz-uitint`) gone; the turning rim and its comet kept as a whisper at .2, Calm's still rim
+  (`#composer::after`, also effects off) at .25 through a filter so its in and out animations keep working. If .2 still
+  reads as an outline to Patrick, the next step is to cut the rim (one rule);
+- the dark smudge behind "Ultra" was `.hz-elevel::after` (an 80 px dark gradient behind the label for its old gliding
+  highlight): gone, with `::before`;
+- Send: transparent with a 28 % arrow while the box is empty; the light key (#eceef3, dark arrow) once there is text;
+- one row on one centre line: 32 px keys 4 px apart, the mode's 8 px sides, the slider 8 px in, the level's name 4 px after
+  the track and 8 px before More modes, so every glyph-to-glyph gap is 20 px; the name takes its own width (it reserved
+  Medium's 48 px, which left a hole after "Ultra"); the placeholder starts on the attach glyph's edge;
+- the placeholder and every idle icon (attach, mic, More modes, the mode's chevron) at one ink, 60 % white; the mode's
+  name brighter as the value;
+- in a conversation the row is the composer itself: the same 4 px between keys, and the field exactly its 40 px. It was
+  9 + 24 + 9 = 42 in a 40 px box, so WebKit showed a scrollbar thumb beside the text from the first letter (a quirk since
+  6b692's 16 px type).
+
+**3. The top bar** ("why is this settings button over here?"). Measured at 1440, 1320, 760 and 640, plain and as the Mac
+window (`html.tl`, and `tl-fs`), home, a conversation, Code, the sidebar open and shut, Settings open:
+- **the gear** stood 96 px in from the right edge (1188–1224 at 1320) wherever the header kept the traffic lights' zone:
+  that rule reserved 96 px on both sides to keep the lanes on the window's centre. The empty `#hz-effort-slot`,
+  `#hz-machines` and hidden `#hz-update` take no room (display none; no flex gap). Now the Mac window's header pads 20 px
+  each side and the lights' zone is the brand's own 76 px inside the first column: the menu key still starts at 96, the
+  lanes stay on the exact centre (equal side columns), the gear sits 20 px from the corner. Elsewhere it is 24 px, the
+  mirror of the menu key's 24 px; with the narrow drawer open, 16. When the machines or "Update ready" show, they sit just
+  left of the gear with the group's one 12 px gap;
+- **one centre line**: the conversation's header was 64 px outside the Mac window (72 in it and on the home), so its controls
+  sat 4 px above the sidebar's top row (the new-chat key). It is 72 everywhere now, the conversation still 32 px below it
+  (104 px top padding, as in the Mac window). Every control of the top and the sidebar's top row on y = 36 in every case;
+- **the lanes** are on the window's exact centre wherever the header spans the window (the home, the sidebar shut, the Mac
+  window with its lights). With the sidebar open the header belongs to the pane and the lanes centre on it (124 px right of
+  the window's centre at 1440), which keeps them over the reading column; shifting them to the window's centre would put
+  them 124 px off the conversation under them, so that was left as it is;
+- **the wordmark** keeps 12 px after the menu key, which is 96 px in under the lights (16 px right of the green button);
+- **dragging**: the header and the brand keep `data-tauri-drag-region` on themselves, so a press in the lights' zone, now
+  the brand's padding, still drags the window.
+
+**Copy:** none changed. No string was added or reworded; the list's labels ("Recent chats", the rows' titles and days) are
+gone with it.
+
+**Pins (tests_smoketest.py).** New block `6b770 linear-2`: the list gone (eight pieces absent, the painters' callers and the
+balance's line as they are now; five pieces put back, each caught), twenty-three LINEAR-2 rules and the narrow pair in 6b644's one 760 px block (the drawer check counts three such queries; each changed caught; the
+block after LINEAR-1 and free of glow). Re-anchored, not loosened: 6b555's header check (the list's markup and code now
+must be absent; the live home case wants chats saved and no row, the composer still on the golden point; its row mutant
+puts a row back; and since 6b770 its harness measures the gear's inset, 16 to 24 px in every case, and one centre line for
+the top and the sidebar's top row, with a served mutant putting back the 96 px reservation and the 64 px header, both
+caught); 6b731 follow-up 9 (no card and no rows instead of the card's rules, the mask clause anchored on the film bars'
+end, a mutant putting the card back); follow-up 11 (the list's observer and its share of the balance gone); 6b768's
+`lin-jump` list and its night-card rule. Affected sections re-run statement by statement against the served page with no
+copies, base and branch compared; the live 6b555 header check passes on the branch (52 cases); `node --check` on every
+served script; no unreplaced tokens. The full gauntlet was not run.
