@@ -25141,3 +25141,115 @@ like Claude, where it's just a control or Apple D or command D, and it starts pu
   the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
 - **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
   monitor): only Patrick's keyboard in the C++ window shows them.
+
+## 6b778 — settings-3: Settings to the Claude app's feel, at the app's density (branch settings-3, from beta-9 3fbdd69 + cohesion-1's token block ef447be; per Patrick: "Like just so much more clean, intuitive, polished… we don't have the settings right. They don't look right. Like nothing looks quite right"; earlier "Claude and Astra just feel so much more perfect", "it doesn't have that fit and finish")
+
+The bar was the Claude desktop app's settings, then the design rules of 2026-11-14 (scratchpad `design-rules.md`: rule 5 "Settings
+and dialogs are the same app", fix 10 "Settings at app density") on the one token set (6b777, cherry-picked as ef447be). One css
+block, SETTINGS-3, after LINEAR-3 (every rule `html.hz #about-veil.sx3 …`, tokens only), and one js block, `settings-3 (6b778)`
+after polish-js (`sx3Build`, run once at the end of `sxSetSimplify`, which moves the page's own nodes as `sxSetPanes` did: every
+id and handler kept, the served HTML unchanged). Horizon only.
+
+**The audit (what was there, what was off).** General held two jobs (updates, and the microphone's four rows); You hid the answer
+length, sharing with the cloud, the index, importing, the account and Erase everything behind one Advanced, with your chats and
+folders between; Models was both a page (it opened Local) and a parent, its four indented 14 px under it with no header; Cloud said
+"While on, prompts leave your machines" over no switch (the switch was hidden until a key existed) and listed the providers as grey
+names with no state and no way to act on one; About was one dot-joined line; the sheet was see-through (two backdrop blurs), 800 x
+620 fixed, so Appearance was 30 % rows and 70 % empty; it hid the top bar but left the sidebar undimmed; labels 14-15 px 600 beside
+13 px elsewhere; rows 56 apart, controls 36 to 40 (segmented 40, buttons and menus 40, switches 24); the close key 16 px above the
+title's centre; the cards boxed in cards; switch rows were bare divs a mouse could click and a keyboard could not reach; the accent
+in Settings was white (6b551's scope set `--accent` to the ink). The council dialog (Advanced) showed "LOCAL MODELS" and "CLOUD
+MODELS" in tracked caps over nothing while its lists loaded.
+
+**The structure (every function kept).** The rail, flat, 32 px rows, one edge, text and a 16 px icon: General · Appearance · Voice ·
+You · Privacy and data · (a quiet "Models" header, not a row) Local · Cloud · Servers · Usage · About.
+- General: Updates (the version with its news, What's new, Check now; the channel; Check automatically).
+- Appearance: Look, Effects (Look stays until trim-2 takes Classic out).
+- Voice (new, out of General): Microphone (C++ window only), Language, Keep microphone ready, Clean up dictation.
+- You: Name, Keep in mind, Save; Answers › Answer length (out of Advanced).
+- Privacy and data (new, out of You and its Advanced): Chats and folders (Use my chats, the folders, add a folder, Share with cloud,
+  the index with Read again); Import; Account (the card, the dev note, Open account); Erase (last, on its own).
+- Local, Servers, Usage: as they were, restyled. Cloud: Use cloud models (always shown; off and waiting with no key), Providers (each
+  a row: its mark, its state — In use, Connected, resting Nm, the failure, No key — and Add key or Replace key, which picks it in the
+  form and puts the caret in the key field), Add a key (Provider, API key + Save). About: Version, Chip, Memory, Models installed
+  (the accelerator left out, as 6b625 had it), then the site.
+- `sxSetRedirect`: a request for the account or Your stuff opens Privacy and data, and Your stuff (kept whole, nested) is "on" there
+  so its refresh and polling run as before.
+
+**The look.** A solid panel (`--surface-2`, a hairline, radius `--r-card` 14) over a full-window scrim (`--surface-1` at 62 %, no
+blur; the page stays in place under it: `sx-setopen`'s step-back is undone for SETTINGS-3), 840 wide, its height the pane's up to
+80 % of the window (it changes size between panes; the rail sets the floor); the content column at most 600; the title 17/560 with
+the close key on its centre line; section headings 13/560; rows 40 apart (56 with a helper) on inset hairlines that add nothing to
+the row; labels 13/400 `--ink-1`, helpers 12 `--ink-2`; one control height 32 (buttons, menus, fields, the segmented track) and
+radius 10, chips 6, a round switch (`--accent` when on), one focus ring (the accent, 2 px, keyboard only). At 900 and under the
+panel fills the window less 24; at 640 it is the window (the rail kept on the left, 160); at 520 and under the rail runs along the
+top. Switch rows are switches now: tabindex 0, role switch, aria-checked kept by the class, Space or Enter flips them (`sx3Switches`).
+
+**Servers' sleep switch (per Patrick, relayed: his server kept being switched to sleep without his intent).** Turning "Sleep when
+idle" on now takes the person's own click on the switch (a change event a script or a repaint raises is put back and sends nothing:
+`ev.isTrusted`), then "Turn on" under "Sleep when idle? It may not wake over Wi-Fi." (Cancel sends nothing); off is sent at once.
+`srvSleepSend` is the one writer. Both cards (Horizon's and Classic's) carry the question. Nothing in the page sends the setting on
+render (checked: the only writer was the change handler, and it is gated); whether the server kit treats a minutes-only save as "on"
+was not checked (the kit is outside Settings).
+
+**The council dialog (Advanced):** its two lists say "Loading…" until the answers are back, the compositor menu stays invisible while
+empty, its headings in sentence case.
+
+**Copy, old to new (for Patrick's approval):**
+- Rail: "Models" (a page) → "Models" (a header); new "Voice", "Privacy and data".
+- General: the "Microphone" group → Voice; "Check for updates" → "Check automatically", helper "At launch and once a day" (it was the
+  hover text "At launch and once a day.").
+- Voice: "Dictation language" → "Language"; new helpers "Open 15 seconds after you dictate" (the hidden note said "On for 15 seconds
+  after you dictate.") and "Takes out ums, fixes punctuation" (the hover text said "Takes out the ums and repeats and fixes the
+  punctuation, on this computer.").
+- You: "Response length" → "Answer length", under a new heading "Answers".
+- Privacy and data: headings "Chats and folders", "Import", "Account", "Erase"; "Use my chats" + "Answers can use your past chats";
+  "Share with cloud" + "Off keeps them on your machines"; "Read everything again" → a row "Index" (the server's index line under it)
+  with "Read again"; the button "Import chats" → a row "Import chats" + "From another chat app" with "Import…"; the button "Erase
+  everything…" → a row "Erase everything" + "This can't be undone." with "Erase…".
+- Cloud: the line "While on, prompts leave your machines. Details" → the helper of a new row "Use cloud models" ("Add a key below
+  first." with no key); headings "Providers", "Add a key"; rows "Provider", "API key"; a provider's "· no key" → "No key", a working
+  key that is not in use → "Connected", "· resting 30m" → "resting 30m"; new keys "Add key" / "Replace key".
+- About: "ConcordeAI 7.0 beta 5 (build 282) · M4 PRO · 48 GB" → rows "Version", "Chip", "Memory", "Models installed".
+- Local: "install" / "remove" → "Install" / "Remove" (css).
+- Servers: new "Sleep when idle? It may not wake over Wi-Fi." with "Cancel" and "Turn on".
+- The council dialog: "LOCAL MODELS", "CLOUD MODELS", "COMPOSITOR" (caps by css) → sentence case; new "Loading…".
+
+**Verified** (the stills were taken before the last small edits: the helpers shortened, the hairlines drawn as inset shadows so a row
+is exactly 40, the lights' clearance at 640, the top rail under 520; the live checks after them are the gauntlet's). Headless WKWebView (scratchpad `uf-tools/wkd`), every pane at 1440 and 760, night and day, plus 640 at night, before
+and after (`scratchpad/set3-shots/before-*`, `after-*`), and a lived-in copy (`lived-*`: the update channel beta with automatic checks
+off, the microphone kept ready, clean-up off, Portuguese (Brazil), a long name and a long note, answer length Detailed; in the page,
+stand-in servers — one asleep through a relay, one awake with a very long name and five models — every cloud state, two folders, one
+very long) at 1440, 760 and 640, day and night: no page error, nothing sideways, every control hittable (`elementFromPoint`), the close
+key's centre on the title's (0 px), controls 32, labels 13/400, titles 17/560. Contrast on the panel: ink-1 15.0, ink-2 6.8, the accent
+8.4, danger 4.5; ink-3 (3.9) only for the rail's icons and placeholders (the Models header moved to ink-2). Headless Chromium with real
+keys and clicks (Playwright's, `--use-mock-keychain`): ⌘, opens on General, the arrows walk the rail, Tab reaches the switch rows,
+Space flips one, the ring is the accent, Esc closes and gives focus back, the sleep switch asks and sends nothing until Turn on.
+
+**Gauntlet.** New block 6b778 (the css with 19 mutants and a token lint: no colour but the accent's own value, no px but the hairline;
+the wiring, 5 mutants; the sleep switch, 4 mutants; a live Chromium pass at 1440, 760 and 640 with stand-ins, 5 live mutants).
+Re-anchored, not loosened: 6b625's live check (840 wide and at most 80 % high, radius 14, rail 192 of 32 px rows on .08, the rows
+40/56, Voice and Privacy and data in the rail and the walk, General's three controls, About's facts shown, the knob the primary ink,
+the groups flat (radius 0, no fill; they were 8), helpers counted with the notes, no blur, the page behind at 1; the You pane without
+the folder field and the account) and three of its mutants moved to SETTINGS-3's own rules (rows, the cloud helper, the page behind);
+6b346's "box left enabled" mutant on `srvSleepSend`; 6b346's wiring pin on `body={id:id,enabled:false}` plus the trusted-click guard.
+Also re-anchored: 6b644's Settings mutant (the 96 px top-row clearance is superseded; the mutant takes away the rail's own clearance
+of the traffic lights at 640, which this branch added after 6b644 caught the rail's first two rows under the lights), and 6b691's
+`[hidden]` pin made specific to the dialogs' rule (6b772's `#dictmic-row[hidden]` rule came first and took the mutant: red on beta-9
+already). Sections run, trimmed (the preamble's copies, the helpers the sections use, the sections; ports 9976/9977/9979, niced):
+6b778 + 6b690 + 6b691 + 6b763 + 6b768: 29/29; 6b644: 10/10 (beta-9 base 10/10; this branch 8/10 until the lights fix and the mutant
+moved); 6b625 + 6b762 + 6b771 + 6b346: 30/32 on the first pass (the two reds are the ones fixed above), and on the last pass 6b625's
+live check green before the run was stopped (the laptop overheating: the coordinator stopped every local run), so 6b625's live
+mutants, 6b762, 6b771 and 6b346 were not re-run after the final edits. `settings-look (6b551)`, `6b692` and `bring your chats (6b529)`
+did not run (the trim could not build their helpers); none of their pins reads what this branch changed (the served HTML is unchanged).
+Static after the last edit: both files parse, `node --check` on the page's script, every re-pointed anchor found once.
+
+**Left / worth knowing.**
+- The Classic `:root{--accent:#ececec}` after the token block outranks 6b777's `--accent` page-wide; SETTINGS-3 sets the token's value
+  on the sheet itself until cohesion-1 reconciles the two (then that line goes).
+- A per-provider on/off switch (the critique's "a toggle on every provider row") needs a server flag the app does not have (every
+  healthy key drafts); each row has a state and a key button now. Asked of Patrick.
+- The account card says "Local account. Everything stays on your machines.", which is not true with a cloud key; its words are the
+  server's (`paintAccount`), left as they were.
+- The sheet's height follows the pane, so it changes size between panes (as the rules ask).
+- The C++ window's Microphone row was not seen (WKWebView headless shows the pywebview page); its row is styled like the others.
