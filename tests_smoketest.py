@@ -36686,7 +36686,7 @@ check("copy buttons (6b464): delegated .ccopy handler, textarea+execCommand fall
       and "function copyText(t){" in _cp and 'document.execCommand("copy")' in _cp
       and "navigator.clipboard.writeText(t).then(()=>true,()=>false)" in _cp
       and _cp.index('document.execCommand("copy")') < _cp.index("navigator.clipboard.writeText(t).then(()=>true,()=>false)")
-      and 'set(ok?"Copied":"Couldn\'t copy")' in _cp
+      and 'set(ok?"Copied":"Couldn\\u2019t copy")' in _cp   # 6b787: the curly apostrophe
       and 'code.querySelector("pre code")' in _cp and "pre.textContent" in _cp
       and "copyText(text).then(ok=>{" in _cp and "navigator.clipboard.writeText(pre" not in _cp)   # the answer's copy goes through copyText too (6b528)
 # ==== 6b461 the Code lane: server first, a wake with ten seconds and a Skip, bars that follow: begin ====
@@ -39526,7 +39526,7 @@ check("horizon: Effort (Low, Medium, High, Max, Ultra) is sent with each questio
 # THE MODE PICKER (OVERRIDE 3): the name only; a glass menu of the four modes, what each is for,
 # its machines' dies, its real models sliding out on hover, Escape and arrows; no hint in the composer
 check("horizon: the mode picker shows the name only and opens a menu of the modes (what each is for, its machines, its real models on hover, the current one marked); no description or time hint in the composer",
-      'const HZ_MODE_DESC={"Fast":"Fast answers","Thinking":"Thinks it through",' in _MILLENAI_SRC
+      'const HZ_MODE_DESC={"Fast":"Quick answers","Thinking":"Thinks it through",' in _MILLENAI_SRC   # 6b787: Fast said once
       and '"Pro":"Every model on your machines","Max":"Every model, every machine"};' in _MILLENAI_SRC
       and 'o.setAttribute("role","menuitemradio")' in _hz_js and 'o.setAttribute("aria-checked",String(m===t));' in _hz_js
       and 'class="hz-pick" aria-haspopup="menu" aria-expanded="false" aria-controls="hz-menu"' in _hz_js
@@ -44632,7 +44632,7 @@ def _names544(pg, src, js, al):
     return (not _GREEK544.search(pg)                                        # no Greek display name anywhere in the page
             and 'const MODE_NAMES={};' in pg and "const modeName=t=>MODE_NAMES[t]||t;" in pg
             and 'function hzModes(){return ["Fast","Thinking","Pro","Max"].filter(n=>TIER_META[n]);}' in js
-            and 'const HZ_MODE_DESC={"Fast":"Fast answers","Thinking":"Thinks it through",\n  "Pro":"Every model on your machines","Max":"Every model, every machine"};' in pg
+            and 'const HZ_MODE_DESC={"Fast":"Quick answers","Thinking":"Thinks it through",\n  "Pro":"Every model on your machines","Max":"Every model, every machine"};' in pg
             and 'const HZ_EFFORT=["Low","Medium","High","Extra","Ultra"],HZ_EFFORT_KEY=["low","medium","high","max","ultra"],HZ_EMAX=HZ_EFFORT.length-1;' in js
             and 'const hzModeWords=s=>String(s||"").replace(/^(Fast|Thinking|Pro|Max)(?=$| \\u00b7 )/,m=>modeName(m));' in pg   # the page carries the escape itself
             and al.get("Deep") == "Max" and al.get("Vera Rubin") == "Max" and "Vera Rubin" not in _tiers544   # Deep is gone (6b765)
@@ -46085,7 +46085,8 @@ def _b3_hdr_static(css, js, pg):
             and ".hz #hz-top.hz-hd3 #hz-lanes button{min-width:0;" in css and ".hz #hz-top.hz-hd5 #hz-lanes{position:absolute;" in css
             and "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)" not in css                  # the lanes never at the window's absolute centre
             and _B624_LOOP in fit and "top.classList.remove(...HZ_HD);" in fit
-            and 'if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");' in fit
+            and 'if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");' not in fit   # 6b787: the lanes fold only when they must
+            and "    // (qa-7) the working views fold the lanes only when they must, as the home does" in fit
             and 'var HZ_HD=["hz-hd1","hz-hd2","hz-hd3","hz-hd4","hz-hd5","hz-hd6","hz-hd7","hz-hd8"],HZ_LANES_MENU=940;' in js
             and ".hz #hz-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:16px;padding:0 24px}" in pg   # 6b624's rule sits after the Horizon slice: read from the served page
             and "if(tl&&b.left<88&&b.top<56)l=true;" in js and 'for(const q of ["#hz-sb","#hz-mark"]){const b=vis($(q));if(!b)continue;' in js
@@ -46103,7 +46104,7 @@ def _b3_hdr_static(css, js, pg):
             and "#skyline" not in css and "#celebrate" not in css      # (6b775) Classic's backdrop and band are gone
             and "function hzBalanceFor(H,compH){" in js)
 _b3_h_ok = _b3_hdr_run()
-_b3_h_mut = _b3_hdr_run([[_B624_LOOP, ""], ['if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");', ""],
+_b3_h_mut = _b3_hdr_run([[_B624_LOOP, ""],
                          [".hz #hz-sb,.hz #hz-mark,.hz #hz-right,.hz #hz-lanes{flex:none}\n", ""], [".hz #hz-mark{min-width:max-content}\n", ""]])
 _b3_h_mut2 = _b3_hdr_run([['<button id="hz-settings" type="button" class="hz-ib"', '<button id="hz-settings" type="button" class="hz-ib" style="display:none"'],
                           ['["#update-flag","#up-go"].forEach(q=>{const e=$(q);if(e)mo.observe(e,{attributes:true,attributeFilter:["hidden","disabled"]});});', ""],
@@ -54856,7 +54857,7 @@ def _l770_gone_ok(pg):
             and "  hzMachinesPaint();hzLanePaint();hzModesPaint();hzHeaderFit();hzGlowFit();" in pg
             and "const pb=Math.max(16,hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);" in pg)
 check("6b770 the list under the composer is gone, code and all: no #hz-history, no painter or callers, no rows, no day or night card, no observer, no share of the balance (the composer on the golden point on its own); chats stay in the sidebar and the palette",
-      _l770_gone_ok(page) and '<aside id="sidebar">' in page and "chats.slice(0,8).forEach(c=>out.push(" in page,
+      _l770_gone_ok(page) and '<aside id="sidebar">' in page and "chats.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8).forEach(c=>out.push(" in page,   # 6b787: the newest first
       str([g_ for g_ in _L770_GONE if g_ in page]))
 _l770_gm = [page + "<nav id=\"hz-history\"></nav>", page + "function hzHistoryPaint(){}", page + "<style>.hz .hz-row{display:grid}</style>",
             page.replace("hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH);", "hzBalanceFor(innerHeight,c.getBoundingClientRect().height)-nmH-hiH);", 1),
@@ -57465,6 +57466,124 @@ for _mn, _ma, _mb in _C782_MUT:
         _c782.append((_mn, "not caught"))
 check("6b782's rules each break a check when broken (%d mutants)" % len(_C782_MUT), not _c782, "%r" % _c782)
 # ==== 6b782 parallel takes: end ====
+
+# ==== 6b787 qa-7: begin ====
+print("== qa-7 (6b787): the last experience pass for 7.0 ==")
+# 6b787, per Patrick: "make the entire experience perfect" ("it just feels rough… like alpha"). A first-time user's walk of
+# every flow in headless WebKit and Chromium against a dev copy with stand-in streams found what broke the design rules of
+# 2026-11-14; each fix is pinned here, the behaviours in node with a mutant each, the look as the one QA-7 css block.
+_q787_css = page[page.index("/* ==== QA-7 (6b787,"):page.index("/* ==== QA-7 (6b787): end ==== */")] if "/* ==== QA-7 (6b787," in page else ""
+_Q787_RULES = (
+    "html.hz body .hz-stage .fstage .fpath:not(#_),html.hz body .hz-stage.verdict .fn-k:not(#_){font:var(--fw-2) var(--fs-12)/16px var(--font-ui);letter-spacing:0;text-transform:none;color:var(--ink-3)}",
+    "html.hz body .hz-risk:not(#_){font:var(--fw-2) var(--fs-12)/16px var(--font-ui);letter-spacing:0;text-transform:capitalize}",
+    "html.hz body .hz-run.conn>.hz-risk:not(#_){text-transform:uppercase}",
+    "html.hz body .hz-stage:not(.done):not(.verdict):not(#_)::before{border-radius:var(--r-full)}",
+    "html.hz body #sx-fnhome #fn-cloud-row #fn-cloud:not(#_){width:var(--sp-8);height:var(--sp-5);border-radius:var(--r-full);background:var(--hair-2)}",
+    "html.hz body .chat-err:not(#_){border-left:0;padding-left:0}",
+    "html.hz.coh .msg.ai .body table:not(#_){border-top:0;border-bottom:0;",
+    "svg :is(path,rect,circle,line,polyline,polygon,ellipse):not(#_){vector-effect:non-scaling-stroke;stroke-width:1.5px}",
+    "html.hz.hz-kb body #composer .cbtn:not(#_):focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--accent)}",
+    "html.hz #about-veil.sx3 .sx-group:not(#_){overflow:visible}",
+    "html.hz #about-veil.sx3:has(#turbo:not(:checked)) .sx3-inuse::before{content:\"Connected\"}",
+    "html.hz.coh .msg.ai.lstopped>.ans-foot:not(:has(.coh-line)):not(#_){order:5;margin-top:calc(-1 * var(--sp-8));pointer-events:none}",
+    "@media (max-width:600px) and (min-width:441px){html.hz body #hz-effort:not(.compact):not(#_){order:2;flex:0 1 auto}}",
+    "@media (max-width:600px){html.hz body #hz-effort:not(#_) .hz-sl{--hz-sw:88px;--hz-ph:4px;",
+    "html.hz body #hz-menu:not(#_){background:var(--surface-2)}",
+    "html.hz body #sidebar .chat-item .ct:not(#_),html.hz body #hz-lanes button:not(#_),html.hz body #palette :is(.pt,.pk):not(#_),html.hz body .cday:not(#_){font-weight:var(--fw-1)}")
+check("6b787 the details, as one css block of tokens only (no literal colour, radius or size), last in the page's style: sentence case "
+      "for Funnels' labels and the run tags (SSH kept), round stage marks and the Settings switch in Funnels, an error an icon and no "
+      "red bar, a table's lines its rows', one icon stroke, the composer's keys ringed, Settings' switch ring unclipped, \"In use\" "
+      "only with cloud models on, two weights, a stopped answer's line beside its keys, the composer's row kept at 520, the menu raised",
+      bool(_q787_css) and _c777_lint(_q787_css) == {} and all(r_ in _q787_css for r_ in _Q787_RULES)
+      and page.index("/* ==== QA-7 (6b787): end ==== */") < page.index("</style>", page.index("/* ==== QA-7 (6b787,"))
+      and page.index("/* ==== SETTINGS-3 (6b778): end ==== */") < page.index("/* ==== QA-7 (6b787,")
+      and _c777_lint(_q787_css + "html.hz .q{color:#fff}") != {},
+      "%r" % [r_[:60] for r_ in _Q787_RULES if r_ not in _q787_css])
+# the palette: the newest chats first (the array is the store's order, not the sidebar's), a message hit as plain words
+def _q787_pal(pg):
+    js = ("var chats=[{id:'a',title:'Old',ts:1,messages:[]},{id:'b',title:'New',ts:9,messages:[{role:'assistant',content:"
+          "'Intro text here.\\n\\n## The script\\n\\n- **Silicon Valley** anchors the tech industry and `code` too, then a long tail of words after it.'}]},"
+          "{id:'c',title:'Mid',ts:5,messages:[]}];function palKind(){return 'chat';}function palActions(){return [];}function loadChat(){}\n"
+          + _jsfn(pg, "function palSnip(t,i,n){") + _jsfn(pg, "function palSearch(q){")
+          + "const e=palSearch(''),h=palSearch('silicon');process.stdout.write(JSON.stringify({order:e.map(x=>x.t),sub:(h[0]||{}).sub||''}));")
+    try:
+        return _node_json(js, "q787p.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+_q787_p = _q787_pal(page)
+_q787_pm = _q787_pal(page.replace("chats.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8).forEach(", "chats.slice(0,8).forEach(", 1))
+_q787_pm2 = _q787_pal(page.replace('x=x.replace(/```[A-Za-z]*|`|\\*\\*|__/g,"")', "x=x", 1))
+check("6b787 the palette lists the newest chats first and shows a message hit as words (no \"**\", \"##\" or a mid-word cut), its "
+      "empty line the sidebar's \"Nothing matches\"; the mutants (the store's order, the marks kept) are caught",
+      _q787_p.get("order") == ["New", "Mid", "Old"] and _q787_p.get("sub", "").startswith("\u2026")
+      and "Silicon Valley anchors" in _q787_p.get("sub", "") and "**" not in _q787_p.get("sub", "") and "#" not in _q787_p.get("sub", "")
+      and _q787_pm.get("order") == ["Old", "New", "Mid"] and "**" in _q787_pm2.get("sub", "")
+      and "presults.innerHTML='<div class=\"pempty\">Nothing matches \\u201c'+esc(pq.value.trim())+'\\u201d</div>';return;" in page
+      and "Nothing found</div>" not in page,
+      "%r" % [_q787_p, _q787_pm.get("order"), _q787_pm2.get("sub")])
+# a Stop holds the queue: the next entry waits for Send now (or the next answer you send), and the line says so
+def _q787_q(pg):
+    js = ("var generating=false,pendingImages=[],pendingDocs=[],curChat='c',sent=[],cqOver=null;function cqSync(){}function sendSafe(){sent.push(cqOver);cqOver=null;}\n"
+          "var cqList=[{id:'q1',text:'one',chat:'c'},{id:'q2',text:'two',chat:'c'}],cqHold=true;var abortCtl=null;\n"
+          + _jsfn(pg, "function cqDrain(){") + _jsfn(pg, "function robQueuedLine(){")
+          + "const r={};cqDrain();r.held=cqList.length;r.line=robQueuedLine();cqHold=false;cqDrain();"
+          + "setTimeout(()=>{r.sent=sent;r.left=cqList.length;process.stdout.write(JSON.stringify(r));},120);")
+    try:
+        return _node_json(js, "q787q.js")
+    except Exception as e_:
+        return {"err": repr(e_)}
+_q787_qo = _q787_q(page)
+_q787_qm = _q787_q(page.replace("  if(cqHold)return;   // (qa-7)", "  if(0)return;   // (qa-7)", 1))
+check("6b787 a Stop holds the queue (pressing Stop started the next follow-up at once): the composer's Stop, Escape and the live "
+      "line's Stop hold it, a send or Send now lets it go, the line says \"Held after Stop\"; the mutant (no hold) is caught",
+      _q787_qo.get("held") == 2 and _q787_qo.get("line") == "Held after Stop" and _q787_qo.get("sent") == ["one"] and _q787_qo.get("left") == 1
+      and _q787_qm.get("held") == 1
+      and 'sendBtn.addEventListener("click",()=>{ robStopHere()?(cqHold=true,abortCtl.abort()):sendSafe();' in page
+      and "if(robStopHere()){e.preventDefault();cqHold=true;abortCtl.abort();return;}" in page
+      and "  if(robStopHere()){cqHold=true;abortCtl.abort();}\n});" in page
+      and "const text=cqText().trim(),fromQ=cqOver!=null;cqOver=null;cqHold=false;" in page
+      and '  if(act==="now"){cqHold=false;' in page,
+      "%r" % [_q787_qo, _q787_qm])
+# a Code or Your apps run: the live line says it waits on you; the work box that froze at "Working 0:00" folds
+def _q787_live(pg):
+    js = "const IS_PC=false;const SRV_SEP=\" \\u00b7 \";const esc=s=>String(s);let engineState={},lastModels=\"\";\n"
+    js += "const document={body:{classList:{contains:()=>false}},querySelector:()=>null,querySelectorAll:()=>[]};\n"
+    i_ = pg.index("var RUN_RX="); js += pg[i_:pg.index("\n", i_) + 1]
+    for h in ("const STEP_ORDER=", "const THINK_WORDS=", "const MACH="):
+        js += _jsconst(pg, h)
+    for h in ("function fmtTok(n){", "function fmtSecs(s){", "function thinkPhrase(steps,status,nDrafts){", "function machineKind(label){",
+              "function machineName(label){", "function livePhrase(steps,running,status,drafts,comp,done){"):
+        js += _jsfn(pg, h)
+    js += ("process.stdout.write(JSON.stringify([livePhrase([{id:'act1',s:'done'},{id:'act2',s:'wait'}],[],'',[],'',null).text,"
+           "livePhrase([{id:'conn',s:'done'},{id:'cmd1',s:'run'}],[],'',[],'',null).text,livePhrase([{id:'search',s:'run'}],[],'',[],'',null).text]));")
+    try:
+        return _node_json(js, "q787l.js")
+    except Exception as e_:
+        return [repr(e_)]
+_q787_lo = _q787_live(page)
+_q787_lm = _q787_live(page.replace('RUN_RX.test(String(x.id||""))))return {text:"Waiting for you",who:[]};', 'RUN_RX.test(String(x.id||""))&&0))return {text:"Waiting for you",who:[]};', 1))
+check("6b787 a Code or Your apps run says \"Waiting for you\" while an approval waits and \"Running\" while a step runs (it said "
+      "\"Working\"), a plain answer's words unchanged; its frozen work box folds (the rows are the status); the mutant is caught",
+      _q787_lo == ["Waiting for you", "Running", "Searching the web"] and _q787_lm[0] != "Waiting for you"
+      and 'if(root.querySelector(":scope>.lin-work:not(.lw-out)"))linWorkFold(root);runsPaint(root,{steps:steps});return;}' in page,
+      "%r" % [_q787_lo, _q787_lm])
+# words: one meaning a word, sentence case, the chip as Apple writes it, the code card's keys
+check("6b787 the words: Fast's line \"Quick answers\" (not \"Fast answers\"); Funnels' effort Quick and Thorough (Fast is the mode's "
+      "word); the mode menu's server rows in sentence case; the code card's Lines and Copy; \"Couldn’t copy\" with the curly "
+      "apostrophe; a failed key \"Key failed\" with the provider's words as its tooltip; the Mac's chip \"M4 Pro\", not \"M4 PRO\"",
+      '"Fast":"Quick answers"' in page and '"Fast answers"' not in page
+      and '<span>Quick</span></label>' in page and '<span>Thorough</span></label>' in page and "<span>Normal</span>" not in page
+      and '"Not answering":(typeof srvAsleep==="function"&&srvAsleep(x))?"Asleep · wakes when you ask":m===base?"Its strongest model":""' in page
+      and 'title="Line numbers">Lines</button>' in page and 'title="Copy">Copy</button>' in page and 'copyFlash(b,ok,"Copy",false)' in page
+      and 'r.classList.contains("bad")?SX3_CKST.fail:SX3_CKST.no;' in page
+      and '        return brand[6:]\n' in _MILLENAI_SRC and "return brand[6:].upper()" not in _MILLENAI_SRC, "")
+# the working views keep the lanes the home shows (the controls don't move on the send; design rule 2)
+check("6b787 the lanes stay the segmented tabs in a chat wherever they fit (a chat at 760 folded them into a menu the home didn't), "
+      "and a sidebar glyph replaces the three unequal lines",
+      'if(top.getBoundingClientRect().width<HZ_LANES_MENU&&!$("#hero"))top.classList.add("hz-hd5");' not in page
+      and "    // (qa-7) the working views fold the lanes only when they must, as the home does" in page
+      and '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/>' in page and 'M4 7h16M4 12h16M4 17h10' not in page, "")
+# ==== 6b787 qa-7: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
