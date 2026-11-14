@@ -5479,7 +5479,7 @@ _ros0 = _MILLENAI_SRC.index("const rosArmed={};")
 _dlp0 = _MILLENAI_SRC.index("function dlPct(m){")
 _rjs = (_MILLENAI_SRC[_esc0:_MILLENAI_SRC.index(";}\n", _esc0) + 3]
         + _MILLENAI_SRC[_dlp0:_MILLENAI_SRC.index("\n", _dlp0) + 1]
-        + _MILLENAI_SRC[_MILLENAI_SRC.index("function sizeLabel(x){"):_MILLENAI_SRC.index("\n", _MILLENAI_SRC.index("function sizeLabel(x){")) + 1]   # (6b771) the one size format
+        + _MILLENAI_SRC[_MILLENAI_SRC.index("function sizeNum(x){"):_MILLENAI_SRC.index("\n", _MILLENAI_SRC.index("function sizeLabel(x){")) + 1]   # (6b771) the one size format (sizeNum, sizeLabel)
         + _MILLENAI_SRC[_MILLENAI_SRC.index("function nowLine(st){"):
                         _MILLENAI_SRC.index("\n}\n", _MILLENAI_SRC.index("function nowLine(st){")) + 3]
         + _MILLENAI_SRC[_ros0:_MILLENAI_SRC.index(
@@ -5511,7 +5511,7 @@ check("roster rows: a failed giant says why and offers retry",
       and ">quick<" in _ro[2]
       and '">remove</span>' in _ro[3]
       # an armed prompt survives a repaint of the list (copy-2 words, 6b538)
-      and '">download 290.1 GB. Click again.</span>' in _ro[4]
+      and '">download 290 GB. Click again.</span>' in _ro[4]   # (6b771) whole numbers from 100 GB
       and '">Remove? Frees 1.8 GB. Click again.</span>' in _ro[5]
       # Ollama checking a finished file reads "checking", not a stuck 99%
       # (6b317), in the row and in the line of models moving
@@ -5713,11 +5713,22 @@ def _of_scene(ns):
     ns["_update"]["state"] = "idle"
 
 
+def _sz771(x):
+    """6b771's one size rule, as the page's sizeLabel says it: MB under 1 GB, one decimal under 100 GB, whole from 100."""
+    import math as _m771
+    x = float(x or 0)
+    if 0 < x < 1:
+        return "%d MB" % max(1, _m771.floor(x * 1000 + 0.5))
+    v = _m771.floor(x + 0.5) if x >= 100 else _m771.floor(x * 10 + 0.5) / 10
+    return ("%d" % v if v == int(v) else "%s" % v) + " GB"
+
+
 def _of_render(src, plan):
     """The page's own offerList and offerSum on a plan: the labels in each
     group, the rows' text, the keep line and the totals."""
     js = src[src.index("function esc(s){"):src.index(";}\n", src.index("function esc(s){")) + 3]
     js += (src[src.index("function muGB(x){"):src.index("\n", src.index("function muGB(x){")) + 1]
+           + "".join(src[src.index(h_):src.index("\n", src.index(h_)) + 1] for h_ in ("function sizeNum(x){", "function sizeLabel(x){"))   # (6b771) muGB is sizeLabel
            + _jsfn(src, "function offerList(p){") + _jsfn(src, "function offerSum(p){")
            + r'''
 const p=JSON.parse(require("fs").readFileSync(0,"utf8"));
@@ -5787,8 +5798,8 @@ def _of_page(src):
           and all(d["why"] in r["h"] for d in plan["download"])
           and "<i>Replaces Mistral Nemo 12B</i>" in r["h"]
           and r["keep"] == ["4 other models unchanged"]
-          and r["sum"].startswith("%s GB to download · %s GB freed · "
-                                  % (round(plan["dl_gb"]), plan["free_gb"]))
+          and r["sum"].startswith("%s to download · %s freed · "
+                                  % (_sz771(plan["dl_gb"]), _sz771(plan["free_gb"])))   # (6b771) the one size rule
           and r["sum"].endswith(" free after"))
     # a short plan: no Remove group, and no keep line with nothing kept
     r2 = _of_render(src, {"download": [{"label": "Gemma 4 12B", "gb": 6.8, "why": "new"}],
@@ -54751,21 +54762,27 @@ check("6b771 in node: the answer's live counter is its words or nothing (\"Answe
 # (6b771, Pat's follow-up) the Local pane says "Local models"; every size says its unit after a space, GB from 1 GB, MB below
 # it ("15.4 GB", "800 MB"; the roster said "15.4G"): sizeLabel and muGB in node, the roster's cell, the Local title; mutants each
 _D771_SZ = r'''
-process.stdout.write(JSON.stringify([sizeLabel(15.4),sizeLabel(0.8),sizeLabel(6),sizeLabel(404.5),sizeLabel(0.0004),muGB(0.8),muGB(23.4),muGB(1.25)]));
+process.stdout.write(JSON.stringify([sizeLabel(15.4),sizeLabel(0.8),sizeLabel(6),sizeLabel(404.5),sizeLabel(0.0004),muGB(0.8),muGB(23.4),muGB(1.25),sizeNum(3.24),sizeNum(152.6),muGB(99.96)]));
 '''
 def _d771_sz(pg):
     try:
         f_ = lambda h_: pg[pg.index(h_):pg.index("\n", pg.index(h_)) + 1]
-        return _node_json(f_("function muGB(x){") + f_("function sizeLabel(x){") + _D771_SZ, "d771s.js")
+        return _node_json(f_("function muGB(x){") + f_("function sizeNum(x){") + f_("function sizeLabel(x){") + _D771_SZ, "d771s.js")
     except Exception as e_:
         return {"err": repr(e_)[:200]}
-_D771_SZ_WANT = ["15.4 GB", "800 MB", "6 GB", "404.5 GB", "1 MB", "800 MB", "23 GB", "1.3 GB"]
+_D771_SZ_WANT = ["15.4 GB", "800 MB", "6 GB", "405 GB", "1 MB", "800 MB", "23.4 GB", "1.3 GB", 3.2, 153, "100 GB"]   # one rule for both: muGB is sizeLabel
 _d771_so = _d771_sz(page)
-_d771_sm = [_d771_sz(page.replace('if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return (Math.round(x*10)/10)+" GB";}', 'return (Math.round(x*10)/10)+"G";}', 1)),
-            _d771_sz(page.replace('function muGB(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";', 'function muGB(x){x=+x||0;', 1))]
+_d771_sm = [_d771_sz(page.replace('if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return sizeNum(x)+" GB";}', 'return sizeNum(x)+"G";}', 1)),
+            _d771_sz(page.replace('function muGB(x){return sizeLabel(x);}', 'function muGB(x){x=+x||0;return (x>=10?Math.round(x):Math.round(x*10)/10)+" GB";}', 1)),   # the two formatters apart again
+            _d771_sz(page.replace('return x>=100?Math.round(x):Math.round(x*10)/10;}', 'return Math.round(x*10)/10;}', 1))]
 _D771_SZW = ["""+'<span class="rg">'+(m.est_gb?sizeLabel(m.est_gb):"")+'</span>'""", '<section class="spane" id="p-models">\n      <div class="set-h">Local models</div>',
-             '?"download "+sizeLabel(m.est_gb)+". Click again."', '$("#mg-space").textContent=muGB(gb);']
-check("6b771 sizes and the Local title (Pat's follow-up): \"15.4 GB\" and \"800 MB\", never \"15.4G\" (sizeLabel and muGB in node, two mutants caught), the roster's size cell, the giant's prompt and the models' total through them, the Local pane titled \"Local models\"; each line taken out caught",
+             '?"download "+sizeLabel(m.est_gb)+". Click again."', '$("#mg-space").textContent=muGB(gb);',
+             "'<div class=\"big-stat\"><span>'+sizeNum(st.have_gb)+' / '+sizeNum(st.want_gb)+' GB</span>'+",
+             'return {line:sizeNum(s.have_gb)+" / "+sizeNum(s.want_gb)+" GB \\u00b7 "',
+             '"downloading \\u2014 "+sizeNum(st.have_gb)+" of "\n        +sizeNum(st.want_gb)+" GB \\u00b7 "',
+             'st.want_gb?sizeNum(st.have_gb)+" of "+sizeNum(st.want_gb)+" GB":"",',
+             '+" \\u00b7 "+sizeLabel(left);   // (6b771) the one size rule']
+check("6b771 sizes and the Local title (Pat's follow-up): \"15.4 GB\" and \"800 MB\", never \"15.4G\", one rule for both formatters (one decimal under 100 GB, whole from 100; muGB is sizeLabel; in node, three mutants caught: the G back, the two formatters apart, no whole numbers from 100), the progress figures on the same rounding, the roster's size cell, the giant's prompt and the models' total through them, the Local pane titled \"Local models\"; each line taken out caught",
       _d771_so == _D771_SZ_WANT and all(m_ != _D771_SZ_WANT for m_ in _d771_sm) and all(w_ in page for w_ in _D771_SZW)
       and 'm.est_gb+"G"' not in page and all(page.replace(w_, "", 1) != page for w_ in _D771_SZW),
       "%r %r %r" % (_d771_so, _d771_sm, [w_[:50] for w_ in _D771_SZW if w_ not in page]))

@@ -24590,3 +24590,12 @@ the giant's prompt, the total, the title); re-anchored at the same strength: the
 sizeLabel), the giant's ask and the wizard's size lines (through sizeLabel), 6b630's starter key ("800 MB · about 2 min"). Ran:
 the 6b771 block (6/6), the roster rows (2/2), 6b405's sets and 6b630's first run (13/14; the red one, "the sets: nested on five
 machines", raises NameError on `_pcs` in the standalone runner, a server-side helper it doesn't bring in, unrelated to this).
+**One rule for both formatters (the coordinator: "One model shouldn't read 23 GB in one place and 23.4 GB in another").**
+`sizeLabel` says every file size: MB under 1 GB, one decimal under 100 GB, whole numbers from 100 ("800 MB", "23.4 GB", "405 GB");
+`muGB` is now `sizeLabel`; `sizeNum` is the same number without its unit, so the progress fractions ("3.2 / 15.4 GB", "3.2 of
+15.4 GB", the setup sheet's big figure) round the same way; the setup key's "Download Light · N GB" goes through sizeLabel (it
+rounded to a whole number). Memory figures stay as they were. Pins: the size check now runs muGB, sizeNum and sizeLabel in node
+with three mutants (the "G" back, the two formatters apart, no whole numbers from 100) and names the progress lines; re-anchored:
+the giant's ask in the roster rows ("download 290 GB", was 290.1, whole from 100), the offer card's totals (through `_sz771`, the
+rule in Python), and the node harnesses that load muGB now load sizeNum and sizeLabel with it. Ran: the 6b771 block (6/6), the
+roster rows (2/2), the offer card (5/5), 6b405 and 6b630 (14/15, the same `_pcs` runner red as before).

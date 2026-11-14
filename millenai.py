@@ -69030,7 +69030,7 @@ function renderSetup(st){
   // headline: overall progress across the batch
   let html=
     '<div class="big-bar"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="big-stat"><span>'+st.have_gb+' / '+st.want_gb+' GB</span>'+
+    '<div class="big-stat"><span>'+sizeNum(st.have_gb)+' / '+sizeNum(st.want_gb)+' GB</span>'+
     '<span>'+(anyDl?pct+'%':(setupAllReady?'Complete':'Not started'))+'</span></div>'+
     (anyDl?'<div class="big-speed">'+
       (st.speed_mbs>0?st.speed_mbs+' MB/s':'starting\u2026')+
@@ -69118,7 +69118,7 @@ function finishSetupChrome(st,stars,anyDl){
     setupGo.disabled=!st.mlx_ok||left<=0;
     setupGo.textContent=left<=0?"Up to date"
       :(stars.some(m=>m.status==="error")?"Retry":"Download "+SET_NAMES[setupPlan])
-       +" \u00b7 "+Math.max(1,Math.round(left))+" GB";
+       +" \u00b7 "+sizeLabel(left);   // (6b771) the one size rule
   }
 }
 
@@ -71823,7 +71823,7 @@ function offerProgress(started,s){
     if(dl.length&&dl.every(m=>m.checking))
       return {line:"Checking the files\u2026"
         +(q?" \u00b7 "+q+" waiting":""),end:""};
-    return {line:s.have_gb+" / "+s.want_gb+" GB \u00b7 "+(s.overall_pct||0)+"%"
+    return {line:sizeNum(s.have_gb)+" / "+sizeNum(s.want_gb)+" GB \u00b7 "+(s.overall_pct||0)+"%"
       +(s.speed_mbs?" \u00b7 "+s.speed_mbs+" MB/s":"")
       +dlTail(dlLeft("batch",s.have_b,s.want_b,null,s.checking)),bytes:true,end:""};
   }
@@ -72331,8 +72331,8 @@ function manageTick(){
     paintPlans();paintMgStats();paintCleanNote();paintStudios();
     const st=lastSetup;
     if(st.busy){
-      $("#manage-note").textContent="downloading \u2014 "+st.have_gb+" of "
-        +st.want_gb+" GB \u00b7 "+st.overall_pct+"%"
+      $("#manage-note").textContent="downloading \u2014 "+sizeNum(st.have_gb)+" of "
+        +sizeNum(st.want_gb)+" GB \u00b7 "+st.overall_pct+"%"
         +(st.speed_mbs>0?" \u00b7 "+st.speed_mbs+" MB/s":"")
         +dlTail(dlLeft("batch",st.have_b,st.want_b,null,st.checking))
         +(st.now&&st.now.length?" \u2014 "+st.now.map(m=>m.label+" "+dlPct(m)).join(", "):"")
@@ -72375,9 +72375,11 @@ $("#roster-manage").addEventListener("click",async()=>{
    for a 20 gigabyte download". One section, two hosts: the post-update
    card and the card the Manage pane opens. Names only on request. */
 let muPlan=null,muHost=null,muTimer=null,muSrv=[];
-function muGB(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return (x>=10?Math.round(x):Math.round(x*10)/10)+" GB";}
-// ONE WAY TO SAY A SIZE (6b771, per Patrick): a space and the unit, GB from 1 GB, MB below it ("15.4 GB", "800 MB"); one decimal
-function sizeLabel(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return (Math.round(x*10)/10)+" GB";}
+function muGB(x){return sizeLabel(x);}   // (6b771) one rule for every file size
+// ONE WAY TO SAY A SIZE (6b771, per Patrick): a space and the unit, GB from 1 GB and MB below it, one decimal under 100 GB and
+// whole numbers from 100 ("15.4 GB", "800 MB", "405 GB"); sizeNum is the same number without its unit, for "3.2 / 15.4 GB"
+function sizeNum(x){x=+x||0;return x>=100?Math.round(x):Math.round(x*10)/10;}
+function sizeLabel(x){x=+x||0;if(x>0&&x<1)return Math.max(1,Math.round(x*1000))+" MB";return sizeNum(x)+" GB";}
 function muOffers(p){return ((p&&p.updates)||[]).filter(u=>u.new);}
 function muHas(p){return !!(p&&((p.updates||[]).length));}
 /* WHAT ELSE AN UPDATE BRINGS (6b445): newer weights of models already here
@@ -72418,7 +72420,7 @@ function muPaint(el,st){
     h='<div class="mu-h">Updating models</div>'
       +'<div class="mu-bar"><i style="width:'+(st.pct||0)+'%"></i></div>'
       +'<div class="mu-m">'+[(st.pct||0)+"%",
-          st.want_gb?st.have_gb+" of "+st.want_gb+" GB":"",
+          st.want_gb?sizeNum(st.have_gb)+" of "+sizeNum(st.want_gb)+" GB":"",
           st.speed_mbs>0?st.speed_mbs+" MB/s":"",eta]
         .filter(Boolean).join(" · ")+'</div>'
       +'<div class="mu-foot"><button class="ghost" data-mu="bg">'
