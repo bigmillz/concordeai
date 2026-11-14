@@ -25983,3 +25983,83 @@ the question's other words now count too). The style lint on four answers (his C
 2's and case 3's answers): beta-9's post-pass changed none; this one drops the preambles, filler endings, eight bold
 figures, the browsing and notes talk and an unbacked [1], and adds nothing. No real model was run (no chats to his
 server; a local engine on a dev copy would have shared his Mac's memory with the running app).
+
+## 6b787 — qa-7: the last experience pass for 7.0 (branch qa-7, from beta-10 cede711; per Patrick: "make the entire experience perfect", "it just feels rough… like alpha", "Claude and Astra just feel so much more perfect")
+
+**How it was walked.** A first-time user's walk of every flow, in an offscreen WKWebView (uf-tools' `wkd`) and headless
+Chromium (Playwright, keyboard only), against a windowless dev copy (9980; 9981 empty for a first launch) with no model,
+no search and no server: the page's `/api/chat` answered by stand-in streams (a council, one model, a long answer with code,
+a table and lists, a slow one for Stop and the queue, a dropped connection, a Your apps run and a Code run each waiting on
+an approval) and `/api/funnel` by a three-stage stand-in; the data a rich seed (34 chats, 3 pinned, long and unbroken
+titles, a Code and a Funnels chat), a paired stand-in server (the `wake-standin` hook) and two dummy cloud keys on a dead
+local port (one failing). Night and day, Calm/Balanced, 1440, 760, 640 and 520. Checks in the page: every visible text's
+size, weight, case and tracking against the type tokens; every icon's box and on-screen stroke; every focusable's ring
+(Chromium, real Tab presses); overflow at each width. The yardstick: scratchpad `design-rules.md`.
+
+**Fixed** (one css block, QA-7, last in the page's style, tokens only; and the js where the words or the behaviour were wrong):
+- *Funnels.* "STAGE 1 OF 3" and "THE PICK" in tracked caps at 11/600 → sentence case 12/560; the stage question 15/560;
+  the stage marks round (status marks are round); Include cloud models the Settings switch as it is now (round, 32 × 20,
+  the accent; it was 6b763's 8 px track and a square knob); the filled stage hairline the tertiary ink, not a white rule;
+  Effort "Fast / Normal" → "Quick / Thorough" (Fast is the mode's word; the pref values are unchanged).
+- *The answer.* An error line: the red bar → a red icon (the design rules: red text or icon only). A table: its own top
+  and bottom lines ran the column's width while its rows stopped short (`display:block`) → the rows' lines only, the
+  cells 15/24, the header 12/560. The code card's "lines" / "copy" / "copied" → "Lines" / "Copy" / "Copied" ("copy"
+  came back after "Copied"); "Couldn't" → "Couldn’t". A stopped answer: "Stopped" sat a row under its keys, 80 px from its
+  words (6b570's lstopped order put the foot first) → on the foot's row, beside the keys.
+- *Code and Your apps runs.* The work box froze at "Working · 0:00" (paintSteps' run branch returned before it was
+  painted, and `linWorkWants` never wanted it there) → it folds, the rows are the status; the run's line said "Working"
+  while an approval waited → "Waiting for you", "Running" while a step runs; the risk tags "READ / WRITE / DANGER" in
+  tracked caps → "Read / Write / Danger" (SSH kept).
+- *The queue.* Stop (the composer's, Escape, the live line's) started the next follow-up at once → a Stop holds the queue
+  (`cqHold`): the entries wait with Send now, Edit, Remove under "Held after Stop"; a send or Send now lets it go.
+- *The palette.* Its recent chats were the store's order, not the newest (a reply to an older chat never moved it) → by
+  `ts`; a message hit showed raw markdown cut mid-word ("mate legislation, set national trends. - **Sil…", "## The
+  script ```py…") → `palSnip`: the marks out, cut at word edges, ellipses; "Nothing found" → the sidebar's "Nothing
+  matches “…”".
+- *The mode menu.* A navy `#0e1120` → the raised surface; rows on the control radius; the chosen mode's mark the accent,
+  flat; the server rows' "its strongest model", "asleep · wakes when you ask", "not answering" → sentence case like the
+  modes' own lines; Fast's "Fast answers" → "Quick answers" (said once).
+- *Settings.* Cloud: a failed key showed the provider's raw text in red, cut off ("API key not valid. Please pass a v…")
+  → "Key failed", the text its tooltip; "In use" while Use cloud models was off → "Connected" (the switch decides, css).
+  About: "M4 PRO" → "M4 Pro" (`chip_name` on the Mac, Intel "Core i7"; the PC names stay as 6b-era pins have them). The
+  Check automatically switch's focus ring was clipped by its group (`overflow:hidden` left from the boxed groups) →
+  visible. At 520 the close key sat over the scrolling rail ("Local×C") → the rail ends before it, with a fade.
+- *Icons.* Five weights at 12 to 18 px (0.75 to 1.52 on screen) → 16 px boxes and a 1.5 stroke on screen
+  (`vector-effect:non-scaling-stroke`) for the top bar, the sidebar's, the composer's and the answer's keys; the sidebar
+  key's three unequal lines → a sidebar glyph.
+- *Keyboard.* Attach and the microphone had no focus ring → the accent hairline every other key has.
+- *Type.* The sidebar's rows, the day labels, the lanes and the palette at 450 and 500 → 400; the mode's name 14/500 →
+  13/560 (the type scale has no 14), the effort word 400; the mode menu's names 13/560.
+- *Narrow windows.* At 600 and under the mode and effort dropped under the keys and the slider grew a 16 px track that
+  read as a switch → the one row kept down to 441 (the phone keeps its row of its own), the 4 px track everywhere. A
+  chat at 760 folded the lanes into a menu the home didn't show (6b624's forced fold under 940 px, from when the header
+  carried a title and the effort) → the lanes fold only when they must, as on the home (design rule 2).
+
+**Strings, old → new** (for Pat): "Fast answers" → "Quick answers"; Funnels' effort "Fast" / "Normal" → "Quick" /
+"Thorough" and its tip "Fast: a quick model… Normal: a stronger model…" → "Quick: a small model… Thorough: a stronger
+model…"; "its strongest model" / "asleep · wakes when you ask" / "not answering" (mode menu) → "Its strongest model" /
+"Asleep · wakes when you ask" / "Not answering"; "lines" / "copy" → "Lines" / "Copy"; "Couldn't copy" → "Couldn’t copy";
+"Nothing found" (palette) → "Nothing matches “…”"; a failed provider's raw message → "Key failed"; "In use" (cloud off) →
+"Connected"; "M4 PRO" → "M4 Pro"; "STAGE 1 OF 3" / "THE PICK" → "Stage 1 of 3" / "The pick"; "READ" / "WRITE" /
+"DANGER" → "Read" / "Write" / "Danger"; a waiting run's "Working" → "Waiting for you" ("Running" while a step runs); new:
+"Held after Stop".
+
+**Left** (reported, not changed): the tertiary grey #76767D is 4.28:1 on the ground and 3.93:1 on the raised surface, under
+AA for its 12 px meta text (#808087 gives 4.92 and 4.52) — a token from the design rules, Pat's call; the mode menu's
+machine marks are white squares (the rules want round accent dots; they are 6b526's dies); a funnel chat's composer still
+shows the mode and effort, which a funnel doesn't use; "one pass" in the finished line; the sidebar's empty "No chats" /
+"No Funnels" could say why; the token lint is over its allow-list on beta-10 before this branch (magic-2's greeting shadow
+and day fade colours, one 6 px radius, one `#f0566c`, one white at .45), not from QA-7, whose block has no literal.
+Others' areas: the first-run card opened by hand with nothing to fetch reads "Done" over "0 / 11.2 GB · Not started"
+(engines-7); Settings › Servers untouched (settings-4).
+
+**Pins.** New block `6b787 qa-7` (6 checks): the QA-7 block literal-free, after SETTINGS-3, every rule present; the palette
+in node (order, the snippet; two mutants); the queue's hold in node (held, the line, released; a mutant) and its four
+wirings; a run's live words in node (waiting, running, a plain search unchanged; a mutant) and the fold; the words; the
+lanes and the glyph. Re-pinned at the same strength: 6b770's palette line (the sort), the two `HZ_MODE_DESC` pins, 6b464's
+"Couldn’t copy", 6b555's header static (the forced fold now absent, the new comment present) and its mutant set (the fold
+line no longer exists to remove).
+**Ran:** `node --check` on both served scripts, no unreplaced tokens, both files parse; the 6b787 block against the dev
+copy's served page (6/6); the token lint on the QA-7 block (none) and source-wide (no change from cede711). **Shots** in
+`scratchpad/qa7-shots/` (raw/ before, after/ after, v-*.png sheets, punch-list.md). **Not verified:** the C++ window; the
+day material with real footage (the headless copy has no video); Ultra's film.
