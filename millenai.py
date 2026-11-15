@@ -59245,12 +59245,12 @@ html.hz #sidebar{background:var(--chat-panel);-webkit-backdrop-filter:none;backd
 .hz .msg .apcard.hz-ap.decided .aph,.hz .msg .apcard.hz-ap.decided .apcmd,.hz .msg .apcard.hz-ap.decided .apwhy{display:none}
 .hz .hz-runs>.hz-apli:has(.decided){margin-top:-8px}
 /* Settings > Your apps (6b779): a row is the app, a grey line, then Remove (an added app) and its switch */
-.acts-ctl{display:flex;align-items:center;gap:12px;flex:none}
-.acts-rm{padding:0;border:0;background:none;font:450 12px/16px var(--hz-font-ui,inherit);color:rgba(255,255,255,.45);cursor:pointer}
-.acts-rm:hover{color:#f0566c}
-#acts-list:empty{display:none}
-#acts-note:empty{display:none}
-#acts-note{margin:8px 0 0}
+.hz .acts-ctl{display:flex;align-items:center;gap:12px;flex:none}
+.hz .acts-rm{padding:0;border:0;background:none;font:450 12px/16px var(--hz-font-ui,inherit);color:rgba(255,255,255,.45);cursor:pointer}
+.hz .acts-rm:hover{color:#f0566c}
+.hz #acts-list:empty{display:none}
+.hz #acts-note:empty{display:none}
+.hz #acts-note{margin:8px 0 0}
 .hz #about-veil #acts-level-g>.sx-row{padding-left:14px;padding-right:8px}
 /* a Your apps step (6b779): "Show script" on its state line, the script under it in mono */
 .hz .hz-run .hz-actx{margin:0 0 0 12px;padding:0;border:0;background:none;font:inherit;color:var(--ln-meta);-webkit-text-fill-color:var(--ln-meta);cursor:pointer}

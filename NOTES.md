@@ -26147,3 +26147,32 @@ Mutant: without the second post the check is red.
 **Ran:** that one check alone (`scratchpad/one-check.py`, green; red on the mutant); both files compile. **Not verified:**
 against the live server (turning its sleep on and off is Pat's call and needs someone home); the full gauntlet, which
 runs on the server next.
+
+## 6b789 — the first server run to get past the funnel checks, and what it found (beta-10; per Patrick: "You drive and show me when it's ready")
+
+The qa-7 snapshot's run on the server is the first one there to get past check ~816: every earlier server run ended
+before it (B10a at `git show v275:millenai.py`, B10b at the venv, B10c and B10d with `exit=1` right after a PASS and no
+traceback). So "816 checks" was never a full run, and everything after it ran on Linux for the first time: 1504 PASS,
+30 FAIL when it paused for the night. Two of the causes were real and are fixed here.
+
+**1. Six unscoped rules (6b779, Settings › Your apps).** `.acts-ctl`, `.acts-rm`, `.acts-rm:hover`, `#acts-list:empty`,
+`#acts-note:empty` and `#acts-note` were written without `.hz` in front. The Horizon scoping lint (`_hz_scoped(_hz_css)`)
+is shared by six checks, so one cause showed as six reds: "horizon is the only look (6b775)", "6b540 the mode switch",
+"6b542 the Horizon rules added stay scoped", "6b552 the slider's rules stay scoped", "6b622 the css" and "6b551
+Settings look". All six rules now start `.hz `; nothing else about them changed.
+
+**2. A pin that counted drafts.** "the chat handler taps every call of the answer and sends the run's clock" held
+`usage_role("draft")` at exactly two. 6b783's redo ("Writing it again") is a third, and a right one: a redo is a draft
+and is billed as one. The pin is three, and names the redo's own lines so a fourth still fails.
+
+**Linux artefacts, not bugs.** The runner's page says "this PC" where the Mac's says "this Mac", so "the spine's pure
+pieces…" and "the live line says what the frames say…" fail there and pass on the Mac against the same tree. They join
+the runner's Mac-only list (`mac_only.txt`, the runner's own file, not in this repo), with the two 6b549 signing checks
+(no `codesign` on Linux).
+
+**Ran:** each of the eight checks above alone on the Mac against beta-10's served page (`scratchpad/one-line.py`, which
+runs one `check()` and the statements it needs, and refuses to start an app copy or a browser), green; the scoping lint
+over the whole page, 0 unscoped; both files compile. **Not verified:** the full gauntlet on this tree (it runs on the
+server next); the headless Chromium group that failed on the server (6b555, 6b580, 6b590, 6b622, 6b623, 6b624: green
+on the Mac at beta-9, unsorted on Linux); the three live reds that need a paired server; "server card polish: button
+edge", "6b522 truncate in a turn" and "6b546 the chips (node)".

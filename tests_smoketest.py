@@ -40078,7 +40078,8 @@ check("the chat handler taps every call of the answer and sends the run's clock"
       and _ch528.index("            usage_tap(None)\n            usage_role(\"\")\n") < _ch528.index("            hb_stop.set()\n            # the quality ledger")
       and 'if not _t_first[0] and str(chunk).strip():\n                    _t_first[0] = time.time()' in _ch528
       and 'usage_role("draft")           # the page\'s ledger row (6b528)\n            if par is not None:           # (6b782) this take\'s pinned num_ctx and its own sampling\n                _srv_par.ctx, _srv_par.opts = par\n            try:\n                # a mode\'s server seat' in _ch528
-      and _ch528.count('usage_role("draft")') == 2 and 'usage_role("review")' in _ch528
+      and _ch528.count('usage_role("draft")') == 3 and 'usage_role("review")' in _ch528   # (6b789) the third is 6b774's redo
+      and '_step_frame("redo", "Writing it again", "run", _rnm)\n            usage_role("draft")\n' in _ch528
       and 'usage_role("final")' in _ch528 and 'usage_role("verify")' in _ch528
       and 'usage_role("search")' in _ch528 and 'usage_role("places")' in _ch528
       and "window=_ctx or SRV_CTX_DEFAULT)" in _ch528
