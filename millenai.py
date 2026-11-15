@@ -61586,6 +61586,13 @@ html.hz.coh body #sidebar .chat-item .hz-ldie:not(#_){display:block;flex:none;ma
 html.hz body #hz-menu:not(#_){background:var(--surface-2)}
 html.hz body #hz-menu .hz-opt:not(#_){border-radius:var(--r-ctl)}
 html.hz body #hz-menu .hz-opt[aria-checked=true]>b:not(#_)::after{background:var(--accent);box-shadow:none}
+/* the composer under the reading column again (6b624's rule: the measured column, hzColFit). The one-column layout
+   (6b777) centred it on its own instead, and capped the column at the wide padding's width while the padding was the
+   narrow one: the composer 16 px wider than the text a side at 900 with the sidebar open, 16 px to its right from 688 to
+   760 (the text sat left of centre), 6 px wider a side at 390. The column's cap follows its own padding; the composer
+   follows the column. */
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner:not(#_){max-width:calc(var(--col-w) + 2 * var(--hz-col-side,var(--sp-10)))}
+html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer:not(#_){max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
 /* ==== QA-7 (6b787): end ==== */
 </style>
 </head>
