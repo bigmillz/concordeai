@@ -26325,3 +26325,49 @@ driver strings, the same 8 whole programs pass and the same 9 fragments are frag
 "6b546 the pypdf path (Windows, Linux)", still red on Linux and not understood: the pinned install works by hand on
 the server's Python 3.14, so another clause fails; the 25 Python-side 6b546 mutants, which have not had to stand on
 their own since 6b775; everything after 6b624 on Linux; the full gauntlet on this tree.
+
+## 6b791 — a place after a weather question is a weather question (beta-10; per Patrick, a screenshot of two weather answers: "This is junk compared to Claude")
+
+**What he saw (Ollama1 only, Ultra).** "What is the weather" → "I couldn't get live results just now, so I can't check
+the current weather. Which city or region would you like the forecast for?". Then "The villages fle" → an answer
+sending him to a weather app and Weather.com.
+
+**Why.** Two separate holes.
+1. `weather_place("What is the weather")` is `WX_HERE`, and his copy has no home area, so `weather_snippets` returned
+   `None`. Nothing had failed: nothing was looked up. The model was still handed `GROUND_NONE` ("no live results") and
+   repeated its example sentence, 19 s later.
+2. "The villages fle" has no weather word in it. Nothing in the route knew the chat was waiting for a place, so it went
+   to the model as small talk. And had it been looked up as typed, wttr.in (which turns any string into some town)
+   would have been asked for "The villages fle".
+
+**Now (`weather_carry`, `weather_thread`, `weather_reply`, `_wx_state_fix`, before `weather_snippets`; the route calls
+`weather_carry` once, before the search is chosen):**
+- **No place to go on: the app asks, in one line.** "Which place? A city or zip works." (`WX_ASK`), as `AppText`:
+  nothing is searched and no model is asked. Only for a short question (nine words or fewer) whose place is "here"
+  with no home area; "near me" and the like get `WX_ASK_HERE`. A weather mention that is no lookup ("write a poem about
+  the weather", "how does weather radar work") is untouched.
+- **The reply is looked up.** After a weather turn, a short message that names a place becomes `weather in <place>`
+  and takes the weather path: a bare place when the app (or a model, in its own words: his existing chat ends "Which
+  city or region…?") had just asked; otherwise it has to lead into one ("and Miami?", "in Reno", "what about Ocala
+  fl") or be a zip. A message that only moves the time ("what about tomorrow") keeps the chat's last place. The 6b518
+  follow-up path stands aside when this one has spoken.
+- **"The villages fle" is The Villages, FL.** A last word that is a state's two letters, or those two and one stray
+  letter, gets its comma (`_WX_NOT_STATE` holds the three-letter words and name endings: Cape May, Del Mar, La Paz).
+- **`_WX_WHEN` no longer eats a season in a name:** "weather in Winter Park" lost "Winter" and asked about "Park".
+  A season followed by park, haven, garden(s), springs, hill(s), valley, river, lake, city, creek, grove, harbor,
+  beach, green or field stays.
+The home area answers first when one is set; none is saved here.
+
+**Known limits.** "what about Bitcoin" right after a weather answer reads as a place (a capitalised name after "what
+about"). A bare lower-case "what about orlando" with no state doesn't (it could be anything) and goes to the 6b518
+follow-up path as before. `weather_place("what causes weather")` is "causes", as it was (not this entry's).
+
+**Strings, old → new (for Patrick's approval).** New: "Which place? A city or zip works." and "I don’t know where you
+are yet. Name a city or zip." (they take the place of the model's "I couldn't get live results just now…").
+
+**Gauntlet.** One new check on the functions (28 carry cases incl. his own two turns, the reply, state and place
+tables, the two strings, the route's order pinned in the source) and one live: on copy A the bare question comes back
+as the one line with `X-Web-Search: 0`, and the place that answers it goes out with `X-Web-Search: 1`.
+**Ran (Mac, Python only, no copy, no browser, no network):** the new functions check through the gauntlet's own
+`_exec_names`; the 106 existing `_WXQ` cases, ~130 state cases and the thread cases in a scratch harness; both files
+parse. **Not verified:** the live check and the page's footer under an app-written turn (the server run, by day).

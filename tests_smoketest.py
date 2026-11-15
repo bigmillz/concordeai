@@ -8383,6 +8383,118 @@ check("weather questions name their place, time words left out; the reading's ag
                                  "https://wttr.in/11221%2Cus?format=j1") for u in _wx_urls)
       and 'cur.get("localObsDateTime")' not in _MILLENAI_SRC,
       "%r" % [_wxbad, _wxf])
+# A PLACE AFTER A WEATHER QUESTION IS A WEATHER QUESTION (6b791, per Patrick:
+# "This is junk compared to Claude"). "What is the weather" with no home area
+# got "I couldn't get live results just now... Which city or region?", and
+# the reply, "The villages fle", got a tip to open a weather app: no weather
+# word in it, so nothing looked the place up. Pure functions, no network.
+_wx9 = {"re": re}
+_WXR = _WXN | {"WX_ASK", "WX_ASK_HERE", "_WX_LEAD_SOFT", "_WX_LEAD", "_WX_TAIL",
+               "_WX_STATES", "_WX_STATE_WORD", "_WX_NOT_STATE", "_WX_STATE3",
+               "_wx_state_fix", "_WX_REPLY_NO", "_WX_REPLY_MOOD", "_WX_ASPECT",
+               "_WX_LOOSE", "_WX_THE", "_WX_PLACE_SHAPE", "weather_reply",
+               "_wx_question", "_WX_ASKED", "_wx_text", "weather_thread",
+               "weather_carry"}
+_exec_names(_wx9, _WXR)
+_wc9, _wr9, _wf9, _wp9 = (_wx9["weather_carry"], _wx9["weather_reply"],
+                          _wx9["_wx_state_fix"], _wx9["weather_place"])
+_ASK9, _ASKH9 = _wx9["WX_ASK"], _wx9["WX_ASK_HERE"]
+def _u9(t): return {"role": "user", "content": t}
+def _a9(t): return {"role": "assistant", "content": t}
+# what the model used to say, in its own words: the chat Patrick has open
+_OLD9 = ("I couldn't get live results just now, so I can't check the current "
+         "weather. Which city or region would you like the forecast for?")
+_th9 = [_u9("What is the weather"), _a9(_ASK9), _u9("The villages fle"),
+        _a9("It's 72\u00b0F and sunny in The Villages.")]
+# (message, the chat before it, home area) -> (the question looked up, the line asked)
+_WX9 = [
+ ("What is the weather", [], "", (None, _ASK9)),
+ ("how's the weather", [], "", (None, _ASK9)),
+ ("weather near me", [], "", (None, _ASKH9)),
+ ("What is the weather", [], "Ocala, FL", (None, "")),          # the home area answers
+ ("weather in Tampa", [], "", (None, "")),                      # a place: the usual route
+ ("The villages fle", [_u9("What is the weather"), _a9(_OLD9)], "", ("weather in The villages, FL", "")),
+ ("The villages fle", [_u9("What is the weather"), _a9(_ASK9)], "", ("weather in The villages, FL", "")),
+ ("32162", [_u9("What is the weather"), _a9(_ASK9)], "", ("weather in 32162", "")),
+ ("Winter Park", [_u9("What is the weather"), _a9(_ASK9)], "", ("weather in Winter Park", "")),
+ ("I'm in Tampa", [_u9("What is the weather"), _a9(_ASK9)], "", ("weather in Tampa", "")),
+ ("here", [_u9("What is the weather"), _a9(_ASK9)], "", (None, _ASKH9)),
+ ("never mind", [_u9("What is the weather"), _a9(_ASK9)], "", (None, "")),
+ ("Tampa", [_u9("What is the weather"), _a9(_ASK9), _u9("never mind"), _a9("OK.")], "", (None, "")),
+ ("Tampa", [_u9("who won the game"), _a9("The Bucs.")], "", (None, "")),
+ ("and Miami?", _th9, "", ("weather in Miami", "")),
+ ("what about Orlando tomorrow", _th9, "", ("weather in Orlando tomorrow", "")),
+ ("what about tomorrow", _th9, "", ("weather in The villages, FL tomorrow", "")),
+ ("what's the weather tomorrow", _th9, "", ("weather in The villages, FL tomorrow", "")),
+ ("weather near me", _th9, "", (None, _ASKH9)),                 # "near me" is not the chat's last place
+ ("Miami", _th9, "", (None, "")),                               # nobody asked which place
+ ("thanks", _th9, "", (None, "")),
+ ("what about dinner?", _th9, "", (None, "")),
+ ("and the humidity?", _th9, "", (None, "")),
+ ("what about the beach", _th9, "", (None, "")),
+ ("what about tomorrow", [_u9("What is the weather"), _a9("72.")], "Ocala", ("weather tomorrow", "")),
+ ("write me a short poem about how the weather has been strange lately and what it means", [], "", (None, "")),
+ ("write a poem about the weather", [], "", (None, "")),
+ ("what temperature should I cook chicken to", [], "", (None, "")),
+]
+_wx9bad = [(p, r) for p, h, home, want in _WX9
+           for r in [_wc9(p, h + [_u9(p)], home)] if r != want]
+_WX9R = {("The villages fle", True): ("The villages, FL", ""), ("The villages fle", False): ("", ""),
+         ("Sunrise", True): ("Sunrise", ""), ("Spring Hill", True): ("Spring Hill", ""),
+         ("Lady Lake", True): ("Lady Lake", ""), ("oh sorry, Tampa", True): ("Tampa", ""),
+         ("Ocala, FL please", True): ("Ocala, FL", ""), ("how about ocala fl", False): ("ocala, FL", ""),
+         ("in Reno", False): ("Reno", ""), ("and in Tokyo next week?", False): ("Tokyo", "next week"),
+         ("and the Bronx?", False): ("the Bronx", ""), ("and at night?", False): ("", "at night"),
+         ("no way", True): ("", ""), ("Brutal", True): ("", ""), ("I don't know", True): ("", ""),
+         ("what about stocks", False): ("", ""), ("in celsius", False): ("", ""),
+         ("Sounds about right", False): ("", ""), ("what's 2+2", True): ("", "")}
+_wx9rbad = {k: _wr9(*k) for k in _WX9R if _wr9(*k) != _WX9R[k]}
+# a last word that is a state gets its comma; a place's own last word does not
+_WX9S = {"The villages fle": "The villages, FL", "Miami fl": "Miami, FL", "Austin tx": "Austin, TX",
+         "Portland ore": "Portland, OR", "Des Moines ia": "Des Moines, IA",
+         "Portland or": "Portland or", "Excuse me": "Excuse me", "Chiang Mai": "Chiang Mai",
+         "Cape May": "Cape May", "La Paz": "La Paz", "Del Mar": "Del Mar", "Sa Pa": "Sa Pa",
+         "Santa Fe": "Santa Fe", "Lady Lake": "Lady Lake", "Ocala, FL": "Ocala, FL",
+         "Hoi An": "Hoi An", "Coeur d'Alene": "Coeur d'Alene", "Fond du Lac": "Fond du Lac"}
+_wx9sbad = {k: _wf9(k) for k in _WX9S if _wf9(k) != _WX9S[k]}
+# a season that opens a place's name is the place; what a carry builds reads back
+_WX9P = {"weather in Winter Park": "Winter Park", "weather in Spring Hill": "Spring Hill",
+         "forecast for Fall River": "Fall River", "weather in Miami in winter": "Miami",
+         "weather in The villages, FL tomorrow": "The villages, FL",
+         "weather in 32162": "32162,us", "weather tomorrow": _WXH}
+_wx9pbad = {k: _wp9(k) for k in _WX9P if _wp9(k) != _WX9P[k]}
+_hs791 = _MILLENAI_SRC[_MILLENAI_SRC.index("        query, forced = None, (prompt.lower().startswith(\"/search\")"):]
+_hs791 = _hs791[:_hs791.index("        if _so_wake and _srv_only:")]
+check("6b791 a place after a weather question is looked up, and no place at all is asked for in one line",
+      not _wx9bad and not _wx9rbad and not _wx9sbad and not _wx9pbad
+      and _ASK9 == "Which place? A city or zip works."
+      and _ASKH9 == "I don\u2019t know where you are yet. Name a city or zip."
+      # the route: computed before the search is chosen, ahead of the general
+      # search and the earlier answer's sources, and asked before any wake
+      and "_wx_q, _wx_ask = weather_carry(strip_greeting(prompt) or prompt," in _hs791
+      and "messages, home_area())" in _hs791
+      and _hs791.index("elif _wx_q:\n            query = _wx_q") < _hs791.index("elif (auto_web and needs_search(prompt)")
+      and "and not _wx_q and not _wx_ask" in _hs791
+      and _hs791.index("snippets = weather_snippets(query)") < _hs791.index(
+          "if _wx_ask:\n            emit(AppText(_wx_ask))\n            hb_stop.set()\n            return"),
+      "%r" % [_wx9bad, _wx9rbad, _wx9sbad, _wx9pbad])
+# ...and over the wire. Copy A has no home area (the prefs check at the top put it
+# back), so the bare question comes back as the app's one line with nothing
+# searched; the place that answers it is then looked up (the stand-in web's
+# forecast), where before it went to the model as small talk.
+_wx9_home = json.loads(req("/api/prefs", cookie=K)[2]).get("home_area")
+_wx9_m = [{"role": "user", "content": "What is the weather"}]
+_wx9_s1, _wx9_h1, _wx9_b1 = req("/api/chat", "POST", {"model": "", "models": [], "tier": "Fast", "auto_web": True,
+                                                      "messages": _wx9_m}, cookie=K, timeout=300)
+_wx9_t1 = re.sub("\x00[A-Z0-9]+(?::[^\x00]*)?\x00", "", _wx9_b1.decode("utf-8", "replace")).strip()
+_wx9_m = _wx9_m + [{"role": "assistant", "content": _ASK9}, {"role": "user", "content": "The villages fle"}]
+_wx9_s2, _wx9_h2, _wx9_b2 = req("/api/chat", "POST", {"model": "", "models": [], "tier": "Fast", "auto_web": True,
+                                                      "messages": _wx9_m}, cookie=K, timeout=600)
+_wx9_t2 = re.sub("\x00[A-Z0-9]+(?::[^\x00]*)?\x00", "", _wx9_b2.decode("utf-8", "replace")).strip()
+check("6b791 (live) the bare weather question is asked back in one line, unsearched; the place that answers it is looked up",
+      not _wx9_home and _wx9_s1 == 200 and _wx9_t1 == _ASK9 and _wx9_h1.get("X-Web-Search") == "0"
+      and _wx9_s2 == 200 and _wx9_h2.get("X-Web-Search") == "1" and _ASK9 not in _wx9_t2 and len(_wx9_t2) > 20,
+      "%r" % [_wx9_home, _wx9_s1, _wx9_h1.get("X-Web-Search"), _wx9_t1[:120], _wx9_s2, _wx9_h2.get("X-Web-Search"), _wx9_t2[:160]])
 
 # 6b317: an ARM64 PC that got the x64 engine is given the native one. The
 # first version moved the x64 engine aside and then downloaded, so a quit

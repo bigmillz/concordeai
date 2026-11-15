@@ -5798,8 +5798,9 @@ _WX_WHEN = re.compile(
     r"(?:on|this|next) (?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?"
     r"(?: (?:morning|afternoon|evening|night))?|"
     r"(?:in|this|next) (?:january|february|march|april|june|july|august|"
-    r"september|october|november|december|spring|summer|fall|autumn|"
-    r"winter))\b"
+    r"september|october|november|december|(?:spring|summer|fall|autumn|"
+    r"winter)(?! (?:park|haven|garden|gardens|springs|hill|hills|valley|"
+    r"river|lake|city|creek|grove|harbor|harbour|beach|green|field)\b)))\b"
     r"|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\s*$", re.I)
 # words no place name is made of
 _WX_NOT_PLACE = set("""a an me my our your you i we us it it's its is are was
@@ -5914,6 +5915,241 @@ def weather_place(q: str) -> str:
         else:
             return ""
     return loc.strip(" ,?.!'\"")
+
+
+# A PLACE AFTER A WEATHER QUESTION IS A WEATHER QUESTION (6b791, per Patrick:
+# "This is junk compared to Claude"). "What is the weather" with no home area
+# found no place, so nothing was looked up and the model, told there were no
+# live results, said so and asked which city. The reply, "The villages fle",
+# has no weather word in it: nothing routed it to the weather feed and the
+# model sent him to a weather app. Three things now:
+#   1. a weather question with no place to go on is answered by the app, in
+#      one line (WX_ASK): nothing is searched and no model is asked;
+#   2. a short message after a weather turn that names a place ("and Miami?",
+#      or a bare place when the app or a model had just asked which one) is
+#      looked up as "weather in <place>", and one that only moves the time
+#      ("what about tomorrow") keeps the place the chat already had;
+#   3. "The villages fle" is The Villages, FL: a trailing state, or a state
+#      and one stray letter, gets its comma (wttr.in turns any string into
+#      some town, so the place has to be right before it is asked).
+# The home area still answers first when one is set, and none is saved here.
+WX_ASK = "Which place? A city or zip works."
+WX_ASK_HERE = "I don’t know where you are yet. Name a city or zip."
+# words that open a reply and are no part of the place: the soft ones are only
+# dropped; a strong one also says a place is coming ("and Miami", "in Reno")
+_WX_LEAD_SOFT = re.compile(
+    r"^(?:(?:ok(?:ay)?|so|oh|sorry|actually|well|no|nope|yes|yeah|yep|um+|uh+|"
+    r"hmm+|it'?s|its|that'?s|i said|i say)\b[\s,]*)+", re.I)
+_WX_LEAD = re.compile(
+    r"^(?:(?:and|or|try|i meant?|(?:what|how) about|i'?m in|i am in|"
+    r"i live in|we'?re in|we are in|in|for|at|near|around)\b[\s,]*)+", re.I)
+_WX_TAIL = re.compile(r"(?:[\s,]+(?:please|pls|thanks|thank you|thx|too|"
+                      r"instead|then|though|area))+\s*$", re.I)
+_WX_STATES = set("""al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md
+ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va
+wa wv wi wy dc""".split())
+# two letters that are a word before they are a state: only after a comma
+_WX_STATE_WORD = set("me or in ok hi oh".split())
+# a state and a stray letter ("fle"), unless the three letters are a word or
+# end a place's own name (Cape May, Del Mar, La Paz, Chiang Mai, Angkor Wat)
+_WX_NOT_STATE = set("""all alt ale alp ali aka are arm art arc ari can cap car
+cat cay cab cam cod cop cow con col cot coy cox coo cob cog den dew deb dee des
+dec fly flu flo gap gas gal gag gay gab ids ide ilk ian kyi lac las lab lad lag
+lap law lay lax lan lao lai may mar mas man map mat max mad mac mal mai mak mao
+maw mag mid mix min mis mia mil mic mom mop mob mod mon mow moe mor moo mot new
+nev net nee neo ned nye nyc par pas pan pal pat paw pay pad paz pau pai pac pak
+rio rim rip rid rig rib ria ric sci uta ute van val vat var vas was way war wax
+wad wag wan wat win wit wig wiz wye wyn""".split())
+_WX_STATE3 = {"ore": "OR", "ind": "IN", "tex": "TX"}     # spelled short
+
+
+def _wx_state_fix(place: str) -> str:
+    """"The villages fle" is The Villages, FL: a last word that is a state's
+    two letters, or those two and one stray letter, becomes ", XX"."""
+    if "," in place:
+        return place
+    w = place.split()
+    if len(w) < 2:
+        return place
+    last = w[-1].lower().strip(".")
+    rest = " ".join(w[:-1])
+    if not last.isalpha() or len(rest.replace(" ", "")) < 4:     # not "Sa Pa"
+        return place
+    st = ""
+    if len(last) == 2 and last in _WX_STATES and last not in _WX_STATE_WORD:
+        st = last
+    elif len(last) == 3 and last in _WX_STATE3:
+        st = _WX_STATE3[last]
+    elif (len(last) == 3 and last[:2] in _WX_STATES
+          and last[:2] not in _WX_STATE_WORD and last not in _WX_NOT_STATE):
+        st = last[:2]
+    return (rest + ", " + st.upper()) if st else place
+
+
+# what a reply is when it is no place: an answer, a feeling, a brush-off
+_WX_REPLY_NO = _WX_NOT_PLACE | set("""thanks thank thx ty never mind nevermind
+forget cancel stop lol haha idk whatever nothing not just maybe really
+seriously very so too that this these those yes yeah yep yup no nope nah ok
+okay k sure fine sorry please help huh hmm hm ugh wow damn dunno anywhere
+somewhere nowhere everywhere anything something everything but if then though
+instead because hi hello hey yo sup i'm im i'll i've ive don't dont can't cant
+doesn't doesnt didn't didnt come say tell ask let lets let's sounds looks
+seems feels thought think guess way idea clue""".split())
+_WX_REPLY_MOOD = _WX_DESCRIBE | set("""cool nice brutal rain snow wind storm
+humid right wrong true false done awesome love hate again more less same
+better worse home work later soon weather forecast temperature interesting
+freezing boiling chilly mild muggy gross lovely""".split())
+# a part of the weather, not a place ("and the humidity?", "what about rain")
+_WX_ASPECT = set("""humidity humid wind winds windy rain raining rainy snow
+snowing snowy uv pollen sunrise sunset aqi pressure visibility dew
+precipitation storm storms hurricane hurricanes tornado tornadoes radar
+umbrella jacket coat sweater shorts sunscreen celsius fahrenheit metric
+imperial degrees kelvin hourly daily lows highs temps temp""".split())
+# ...and words that alone, or with each other, name nothing
+_WX_LOOSE = (_WX_REPLY_MOOD | _WX_ACTIVITY | _WX_GENERIC | set("""index air
+quality chance point more details detail c f speed dinner lunch breakfast
+clothes allergies traffic flights flight source sources link links general
+real least most case way now later all both else other others one two
+there""".split()))
+# "the" opens few places; outside these it is "the beach", "the game"
+_WX_THE = set("""villages hague bronx woodlands dalles colony hamptons bahamas
+netherlands philippines gambia maldives keys uk us usa vatican""".split())
+_WX_PLACE_SHAPE = re.compile(
+    r"[^\W\d_][\w'. -]*(?:,\s*[^\W\d_][\w'. -]*){0,2}")
+
+
+def weather_reply(text: str, pending: bool = False) -> tuple:
+    """(place, when) for a short message after a weather turn; ("", when)
+    when it only names a time, ("", "") when it is neither. `pending`: the
+    app is waiting for a place, so a bare one counts; otherwise the message
+    has to lead into one ("and Miami?", "in Reno") or be a zip."""
+    t = str(text or "").replace("’", "'").strip()
+    if not t or len(t) > 60 or "\n" in t:
+        return "", ""
+    t = t.strip(" ?.!,")
+    when = " ".join(m.group(0) for m in _WX_WHEN.finditer(t))
+    t = " ".join(_WX_WHEN.sub(" ", t).split()).strip(" ,")
+    t = _WX_LEAD_SOFT.sub("", t)
+    m = _WX_LEAD.match(t)
+    lead = bool(m)
+    # "what about" opens anything ("what about dinner"): alone it needs a
+    # name ("what about Orlando") or a state ("how about ocala fl")
+    loose = lead and not re.search(r"\b(?:and|or|try|meant?|in|for|at|near|"
+                                   r"around)\b", m.group(0), re.I)
+    if m:
+        t = t[m.end():]
+    t = _WX_TAIL.sub("", " " + t).strip(" ,.")
+    if not t:
+        return "", when                 # "what about tomorrow": a time only
+    if re.fullmatch(r"\d{5}", t):
+        return t, when
+    if not (pending or lead):
+        return "", ""
+    words = re.findall(r"[\w'.-]+", t.lower())
+    if (len(words) > (5 if pending else 4) or len(t) > 48
+            or re.search(r"\d", t) or not _WX_PLACE_SHAPE.fullmatch(t)
+            or _WX_REPLY_NO.intersection(words)
+            or set(words) <= _WX_REPLY_MOOD):
+        return "", ""
+    if not pending and (_WX_ASPECT.intersection(words)
+                        or set(words) <= _WX_LOOSE
+                        or (words[0] == "the"
+                            and (len(words) < 2 or words[1] not in _WX_THE))):
+        return "", ""
+    place = _wx_state_fix(t)
+    if not pending and loose and place == t and not t[:1].isupper():
+        return "", ""
+    return place, when
+
+
+def _wx_question(t: str) -> bool:
+    return bool(re.search(r"\b(?:weather|forecast|temperatures?)\b", t, re.I)
+                and not _WX_NOT_WX.search(t))
+
+
+# a model that asked which place (the old answers did, in their own words)
+_WX_ASKED = re.compile(r"\b(?:which|what) (?:city|place|town|location|area|"
+                       r"region|zip)\b|\bwhere are you\b", re.I)
+
+
+def _wx_text(m) -> str:
+    c = m.get("content", "") if isinstance(m, dict) else ""
+    if isinstance(c, list):             # parts: the text ones
+        c = " ".join(str(p.get("text", "")) for p in c if isinstance(p, dict))
+    return str(c or "")
+
+
+def weather_thread(messages) -> tuple:
+    """(place, pending, live) as the chat stands before its last message: the
+    last place a weather turn named, whether the app (or a model) has just
+    asked which place, and whether the last turn was about the weather."""
+    place, pending, live = "", False, False
+    msgs = [m for m in list(messages or [])[:-1] if isinstance(m, dict)][-24:]
+    for i, m in enumerate(msgs):
+        if m.get("role") != "user":
+            continue
+        t = _wx_text(m)[:400].strip()
+        nxt = msgs[i + 1] if i + 1 < len(msgs) else None
+        said = (_wx_text(nxt)[:400].strip()
+                if nxt and nxt.get("role") == "assistant" else "")
+        asked = bool(said) and (said in (WX_ASK, WX_ASK_HERE) or (
+            len(said) < 260 and said.endswith("?")
+            and bool(_WX_ASKED.search(said))))
+        if _wx_question(t):
+            p = weather_place(t)
+            if p == WX_HERE:
+                live, pending = True, asked
+            elif p:
+                place = p[:5] if p.endswith(",us") and p[:5].isdigit() else p
+                live, pending = True, False
+            else:
+                live = pending = False
+        elif live or pending:
+            p, when = weather_reply(t, pending)
+            if p:
+                place, live, pending = p, True, False
+            elif when and live:
+                pending = asked
+            else:
+                live = pending = False
+    return place, pending, live
+
+
+def weather_carry(prompt: str, messages, home: str = "") -> tuple:
+    """(query, ask) for this message: the weather question to look up in its
+    place (or None), and the line the app asks when there is no place to go
+    on (or ""). (None, "") leaves the message to the rest of the route."""
+    t = str(prompt or "").replace("’", "'").strip()
+    if not t or len(t) > 200:
+        return None, ""
+    place, pending, live = weather_thread(messages)
+    home = str(home or "").strip()
+    when = " ".join(m.group(0) for m in _WX_WHEN.finditer(t))
+    if _wx_question(t):
+        if weather_place(t) != WX_HERE or home:
+            return None, ""
+        if _WX_SELF.search(t):                      # "near me" is not the chat's last place
+            return None, WX_ASK_HERE
+        if place:
+            # the plain form: joined to the message, "weather near me in
+            # Miami" would read "near me" first and be the home area again
+            return ("weather in %s %s" % (place, when)).strip(), ""
+        return (None, WX_ASK) if len(t.split()) <= 9 else (None, "")
+    if not (live or pending):
+        return None, ""
+    p, when = weather_reply(t, pending)
+    if p:
+        return ("weather in %s %s" % (p, when)).strip(), ""
+    if when and live:
+        if place:
+            return "weather in %s %s" % (place, when), ""
+        if home:
+            return "weather " + when, ""
+        return None, WX_ASK
+    if pending and not home and (_WX_SELF.search(t) or t.lower().strip(" ?.!,") in (
+            "here", "home", "my location", "where i am", "my place", "my house")):
+        return None, WX_ASK_HERE
+    return None, ""
 
 
 def weather_snippets(q: str):
@@ -51177,10 +51413,26 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # /search: a page could steer a root shell (6b309, review)
         query, forced = None, (prompt.lower().startswith("/search")
                                and not ag_remote and ag_act is None)
+        # (6b791) a place after a weather question, or a weather question with
+        # no place to go on: see weather_carry
+        _wx_q, _wx_ask = None, ""
+        if (auto_web and not forced and not _lk_urls and not ag_remote
+                and ag_act is None and not images and not docs
+                and not (img_subject or vid_subject or export_req or edit_req)
+                and not TIERS.get(tier, {}).get("research")):
+            try:
+                _wx_q, _wx_ask = weather_carry(strip_greeting(prompt) or prompt,
+                                               messages, home_area())
+            except Exception:
+                _wx_q, _wx_ask = None, ""
         if forced:
             query = prompt[7:].strip()
         elif _lk_urls:
             pass                     # read below, after the search block
+        elif _wx_ask:
+            pass                     # the app asks which place, below
+        elif _wx_q:
+            query = _wx_q
         elif (auto_web and needs_search(prompt)
               and not TIERS.get(tier, {}).get("research")):
             # the greeting is chat, not query — "Yo is abes open" once
@@ -51221,6 +51473,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # adds; a follow-up that adds nothing searches nothing.
         _g_prior, _g_reuse = None, False
         if (auto_web and not forced and not _lk_urls and not ag_remote
+                and not _wx_q and not _wx_ask       # (6b791) a new place is a new lookup
                 and not TIERS.get(tier, {}).get("research")):
             try:
                 _g_prior = ground_prior(messages)
@@ -51870,6 +52123,13 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 _q_cloud = False
             status(server_quiet_line(_qn, _qe, None if (img_subject or vid_subject) else council,
                                      _q_cloud))
+
+        # (6b791) a weather question with no place to go on: the app asks, in
+        # one line. Nothing was searched and no model is asked.
+        if _wx_ask:
+            emit(AppText(_wx_ask))
+            hb_stop.set()
+            return
 
         # "<name> Only" on a server that sleeps (6b369): the wake goes out now
         # that the page has its headers, says "Waking <name>... 12 s" while it
