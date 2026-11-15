@@ -57882,6 +57882,89 @@ check("6b792 the css (SERVERS-5): a server is one card on a hairline border at t
       _s792_css_ok(page) and all(m_ != page and not _s792_css_ok(m_) for m_ in _s792_cm), "")
 # ==== 6b792 servers-5: end ====
 
+# ==== 6b793 the box asks again: begin ====
+print("== a notice in the composer goes again (6b793) ==")
+# 6b793, per Patrick's screenshot of a chat: "No microphone found." still sat in the composer as its placeholder a whole
+# chat after the mic was tried. Every notice the box shows is written through the one placeholder setter (sxPhWire), so
+# the setter times it: a line that says something happened is put back to the lane's own ask after SX_PH_MS, unless the
+# box has said something else since; a line that says what is happening now (Listening, Finishing, Downloading, Ready)
+# stays until its own flow replaces it.
+def _s793_js(pg):
+    js_ = pg[pg.index("// ==== polish-js (6b625): begin ===="):pg.index("// ==== polish-js (6b625): end ====")]
+    i_ = js_.index("var SX_PH=")
+    return r"""
+var uiMode="ai",agent="",fnState=null,T=[],NOW=0;
+function setTimeout(f,ms){const t={f:f,at:NOW+ms};T.push(t);return t;}
+function clearTimeout(t){T=T.filter(x=>x!==t);}
+function tick(ms){NOW+=ms;const due=T.filter(t=>t.at<=NOW);T=T.filter(t=>t.at>NOW);due.forEach(t=>t.f());}
+class HTMLTextAreaElement{get placeholder(){return this._p||"";}set placeholder(x){this._p=String(x);}}
+const box=new HTMLTextAreaElement();function $(q){return q==="#input"?box:null;}
+""" + js_[i_:js_.index("function sxPhPaint(", i_)] + r"""
+sxPhWire();const o={},input=box;
+const after=(msg,ms)=>{input.placeholder=msg;tick(ms);return input.placeholder;};
+o.note=["No microphone found.","Didn’t catch that. Try again.","Couldn’t send. timeout","Stopped listening after 5 minutes."].map(m=>[after(m,SX_PH_MS-1)===m,(tick(1),input.placeholder)]);
+o.now=["Listening…","Listening. Pause or press ⌘D to finish.","Finishing…","Downloading dictation (40%)…","Ready. Press ⌘D and talk."].map(m=>after(m,600000)===m);
+// a newer line is not wiped by an older line's clock, and gets its own
+input.placeholder="No microphone found.";tick(5000);input.placeholder="Listening…";tick(600000);o.newer=input.placeholder;
+input.placeholder="No microphone found.";tick(5000);input.placeholder="Didn’t catch that. Try again.";tick(SX_PH_MS-1);o.second=[input.placeholder,(tick(1),input.placeholder),T.length];
+// the same line said again starts its clock again; a line written past the setter is not the clock's to wipe
+input.placeholder="No microphone found.";tick(5000);input.placeholder="No microphone found.";tick(SX_PH_MS-1);o.again=[input.placeholder,(tick(1),input.placeholder)];
+input.placeholder="No microphone found.";tick(5000);box._p="Find in this chat";tick(SX_PH_MS);o.past=input.placeholder;input.placeholder="Ask anything";
+// the ask is the lane's own, as of when the notice goes
+uiMode="code";agent="Remote";input.placeholder="No microphone found.";tick(SX_PH_MS);o.lane=input.placeholder;
+uiMode="ai";input.placeholder="Ask anything";o.ask=[input.placeholder,T.length];o.ms=SX_PH_MS;
+process.stdout.write(JSON.stringify(o));"""
+def _s793_ok(o):
+    return (o.get("note") == [[True, "Ask anything"]] * 4 and o.get("now") == [True] * 5 and o.get("newer") == "Listening…"
+            and o.get("second") == ["Didn’t catch that. Try again.", "Ask anything", 0]
+            and o.get("again") == ["No microphone found.", "Ask anything"] and o.get("past") == "Find in this chat"
+            and o.get("lane") == "What should happen on the server?" and o.get("ask") == ["Ask anything", 0]
+            and 5000 <= o.get("ms", 0) <= 10000)
+_s793_n = _node_json(_s793_js(page), "s793.js")
+_S793_M = [("no clock at all", "i._sxPhT=setTimeout(()=>{i._sxPhT=0;if(D.get.call(i)===x)D.set.call(i,sxPh());},SX_PH_MS);", ";"),
+           ("the clock wipes a newer line", "if(D.get.call(i)===x)D.set.call(i,sxPh());", "D.set.call(i,sxPh());"),
+           ("the old clock left running", "clearTimeout(i._sxPhT);i._sxPhT=0;", ""),
+           ("Listening on the clock", "/^(?:Listening|Finishing|Downloading|Ready)\\b/", "/^(?:Finishing|Downloading|Ready)\\b/"),
+           ("Ready on the clock", "/^(?:Listening|Finishing|Downloading|Ready)\\b/", "/^(?:Listening|Finishing|Downloading)\\b/"),
+           ("put back to Chat's ask in every lane", "if(D.get.call(i)===x)D.set.call(i,sxPh());", 'if(D.get.call(i)===x)D.set.call(i,"Ask anything");')]
+_s793_m = [(d_, _s793_ok(_node_json(_s793_js(page.replace(a_, b_, 1)), "s793m.js")) if page.count(a_) == 1 else "anchor x%d" % page.count(a_)) for d_, a_, b_ in _S793_M]
+check("6b793 a notice in the composer goes again (the page's own setter in node, on a stand-in clock): \"No microphone found.\", \"Didn’t catch that. Try again.\", \"Couldn’t send. …\" and \"Stopped listening after 5 minutes.\" stay until SX_PH_MS and then the box asks again, in the lane's own words; Listening, Finishing, Downloading and Ready stay as long as they are true; a newer line is never wiped by an older line's clock and gets its own, as does the same line said again; no clock is left behind the ask; a mutant each",
+      _s793_ok(_s793_n) and all(r_ is False for _, r_ in _s793_m), "%r %r" % (_s793_n, _s793_m))
+# ---- two paragraphs on one newline (6b793, the same screenshot): the second answer was two paragraphs the model had
+# parted with a single newline, and a single newline is a <br>: they ran on as one block, where every other answer has
+# a gap. A long line of prose that ends its sentence, before a line that starts one, ends its paragraph. Verse, an
+# address, a hard-wrapped block (short lines), a line that runs on in lower case and a list item's lines stay as written.
+def _s793p_js(src):
+    return (re.search(r"function esc\(s\)\{.*?;\}\n", src, re.S).group(0)
+            + "const flowDiagram=c=>c,annSlot=()=>null,hilite=c=>c,dlBox=()=>'',api=()=>'';\n"
+            + _jsfn(src, "function renderMD(raw){") + r"""
+const A="If “The villages fle” is shorthand for the weather in the Villages area, the quickest way to get a real-time forecast is to open your favorite weather app or go to a site like Weather.com and type in the village name or ZIP code.";
+const B="If you meant something else—another location, a list of villages, or a different topic—just let me know and I’ll adjust the answer.";
+const W="The quick brown fox jumps over the lazy dog and keeps on running through the field.\nThen it stops. A second sentence starts here and runs to the end of the line too.\nAnd a third line of the same hard-wrapped paragraph ends it.";
+const n=x=>{const h=renderMD(x);return [(h.match(/<p>/g)||[]).length,(h.match(/<br>/g)||[]).length];};
+const o={two:n(A+"\n"+B),text:renderMD(A+"\n"+B)==="<p>"+renderMD(A).replace(/^<p>|<\/p>$/g,"")+"</p><p>"+renderMD(B).replace(/^<p>|<\/p>$/g,"")+"</p>",
+  three:n(A+"\n"+B+"\n"+A),bold:n("**"+A+"**\n**"+B+"**"),quote:n(A+"\n“Quoted,” she said, and that was all there was to say about it."),
+  blank:n(A+"\n\n"+B),verse:n("Roses are red,\nViolets are blue.\nSugar is sweet."),addr:n("12 Main St.\nSpringfield, IL"),
+  wrap:n(W),lower:n(A+"\nand it goes on in lower case."),open:n(A.replace(/\.$/,"")+"\n"+B),item:n("- "+A+"\n  "+B),
+  short:n("It is short. It ends.\n"+B)};
+process.stdout.write(JSON.stringify(o));""")
+def _s793p_ok(o):
+    return (o.get("two") == [2, 0] and o.get("text") is True and o.get("three") == [3, 0] and o.get("bold") == [2, 0]
+            and o.get("quote") == [2, 0] and o.get("blank") == [2, 0] and o.get("verse") == [1, 2]
+            and o.get("addr") == [1, 1] and o.get("wrap") == [1, 2] and o.get("lower") == [1, 1]
+            and o.get("open") == [1, 1] and o.get("item") == [0, 1] and o.get("short") == [1, 1])
+_s793p_n = _node_json(_s793p_js(_MILLENAI_SRC), "s793p.js")
+_S793P_M = [("never parted", "if(k<p.length-1&&paraEnd(ln,p[k+1]))G.push([]);", ""),
+            ("every newline parts", "if(k<p.length-1&&paraEnd(ln,p[k+1]))G.push([]);", "if(k<p.length-1)G.push([]);"),
+            ("a short line parts", "return a.length>=90&&/[.!?", "return a.length>=9&&/[.!?"),
+            ("no sentence end asked", "return a.length>=90&&/[.!?\\u2026]", "return a.length>=90&&/[\\s\\S]"),
+            ("no capital asked", "?[A-Z0-9\\u00c0-\\u00de]/.test(b);};", "?[\\s\\S]/.test(b);};"),
+            ("a list item's lines parted", "if(item)return P0+inl(p.join(\"\\n\")).replace(/\\n/g,\"<br>\")+P1;", "")]
+_s793p_m = [(d_, _s793p_ok(_node_json(_s793p_js(_MILLENAI_SRC.replace(a_, b_, 1)), "s793pm.js")) if _MILLENAI_SRC.count(a_) == 1 else "anchor x%d" % _MILLENAI_SRC.count(a_)) for d_, a_, b_ in _S793P_M]
+check("6b793 two paragraphs on one newline get their gap (renderMD in node): a long line that ends its sentence, before a line that starts one, ends its paragraph (plain, in bold, before a quote, three in a row, and the same html as a blank line gives), while verse, an address, a hard-wrapped block, a line that runs on in lower case, a line that ends mid-sentence, a short line and a list item's lines stay one block; six mutants each fail it",
+      _s793p_ok(_s793p_n) and all(r_ is False for _, r_ in _s793p_m), "%r %r" % (_s793p_n, _s793p_m))
+# ==== 6b793 the box asks again: end ====
+
 # ==== 6b787 qa-7: begin ====
 print("== qa-7 (6b787): the last experience pass for 7.0 ==")
 # 6b787, per Patrick: "make the entire experience perfect" ("it just feels rough… like alpha"). A first-time user's walk of

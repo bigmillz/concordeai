@@ -65551,7 +65551,16 @@ function renderMD(raw){
     const L=s.split("\n").map(l=>l.replace(/^[ \t]+/,w=>w.replace(/\t/g,"    ")));
     const out=[];let i=0,gap=false,blank=false;
     const push=h=>{if(out.length&&blank)gap=true;blank=false;out.push(h);};
-    const para=p=>{const h=inl(p.join("\n")).replace(/\n/g,"<br>");return item?P0+h+P1:"<p>"+h+"</p>";};
+    // TWO PARAGRAPHS ON ONE NEWLINE (6b793, per Patrick's screenshot: "…or ZIP code." and "If you meant something
+    // else…" ran together as one block). Models often part paragraphs with a single newline; a line of prose that has
+    // run 90 characters or more and ends its sentence, followed by a line that opens a new one, ended a paragraph.
+    // Short lines (an address, a verse, a sign-off) still break as lines, and a list item's lines are left as they were.
+    const paraEnd=(a,b)=>{a=String(a||"").trim();b=String(b||"").trim();
+      return a.length>=90&&/[.!?\u2026]["\u201d\u2019')\]]?(?:\*\*|__)?$/.test(a)&&/^(?:\*\*|__)?["\u201c\u2018(\[]?[A-Z0-9\u00c0-\u00de]/.test(b);};
+    const para=p=>{
+      if(item)return P0+inl(p.join("\n")).replace(/\n/g,"<br>")+P1;
+      const G=[[]];p.forEach((ln,k)=>{G[G.length-1].push(ln);if(k<p.length-1&&paraEnd(ln,p[k+1]))G.push([]);});
+      return G.map(g=>"<p>"+inl(g.join("\n")).replace(/\n/g,"<br>")+"</p>").join("");};
     while(i<L.length){
       const l=L[i];let m;
       if(!l.trim()){blank=true;i++;continue;}
@@ -79529,8 +79538,17 @@ function sxPh(){
 function sxPhWire(){
   const i=$("#input");if(!i||i._sxPh)return;i._sxPh=true;
   const D=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"placeholder");if(!D||!D.set)return;
-  Object.defineProperty(i,"placeholder",{configurable:true,get(){return D.get.call(i);},set(x){D.set.call(i,(x==="Ask anything")?sxPh():x);}});
+  // A NOTICE IN THE BOX GOES AGAIN (6b793, per Patrick's screenshot: "No microphone found." still sat
+  // in the composer a whole chat later). A line that says something happened ("No microphone found.",
+  // "Didn’t catch that. Try again.", "Couldn’t send. …") stays long enough to read and then the box
+  // asks again; a line that says what is happening now (Listening, Finishing, Downloading, Ready) stays.
+  Object.defineProperty(i,"placeholder",{configurable:true,get(){return D.get.call(i);},set(x){
+    x=(x==="Ask anything")?sxPh():String(x==null?"":x);D.set.call(i,x);
+    clearTimeout(i._sxPhT);i._sxPhT=0;
+    if(x&&!SX_PHS.has(x)&&!SX_PH_NOW.test(x))
+      i._sxPhT=setTimeout(()=>{i._sxPhT=0;if(D.get.call(i)===x)D.set.call(i,sxPh());},SX_PH_MS);}});
 }
+var SX_PH_NOW=/^(?:Listening|Finishing|Downloading|Ready)\b/,SX_PH_MS=7000;
 function sxPhPaint(){const i=$("#input");if(!i)return;const cur=i.getAttribute("placeholder")||"";if(SX_PHS.has(cur)||!cur)i.placeholder="Ask anything";}
 var SX_LANE={Coding:"Write, fix and explain code with a model on your machines.",Workspace:"Work inside a project folder on this computer.",
   Remote:"Run tasks on your server over SSH. You choose what waits for your OK."};

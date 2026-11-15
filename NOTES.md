@@ -26480,3 +26480,35 @@ checks around them one by one; both files parse; real WebKit stills of the pane 
 760 and 640 in five states (asleep, waking, didn't wake, woke, Advanced open), no page errors.
 **Not verified:** the full gauntlet (the server run, by day); the pane in the app's own window against his real
 server until the Latest launcher is on this commit.
+
+## 6b793 — the box asks again, and two paragraphs get their gap (beta-10; per Patrick, the same screenshot of the weather chat)
+
+**What the picture also showed**, beside the two answers 6b791 fixed:
+1. **"No microphone found." sat in the composer** as its placeholder, a whole chat after the mic was tried. About
+   forty places write a notice into the box (`micMsg`, `dictNatMsg`, the dictation and send paths) and each was left
+   there until something else wrote over it.
+2. **The second answer's two paragraphs ran together.** The model had parted them with one newline, and one newline
+   is a `<br>`: one block of text, where every other answer has a gap.
+3. The first answer's footer looked like a bordered chip. It is the row's hover background; his pointer was on it.
+   Nothing changed.
+
+**Now.**
+- **The notice clock, in the one setter** (`sxPhWire`, polish-js): every `input.placeholder=` already goes through
+  it. A line that says something happened goes back to the lane's own ask after `SX_PH_MS` (7 s), unless the box
+  has said something else since; the same line said again starts its clock again; a line written past the setter is
+  not the clock's to wipe. A line that says what is happening now (`SX_PH_NOW`: Listening, Finishing, Downloading,
+  Ready) stays until its own flow replaces it. No call site and no string changed.
+- **A paragraph's last line, by its shape** (`paraEnd`, inside `renderMD`'s block parser, so every harness that
+  takes `renderMD` alone carries it): a line of 90 characters or more that ends its sentence (`. ! ? …`, with a
+  closing quote, bracket or bold mark after it), before a line that starts one (a capital or a digit, after an
+  opening quote, bracket or bold mark), ends its paragraph. Verse, an address, a hard-wrapped block (lines under
+  90), a line that runs on in lower case, a line that ends mid-sentence and a list item's lines stay one block
+  with their `<br>`.
+
+**Checked.** In node, from the test's own text on the source: the setter on a stand-in clock (six mutants each
+fail: no clock; the clock wipes a newer line; the old clock left running; Listening on the clock; Ready on the
+clock; Chat's ask in every lane) and the split (six mutants: never parted; every newline parts; a short line
+parts; no sentence end asked; no capital asked; a list item's lines parted). 6b623's golden corpus (53 cases) and
+its mutants, and the citation-chip check, pass unchanged.
+**Not verified:** either in a real page (the setter and the renderer in node only); the stream's patching
+(`mdPatch`) across the moment one paragraph becomes two; the full gauntlet (the server run, by day).
