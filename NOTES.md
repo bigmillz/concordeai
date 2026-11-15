@@ -26534,3 +26534,14 @@ from 6b775 on the same way (43 pass; 9 need a live copy or a browser and wait fo
 checks (6b792, 6b793, 6b623, the citation chips) unchanged.
 **Not verified:** the allow-list against a Linux copy's page (it was counted on the Mac's, with the C++ window);
 the full gauntlet (the server run, by day).
+
+## 6b795 — "Done" no longer sits over "Not started" (beta-10; per Patrick: "You drive and show me when it's ready")
+
+qa-7's left item. The setup card opened from the download strip, once its downloads are over, says "Done". Under
+it stayed the progress bar, which counts the starred models, not the set that was picked: after a Light download
+it read "0 / 11.2 GB · Not started" beneath "Done". In that branch of `renderSetup` the bar now shows only when
+every starred model is ready (`setupAllReady`), where it reads "Complete"; otherwise the card is the title, its one
+line and the button.
+
+**Checked.** The file parses; the node checks pass (8, 0 failed); no gauntlet check reads this line.
+**Not verified:** in a real page (no copy or browser was started: the laptop rule, and Latest was open).

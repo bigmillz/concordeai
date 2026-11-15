@@ -71763,7 +71763,10 @@ function renderSetup(st){
   // is Settings › Models; updates and clean-outs stay its Update models card
   setTitle("Done",
     "More models are in Settings.");
-  setupList.innerHTML=html;
+  // (6b795) the bar counts the starred models, not the set that was picked:
+  // after Light it read "0 / 11.2 GB · Not started" under "Done". It shows
+  // only when it has something true to say
+  setupList.innerHTML=setupAllReady?html:"";
   setupLater.hidden=true;
   finishSetupChrome(st,stars,anyDl);
 }
