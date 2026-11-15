@@ -26229,6 +26229,74 @@ copy's served page (6/6); the token lint on the QA-7 block (none) and source-wid
 `scratchpad/qa7-shots/` (raw/ before, after/ after, v-*.png sheets, punch-list.md). **Not verified:** the C++ window; the
 day material with real footage (the headless copy has no video); Ultra's film.
 
+**Addendum (the first full run and the browser group, on beta-10 3372149 with qa-7 merged).** The server run of the
+qa-7 snapshot and the browser checks run one at a time on this machine (a windowless no-model copy) showed five reds
+around this branch, a sweep after them two more, and a pass over every check after 6b624 (where the server run had
+stopped) three more. Some were QA-7's; the others were older and only looked like it:
+
+- *QA-7's: the lanes' fold.* 6b555's header mutant ("the lanes on their own row") and 6b624's `lanes` part both read the
+  fold in a chat at 900 with the sidebar open, which was the fold by rule this branch took out. Re-pinned where the lanes
+  still fold: 520 with an update pending (the pill takes the room), the key, its menu, the click through to Code, as
+  before; 6b624's "the lanes on their own row again" mutant is caught by that part now, not by the column at 900.
+- *Older (6b779): the runs' mutants.* `actRow` carries the same "wait" line as `runRow`, so a mutation of "the first
+  match" hit `actRow` and the runs' pure check never saw it. The mutants are applied from `function runRow(` on.
+- *Older (cohesion-1, 6b777): the update pill at 760.* The pin wanted the pill folded into the gear's mark at 760; with
+  the effort in the composer the header has the room (207 px for the pill's 143 and the gear), so the pill stays. Pinned
+  as that: the pill beside the gear at 1440 and 760, the gear's mark and the lanes' key at 390.
+- *Older (cohesion-1), and a real defect: the composer off the reading column.* The one-column layout centred the
+  composer on its own (`max-width:var(--col-w);margin:0 auto`) and capped `#chat-inner` at the wide padding's width
+  while the padding was the narrow one. The composer sat 16 px wider than the text a side at 900 with the sidebar open,
+  16 px to its right from 688 to 760, 6 px wider a side at 390 (6b624's `col` part, red since the merge). Two rules in
+  the QA-7 block: the column's cap follows its own padding (`--hz-col-side`), the composer follows the measured column
+  (`--hz-read-w`, `--hz-gutter`, `--hz-marg-w`, hzColFit's). Measured at 1440, 1100, 1000, 900, 860, 820, 760, 720, 690,
+  640, 520, 390 and 340, the sidebar open and shut: the composer's edges on the answer's and on the bubble's right edge
+  in all 26. The home is not touched (`:not(.home)`).
+- *Older (cohesion-1): 6b590's "the actions always on" mutant* was no longer caught: the one-column layout hides the
+  answer's actions with a later rule of its own, which the mutant left alone. The mutant turns that rule on too.
+- *QA-7's: the work box's Stop line.* A Stop holds the queue now (`cqHold=true`), so 6b773's pin on the box's own
+  `if(robStopHere())abortCtl.abort();` and its "the composer's Stop dead" mutant's anchor no longer matched. Both carry
+  the new lines. (Found by sweeping the tests' string literals for ones in cede711's source and no longer in this
+  branch's: `scratchpad/qa7-tools/sweep.py`. The server run had stopped at 6b624, so nothing after it had run.)
+- *Older (cohesion-1): 6b773's live check, two reasons.* Its Stop step called `click()` on whatever is at the key's
+  centre, which is the glyph's `<rect>` (no `click()` of its own): the step threw and Stop read as dead. In the page a
+  click there stops the answer (probed). The step now requires the point to be inside the key and presses the key. And
+  the words' offset under the live line was read during the answer's own entrance (`answerIn`, 3 px over .5 s, the
+  page's since 2.14): the line is there from the first frame since 6b777, so the entrance read as the line moving the
+  words (3, 1.7, .1, 0; the same on cede711). The reading skips the entrance; the mutant (the line over the words, 48
+  px) is still caught.
+
+- *QA-7's: the Cloud pane's words in 6b778's live check.* A failed key reads "Key failed" with the provider's words as
+  its tooltip, and a working key's word is the cloud switch's, drawn by css (`.sx3-inuse::before`: "In use" while Use
+  cloud models is on, "Connected" while it is off), so the row's `textContent` had no word and the pin on "In use" and
+  on the raw 401 line failed. The driver reads the word where it is drawn and flips the switch both ways: the row reads
+  "Connected" (the switch is off in that run), "In use" with it on, the tooltip "The key was refused (401).".
+- *Older, in the same check (red at cede711).* The panes' list had no `p-acts` (6b779's Your apps; the rail's list had
+  been re-pinned, the panes' had not), and the sleep switch's "on" carries `confirm:"sleep-on"` since beta-10's one ask.
+  Both re-pinned to what the page does; the check and its five mutants pass.
+- *Older (6b774): 6b777's pin on the stream's waiting line.* The line ends `,painted=div._robPaint||0;` since 6b774;
+  the pin had the line as it was before. Re-pinned to the whole line.
+- *Left, not this branch's (settings-4's): "6b778 Servers' sleep switch".* Its "one writer" clause counts
+  `srvPost("sleep"` in the page and gets 2: the second is a comment that names the call (`// change event is the only
+  sender (srvPost("sleep")); ...`), there at cede711 too. One call, one comment; the pin or the comment wants a word.
+
+6b790's `hzNoModel=()=>false` does not cure the header's update pill clause (it was the pin that was stale). **Ran**,
+one check at a time, headless Chromium, a windowless no-model copy. On the merged tree (beta-10 3372149 with this
+branch): 6b555 header and streamed answer; 6b580 live and mutants; 6b590 page and mutants; 6b622 pure, runs' mutants,
+css, live, live mutants; 6b623 live and mutants; 6b624 source, page and mutants; 6b625 live; 6b628 live (all four); 6b631 the
+home's sky and the corners; 6b640 find under the header; 6b644 the widths in Chromium (940 to 640) and in a real
+WKWebView (940, 864, 720, 640); 6b665 live and the served page; 6b621 the working views' sky; 6b770 the composer, the
+top bar and every key; 6b773 live and pieces; 6b777 the one column and the stream's edge; 6b778 live and its mutants;
+6b763; the 6b787 block (6/6); and every check after 6b624 that needs no copy of its own (237 lines, browsers off):
+all pass but the ones named here and five the one-check runner could not set up (6b640's small talk and its fetches
+kept home, 6b651's Haiku price, two of the trust group: server-side, nowhere near this branch). On this branch's own tree: the sixteen re-pinned or new checks (6b555 header, 6b590
+mutants, 6b622 runs' mutants, 6b624 page and mutants, 6b773 pieces and live, 6b777 the stream's edge, 6b778 live and
+mutants, the 6b787 six), all pass. The token lint is over its allow-list at cede711 already, by the same counts (not
+QA-7's). **Not run:** a second full gauntlet on the server (it was night in Florida), so the checks that start their
+own copies after 6b624 have not run with this branch: 6b627's page and its mutants (the send key in another chat),
+6b720 and 6b740 live through the page, the trust (live) group, the lived-in boot, 6b777's auto sleep by hand, 6b779's
+Your apps live. Nor, on this machine, 6b621's curtain live (the sky; this branch has no sky change) and the live mutants
+of 6b621, 6b625, 6b628 and 6b665.
+
 ## 6b788 — the auto sleep switch against a newer server kit (beta-10; per Patrick: "You have to fix this fan thing and sleep thing", "I want perfection")
 
 **What broke.** The server's gateway (6b782, live on Ollama1) turns auto sleep on only when the request carries
