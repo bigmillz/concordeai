@@ -19627,6 +19627,9 @@ def _sv_ns(src, hooks=("server-http-loopback",)):
         label, msgs, emit)
     # (6b522) server_only_request asks whether a .md or .txt rides the request: none does in these checks
     ns["doc_request_docs"] = lambda req: None
+    # (6b786) the approved lineup the servers section seats from, its own section
+    if "# ==== 6b786 engines-7: begin ====" in src:
+        exec(_sv_sect(src, "6b786 engines-7"), ns)
     exec(_sv_sect(src, "servers"), ns)
     ns.update(ctx_executor=_ctx_exec34, _srv_send_real=ns["_srv_send"])
     return ns, ctx, d
@@ -22048,36 +22051,46 @@ def n5_cap(src, models):
 def _p2c_seats(src):
     """SERVER FIRST: the server's best suitable models fill a mode's seats before this Mac's, strongest first; its
     copy of a local pick replaces it; what the server can't fill is the tier's own local picks, in order; the
-    counts stay; the local copy is the fallback behind each."""
-    D = [("Desk", "https://desk.example.com", [
-        _m("gpt-oss:20b", size=13 * GIB_), _m("mistral-small:24b", size=14 * GIB_), _m("qwen3-coder:30b", size=12 * GIB_),
+    counts stay; the local copy is the fallback behind each. (6b786) A server that holds a mode's approved lineup
+    (gpt-oss:20b for Thinking and Pro) seats that instead, with nothing of this Mac beside it: the general rule is
+    tried on a server without it (its copy of this Mac's Qwen 3.5 9B), the lineup on the same server with gpt-oss:20b."""
+    DT = lambda tag: [("Desk", "https://desk.example.com", [
+        _m(tag, size=13 * GIB_), _m("mistral-small:24b", size=14 * GIB_), _m("qwen3-coder:30b", size=12 * GIB_),
         _m("nomic-embed-text:335m", size=GIB_), _m("llama-guard3:8b", size=5 * GIB_), _m("llava:13b", size=8 * GIB_),
         _m("deepseek-r1:14b", size=9 * GIB_), _m("hog:70b", "gpu+ram", 40 * GIB_)], {})]
     LOCAL = {"Gemma 4 26B", "GPT-OSS 20B", "Qwen 3.5 9B", "Llama 3.2 3B"}
-    ns, ctx, ents = _p2_seat_ns(src, D, local=LOCAL)
+    ns, ctx, ents = _p2_seat_ns(src, DT("qwen3.5:9b"), local=LOCAL)
     seats = lambda t: [(s["label"], s["fb"]) for s in ns["resolve_tier_seats"](t, ctx)]
     th, pro, fast = seats("Thinking"), seats("Pro"), seats("Fast")
+    nsL, ctxL, entsL = _p2_seat_ns(src, DT("gpt-oss:20b"), local=LOCAL)
+    seatsL = lambda t: [(s["label"], s["fb"]) for s in nsL["resolve_tier_seats"](t, ctxL)]
     got = {
         # the server's own models first, although this Mac holds a 26B Gemma (Patrick's rule)
-        "server first": [l for l, _ in th] == ["Desk · mistral-small:24b", "Desk · gpt-oss:20b", "Desk · deepseek-r1:14b"],
+        "server first": [l for l, _ in th] == ["Desk · mistral-small:24b", "Desk · deepseek-r1:14b", "Desk · qwen3.5:9b"],
         "fast": fast == [("Desk · mistral-small:24b", "Gemma 4 26B")],
         # the server's copy of a local pick replaces it (its local copy is what answers if the server doesn't)
-        "copy": dict(th)["Desk · gpt-oss:20b"] == "GPT-OSS 20B" and dict(pro)["Desk · gpt-oss:20b"] == "GPT-OSS 20B",
+        "copy": dict(th)["Desk · qwen3.5:9b"] == "Qwen 3.5 9B" and dict(pro)["Desk · qwen3.5:9b"] == "Qwen 3.5 9B",
         "counts": len(fast) == 1 and len(th) == 3 and len(pro) > 3,
+        # (6b786) the approved lineup: Thinking is gpt-oss:20b alone (it drafts, reviews and writes), Pro is it and the
+        # server's next (no gemma4:12b here), each with its local copy behind it and no model of this Mac beside them;
+        # Fast has no gemma4:12b to seat, so the server's strongest as before
+        "lineup": seatsL("Thinking") == [("Desk · gpt-oss:20b", "GPT-OSS 20B")]
+        and seatsL("Pro") == [("Desk · gpt-oss:20b", "GPT-OSS 20B"), ("Desk · mistral-small:24b", "Gemma 4 26B")]
+        and seatsL("Fast") == [("Desk · mistral-small:24b", "Gemma 4 26B")],
         # never a coder, an embedding, a guard or a picture reader; a distill only in Thinking and Pro; never gpu+ram
         "families": all(not any(w in l for w in ("coder", "embed", "guard", "llava", "hog")) for l, _ in th + pro + fast)
         and "Desk · deepseek-r1:14b" in [l for l, _ in pro] and "Desk · deepseek-r1:14b" not in [l for l, _ in fast],
         "fallback": dict(pro)["Desk · mistral-small:24b"] == "Gemma 4 26B",
         # what the server can't fill: this Mac's own picks in their normal order, none twice
-        "locals fill the rest": pro[3:] == [("Gemma 4 26B", ""), ("Qwen 3.5 9B", ""), ("Llama 3.2 3B", "")]
-        and sum(1 for l, _ in pro if l == "GPT-OSS 20B" or l.endswith("gpt-oss:20b")) == 1,
+        "locals fill the rest": pro[3:] == [("Gemma 4 26B", ""), ("GPT-OSS 20B", ""), ("Llama 3.2 3B", "")]
+        and sum(1 for l, _ in pro if l == "Qwen 3.5 9B" or l.endswith("qwen3.5:9b")) == 1,
         "cloud only": seats("Cloud Only") == [],
     }
     # a server with two suitable models for three seats: two of its, then this Mac's best
     n2, c2, e2 = _p2_seat_ns(src, [("Desk", "https://desk.example.com", [
-        _m("gpt-oss:20b", size=13 * GIB_), _m("mistral-small:24b", size=14 * GIB_)], {})], local=LOCAL)
+        _m("qwen3.5:9b", size=13 * GIB_), _m("mistral-small:24b", size=14 * GIB_)], {})], local=LOCAL)
     got["partly filled"] = [(s["label"], s["fb"]) for s in n2["resolve_tier_seats"]("Thinking", c2)] == [
-        ("Desk · mistral-small:24b", "Gemma 4 26B"), ("Desk · gpt-oss:20b", "GPT-OSS 20B"), ("Gemma 4 26B", "")]
+        ("Desk · mistral-small:24b", "Gemma 4 26B"), ("Desk · qwen3.5:9b", "Qwen 3.5 9B"), ("Gemma 4 26B", "")]
     # THE CAP (final review; eight since per Patrick "why can't it run as many as we want"): Pro seats at most eight of
     # a server's models, the rest of the roster is this computer's normal picks; Thinking and Fast keep their counts;
     # the figure the bubble gives is the cap only where it binds
@@ -22167,14 +22180,21 @@ def _p2c_first(src):
                                         lambda *a: None, first_s=first_s, polish=polish)
         return res, "".join(x for x in said if not isinstance(x, ns["Ctl"])), frames, st, sent
     fresh = lambda: _so_seen(ns, ents["Desk"], [_m("small:8b", size=5 * GIB_)], gpu=dict(_P2_GPU))
+    # (6b786) a "busy" is asked again once, a moment later: a failure below is two in a row (BUSY2), one is an answer
+    ns["SRV_BUSY_WAIT_S"] = 0.01
+    busy = lambda: _SvResp(503, {"code": "busy"})
     res, t, fr, st, sent = run([lines("Hel", "lo")], first_s=30)
     got = {"served": res == "server" and t == "Hello" and [f for f in fr if "RESET" in f] == []
            and any('"w": "server"' in f and '"s": "Desk"' in f for f in fr) and ran == [L],
            # the first-word deadline is in force for the call (a pick the person made has none)
            "deadline in force": dl == [30] and getattr(ns["_srv_first"], "s", None) is None
            and not ns["server_label_down"](ctx, L)}
+    # busy for a moment, then free: the server's answer, one more ask, nothing marked down
+    res, t, fr, st, sent = run([busy(), lines("Hel", "lo")])
+    got["busy once"] = (res == "server" and t == "Hello" and len(sent) == 2 and ran == [L]
+                        and not ns["server_label_down"](ctx, L) and not any("RESET" in f for f in fr))
     # the server is down before it sends a word: this Mac's copy answers, the page is told to drop what it has
-    res, t, fr, st, sent = run([_SvResp(503, {"code": "busy"})])
+    res, t, fr, st, sent = run([busy(), busy(), lines("never")])
     got["falls back"] = (res == "fallback" and t == "LOCAL ANSWER" and ran == [L, "Gemma 4 26B"]
                          and any("RESET" in f for f in fr) and fr.index([f for f in fr if "RESET" in f][0])
                          < fr.index([f for f in fr if '"w": "local"' in f][0])
@@ -22201,12 +22221,12 @@ def _p2c_first(src):
                            and ran == [L] and not any("RESET" in f for f in fr))
     fresh()
     # nothing behind it: said
-    res, t, fr, st, sent = run([_SvResp(503, {"code": "busy"})], fb="")
-    got["no copy"] = res == "failed" and t.startswith("⚠️ Desk is busy") and ran == [L]
+    res, t, fr, st, sent = run([busy(), busy(), lines("never")], fb="")
+    got["no copy"] = res == "failed" and t.startswith("⚠️ Desk is busy") and ran == [L] and len(sent) == 2
     fresh()
     # never another server, never the cloud: every request went to Desk's gateway, the cloud was never asked
-    res, t, fr, st, sent = run([_SvResp(503, {"code": "busy"})])
-    got["no cross"] = (all(r_["server"] == "Desk" for r_ in sent) and len(sent) == 1 and not hit
+    res, t, fr, st, sent = run([busy(), busy(), lines("never")])
+    got["no cross"] = (all(r_["server"] == "Desk" for r_ in sent) and len(sent) == 2 and not hit
                        and "Lab · lab:70b" not in ran)
     fresh()
     # Fast's second pass, on the same server, inside the same deadline
@@ -22217,7 +22237,7 @@ def _p2c_first(src):
                      and all(r_["server"] == "Desk" for r_ in sent) and not any("RESET" in f for f in fr))
     fresh()
     # the server fails during the second pass: the first draft stands, nothing alarming
-    res, t, fr, st, sent = run([lines("Draft"), _SvResp(503, {"code": "busy"})], polish=pol)
+    res, t, fr, st, sent = run([lines("Draft"), busy(), busy(), lines("never")], polish=pol)
     got["polish fails"] = res == "server" and t == "Draft" and "⚠" not in t and not any("RESET" in f for f in fr)
     fresh()
     res, t, fr, st, sent = run([lines("Draft"), _SvResp(200, lines=[{"message": {"content": "Bet"}, "done": False},
@@ -22226,7 +22246,7 @@ def _p2c_first(src):
                                   and any("RESET" in f for f in fr))
     fresh()
     # the draft itself fails before a word: this Mac's copy
-    res, t, fr, st, sent = run([_SvResp(503, {"code": "busy"})], polish=pol)
+    res, t, fr, st, sent = run([busy(), busy(), lines("never")], polish=pol)
     got["polish draft fails"] = res == "fallback" and t == "LOCAL ANSWER" and any("RESET" in f for f in fr)
     fresh()
     # a real socket: a seat gives up on a first word at its deadline, a pick the person made waits as long as SRV_FIRST_S
@@ -22301,6 +22321,8 @@ def _p2_council(src, run_model, **over):
     ns.update(over)
     exec(src[src.index("def ground_clip("):src.index("def _ground_key(")], ns)   # the checker's cut (6b516)
     exec(rc, ns)
+    if "# ==== 6b786 engines-7: begin ====" in src:     # (6b786) the approved lineup, which Max's, Pro's and Thinking's writers read
+        exec(src[src.index("# ==== 6b786 engines-7: begin ===="):src.index("# ==== 6b786 engines-7: end ====")], ns)
     if "# ==== 6b783 answers-2: begin ====" in src:     # (6b783) the refusal test and the draft kept, which run_council reads
         exec(src[src.index("# ==== 6b783 answers-2: begin ===="):src.index("# ==== 6b783 answers-2: end ====")], ns)
     ns["_downs"] = downs
@@ -23475,7 +23497,8 @@ _P2_MUT = [
     ("another profile's server", '        entries = _srv_read(ctx)\n    except (StoreReadError, NoProfile):\n        return out',
      '        entries = _srv_read(bound_ctx())\n    except (StoreReadError, NoProfile):\n        return out'),
     ("a copy by part of its tag", '    hits = [m for m in cands if _srv_tag_key(m["name"]) == k]', '    hits = [m for m in cands if k.split(":")[0] in m["name"]]'),
-    ("latest not the bare name", '    return t[:-len(":latest")] if t.endswith(":latest") else t', '    return t'),
+    ("latest not the bare name", 'def _srv_tag_key(tag: str) -> str:\n    t = str(tag or "").strip().lower()\n    return t[:-len(":latest")] if t.endswith(":latest") else t',
+     'def _srv_tag_key(tag: str) -> str:\n    t = str(tag or "").strip().lower()\n    return t'),
     ("the switch takes any value", '    if not isinstance(on, bool):\n        return {"err": "Say on or off."}\n', ''),
     ("the switch not saved", '        e["prefer"] = on\n        return {"ok": True}', '        return {"ok": True}'),
     ("a coding agent without a server's coder", '        if top and _srv_flags(top[0]["name"])["coder"]:', '        if False:'),
@@ -23523,10 +23546,11 @@ _P2_MUT = [
     ("a model that spills, one too big or with no card figure used", '            if _srv_fits(m, vram, True):\n                out.append(dict(m, server=e["name"]',
      '            if True:\n                out.append(dict(m, server=e["name"]'),
     ("a card figure not required for a mode", '    if need_vram and not vram:\n        return False\n', ''),
-    ("a server's models not seated first", '    for m in srv_rank(cands, role, "normal", speeds):\n        if len(seats) >= min(count, SRV_SEATS_MAX):',
+    # (6b786 re-pin) the loop reads the lineup, else the server's ranking
+    ("a server's models not seated first", '    for m in (lineup or ranked):\n        if len(seats) >= min(count, SRV_SEATS_MAX):',
      '    for m in []:\n        if len(seats) >= count:'),
-    ("the count not kept", '    for m in srv_rank(cands, role, "normal", speeds):\n        if len(seats) >= min(count, SRV_SEATS_MAX):\n            break\n',
-     '    for m in srv_rank(cands, role, "normal", speeds):\n        if False:\n            break\n'),
+    ("the count not kept", '    for m in (lineup or ranked):\n        if len(seats) >= min(count, SRV_SEATS_MAX):\n            break\n',
+     '    for m in (lineup or ranked):\n        if False:\n            break\n'),
     ("Pro's server seats uncapped", '        if len(seats) >= min(count, SRV_SEATS_MAX):', '        if len(seats) >= count:'),
     ("the cap's figure given where it doesn't bind", '    if t["count"] <= SRV_SEATS_MAX:       # the cap only binds where a mode seats more\n        return None\n', ''),
     ("a stalled server's other seats still asked", '            if _j > 1 and server_label_down(bound_ctx(), _lbl):', '            if False:'),
@@ -23608,8 +23632,8 @@ _P2_MUT = [
     ("the page ignoring the merge's frame", '                  else if(d.w==="local"||d.w==="mix"){', '                  else if(d.w==="local"){'),
     ("a Stop mid-merge marking the server down", '        except (StaleProfile, BrokenPipeError, ConnectionResetError):\n            # the person stopped, closed the window or switched profiles:',
      '        except ZeroDivisionError:\n            # the person stopped, closed the window or switched profiles:'),
-    ("a side pass with no deadline", '        with server_first_deadline(SRV_SIDE_FIRST_S):\n            server_stream(m["label"], messages, parts.append, max_tokens)',
-     '        if True:\n            server_stream(m["label"], messages, parts.append, max_tokens)'),
+    ("a side pass with no deadline", '        with server_first_deadline(SRV_SIDE_FIRST_S), server_think("low"):\n            server_stream(m["label"], messages, parts.append, max_tokens)',   # (6b786 re-pin)
+     '        with server_think("low"):\n            server_stream(m["label"], messages, parts.append, max_tokens)'),
     ("a failed side pass not marked down", '        server_mark_down(ctx, m["server"], str(exc))\n        return None\n    return strip_think', '        return None\n    return strip_think'),
     ("a Stop in a side pass marking the server down", '    except (StaleProfile, BrokenPipeError, ConnectionResetError):\n        raise\n    except Exception as exc:\n        # a first word that took too long',
      '    except Exception as exc:\n        # a first word that took too long'),
@@ -23708,19 +23732,31 @@ def _smc_seats(src):
     e = ns["_srv_read"](ctx)[0]
     M = lambda n, pl="gpu", sz=0: _so_model(n, pl, sz, "Pat’s Lab")
     L = lambda n: "Pat’s Lab · " + n
-    ms = [M("qwen3:14b"), M("gpt-oss:20b"), M("gemma3:27b"), M("llama3.1:8b"), M("deepseek-r1:32b"),
-          M("qwen3-coder:30b"), M("big:70b", "gpu+ram"), M("bge-m3:567m"), M("llava:34b"), M("odd:40b", "unknown")]
-    _so_seen(ns, e, ms)
+    # (6b786) a server WITHOUT the approved lineup's models (phi4:20b where gpt-oss:20b stood): the rules as they were.
+    # The lineup itself is tried just below on the same server with gpt-oss:20b, and in 6b786's own block
+    MS = lambda tag: [M("qwen3:14b"), M(tag), M("gemma3:27b"), M("llama3.1:8b"), M("deepseek-r1:32b"),
+                      M("qwen3-coder:30b"), M("big:70b", "gpu+ram"), M("bge-m3:567m"), M("llava:34b"), M("odd:40b", "unknown")]
+    ms = MS("phi4:20b")
     seats = lambda m, ent=None: ns["server_mode_seats"](ent or ns["_srv_read"](ctx)[0], m)
     st = lambda m: ns["server_mode_state"](ns["_srv_read"](ctx)[0], m)
     got = {}
+    _so_seen(ns, e, MS("gpt-oss:20b"))
+    # the lineup: Thinking is gpt-oss:20b alone, Pro is it and the server's next (it has no gemma4:12b), said as
+    # what it is; Fast has no gemma4:12b to seat, so the server's strongest
+    got["lineup"] = (seats("Thinking") == ([L("gpt-oss:20b")], "fits", 5)
+                     and seats("Pro") == ([L("gpt-oss:20b"), L("deepseek-r1:32b")], "fits", 5)
+                     and seats("Fast") == ([L("gemma3:27b")], "fits", 4)
+                     and st("Thinking")["note"].startswith("gpt-oss:20b drafts, reviews its draft and writes the final on Pat’s Lab.")
+                     and st("Pro")["note"].startswith("gpt-oss:20b and deepseek-r1:32b draft and revise, then Pat’s Lab writes the final.")
+                     and "It seats" not in st("Pro")["note"])
+    _so_seen(ns, e, ms)
     f, t, p = seats("Fast"), seats("Thinking"), seats("Pro")
     # Fast: one model, the strongest that may answer fast (no reasoning distill, no coder, nothing that spills)
     got["fast"] = f == ([L("gemma3:27b")], "fits", 4)
     # Thinking: three, a reasoning model welcome
-    got["thinking"] = t == ([L("deepseek-r1:32b"), L("gemma3:27b"), L("gpt-oss:20b")], "fits", 5)
+    got["thinking"] = t == ([L("deepseek-r1:32b"), L("gemma3:27b"), L("phi4:20b")], "fits", 5)
     # Pro: every suitable one, up to SRV_SEATS_MAX (8): all 5 here, none left out (the cap is tried below)
-    got["pro"] = p == ([L("deepseek-r1:32b"), L("gemma3:27b"), L("gpt-oss:20b"), L("qwen3:14b"), L("llama3.1:8b")],
+    got["pro"] = p == ([L("deepseek-r1:32b"), L("gemma3:27b"), L("phi4:20b"), L("qwen3:14b"), L("llama3.1:8b")],
                        "fits", 5) and ns["SRV_SEATS_MAX"] == 8
     allseats = f[0] + t[0] + p[0]
     got["every seat that server's"] = all(ns["server_label"](x) and x.startswith("Pat’s Lab · ") for x in allseats)
@@ -23750,7 +23786,7 @@ def _smc_seats(src):
                     and "It seats" not in sp["note"] and sp["note"].startswith("5 models on Pat’s Lab draft")
                     and sp["note"].endswith(dry))
     # past the cap: ten suitable models, Pro seats eight and says so
-    _so_seen(ns, e, ms + [M(x) for x in ("qwen3:8b", "gemma3:12b", "mistral:7b", "phi4:14b", "llama3.2:3b")])
+    _so_seen(ns, e, ms + [M(x) for x in ("qwen3:8b", "gemma3:12b", "mistral:7b", "granite3:14b", "llama3.2:3b")])
     pc = seats("Pro")
     got["the cap"] = (len(pc[0]) == ns["SRV_SEATS_MAX"] == 8 and pc[2] == 10 and pc[0][:3] == p[0][:3]
                       and "It seats 8 of its 10" in st("Pro")["note"] and len(seats("Thinking")[0]) == 3)
@@ -24795,19 +24831,26 @@ check("servers (live): a replayed request is refused by the gateway, and no nonc
       _rp34["status"] == 401 and '"replay"' in _rp34["body"] and len(_n34) >= 5
       and len(set(_n34)) == len(_n34), "%r" % [_rp34, len(_n34)])
 # busy, and a replay refusal the app signs again
-_o1("/next", {"path": "/api/chat", "status": 503,
-              "body": {"error": "queue full", "code": "busy", "server_time": int(time.time())}})
+# (6b786) one "busy" is asked again a moment later and answered; two in a row are said
+_busy34 = lambda: _o1("/next", {"path": "/api/chat", "status": 503,
+                                "body": {"error": "queue full", "code": "busy", "server_time": int(time.time())}})
+_busy34()
+_sc2b = _svchat(text="busy once 334")
+_busy34()
+_busy34()
 _sc2 = _svchat(text="busy?")
 _o1("/next", {"path": "/api/chat", "status": 401,
               "body": {"error": "nonce reused", "code": "replay", "server_time": int(time.time())}})
 _sc3 = _svchat(text="again 334")
 _o1("/next", {"path": "/api/chat", "status": 507, "body": {"error": "no fit", "code": "gpu_fit"}})
 _sc4 = _svchat(text="fit?")
-check("servers (live): busy and a model that doesn't fit are said; a replay refusal is signed again once",
+check("servers (live): busy for a moment is asked again and answered; busy twice and a model that doesn't fit are "
+      "said; a replay refusal is signed again once",
       _sc2[1].strip() == "⚠️ %s is busy. Try again in a moment." % _SVN
+      and "once 334" in _sc2b[1] and "ANSWER-" in _sc2b[1] and "⚠" not in _sc2b[1]
       and "ANSWER-again 334" in _sc3[1] and "⚠" not in _sc3[1]
       and _sc4[1].strip() == "⚠️ small:8b doesn’t fit on %s’s card." % _SVN,
-      "%r" % [_sc2[1], _sc3[1], _sc4[1]])
+      "%r" % [_sc2b[1], _sc2[1], _sc3[1], _sc4[1]])
 # ---- a plain server pick keeps this Mac quiet (6b339): Patrick's hotels question with web search on, then a
 # server that can't run the model. Nothing runs on a model of this Mac (no usage record of a local call),
 # the title and the memory pass go to the same server, and a turn that got no answer asks the server once
@@ -38824,8 +38867,8 @@ def _c515_pins(src):
                                               "                         corrections=_corrs)\n"
                                               "    synth_full = final_prompt(messages[0], question, _texts, notes, cut=6000,\n"
                                               "                              corrections=_corrs)\n" in rc,
-        "the critic is capped like a draft": "            _capped(_critic, lambda: run_model(\n"
-                                             "                _critic, critic_prompt(question, _texts, persona=_persona), parts.append))" in rc,
+        "the critic is capped like a draft": "            _cprompt = critic_prompt(question, _texts, persona=_persona)\n" in rc   # (6b786 re-pin)
+                                             and "            _capped(_critic, lambda: run_model(_critic, _cprompt, parts.append))" in rc,
         "the speed frame from every guarded stream": "            rate_frame(emit, _t_first[0], sum(len(c) for c in seen))\n"
                                                       "            return True" in sg,
         "Fast's second pass writes under the brief too": src.count("brief_system(full_messages[0])") == 3,
@@ -40876,8 +40919,8 @@ _MU_MUT = [
     ("Ollama not told the strength", '        extra["think"] = muse_level(thinking)', "        pass", [1]),
     ("run_model loses the depth", "> BIG_MODEL_BYTES, thinking=thinking)", "> BIG_MODEL_BYTES)", [1]),
     ("a draft ignores the effort", "or (muse_draft_level(_eff)", "or (muse_draft_level(None)", [1]),
-    ("a critic asks for high", "_critic, critic_prompt(question, _texts, persona=_persona), parts.append))",
-     "_critic, critic_prompt(question, _texts, persona=_persona), parts.append, thinking=True))", [1]),
+    ("a critic asks for high", "_capped(_critic, lambda: run_model(_critic, _cprompt, parts.append))",    # (6b786 re-pin)
+     "_capped(_critic, lambda: run_model(_critic, _cprompt, parts.append, thinking=True))", [1]),
     ("a draft's level not passed on", "    if thinking in MUSE_LEVELS:\n        return thinking",
      "    if False:\n        return thinking", [0, 1, 3]),
     ("enable_thinking given the level", '{"enable_thinking": bool(thinking)},', '{"enable_thinking": thinking},', [1]),
@@ -56127,6 +56170,8 @@ def _a774_run(src):
         g = _ns626(src)          # one namespace for the routing, the app rules and the grounded search (parsing is slow)
         if "# ==== 6b783 answers-2: begin ====" in src:
             exec(src[src.index("# ==== 6b783 answers-2: begin ===="):src.index("# ==== 6b783 answers-2: end ====")], g)
+        if "# ==== 6b786 engines-7: begin ====" in src:    # (6b786) Max's writer (max_composer_pick) reads the approved lineup
+            exec(src[src.index("# ==== 6b786 engines-7: begin ===="):src.index("# ==== 6b786 engines-7: end ====")], g)
         if "info_ask" not in g and "def info_ask(" in src:
             raise RuntimeError("info_ask not brought")
         NS = g["needs_search"]
@@ -56445,9 +56490,9 @@ _C774_MUT = [
      "                            pass"),
     ("Max written up by the strongest card-sized model", "        if _mxc is not None:\n            _merge_srv = _mxc",
      "        if False:\n            _merge_srv = _mxc"),
-    ("gpt-oss:120b for every Max answer", "    order = ((SRV_MAX_HARD,) if hard else ()) + SRV_MAX_COMPOSERS + (() if hard else (SRV_MAX_HARD,))",
-     "    order = (SRV_MAX_HARD,) + SRV_MAX_COMPOSERS\n    hard = True"),
-    ("a model held in memory alone", 'm.get("placement") in ("gpu", "gpu+ram"):\n            have.setdefault(', 'True:\n            have.setdefault('),
+    ("gpt-oss:120b for every Max answer", '    level = "long" if hard is True else hard if hard in ("long", "hard") else ""',   # (6b786 re-pin)
+     '    level = "long"'),
+    ("a model held in memory alone", '            and m.get("placement") in places]', '            and True]'),    # (6b786 re-pin)
     ("no name checked against memory", "        if best and not known:", "        if False:"),
     ("'I can't take remote control' taken as an answer", '    r"(?:take\\s+(?:remote\\s+)?control|control|access|operate|open|run|launch)\\s+(?:of\\s+)?(?:your|the|this)\\b|"',
      '    r"(?:xyzzy)\\b|"'),
@@ -57465,6 +57510,383 @@ for _mn, _ma, _mb in _C782_MUT:
         _c782.append((_mn, "not caught"))
 check("6b782's rules each break a check when broken (%d mutants)" % len(_C782_MUT), not _c782, "%r" % _c782)
 # ==== 6b782 parallel takes: end ====
+
+# ==== 6b786 engines-7: begin ====
+# THE ENGINES (6b786, branch engines-7, per Patrick: "make the entire experience perfect, like engines and
+# everything"; Max and Pro "fast and strong"). On Ollama1 (RTX 5070 Ti, 16 GB) the modes picked by size alone and
+# every stage swapped the card; a short check left the card's size unknown, so ministral-3:14b drafted where
+# gpt-oss:20b was meant to. Checked here, in process, out of the source: the approved lineup (srv-only and the main
+# modes, the writers by mode and ask, a tag's own builds), the card's size kept across a short check, the fixed
+# context and room to reason, a busy retried once, side passes and the fact-check on the model already on the card,
+# Thinking on one model still the whole craft (draft, review, final, all "low"), one peer rewrite a model, a model
+# the server lost forgotten, the warm-up's guards; and the handler's and page's wiring. Each rule has a mutant.
+print("== engines-7: the approved server lineup, the card kept still, the next model warmed (6b786) ==")
+_V786 = 17094934528
+_ROWS786 = [("gemma4:12b", "gpu", 8021618941), ("gemma4:e2b", "gpu", 4587156505), ("gpt-oss:20b", "gpu", 13793441566),
+            ("mimo-v2.6:9b", "gpu", 6550811033), ("gemma4:26b-a4b-it-qat", "gpu+ram", 15634199946),
+            ("qwen3.6:35b-a3b", "gpu+ram", 22621314381), ("gpt-oss:120b", "gpu+ram", 65369819583)]
+
+
+def _e786_ns(src, rows=_ROWS786, gpu=True):
+    """The 6b786 section, the servers section and the warm section of src on a temp profile, with one server
+    ("Desktop") paired and checked: these rows, this card."""
+    ns, ctx, d = _sv_ns(src)
+    if "# ==== 6b786 warm: begin ====" in src:
+        ns.update(TIERS={"Fast": {"count": 1}, "Thinking": {"count": 3}, "Pro": {"count": 99}, "Max": {"max": True},
+                         "Cloud Only": {"cloud_only": True}},
+                  resolve_tier_seats=lambda tier, ctx: [{"label": "Desktop \u00b7 gemma4:12b"}],
+                  max_tier_seats=lambda ctx: [{"label": "Desktop \u00b7 gpt-oss:20b"}])
+        exec(_sv_sect(src, "6b786 warm"), ns)
+    _sv_paired(ns, ctx)
+    e = ns["_srv_read"](ctx)[0]
+    tags = [{"name": n, "placement": p, "size": z} for n, p, z in rows]
+    info = {"gpu": {"vendor": "nvidia", "name": "RTX 5070 Ti", "vram_bytes": _V786 if gpu else None}}
+    _sv_fake(ns, [_SvResp(200, {"device_id": "x"}), _SvResp(200, {"models": tags}), _SvResp(200, {"models": []}),
+                  _SvResp(200, {"version": "0.40"}), _SvResp(200, info)])
+    ns["server_check"](e)
+    return ns, ctx, e
+
+
+def _e786_lines(text="Hello"):
+    return _SvResp(200, lines=[{"message": {"content": text}}, {"done": True, "eval_count": 2}])
+
+
+def _e786_srv(src):
+    r = {}
+    ns, ctx, e = _e786_ns(src)
+    S = lambda mode: [l.split(" \u00b7 ", 1)[1] for l in ns["server_mode_seats"](e, mode)[0]]
+    r["seats"] = {m: S(m) for m in ("Fast", "Thinking", "Pro", "Max")}
+    r["note_think"] = ns["server_mode_state"](e, "Thinking")["note"]
+    r["note_pro"] = ns["server_mode_state"](e, "Pro")["note"]
+    # a server with none of the lineup's tags is seated as before; one with part of it, that part and its own next
+    ns2, c2, e2 = _e786_ns(src, rows=[("llama3.1:8b", "gpu", 4900000000), ("phi4:14b", "gpu", 9100000000)])
+    r["other"] = {m: [l.split(" \u00b7 ", 1)[1] for l in ns2["server_mode_seats"](e2, m)[0]] for m in ("Fast", "Pro")}
+    ns3, c3, e3 = _e786_ns(src, rows=[r_ for r_ in _ROWS786 if r_[0] != "gemma4:12b"])
+    r["partial_pro"] = [l.split(" \u00b7 ", 1)[1] for l in ns3["server_mode_seats"](e3, "Pro")[0]]
+    # the writers (the server's own rows, as the last check holds them)
+    rows = (ns["_srv_seen"].get(e["id"]) or {}).get("models") or []
+    C = ns.get("srv_lineup_composer", lambda *a, **k: None)
+    L = ns.get("srv_lineup_level", lambda q, e=None: "")
+    nm = lambda m: (m or {}).get("name")
+    long_q = "Compare these three servers for me? Which runs cooler? Which is quieter? " + "x" * 300
+    r["writers"] = {"Pro": nm(C(rows, "Pro")), "Thinking": nm(C(rows, "Thinking")), "Max": nm(C(rows, "Max", L("hi", "high"))),
+                    "Max hard": nm(C(rows, "Max", L(long_q, "high"))), "Max long": nm(C(rows, "Max", L(long_q, "ultra"))),
+                    "Thinking spilled": nm(C([dict(m, placement="gpu+ram") if m["name"] == "gpt-oss:20b" else m
+                                              for m in rows], "Thinking")),
+                    "ram alone": nm(C([{"name": "gemma4:26b-a4b-it-qat", "placement": "ram"}], "Pro"))}
+    r["tag_is"] = [ns["srv_tag_is"](a, b) for a, b in (("gemma4:26b-a4b-it-qat", "gemma4:26b-a4b"), ("gpt-oss:120b", "gpt-oss:20b"),
+                                                       ("gpt-oss:20b", "gpt-oss:20b"), ("GPT-OSS:20B:latest", "gpt-oss:20b"),
+                                                       ("gemma4:12b", "gemma4:1"))] if "srv_tag_is" in ns else []
+    # THE CARD'S SIZE OUTLIVES A SHORT CHECK: the next check ran out of time before /v1/info
+    tags = [{"name": n, "placement": p, "size": z} for n, p, z in _ROWS786]
+    _sv_fake(ns, [_SvResp(200, {"device_id": "x"}), _SvResp(200, {"models": tags}), _SvResp(200, {"models": []}),
+                  _SvResp(200, {"version": "0.40"})])
+    _t0 = time.monotonic
+    try:
+        _k = [0]
+
+        def _mono():
+            _k[0] += 1
+            return _t0() + (0.0 if _k[0] <= 6 else 4.5)      # the last calls of a 5 s check
+        ns["time"] = type("T", (), {"monotonic": staticmethod(_mono), "time": staticmethod(time.time),
+                                     "sleep": staticmethod(time.sleep)})
+        short = ns["server_check"](e, 5.0)
+    finally:
+        ns["time"] = time
+    r["short_gpu"] = (short.get("gpu") or {}).get("vram_bytes")
+    r["short_cands"] = sorted(m["name"] for m in ns["server_mode_candidates"](ctx))
+    # THE CONTEXT, THE ROOM TO REASON, BUSY ONCE: what server_stream sends
+    def body(model, msgs=None, mt=0, script=None, pin="unset"):
+        sent = _sv_fake(ns, script or [_e786_lines()])
+        if pin != "unset":
+            ns["_srv_par"].ctx = pin
+        try:
+            ns["server_stream"]("Desktop \u00b7 " + model, msgs or [{"role": "user", "content": "q"}], [].append, mt)
+        except Exception as ex:
+            return [json.loads(x["body"]) for x in sent], repr(ex)
+        finally:
+            ns["_srv_par"].ctx = None
+        return [json.loads(x["body"]) for x in sent], ""
+    o = lambda b: b[0][0]["options"]
+    r["ctx"] = {"gpt": o(body("gpt-oss:20b")).get("num_ctx"), "gpt_take": o(body("gpt-oss:20b", pin=0)).get("num_ctx"),
+                "gemma": o(body("gemma4:12b")).get("num_ctx")}
+    r["predict"] = {"gpt": o(body("gpt-oss:20b", mt=120)).get("num_predict"),
+                    "gemma": o(body("gemma4:12b", mt=120)).get("num_predict"),
+                    "load": o(body("gpt-oss:20b", mt=1)).get("num_predict")}
+    fit = body("gpt-oss:20b", script=[_SvResp(507, {"error": "too big", "code": "gpu_fit"}), _e786_lines()])
+    after_fit = body("gpt-oss:20b")
+    r["fit"] = [b["options"].get("num_ctx") for b in fit[0]] + [o(after_fit).get("num_ctx")]
+    b1 = body("gemma4:12b", script=[_SvResp(503, {"error": "busy", "code": "busy"}), _e786_lines()])
+    b2 = body("gemma4:12b", script=[_SvResp(503, {"error": "busy", "code": "busy"}),
+                                    _SvResp(503, {"error": "busy", "code": "busy"}), _e786_lines()])
+    r["busy"] = (len(b1[0]), b1[1], len(b2[0]), "busy" in b2[1] or "ServerError" in b2[1])
+    # THE MODEL ON THE CARD KEEPS ITS CONTEXT: a long ask, then a short one of the same model; after another model
+    # answered (the card swapped), a short ask is the gateway's own again
+    ns["_srv_resident"].clear()
+    _long = [{"role": "user", "content": "x" * 40000}]
+    k1 = o(body("gemma4:12b", msgs=_long)).get("num_ctx")
+    k2 = o(body("gemma4:12b")).get("num_ctx")
+    body("gpt-oss:20b")
+    r["kept"] = (k1, k2, o(body("gemma4:12b")).get("num_ctx"))
+    # THE MODEL ON THE CARD TAKES THE SIDE PASS
+    ns["_srv_resident"].clear()
+    pick0 = (ns["server_side_pick"](ctx, "fast") or {}).get("name")
+    body("gpt-oss:20b")
+    pick1 = (ns["server_side_pick"](ctx, "fast") or {}).get("name")
+    r["side"] = (pick0, pick1, ns["_srv_resident"].get(e["id"], ("",))[0])
+    # a chat's check is skipped right after the server answered
+    r["heard"] = bool(ns["srv_heard_lately"](e)) if "srv_heard_lately" in ns else False
+    # A MODEL THE SERVER LOST is forgotten at once
+    body("mimo-v2.6:9b", script=[_SvResp(404, {"error": "model not found", "code": "not_found"})])
+    r["lost"] = "mimo-v2.6:9b" not in [m["name"] for m in (ns["_srv_seen"].get(e["id"]) or {}).get("models") or []]
+    # THE WARM-UP: loads only an awake, checked, quiet-hours-free server, never during a chat, not twice
+    if "server_warm" in ns:
+        W = ns["server_warm"]
+        ns["_srv_resident"].clear()
+        ns["_srv_warm_at"].clear()
+        calls = []
+        ns["ctx_thread"] = lambda target, ctx=None, bind=True, **kw: type("Th", (), {"start": lambda self: calls.append(target)})()
+        w = {"busy": None, "ok": None, "again": None, "asleep": None, "cloud": None, "resident": None}
+        ns["_hurry_jobs"] = {"h": 1}
+        w["busy"] = W(ctx, "Fast")
+        ns["_hurry_jobs"] = {}
+        w["ok"] = W(ctx, "Fast")
+        w["again"] = W(ctx, "Fast")
+        w["cloud"] = W(ctx, "Cloud Only")
+        ns["_srv_warm_at"].clear()
+        ns["_srv_resident"][e["id"]] = ("gemma4:12b", time.time())
+        w["resident"] = W(ctx, "Fast")
+        ns["_srv_resident"].clear()
+        ns["_srv_seen"][e["id"]]["reachable"] = False
+        w["asleep"] = W(ctx, "Fast")
+        ns["_srv_seen"][e["id"]]["reachable"] = True
+        sent = _sv_fake(ns, [_e786_lines("")])
+        for f in calls:
+            f()
+        r["warm"] = (w, len(calls), [json.loads(x["body"])["options"].get("num_predict") for x in sent])
+    else:
+        r["warm"] = None
+    return r
+
+
+def _e786_tier(src):
+    """resolve_tier_seats of src with stand-ins: Ollama1's card models, three local ones."""
+    rows = [dict(name=n, placement=p, size=z, label="Ollama1 \u00b7 " + n, server="Ollama1", sid="s1")
+            for n, p, z in _ROWS786 if p == "gpu"]
+    g = {"re": re}
+    exec(_sv_sect(src, "6b786 engines-7"), g) if "# ==== 6b786 engines-7: begin ====" in src else None
+    sv = src[src.index("# ---- your server first (6b339)"):src.index("def server_funnel_pick(")]
+    ns = dict(g)
+    exec(re.search(r"^_TIER_ROLE = .*$", src, re.M).group(0), ns)
+    exec(re.search(r"^SRV_SEATS_MAX = .*$", src, re.M).group(0), ns)
+    exec(re.search(r"^_SRV_PARAMS_RX = .*$", src, re.M).group(0), ns)
+    exec(_p2_fn(src, "_srv_params"), ns)
+    exec("profile_cache = lambda n, d: d\n" + sv, ns)
+    for r_ in rows:
+        r_["params"] = ns["_srv_params"](r_["name"])
+    ns.update(TIERS={"Fast": {"count": 1}, "Thinking": {"count": 3}, "Pro": {"count": 99, "all": True}},
+              _tier_ready=lambda name: ["Gemma 4 26B", "Gemma 4 12B", "Qwen 3.6 35B MoE", "Gemma 4 E2B"],
+              server_mode_candidates=lambda ctx, coders_in_ram=False: rows, server_speeds=lambda ctx: {},
+              MODEL_INFO={"Gemma 4 26B": {"ollama": "gemma4:26b", "size": "26B"},
+                          "Gemma 4 12B": {"ollama": "gemma4:12b", "size": "12B"},
+                          "Qwen 3.6 35B MoE": {"ollama": "qwen3.6:35b", "size": "35B"},
+                          "Gemma 4 E2B": {"ollama": "gemma4:e2b", "size": "2B"}},
+              server_label=lambda l: " \u00b7 " in str(l))
+    exec(_p2_fn(src, "_label_params"), ns)
+    exec(_p2_fn(src, "resolve_tier_seats"), ns)
+    out = {m: [(x["label"], x["fb"]) for x in ns["resolve_tier_seats"](m, object())] for m in ("Fast", "Thinking", "Pro")}
+    ns.pop("srv_lineup_seats", None)
+    out["no lineup"] = [x["label"] for x in ns["resolve_tier_seats"]("Pro", object())]
+    return out
+
+
+def _e786_council(src):
+    """run_council of src on stand-in models: Thinking on one server model (the craft), Pro with takes (one
+    rewrite a model), and Pro's writer from the lineup."""
+    asked, fin = [], []
+
+    def rm(label, msgs, emit, thinking=False, **kw):
+        c = str(msgs[-1].get("content", ""))
+        role = ("critic" if c.startswith("CRITIC") else "final" if c.startswith("FINAL") else
+                "peer" if c.startswith("PQUESTION") else "draft")
+        asked.append((label, role, msgs[0].get("_think") if isinstance(msgs[0], dict) else None))
+        emit(("A draft from %s, long enough to merge, " % label) * 8)
+    ns, _c = _p2_council(src, rm)
+    exec(_p2_fn(src, "_stream_guarded"), ns)
+    exec(_p2_fn(src, "_detruncate"), ns)
+    rows = [{"name": n, "placement": p} for n, p, z in _ROWS786]
+    ns.update(_Degenerate=type("_Degenerate", (RuntimeError,), {}), rate_frame=lambda e, t, n: None,
+              critic_prompt=lambda q, d, now=None, persona="": [{"role": "system", "content": "c"},
+                                                                {"role": "user", "content": "CRITIC " + q}],
+              critic_notes=lambda t: t, critic_filter=lambda n, c, y="": (n, []), critic_corrections=lambda n, q, d: [],
+              final_prompt=lambda s, q, d, notes="", cut=6000, now=None, corrections=(): (fin.append(list(d)), [
+                  {"role": "system", "content": "s"}, {"role": "user", "content": "FINAL " + q}])[1],
+              final_think_level=lambda: None, trim_recap=lambda t: t, answer_polish=lambda t, p="", q="": (t, []),
+              verify_pass=lambda *a, **k: None, corrections_stuck=lambda a, c: [],
+              server_only_named=lambda ctx, name: [],
+              # the drafts left gemma4:12b (the last to draft) on the card
+              server_on_card=lambda l, ctx=None: str(l).endswith("gemma4:12b"),
+              server_compositor=lambda ctx, drafted=(), cands=None: {"label": "Ollama1 \u00b7 gpt-oss:20b"},
+              _srv_read=lambda ctx: [{"id": "s1", "name": "Ollama1"}], _srv_paired=lambda e: True,
+              _srv_seen={"s1": {"reachable": True, "models": rows}},
+              _srv_par=_t34.local(), server_parallel=lambda l: 4, srv_ctx_for=lambda m, max_tokens=0: 0)
+    msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "how do I cool a GPU server?"}]
+    rep = {}
+    ns["run_council"](["Ollama1 \u00b7 gpt-oss:20b"], msgs, lambda c: None, [].append,
+                      srv_only=True, craft=True, srv_merge=True, report=rep)
+    think = list(asked)
+    del asked[:]
+    rep2 = {}
+    del fin[:]
+    ns["run_council"](["Ollama1 \u00b7 gpt-oss:20b", "Ollama1 \u00b7 gemma4:12b"], msgs, lambda c: None, [].append,
+                      srv_only=True, peer=True, srv_merge=True, report=rep2)
+    return {"think": think, "think_writer": rep.get("writer"), "pro": list(asked), "pro_writer": rep2.get("writer"),
+            "msgs_kept": "_think" not in msgs[0],
+            "pro_final": [("gpt-oss:20b" in t, "gemma4:12b" in t) for t in (fin[0] if fin else [])]}
+
+
+def _e786_ok(src):
+    out = {}
+    try:
+        r = _e786_srv(src)
+    except Exception as e_:
+        return {"the servers section runs: " + repr(e_)[:300]: False}
+    s = r["seats"]
+    out["the approved lineup on one server: Fast gemma4:12b, Thinking gpt-oss:20b, Pro gpt-oss:20b and gemma4:12b, "
+        "Max every model that fits the card"] = (
+        s["Fast"] == ["gemma4:12b"] and s["Thinking"] == ["gpt-oss:20b"] and s["Pro"] == ["gpt-oss:20b", "gemma4:12b"]
+        and s["Max"] == ["gpt-oss:20b", "gemma4:12b", "mimo-v2.6:9b", "gemma4:e2b"])
+    out["Thinking on one model says it drafts, reviews and writes the final there; Pro names its pair, with no word "
+        "of a cap"] = (
+        r["note_think"].startswith("gpt-oss:20b drafts, reviews its draft and writes the final on Desktop.")
+        and r["note_pro"] == "gpt-oss:20b and gemma4:12b draft and revise, then Desktop writes the final. "
+                             "Nothing runs on this computer or in the cloud.")
+    out["a server with none of the lineup is seated as before; one with part of it, that part and its own next"] = (
+        r["other"] == {"Fast": ["phi4:14b"], "Pro": ["phi4:14b", "llama3.1:8b"]}
+        and r["partial_pro"] == ["gpt-oss:20b", "mimo-v2.6:9b"])
+    w = r["writers"]
+    out["the writers: Pro gemma4:26b-a4b (the server's -it-qat build, partly in memory), Thinking gpt-oss:20b on the "
+        "card only, Max gemma4:26b-a4b, qwen3.6:35b-a3b for a hard ask, gpt-oss:120b for a long one at Ultra, never "
+        "a model in memory alone"] = (
+        w == {"Pro": "gemma4:26b-a4b-it-qat", "Thinking": "gpt-oss:20b", "Max": "gemma4:26b-a4b-it-qat",
+              "Max hard": "qwen3.6:35b-a3b", "Max long": "gpt-oss:120b", "Thinking spilled": None, "ram alone": None})
+    out["a tag is its own builds, never a bigger sibling"] = r["tag_is"] == [True, False, True, True, False]
+    out["a check that runs out before /v1/info keeps the card's size, so gpt-oss:20b stays seatable (not only what "
+        "is loaded)"] = r["short_gpu"] == _V786 and "gpt-oss:20b" in r["short_cands"]
+    out["gpt-oss:20b always loads at 16K (a take's pin too), gemma4:12b at the gateway's own"] = (
+        r["ctx"] == {"gpt": 16384, "gpt_take": 16384, "gemma": None})
+    out["a capped call to gpt-oss gets room to reason (4096), others their cap, a load-only ask one token"] = (
+        r["predict"] == {"gpt": 4096, "gemma": 120, "load": 1})
+    out["a card that refuses the fixed context: asked again at the gateway's own, and not asked it again"] = (
+        r["fit"] == [16384, None, None])
+    out["a busy server is asked once more, then said"] = r["busy"][:3] == (2, "", 2) and r["busy"][3]
+    out["the model on the card keeps the context it was loaded with for a shorter ask (no reload); once another "
+        "model has answered there, a short ask is the gateway's own again"] = (
+        r["kept"][0] and r["kept"][0] > 8192 and r["kept"] == (r["kept"][0], r["kept"][0], None))
+    out["a side pass takes the model on the card (gpt-oss:20b after it answered), not a swap to the quick one"] = (
+        r["side"][0] in ("gemma4:12b", "mimo-v2.6:9b") and r["side"][1] == "gpt-oss:20b" and r["side"][2] == "gpt-oss:20b")
+    out["a server that just answered isn't checked again before the next chat"] = r["heard"]
+    out["a model the server says it lost leaves its rows at once"] = r["lost"]
+    wm = r["warm"]
+    out["the warm-up: none during a chat, for Cloud Only, twice, on a model on the card, or a server that isn't "
+        "answering; one one-token ask otherwise"] = (
+        wm is not None and wm[0] == {"busy": "", "ok": "Desktop \u00b7 gemma4:12b", "again": "", "asleep": "",
+                                     "cloud": "", "resident": ""} and wm[1] == 1 and wm[2] == [1])
+    try:
+        t = _e786_tier(src)
+    except Exception as e_:
+        return dict(out, **{"resolve_tier_seats runs: " + repr(e_)[:300]: False})
+    out["the main modes seat the lineup and nothing of this Mac beside it (each with its local copy behind it)"] = (
+        t["Fast"] == [("Ollama1 \u00b7 gemma4:12b", "Gemma 4 12B")]
+        and t["Thinking"] == [("Ollama1 \u00b7 gpt-oss:20b", "Gemma 4 26B")]
+        and t["Pro"] == [("Ollama1 \u00b7 gpt-oss:20b", "Gemma 4 26B"), ("Ollama1 \u00b7 gemma4:12b", "Gemma 4 12B")]
+        and len(t["no lineup"]) > 4)
+    try:
+        c = _e786_council(src)
+    except Exception as e_:
+        return dict(out, **{"run_council runs: " + repr(e_)[:300]: False})
+    out["Thinking on one model: it drafts, reviews and writes the final, each asked to reason low"] = (
+        [(a[1], a[2]) for a in c["think"]] == [("draft", "low"), ("critic", "low"), ("final", "low")]
+        and {a[0] for a in c["think"]} == {"Ollama1 \u00b7 gpt-oss:20b"} and c["think_writer"] == "Ollama1 \u00b7 gpt-oss:20b"
+        and c["msgs_kept"])
+    peers = [a for a in c["pro"] if a[1] == "peer"]
+    out["Pro: four takes a model, one rewrite a model, the final by gemma4:26b-a4b, no reasoning level asked"] = (
+        len([a for a in c["pro"] if a[1] == "draft"]) == 8 and sorted(a[0] for a in peers)
+        == ["Ollama1 \u00b7 gemma4:12b", "Ollama1 \u00b7 gpt-oss:20b"]
+        and c["pro_writer"] == "Ollama1 \u00b7 gemma4:26b-a4b-it-qat" and not any(a[2] for a in c["pro"]))
+    out["Pro's rewrites begin with the model the drafts left on the card (one swap, not two); the writer reads them "
+        "in the drafts' order"] = (
+        [a[0] for a in peers] == ["Ollama1 \u00b7 gemma4:12b", "Ollama1 \u00b7 gpt-oss:20b"]
+        and c["pro_final"] == [(True, False), (False, True)])
+    ch = src[src.index('        if self.path != "/api/chat":'):]
+    out["the handler: Thinking on one server model runs the craft (a full turn only), its seat's local copy behind "
+        "it; /api/warm loads on the server only; the page asks when it opens or comes to the front"] = (
+        '            elif (len(council) == 1 and server_label(council[0]) and _plain_turn and not _brief_turn\n'
+        '                  and _triage == "full" and not _so_fail and not cloud_only\n'
+        '                  and (tier == "Thinking" or (_srv_only and _so_mode == "Thinking"))):' in ch
+        and '                                bench_allow=([] if _srv_only else req_cloud), comp=("" if _srv_only else req_comp),\n'
+            "                                hurry=hurry_ev, srv_only=_srv_only, pen=mode_pen,\n" in ch
+        and "                                craft=True, srv_merge=True)\n                except (ServerError, RuntimeError):\n"
+            "                    _fb1 = _seat_fb.get(council[0], \"\")\n"
+            "                    if _srv_only or _model_said[0] or not _fb1:\n                        raise" in ch
+        and '        if self.path == "/api/warm":' in src and "                _wl = server_warm(self.ctx, _wt[:64])" in src
+        and 'document.addEventListener("visibilitychange",()=>{if(!document.hidden)warmNext();});' in src
+        and 'api("/api/warm",{method:"POST"' in src)
+    return out
+
+
+for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
+    check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
+_C786_MUT = [
+    ("no lineup on one server", "    lineup = srv_lineup_seats(ranked, mode, ranked)\n", "    lineup = []\n"),
+    ("no lineup in the main modes", "    lineup = _lu(cands, name, ranked) if _lu is not None else []\n", "    lineup = []\n"),
+    ("this Mac fills beside the lineup", "    if lineup:\n        count = len(lineup)\n", "    if False:\n        count = len(lineup)\n"),
+    ("a tag is only itself", "    return bool(w) and (k == w or k.startswith(w + \"-\"))", "    return bool(w) and k == w"),
+    ("Thinking's writer may spill", '    places = ("gpu", "gpu+ram") if spec.get("spill") else ("gpu",)', '    places = ("gpu", "gpu+ram")'),
+    ("the card's size forgotten", "            if gpu is None and not _asked:\n", "            if False:\n"),
+    ("no fixed context", "    if _floor and (_ctx or SRV_CTX_DEFAULT) < _floor:\n        _ctx = _floor\n",
+     "    if False:\n        _ctx = _floor\n"),
+    ("no room to reason", "    if n > 8 and SRV_PREDICT_RX.match(srv_tag_key(model)):", "    if False:"),
+    ("a refused context asked again", "                    _srv_ctx_refused.add((e.get(\"id\"), model))     # (6b786) its fixed context isn't asked again",
+     "                    pass"),
+    ("busy is down at once", '            if (js.get("code") == "busy" and not _busy_once[0]', '            if (False and not _busy_once[0]'),
+    ("side passes swap the card", "        res = server_resident(ctx, top)\n", "        res = None\n"),
+    ("a lost model kept", '                _s["models"] = [m for m in _s["models"] if not (isinstance(m, dict) and m.get("name") == model)]',
+     '                pass'),
+    ("warm during a chat", '    if globals().get("_hurry_jobs"):\n        return ""', '    if False:\n        return ""'),
+    ("warm twice", "    if now - float(_srv_warm_at.get(key) or 0) < SRV_WARM_GAP_S:\n        return \"\"",
+     "    if False:\n        return \"\""),
+    ("Thinking reasons at its default", '    _lthink = (globals().get("srv_lineup_think") or (lambda m: None))(_lu_mode) if craft else None',
+     '    _lthink = None'),
+    ("every take rewrites", "            if _take_of.get(label, label) in _peer_done:\n                continue\n", ""),
+    ("the rewrites in the roster's order", "        _on_card = globals().get(\"server_on_card\") or (lambda l: False)\n",
+     "        _on_card = lambda l: False\n"),
+    ("the rewrites reach the writer in the order they ran", "            good = [(_l, _x) for _k, _l, _x in sorted(reviews)]\n",
+     "            good = [(_l, _x) for _k, _l, _x in reviews]\n"),
+    ("a shorter ask reloads the model on the card", '    if getattr(_srv_sticky, "on", False) or srv_on_card(model, e.get("id")):',
+     '    if getattr(_srv_sticky, "on", False):'),
+    ("Pro's writer by size", "    if (_lu_mode and srv_merge and not cloud_only", "    if (max_mode and srv_merge and not cloud_only"),
+    ("the approved pair said as a cap", '    elif mode == "Pro" and k == 2 and any(srv_tag_is(out["model"], t) for t in SRV_LINEUP["Pro"]["draft"]):',
+     '    elif False:'),
+    ("the cloud on Thinking's one seat", "bench_allow=([] if _srv_only else req_cloud), comp=", "bench_allow=req_cloud, comp="),
+    ("an Advanced pen on Thinking's one seat", 'comp=("" if _srv_only else req_comp),\n', "comp=req_comp,\n"),
+    ("Thinking's one seat not told it is the server's alone", "                                hurry=hurry_ev, srv_only=_srv_only, pen=mode_pen,\n",
+     "                                hurry=hurry_ev, pen=mode_pen,\n"),
+]
+_c786 = []
+for _mn, _ma, _mb in _C786_MUT:
+    _ms = _MILLENAI_SRC.replace(_ma, _mb, 1)
+    if _ms == _MILLENAI_SRC:
+        _c786.append((_mn, "anchor missing"))
+        continue
+    try:
+        _caught = not all(_e786_ok(_ms).values())
+    except Exception as _ex:
+        _caught = True
+    if not _caught:
+        _c786.append((_mn, "not caught"))
+check("6b786's rules each break a check when broken (%d mutants)" % len(_C786_MUT), not _c786, "%r" % _c786)
+# ==== 6b786 engines-7: end ====
 
 passed = sum(1 for _n, o, _d in RESULTS if o)
 print(f"SCORECARD: {passed}/{len(RESULTS)} passed")
