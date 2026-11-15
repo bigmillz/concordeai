@@ -62253,6 +62253,42 @@ html.hz #about-veil.sx3 .sx-srv .srv-msg:empty:not(#_){display:none}
 html.hz #about-veil.sx3 .sx-srv .srv-msg.bad:not(#_){color:var(--danger)}
 html.hz #about-veil.sx3 .sx-srv .sx-held input:disabled:not(#_){color:var(--ink-3)}
 /* ==== SERVERS-4 (6b785): end ==== */
+/* ==== SERVERS-5 (6b792, per Patrick: "This is junk compared to Claude"): each server one card ====
+   A server is one card on a hairline border. Its name and address, with the state at the right: a dot and one word, and the Wake key
+   only when there is something to wake. Then rows on hairlines, each thing said once: Use for answers; Models, a count and the names
+   as plain text; Sleep when idle, the minutes and the switch at the right; Advanced across the foot. One line of help under a label,
+   as the other panes have. Four ids a selector, to sit over SETTINGS-3's rows and SERVERS-4. Tokens only. */
+html.hz #about-veil.sx3 #srv-list .srv.sx-srv:not(#_):not(#__){margin:0 0 var(--sp-3);padding:0;background:none;border:1px solid var(--hair-2);border-radius:var(--r-card);box-shadow:none}
+html.hz #about-veil.sx3 #srv-list .srv.sx-srv:last-child:not(#_):not(#__){margin-bottom:0}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-srv-top:not(#_):not(#__){display:flex;align-items:center;gap:var(--sp-3);box-sizing:border-box;min-height:var(--sp-12);margin:0;padding:var(--sp-3) var(--sp-4)}
+html.hz #about-veil.sx3 #srv-list .sx-srv .sx-wakeb:not(#_):not(#__){min-width:calc(var(--sp-12) + var(--sp-6))}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-srow:not(#_):not(#__){min-height:var(--sp-10);padding:var(--sp-2) var(--sp-4);column-gap:var(--sp-4);box-shadow:inset 0 1px 0 var(--hair)}
+html.hz #about-veil.sx3 #srv-list .sx-srv .sx-srow>.sx3-help:not(#_):not(#__){grid-column:1;grid-row:2;align-self:start}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-models:not(#_):not(#__){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;row-gap:var(--sp-1)}
+html.hz #about-veil.sx3 #srv-list .sx-models>.sx-ml:not(#_):not(#__){grid-column:1;grid-row:1}
+html.hz #about-veil.sx3 #srv-list .sx-models>.sx-mn:not(#_):not(#__){grid-column:2;grid-row:1;justify-self:end}
+html.hz #about-veil.sx3 #srv-list .sx-models>.sx-chips:not(#_):not(#__){grid-column:1 / -1;grid-row:2;display:flex;flex-wrap:wrap;gap:0 var(--sp-1);min-width:0}
+html.hz #about-veil.sx3 #srv-list .sx-models .sx-chip:not(#_):not(#__){height:auto;padding:0;border-radius:0;background:none;color:var(--ink-2);font:var(--fw-1) var(--fs-12)/var(--sp-4) var(--font-ui);white-space:nowrap}
+html.hz #about-veil.sx3 #srv-list .sx-models .sx-chip:has(+ .sx-chip[title]:not(.sx-chip-more)):not(#_):not(#__)::after{content:","}
+html.hz #about-veil.sx3 #srv-list .sx-models .sx-chip:not([title]):not(:first-child):not(#_):not(#__)::before{content:"·";margin:0 var(--sp-1) 0 0;color:var(--ink-3)}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-sleeprow:not(#_):not(#__){grid-template-columns:minmax(0,1fr) auto auto}
+html.hz #about-veil.sx3 #srv-list .sx-sleeprow>.sx-sleep:not(#_):not(#__){display:contents}
+html.hz #about-veil.sx3 #srv-list .sx-sleeprow .sx-sleepl:not(#_):not(#__){grid-column:1;grid-row:1;min-width:0}
+html.hz #about-veil.sx3 #srv-list .sx-sleeprow .sx-sleep>.sx3-help:not(#_):not(#__){grid-column:1;grid-row:2;align-self:start}
+html.hz #about-veil.sx3 #srv-list .sx-sleeprow .sx-after:not(#_):not(#__){grid-column:2;grid-row:1 / span 2;align-self:center}
+html.hz #about-veil.sx3 #srv-list .sx-sleeprow>input.sx-sw:not(#_):not(#__){grid-column:3;grid-row:1 / span 2}
+html.hz #about-veil.sx3 #srv-list .sx-sleeprow>.sx-grey:not(#_):not(#__){grid-column:2 / -1;grid-row:1;justify-self:end}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.srv-msg:not(#_):not(#__){margin:0;padding:var(--sp-2) var(--sp-4);box-shadow:inset 0 1px 0 var(--hair)}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.srv-hint:not(#_):not(#__){margin:0;padding:0 var(--sp-4) var(--sp-3)}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.srv-sleepask:not(#_):not(#__){margin:0 var(--sp-4) var(--sp-3)}
+html.hz #about-veil.sx3 #srv-list .sx-srv .wk-body:not(#_):not(#__){padding:0 var(--sp-4) var(--sp-3)}
+html.hz #about-veil.sx3 #srv-list .sx-srv.wkc>.wk:not(#_):not(#__){border-radius:inherit}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-advb:not(#_):not(#__){display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;width:100%;height:var(--sp-10);margin:0;padding:0 var(--sp-4);border:0;border-radius:0;background:none;box-shadow:inset 0 1px 0 var(--hair);color:var(--ink-2);font:var(--fw-1) var(--fs-13)/var(--sp-5) var(--font-ui);text-align:left;cursor:pointer}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-advb:not(#_):not(#__):hover{color:var(--ink-1)}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-advb:not(#_):not(#__):active{transform:none}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-advb:not(#_):not(#__):focus-visible{outline-offset:calc(var(--sp-1) * -1);border-radius:var(--r-ctl)}
+html.hz #about-veil.sx3 #srv-list .sx-srv>.sx-srv-adv:not(#_):not(#__){margin:0;padding:0 var(--sp-4) var(--sp-4);gap:var(--sp-3)}
+/* ==== SERVERS-5 (6b792): end ==== */
 /* ==== QA-7 (6b787, the last experience pass for 7.0, per Patrick: "make the entire experience perfect"): the details ====
    What a first-time user walking every flow found off the design rules of 2026-11-14 (scratchpad design-rules.md): tracked
    caps, a red bar, a square knob, lines that stop short, icons drawn at five weights, a stopped answer's line a row below
@@ -79782,17 +79818,19 @@ function srvChipsHtml(s){
       return {n:srvModelName(t),tip:t+(w?" · "+w:"")+(m&&m.loaded?" · loaded":"")};});
   const MAX=6,show=ms.length>MAX?ms.slice(0,MAX-1):ms,rest=ms.slice(show.length);
   return show.map(c=>'<span class="sx-chip" title="'+esc(c.tip)+'">'+esc(c.n)+'</span>').join("")
-    +(rest.length?'<span class="sx-chip sx-chip-more" title="'+esc(rest.map(c=>c.n).join(", "))+'">+'+rest.length+'</span>':"")
+    +(rest.length?'<span class="sx-chip sx-chip-more" title="'+esc(rest.map(c=>c.n).join(", "))+'">+'+rest.length+' more</span>':"")
     +((s.gen&&s.gen.image)?'<span class="sx-chip">Images</span>':"")+((s.gen&&s.gen.video)?'<span class="sx-chip">Video</span>':"");
 }
-// the one key: what it says and does in each state
+// the one key: only when there is something to wake (6b792, per Patrick: "This is junk compared to Claude": a dead "Awake"
+// box beside a dot said one thing twice, and "Waking…" a third time over the wake line). Awake, just woken or waking, the
+// state beside the name says it and there is no key.
 function sxSrvWakeKey(s,st,wk){
   if(!s.paired)return "";
   const k=(cls,txt,dis,lab)=>'<button type="button" class="about-btn slim sx-wakeb'+(cls?" "+cls:"")+'" data-a="sxwake"'+(dis?" disabled":"")
     +(lab?' aria-label="'+esc(lab)+'"':"")+'>'+txt+'</button>';
-  if(wk&&wk.state==="run")return k("sx-quiet","Waking…",true);
+  if(wk&&wk.state==="run")return "";   // waking: the state word and the wake line say it
   if(wk&&wk.state==="fail")return k("sx-pri","Try again",false,"Wake "+s.name+" again");
-  if(st==="awake"||(wk&&wk.state==="ready"))return k("sx-quiet","Awake",true,s.name+" is awake");
+  if(st==="awake"||(wk&&wk.state==="ready"))return "";   // awake: said once, beside the name
   return k("sx-pri","Wake",false,"Wake "+s.name);
 }
 function sxSrvCard(s){
@@ -79803,23 +79841,25 @@ function sxSrvCard(s){
   // models, then Awake; a failure says so and offers Try again. No wake in flight: the one word as before.
   const wk=typeof wkOf==="function"?wkOf(s.id):null,waking=!!wk&&(wk.state==="ready"||st!=="awake");
   let h='<div class="srv sx-srv '+st+(waking?' wkc wk-'+wk.state:'')+'" data-id="'+esc(s.id)+'">'
-    +'<div class="sx-srv-top"><div class="sx-srv-id"><b>'+esc(s.name)+'</b><span class="sx-srv-host">'+esc(s.host||"")+'</span></div>'
-    // awake, the dot alone: the quiet key beside it says "Awake" (each thing once)
-    +(st==="awake"&&!waking?'<span class="sx-srv-st sx-st-dot" aria-hidden="true"></span>':'<span class="sx-srv-st">'+esc(waking?wk.word:SX_SRV_WORD[st])+'</span>')
+    +'<div class="sx-srv-top"><div class="sx-srv-id"><b>'+esc(s.name)+'</b><span class="sx-srv-host">'+esc(String(s.host||"").replace(/^https?:\/\//,""))+'</span></div>'
+    // the state, once: a dot and a word (6b792); the key follows only when there is something to wake
+    +'<span class="sx-srv-st">'+esc(waking?wk.word:SX_SRV_WORD[st])+'</span>'
     +sxSrvWakeKey(s,st,waking?wk:null)+'</div>'
     +(waking&&typeof wkHtml==="function"?wkHtml(wk):"")
     +(typeof srvWakeNote==="function"?srvWakeNote(s):"");
   if(s.paired){
-    h+='<label class="sx-srow"><span>Use for answers</span><input type="checkbox" class="sx-sw" data-a="prefer"'+(s.prefer!==false?" checked":"")+'></label>';
-    h+='<div class="sx-srow sx-models">'+(st==="awake"?(chips?'<div class="sx-chips">'+chips+'</div>':'<span class="sx-grey">No chat models</span>')
+    h+='<label class="sx-srow"><span>Use for answers</span><input type="checkbox" class="sx-sw" data-a="prefer"'+(s.prefer!==false?" checked":"")+'><small class="sx3-help">Your questions go here first.</small></label>';
+    const nm=(s.models||[]).length;   // (6b792) Models: a row like the others, a count at the right, the names as plain text
+    h+='<div class="sx-srow sx-models">'+(st==="awake"?'<span class="sx-ml">Models</span>'
+        +(chips?(nm?'<span class="sx-grey sx-mn">'+nm+'</span>':"")+'<div class="sx-chips">'+chips+'</div>':'<span class="sx-grey sx-mn">No chat models</span>')
       :'<span class="sx-grey">Models show when it’s awake.</span>')+'</div>';
     // sleep when idle: the minutes inline, the switch at the right; held awake on the server, the switch waits and says so;
     // a setting the app couldn't read says why in one grey line (it was silently left out)
     if(!z.unknown&&(!z.disabled||z.held))h+='<div class="sx-srow sx-sleeprow'+(z.held?" sx-held":"")+'"><span class="sx-sleep"><span class="sx-sleepl">Sleep when idle</span>'
       +'<span class="sx-after">after <input type="number" min="5" max="1440" step="1" inputmode="numeric" '
-      +'data-a="sleepmin" data-k="smin" value="'+esc(String(z.minutes))+'" aria-label="Minutes idle before sleep"'+(z.held?" disabled":"")+'> min</span></span>'
+      +'data-a="sleepmin" data-k="smin" value="'+esc(String(z.minutes))+'" aria-label="Minutes idle before sleep"'+(z.held?" disabled":"")+'> min</span>'
+      +'<small class="sx3-help">'+(z.held?"Held awake on the server":srvSleep[s.id]&&srvSleep[s.id].wakeable===false?"Needs Wake-on-LAN on the server":"Wakes when you ask.")+'</small></span>'
       +'<input type="checkbox" class="sx-sw" data-a="sleepon" aria-label="Sleep when idle"'+(z.checked?" checked":"")+(z.held?" disabled":"")+'></div>'
-      +(z.held?'<p class="sx-grey sx-sleepnote">Held awake on the server</p>':srvSleep[s.id]&&srvSleep[s.id].wakeable===false?'<p class="sx-grey sx-sleepnote">Needs Wake-on-LAN on the server</p>':"")
       +(typeof srvSleepAskHtml==="function"?srvSleepAskHtml(s):"");
     else if(st==="awake"&&z.hint&&srvSleep[s.id]&&srvSleep[s.id].st!=="load")h+='<div class="sx-srow sx-sleeprow"><span class="sx-sleep"><span class="sx-sleepl">Sleep when idle</span></span>'
       +'<span class="sx-grey">'+esc(z.hint)+'</span></div>';
@@ -79860,7 +79900,7 @@ function sxSrvWire(){
     const b=ev.target.closest&&ev.target.closest('button[data-a="sxadv"],button[data-a="sxwake"]');if(!b)return;
     ev.stopImmediatePropagation();const id=b.closest(".srv").dataset.id;
     if(b.dataset.a==="sxadv"){sxSrvAdv[id]=!sxSrvAdv[id];paintServers();const nb=box.querySelector('.srv[data-id="'+id+'"] [data-a="sxadv"]');if(nb)nb.focus();return;}
-    if(b.disabled)return;   // "Waking…" and "Awake" are the key's quiet states (6b785)
+    if(b.disabled)return;
     wkStart(id);   // the wake line (6b710): send, then watch it come up
   },true);
   // "Pair a server": the add form only when asked

@@ -26439,3 +26439,44 @@ as the one line with `X-Web-Search: 0`, and the place that answers it goes out w
 **Ran (Mac, Python only, no copy, no browser, no network):** the new functions check through the gauntlet's own
 `_exec_names`; the 106 existing `_WXQ` cases, ~130 state cases and the thread cases in a scratch harness; both files
 parse. **Not verified:** the live check and the page's footer under an app-written turn (the server run, by day).
+
+## 6b792 — Settings › Servers: each server one card (beta-10; per Patrick, a screenshot of the pane: "This is junk compared to Claude")
+
+**What he saw.** His picture is the pane from before 6b785 (the same bytes as the one he sent with "we don't have a
+wake button anymore"), but 6b785's pane had the same faults: a server was a loose stack of things with no edge, the
+state was said twice (a dot and a word, then a key that read "Awake" and did nothing), the models were a wall of
+chips, the sleep row's note sat on a line of its own, and Advanced was a word hanging under the card.
+
+**Now (markup in `sxSrvCard`, `srvChipsHtml`, `sxSrvWakeKey`; css in a new SERVERS-5 block after SERVERS-4, tokens
+only; SERVERS-4 is untouched):**
+- **One card per server**: a hairline border at the card radius, rows of 40 divided by hairlines, one inset.
+- **The head says the state once**: name, address (without `https://`), then a round dot and one word at the right.
+  The key follows only when there is something to wake: "Wake" when it is asleep or can't be reached, "Try again"
+  after a wake that failed. Awake, or while it is waking, there is no key (the dead "Awake" key and the disabled
+  "Waking…" key are gone: the word and the wake line say it).
+- **Use for answers** has its helper under the label, like every other Settings row.
+- **Models** is a row: the label, the count at the right, the names under it as plain text (six, then "+N more" with
+  the rest in its title), a "·" and the kinds (Images, Video). Asleep: "Models show when it’s awake."
+- **Sleep when idle** is one row: the label and its helper at the left; "after [30] min" and the switch at the
+  right. The helper carries what used to be a separate note ("Held awake on the server", "Needs Wake-on-LAN on the
+  server").
+- **Advanced** is the card's last row, full width, a chevron at the right; its panel opens inside the card.
+- A disabled control in the card does nothing on click (`sxSrvWire`).
+
+**Strings, old → new (for Patrick's approval).**
+- (new) "Your questions go here first." under Use for answers.
+- (new) "Wakes when you ask." under Sleep when idle.
+- the model chips → "Models", a count, and the names as text; "+N" → "+N more".
+- the quiet "Awake" key → the plain state "Awake". The disabled "Waking…" key → gone.
+- "https://ollama1.example.net" → "ollama1.example.net".
+- "Held awake on the server" and "Needs Wake-on-LAN on the server": the same words, now the sleep row's helper.
+
+**Gauntlet.** 6b356's pin, 6b625's harness and 6b785's node check re-pinned to the new card (the key list is now
+Wake, Wake, none, none, Try again, none, none). New section `6b792 servers-5`: the card in node (texts per state, the
+key only when there is something to wake, the helpers, the address, eleven mutants) and the css (eight pinned rules,
+every rule under the pane's own prefix, tokens only, after SERVERS-4, a mutant per rule and five strays).
+**Ran (Mac, niced, one process at a time):** the six node checks of 6b625, 6b785 and 6b792 (0 failed); the source-pin
+checks around them one by one; both files parse; real WebKit stills of the pane with three stand-in servers at 1440,
+760 and 640 in five states (asleep, waking, didn't wake, woke, Advanced open), no page errors.
+**Not verified:** the full gauntlet (the server run, by day); the pane in the app's own window against his real
+server until the Latest launcher is on this commit.
