@@ -26054,6 +26054,23 @@ the card left empty after; scratchpad eng7-tools/measure-1.log): gpt-oss:20b col
 0.14 s, whole 12.8 s (173 tok/s both); gemma4:12b swap-in 4.4 s, first word 7.6 s (it reasons by default); back to
 gpt-oss 4.1 s; gemma4:26b-a4b-it-qat partly in memory: load 9.6 s, 115 tok/s.
 
+**Before and after, on a stand-in card\*** (scratchpad eng7-tools/sim786.py: `run_council` of cede711 and of this build on
+stand-in models, a card that holds what 16 GB holds, reloads on a model or num_ctx change and costs what Ollama1
+measured above; no real model ran). One question a mode, the card as that mode's last turn left it:
+
+| Mode | first word of the answer, before → after | whole turn, before → after | loads, before → after | writer, before → after |
+|---|---|---|---|---|
+| Fast | 6.8 s\* → 3.0 s\* | 20.7 s\* → 15.8 s\* | 0 → 0 | gpt-oss:20b → gemma4:12b |
+| Thinking | 39.2 s\* → 8.2 s\* | 55.4 s\* → 17.6 s\* | 4 → 0 | gpt-oss:20b → gpt-oss:20b |
+| Pro | 144.4 s\* → 83.5 s\* | 160.7 s\* → 100.1 s\* | 6 → 4 | gpt-oss:20b → gemma4:26b-a4b |
+| Max | 81.4 s\* → 76.2 s\* | 104.0 s\* → 92.5 s\* | 6 → 5 | qwen3.6:35b-a3b → gemma4:26b-a4b |
+
+\* Estimates from the stand-in, not timed answers: the loads and tokens a second are Ollama1's own (measured), the
+tokens a stage writes and reasons are assumed (a 900-token draft, a 1,200-token final; gpt-oss "medium" 1,100-1,500
+reasoning tokens a pass, "low" 10-50), and four takes at once are assumed to run 2.2 times slower each. His ledger's
+real Thinking turns before were 57-72 s. Pro and Max stay long because each model writes four takes and the
+26B writer loads partly into memory (9.6 s); that is the approved shape, not a wait left in.
+
 **Checks.** A 6b786 block, in process out of the source (the servers section on a stand-in gateway with Ollama1's rows,
 resolve_tier_seats, run_council on stand-in models, the handler's and page's wiring): 20 checks and 24 mutants, each
 caught. Re-pins, none loosened: `_sv_ns`, `_p2_council` and 6b783's `_a774_run` run the 6b786 section (their code now
@@ -26064,3 +26081,8 @@ level line; three mutant anchors moved to the lines as they read now (`_P2_MUT` 
 pinned line: every string constant of the gauntlet that the old source held and the new one doesn't is a pin or an
 anchor to move. Run in process, alone (no copy of the app started, one niced process): the 6b786 block, the server-modes
 and peer blocks with their 208 mutants, Muse's 19 and 6b783's 42, all caught.
+The full gauntlet goes to the server runner (base cede711 there: 813 PASS and its three known live reds). **The
+runner's stay-awake hold does not hold**: its lock is /var/tmp/ctest-run.lock and `ollama1-idle.service` runs with
+PrivateTmp=yes, so the service never sees the file; the server suspended at 18:49:52 EST in the middle of a run
+("sleeping: idle 30 minutes") and the run stood still until the 19:19:54 alarm. A lock the service can see (under
+/run/lock or /var/lib) is the kit's fix; not made here (the sleep code is changed only with someone home).
