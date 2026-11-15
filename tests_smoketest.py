@@ -46066,10 +46066,14 @@ def _b3_hdr_badge_ok(r):
     b_ = r.get("badge") or {}
     if set(b_) != {"none", "w1440", "w760", "w390"}:
         return False
-    clean = all(not v["over"] and not v["clipped"] and v["sw"] <= 0 and v["gear"] for v in b_.values())
+    clean = all(not v["over"] and not v["clipped"] and not v.get("below") and v["sw"] <= 0 and v["gear"] for v in b_.values())
+    # (6b787) at 760 the pill stays beside the gear: since 6b777 the effort is in the composer, not the header, so the right
+    # side has the room (measured 207 px for the pill's 143 and the gear); it still gives way to the gear's mark at 390,
+    # where the lanes fold into their key too. Was "folded at 760", red on beta-10 since cohesion-1's merge.
     return (clean and not b_["none"]["badge"] and not b_["none"]["gearMark"]
             and b_["w1440"]["badge"] and b_["w1440"]["badgeText"] == "Update ready" and not b_["w1440"]["gearMark"]
-            and not b_["w760"]["badge"] and b_["w760"]["gearMark"] and not b_["w390"]["badge"] and b_["w390"]["gearMark"])
+            and b_["w760"]["badge"] and b_["w760"]["badgeText"] == "Update ready" and not b_["w760"]["gearMark"] and not b_["w760"]["cls"]
+            and not b_["w390"]["badge"] and b_["w390"]["gearMark"] and "hz-hd5" in b_["w390"]["cls"] and not b_["w390"]["lanes"])
 def _b3_home_ok(r):
     h_ = r.get("home") or {}
     return set(h_) == {"w1440", "w390"} and all(v["hero"] and v["chats"] >= 1 and v["rows"] == 0 and v.get("chips", 1) == 0   # chats saved, none listed on the home (6b770)
@@ -46134,14 +46138,14 @@ check("6b555 the header, one row, with Settings and updates in it, over the home
       and not _b3_hdr_static(_hz_css, _hz_js, page.replace('<span id="hz-mark"', '<span id="hz-title"></span><span id="hz-mark"', 1))
       and _b3_hdr_badge_ok(_b3_h_ok) and _b3_home_ok(_b3_h_ok)
       and _b3_h_mut.get("mutated", 0) >= 1 and len(_b3_hdr_bad(_b3_h_mut)) >= 1
-      and _b3_h_mut3.get("mutated", 0) >= 1 and any(c.get("below") for c in _b3_h_mut3.get("cases", []))           # 6b624: the lanes' own row, on the answer
+      and _b3_h_mut3.get("mutated", 0) >= 1 and any(c.get("below") for c in list((_b3_h_mut3.get("badge") or {}).values())) and not _b3_hdr_badge_ok(_b3_h_mut3)   # 6b624: the lanes' own row, on the answer. (6b787) read where the lanes still fold, the 390 case with the pill: no working view folds them by rule any more
       and _b3_h_mut4.get("mutated", 0) >= 1 and any(c.get("offc", 0) > 1 for c in _b3_h_mut4.get("cases", []))     # 6b624: the lanes off the centre
       and _b3_corner_ok(_b3_h_ok) and _b3_h_mut5.get("mutated", 0) >= 1 and not _b3_corner_ok(_b3_h_mut5)
       and any((c.get("gearIn") or 0) > 24 for c in _b3_h_mut5.get("cases", [])) and any(c.get("cyS", 0) > .5 for c in _b3_h_mut5.get("cases", []))   # 6b770: both caught
       and _b3_h_mut2.get("mutated", 0) >= 1 and not all(c["gear"] for c in _b3_h_mut2.get("cases", [])) and not _b3_hdr_badge_ok(_b3_h_mut2)
       and not _b3_home_ok(_b3_h_mut2) and all(v.get("rows", 0) >= 1 for v in (_b3_h_mut2.get("home") or {}).values())
       and any(c.get("where") == "chat" and c.get("title", 0) > 0 for c in _b3_h_mut2.get("cases", [])),   # 6b773: a title put back is seen
-      json.dumps({"bad": _b3_hdr_bad(_b3_h_ok)[:4], "err": _b3_h_ok.get("err") or _b3_h_ok.get("errs"), "badge": {k: [v.get("badge"), v.get("gearMark")] for k, v in (_b3_h_ok.get("badge") or {}).items()}, "home": _b3_h_ok.get("home"), "mut_bad": len(_b3_hdr_bad(_b3_h_mut)), "mut3": len(_b3_hdr_bad(_b3_h_mut3)), "mut4": len(_b3_hdr_bad(_b3_h_mut4))})[:900])
+      json.dumps({"bad": _b3_hdr_bad(_b3_h_ok)[:4], "err": _b3_h_ok.get("err") or _b3_h_ok.get("errs"), "badge": {k: [v.get("badge"), v.get("gearMark")] for k, v in (_b3_h_ok.get("badge") or {}).items()}, "home": _b3_h_ok.get("home"), "mut_bad": len(_b3_hdr_bad(_b3_h_mut)), "mut3": [k for k, v in (_b3_h_mut3.get("badge") or {}).items() if v.get("below")], "mut4": len(_b3_hdr_bad(_b3_h_mut4))})[:900])
 # ==== beta-3 the sky and Ultra (6b555): end ====
 
 # ==== 6b580 flow: begin ====
@@ -46687,7 +46691,8 @@ _C590_M = [
      "the edit opens in place, Esc puts it back"),
     ("a glyph on the stop key", "keys", [["chatSendKey(true);   // the stop key", 'sendBtn.textContent="■";sendBtn.classList.add("stop");   // the stop key']],
      "the keys are drawn, never a glyph"),
-    ("the actions always on", "actions", [[".hz:not(.hz-full) .msg .ans-foot .mact{opacity:0}\n", ""], [".hz .msg .mact{opacity:0;", ".hz .msg .mact{opacity:1;"]],
+    ("the actions always on", "actions", [[".hz:not(.hz-full) .msg .ans-foot .mact{opacity:0}\n", ""], [".hz .msg .mact{opacity:0;", ".hz .msg .mact{opacity:1;"],
+                              ["html.hz.coh .msg .ans-foot .mact{opacity:0;", "html.hz.coh .msg .ans-foot .mact{opacity:1;"]],   # (6b787) the one-column layout's own rule (6b777) hides them too, later in the sheet: the mutant turns all three on
      "the actions fade in on hover, nothing moves"),
     ("the raw error", "err", [["  if(isErr&&!wasAborted)chatErrPaint(aiDiv,full);", ""]], "kind error lines with Try again, the raw text only in the tooltip"),
     ("a big paste as text", "paste", [["  input.addEventListener(\"paste\",chatPaste);", ""]], "a big paste is a file; a short one is text"),
@@ -46787,7 +46792,12 @@ _ln_m = [
     ("a batch's plan set in mono", "const what=(kind===\"cmd\"&&!batch)?", "const what=(kind===\"cmd\")?"),
     ("a batch cut short shown as done", "if(mm[1]===mm[2])txt=\"Done · \"+d;else{st=\"stop\";", "if(true)txt=\"Done · \"+d;else{st=\"stop\";"),
 ]
-_ln_mr = [(d_, _ln_pure_ok(_ln_pure(page.replace(a_, b_, 1))) if a_ in page else "anchor missing") for d_, a_, b_ in _ln_m]
+# (6b787) each mutant is made inside runRow itself. 6b779's actRow, just above it in the page, has the same "wait"
+# line, so a replace over the whole page changed actRow's copy, runRow stayed whole and "a waiting run shown running"
+# was never caught (red on every machine since 6b779; the server's first full run showed it).
+_ln_ri = page.index("function runRow(s,x){")
+_ln_mr = [(d_, _ln_pure_ok(_ln_pure(page[:_ln_ri] + page[_ln_ri:].replace(a_, b_, 1))) if a_ in page[_ln_ri:] else "anchor missing")
+          for d_, a_, b_ in _ln_m]
 check("6b622 the runs' mutants are each caught: %s" % "; ".join(d_ for d_, _ in _ln_mr), all(r_ is False for _, r_ in _ln_mr), "%r" % (_ln_mr,))
 
 # (2) the saved record: turn_record lifted from the source (as the store's checks do), on a Code run's frames
@@ -47472,8 +47482,8 @@ ch.stderr.on("data", async d => {
       document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));r.end=document.activeElement===rs[rs.length-1];
       document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));r.home=document.activeElement===rs[0];return r;})()`);
   }
-  if (G.has("lanes")) {   // the lanes folded at 900 with the sidebar open
-    await size(900); await sideTo(true); await sleep(300);
+  if (G.has("lanes")) {   // the lanes folded where they must: 520 with an update pending. (6b787) was "at 900 with the sidebar open", a fold by rule in every working view that qa-7 took out (the lanes fit there); the fold itself, its key and its menu are read where the header still runs out of room
+    await size(520); await sideTo(false); await ev(`document.querySelector("#update-flag").hidden=false`); await sleep(500);
     S.lanes = await ev(`(async()=>{const W=ms=>new Promise(x=>setTimeout(x,ms)),top=document.querySelector("#hz-top"),k=document.querySelector("#hz-lanemenu"),n=document.querySelector("#hz-lanes");
       const r={folded:top.classList.contains("hz-hd5"),key:getComputedStyle(k).display!=="none"};k.click();await W(200);
       const nr=n.getBoundingClientRect(),kr=k.getBoundingClientRect();r.open=getComputedStyle(n).display!=="none";r.exp=k.getAttribute("aria-expanded");
@@ -47481,7 +47491,7 @@ ch.stderr.on("data", async d => {
       const code=n.querySelector('[data-m="code"]'),cr=code.getBoundingClientRect(),e=document.elementFromPoint(cr.left+cr.width/2,cr.top+cr.height/2);r.hit=!!(e&&code.contains(e));
       code.click();await W(400);r.mode=uiMode;r.closed=!top.classList.contains("hz-lmo")&&k.getAttribute("aria-expanded")==="false"&&(getComputedStyle(n).display==="none"||!top.classList.contains("hz-hd5"));r.label=k.textContent.trim();   /* re-pinned for 6b628: Code opens its own (fresh) chat, whose home has room for the lanes inline; the menu is closed either way */
       switchLane("ai");await W(300);return r;})()`);
-    await size(1440);
+    await ev(`document.querySelector("#update-flag").hidden=true`); await size(1440);
   }
   done();
 });
@@ -47562,7 +47572,7 @@ check("6b624 the page: the composer under the reading column and the header from
               {k_: v_ for k_, v_ in (_r624.get("S") or {}).items() if k_ in [x_ for x_, y_ in _k624.items() if not y_]}])
 _C624_M = [
     ("the composer on its old rule (the column not measured)", ["col"], [["\n  hzColFit();}", "}"]], "col"),
-    ("the lanes on their own row again", ["col"], [[".hz #hz-top.hz-hd5 #hz-lanes{display:none;position:absolute;", ".hz #hz-top.hz-hd5 #hz-lanes{position:absolute;"], [".hz #hz-top.hz-hd5 #hz-lanemenu{display:inline-flex}", ""]], "col"),
+    ("the lanes on their own row again", ["lanes"], [[".hz #hz-top.hz-hd5 #hz-lanes{display:none;position:absolute;", ".hz #hz-top.hz-hd5 #hz-lanes{position:absolute;"], [".hz #hz-top.hz-hd5 #hz-lanemenu{display:inline-flex}", ""]], "lanes"),   # (6b787) read by the lanes' own part: no working view folds them by rule any more, so the column at 900 no longer shows it
     ("the drawer closed by its own button's click", ["col"], [['sbtn.addEventListener("click",e=>{if(innerWidth<=760)e.stopPropagation();hzSidebarToggle();});', 'sbtn.addEventListener("click",hzSidebarToggle);']], "drawer"),
     ("the jump key only while streaming", ["jump"], [["||chatFar());", ");"]], "jump"),
     ("New chat stops the answer", ["newchat"], [["  chatTrunc=null;\n  chatPlaceSave();", "  if(generating&&abortCtl)abortCtl.abort();\n  chatTrunc=null;\n  chatPlaceSave();"]], "newchat"),
@@ -55006,7 +55016,7 @@ def _l773_static(pg):
             and "linWorkFast(runTier))return false;" in wants and "return el2>=2||models>1;" in wants
             and 'machineKind(l)==="local"' in load and "hzS.gpu" in load and "api(" not in load + paint   # the reading the sky has, nothing polled
             and "setTimeout(()=>box.remove(),200);" in fold
-            and 'if(robStopHere())abortCtl.abort();' in pg[pg.find("// ==== LINEAR-3 work box (6b773): begin ===="):]
+            and 'if(robStopHere()){cqHold=true;abortCtl.abort();}' in pg[pg.find("// ==== LINEAR-3 work box (6b773): begin ===="):]   # (6b787) the same Stop, and it holds the queue
             and "SIGN_BRAND" not in paint and not re.search(r"\b(vera|rubin)\b", rest, re.I)            # no brand or Greek name, anywhere on the page
             and ".hz .msg.ai>.lin-work{position:absolute;grid-column:1;grid-row:1;" in c_ and "border-radius:8px;" in c_ and "height:28px;" in c_
             and ".hz .msg.ai.lin-working>.liveline,.hz .msg.ai.lin-working>.who{visibility:hidden}" in c_
@@ -55100,6 +55110,7 @@ _L773_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
   await sleep(1200);
   const WATCH = `(()=>{const L=window.__wl={added:0,out:0,gone:0,offB:[],seen:0,vera:false};
     const off=()=>{const m=[...document.querySelectorAll("#chat-inner .msg.ai")].pop();const bd=m&&m.querySelector(":scope>.body");if(!bd||!m.querySelector(":scope>.lin-work"))return;
+      if(bd.getAnimations&&bd.getAnimations().some(a=>a.animationName==="answerIn"&&a.playState==="running"))return;   /* (6b787) not during the answer's own entrance (answerIn, 3 px over .5 s, the page's since 2.14): since 6b777 the line is there from the first frame, so the entrance was read as the line moving the words (red since cohesion-1's merge) */
       const v=Math.round((bd.getBoundingClientRect().top-m.getBoundingClientRect().top)*10)/10;if(L.offB.indexOf(v)<0)L.offB.push(v);};
     if(window.__wmo)window.__wmo.disconnect();
     window.__wmo=new MutationObserver(ms=>{const now=performance.now();for(const x of ms){for(const n of x.addedNodes)if(n.classList&&n.classList.contains("lin-work")&&!L.added)L.added=now;
@@ -55134,7 +55145,7 @@ _L773_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
   await go("council", "Max", "Compare three cities for a weekend");
   for (let i = 0; i < 80; i++) { await sleep(80); const p = await ev(PROBE); if (p && /^Drafting 2/.test(p.stage)) break; }
   out.stop = { before: await ev(PROBE) };
-  out.stop.clicked = await ev(`(()=>{const b=document.querySelector("#send.stop");if(!b)return false;const s=b.getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);if(!e)return false;e.click();return true;})()`);
+  out.stop.clicked = await ev(`(()=>{const b=document.querySelector("#send.stop");if(!b)return false;const s=b.getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);if(!e||!b.contains(e))return false;b.click();return true;})()`);   // (6b787) the key hit at its centre, then pressed: the point is the glyph's <rect>, which has no click() of its own, so the step threw and Stop read as dead
   await sleep(900);
   { const p = await ev(PROBE); out.stop.gen = p.gen; out.stop.box = p.box; out.stop.ab = await ev(`window.__ab`); }
   out.errs = out.errs.concat(await ev(`window.__errs||[]`) || []);
@@ -55177,7 +55188,7 @@ _l773_l = _l773_live_run()
 _l773_lm1 = _l773_live_run([['  if((typeof cohOn==="function"&&cohOn())&&root&&root.classList&&!root.classList.contains("hz-coderun")&&uiMode!=="code")return true;', '']])   # (6b777) no line on Fast
 _l773_lm2 = _l773_live_run([["html.hz.coh .msg.ai>.lin-work{position:sticky;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:4;",
                              "html.hz.coh .msg.ai>.lin-work{position:relative;top:auto;left:auto;bottom:var(--coh-sb);grid-column:1;grid-row:auto;order:-1;"],   # the line over the words: they move
-                            ['sendBtn.addEventListener("click",()=>{ robStopHere()?abortCtl.abort():sendSafe();', 'sendBtn.addEventListener("click",()=>{ false?abortCtl.abort():sendSafe();'],   # the composer's Stop dead
+                            ['sendBtn.addEventListener("click",()=>{ robStopHere()?(cqHold=true,abortCtl.abort()):sendSafe();', 'sendBtn.addEventListener("click",()=>{ false?(cqHold=true,abortCtl.abort()):sendSafe();'],   # (6b787: the line holds the queue now)   # the composer's Stop dead
                             ["setTimeout(()=>box.remove(),200);", "setTimeout(()=>box.remove(),2000);"]])
 check("6b773 the work box live (6b777: the one column's live line, on every answer; Stop only in the composer): a stand-in Pro council shows it (\"Drafting 2 of 3\" on to \"Reviewing\" and \"Checking\", its own Stop hidden, the composer's hittable), the answer's place in its message the same with it and after it folds, folded at the landing and gone at its 200 ms timer, no brand or Greek name; a Fast answer with a search and a check never shows it; Stop on it stops a Max council; served without the Fast refusal, in the flow, with a dead Stop or a slow fold, each is caught",
       _l773_live_ok(_l773_l)
@@ -55630,7 +55641,13 @@ const { chromium } = require(cfg.pw);
       return { micwarm: q("#micwarm-toggle"), dictlang: q("#dictlang-row"), upchan: q("#beta-row"), len: q("#len-row"), share: q("#know-share"), chats: q("#know-chats"), imp: q("#imp-settings-open"), forget: q("#about-forget"), acct: q("#acct-card"), spec: q("#set-spec"), turbo: q("#turbo-row") }; });
     // the cloud: the switch shown, each provider a state and a key button that picks it
     await page.evaluate(() => settingsPane("p-cloud")); await page.waitForTimeout(300);
-    res.cloud = await page.evaluate(() => [...document.querySelectorAll("#about-veil #ck-models .ckm")].map(r => r.textContent.replace(/\s+/g, " ").trim()));
+    // (6b787) a working key's word is the cloud switch's, drawn by css ("In use" while it is on, "Connected" while it is off): read where it is drawn
+    res.cloud = await page.evaluate(() => [...document.querySelectorAll("#about-veil #ck-models .ckm")].map(r => { const c = r.cloneNode(true), u = r.querySelector(".sx3-inuse");
+      if (u) c.querySelector(".sx3-inuse").textContent = getComputedStyle(u, "::before").content.replace(/^"|"$/g, "");
+      return c.textContent.replace(/\s+/g, " ").trim(); }));
+    res.cloudOff = await page.evaluate(() => { const t = document.querySelector("#turbo"), u = document.querySelector("#about-veil #ck-models .sx3-inuse"), was = t.checked;
+      const word = on => { t.checked = on; return u ? getComputedStyle(u, "::before").content.replace(/^"|"$/g, "") : ""; }, on = word(true), off = word(false); t.checked = was;
+      return [was, on, off, (document.querySelector('#about-veil .ckm[data-p="claude"] .sx3-ckst') || {}).title || ""]; });
     res.turbo = await page.evaluate(() => { const r = document.querySelector("#about-veil #turbo-row"); return [getComputedStyle(r).display, r.textContent.replace(/\s+/g, " ").trim()]; });
     await page.click('#about-veil .ckm[data-p="claude"] .sx3-ckkey'); await page.waitForTimeout(150);
     res.pick = await page.evaluate(() => [document.querySelector("#ck-provider").value, document.activeElement.id]);
@@ -55697,15 +55714,17 @@ def _s778_ok(r):
     ok_s = (r.get("s1", {}).get("posts") == "[]" and r.get("s1", {}).get("on") is False and r.get("s1", {}).get("ask") == ""
             and r.get("s2", {}).get("posts") == "[]" and r.get("s2", {}).get("on") is False and r.get("s2", {}).get("ask") == "Sleep when idle? It may not wake over Wi-Fi.CancelTurn on"
             and r.get("s3", {}).get("posts") == "[]" and r.get("s3", {}).get("ask") == ""
-            and r.get("s4", {}).get("posts") == '[{"id":"s-awake","enabled":true}]' and r.get("s4", {}).get("on") is True
-            and r.get("s5", {}).get("posts") == '[{"id":"s-awake","enabled":true},{"id":"s-awake","enabled":false}]' and r.get("s5", {}).get("on") is False)
+            and r.get("s4", {}).get("posts") == '[{"id":"s-awake","enabled":true,"confirm":"sleep-on"}]' and r.get("s4", {}).get("on") is True
+            and r.get("s5", {}).get("posts") == '[{"id":"s-awake","enabled":true,"confirm":"sleep-on"},{"id":"s-awake","enabled":false}]' and r.get("s5", {}).get("on") is False)
     return (not r.get("err") and not r.get("errs") and nav_ == _S778_NAV and len(lefts_) == 1 and hs_ == {"32"} and r.get("first") == "General"
-            and sorted(ps_) == sorted(["sx-p-general", "sx-p-look", "sx-p-voice", "p-persona", "sx-p-privacy", "p-models", "p-cloud", "p-servers", "p-usage", "p-about"])
+            and sorted(ps_) == sorted(["sx-p-general", "sx-p-look", "sx-p-voice", "p-persona", "sx-p-privacy", "p-acts", "p-models", "p-cloud", "p-servers", "p-usage", "p-about"])   # (6b787) 6b779's Your apps
             and all(_s778_pane_ok(m_) for m_ in ps_.values()) and ps_["sx-p-look"]["h"] < ps_["sx-p-privacy"]["h"]
             and ps_["sx-p-look"]["rows"] == [40] and sorted(ps_["sx-p-general"]["rows"]) == [40, 56] and sorted(ps_["sx-p-voice"]["rows"]) == [40, 56]
             and r.get("has") == {"micwarm": "sx-p-voice", "dictlang": "sx-p-voice", "upchan": "sx-p-general", "len": "p-persona", "share": "sx-p-privacy", "chats": "sx-p-privacy",
                                  "imp": "sx-p-privacy", "forget": "sx-p-privacy", "acct": "sx-p-privacy", "spec": "p-about", "turbo": "p-cloud"}
-            and r.get("cloud") == ["✓Gemini In useReplace key", "Groq resting 30mReplace key", "✗Claude The key was refused (401).Replace key", "Kimi K3 No keyAdd key"]
+            # (6b787) a failed key reads "Key failed" with the provider's words as its tooltip; a working key "In use" only while the switch is on
+            and r.get("cloud") == ["✓Gemini ConnectedReplace key", "Groq resting 30mReplace key", "✗Claude Key failedReplace key", "Kimi K3 No keyAdd key"]
+            and r.get("cloudOff") == [False, "In use", "Connected", "The key was refused (401)."]   # the switch is off here; on, the same key reads "In use"
             and (r.get("turbo") or ["", ""])[0] == "grid" and (r.get("turbo") or ["", ""])[1].startswith("Use cloud modelsWhile on, prompts leave your machines.")
             and r.get("pick") == ["claude", "ck-key"] and r.get("arrows") == ["sx-p-look", "sx-p-voice", "p-persona"]
             and (r.get("space") or [0, 0])[0] != (r.get("space") or [0, 0])[1] and (r.get("space") or [0, 0, 0])[2] is True and "143, 179, 245" in (r.get("space") or ["", "", "", ""])[3]
@@ -56911,7 +56930,7 @@ check("6b777 the stream's edge clean, everywhere (Pat: \"just looks sloppy\"): n
       "html.hz body .msg.ai.live .body:not(#_){-webkit-mask-image:none;mask-image:none}" in page
       and "html.hz body .msg.ai .hz-star:not(#_){display:none!important}" in page
       and "@keyframes hzWordIn{from{opacity:0}to{opacity:1}}" in page and "blur(1px)}to{opacity:1;filter:blur(0)}" not in page
-      and 'const bd=div.querySelector(":scope>.body"),shown=bd?bd.textContent.length:0,n=full.length+":"+shown,now=performance.now();' in page
+      and 'const bd=div.querySelector(":scope>.body"),shown=bd?bd.textContent.length:0,n=full.length+":"+shown,now=performance.now(),painted=div._robPaint||0;' in page   # (6b787) the line as 6b774 left it
       and 'set(".lw-stage",root.classList.contains("rob-wait")?"Waiting on the model":stg==="Loading the model"&&/^Loading .+, about \\d+ s$/.test(llt)?llt:stg);' in page, "")
 check("6b777 \"Ollama1 only\" found and kept (Pat: \"I can't get back to Ollama1 only\"): each paired server's own pick and the server "
       "mode in use are rows of the mode menu; the Code lane's agent no longer saves Fast over it, and it comes back when the agent goes",
@@ -57489,13 +57508,15 @@ _Q787_RULES = (
     "@media (max-width:600px) and (min-width:441px){html.hz body #hz-effort:not(.compact):not(#_){order:2;flex:0 1 auto}}",
     "@media (max-width:600px){html.hz body #hz-effort:not(#_) .hz-sl{--hz-sw:88px;--hz-ph:4px;",
     "html.hz body #hz-menu:not(#_){background:var(--surface-2)}",
+    "html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner:not(#_){max-width:calc(var(--col-w) + 2 * var(--hz-col-side,var(--sp-10)))}",
+    "html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer:not(#_){max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}",
     "html.hz.coh body #sidebar .chat-item .hz-ldie:not(#_){display:block;flex:none;margin:0 var(--sp-1) 0 var(--sp-2)}",
     "html.hz body #sidebar .chat-item .ct:not(#_),html.hz body #hz-lanes button:not(#_),html.hz body #palette :is(.pt,.pk):not(#_),html.hz body .cday:not(#_){font-weight:var(--fw-1)}")
 check("6b787 the details, as one css block of tokens only (no literal colour, radius or size), last in the page's style: sentence case "
       "for Funnels' labels and the run tags (SSH kept), round stage marks and the Settings switch in Funnels, an error an icon and no "
       "red bar, a table's lines its rows', one icon stroke, the composer's keys ringed, Settings' switch ring unclipped, \"In use\" "
       "only with cloud models on, two weights, a stopped answer's line beside its keys, the composer's row kept at 520, the menu raised, "
-      "the answering chat's dot at every effects level",
+      "the answering chat's dot at every effects level, the composer on the measured column (the column's cap from its own padding)",
       bool(_q787_css) and _c777_lint(_q787_css) == {} and all(r_ in _q787_css for r_ in _Q787_RULES)
       and page.index("/* ==== QA-7 (6b787): end ==== */") < page.index("</style>", page.index("/* ==== QA-7 (6b787,"))
       and page.index("/* ==== SETTINGS-3 (6b778): end ==== */") < page.index("/* ==== QA-7 (6b787,")
