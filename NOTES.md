@@ -26043,6 +26043,109 @@ too, disabled and quiet; chips with a hover; "Sleep when idle"; the harness carr
 offered when awake" mutant now takes the quiet Awake key away; 6b346's sleep-row markup; 6b356's model chip text; 6b430's wake-key
 words. Run statically here (node on the page's own functions, `node --check`, both files parse); the full run goes to the server runner.
 
+## 6b786 — engines-7: the approved lineup on the server, the card kept still, the next model warmed (branch engines-7, from beta-10 cede711, per Patrick: "Do what you can do to make the entire experience perfect, like engines and everything"; Max and Pro "fast and strong")
+
+**What was wrong, ranked** (from his usage.jsonl and quality.jsonl, read only, Ollama1's gateway journal and models.allow,
+and timed asks on Ollama1 itself, below):
+1. **The modes seated whatever happened to be loaded.** `_srv_check` makes five calls over the tunnel and a chat's check
+   has five seconds (`server_refresh_modes`); one that ran out before `/v1/info` left the card's size unknown, and
+   `_srv_fits(..., need_vram=True)` then admits only a model already loaded whole. Side passes kept ministral-3:14b warm,
+   so it was the only candidate: his Max turn of 2026-11-14 09:23 EST drafted on ministral alone and never asked gpt-oss:20b (the
+   gateway's journal has a ministral 502 at that minute)
+   ("drafts written by a different model than expected"). Now the last check's card stands until one is read again
+   (the gateway reads its card once, at start); a `/v1/info` that answered without one is still believed.
+2. **Every stage swapped the 16 GB card.** Thinking · Ollama1: gpt-oss:20b drafted (13.8 GB), ministral reviewed (9.1 GB,
+   a swap), gpt-oss wrote the final (a swap, and a reload at a new num_ctx), ministral checked (a swap), and the next turn
+   reloaded gpt-oss. Ollama1 measured 4.1-4.4 s a swap; with gpt-oss's default reasoning (medium, 1,400-3,800 tokens a pass)
+   that is his 57-72 s Thinking turn.
+3. **Pro filled with every local model.** `resolve_tier_seats` seats the server's models first and then this computer's
+   picks to the tier's count; Pro's is 99, so a Pro turn on the main picker loaded every MLX model that fits (six in his Max
+   turn: Qwen 3.6 35B, Hermes 4 14B, Gemma 4 12B, E2B, Llama 1B, Gemma 4 26B), one after another, on the Mac.
+4. **Max's writer missed the server's Gemma.** `SRV_MAX_COMPOSERS` named "gemma4:26b-a4b"; Ollama1 lists
+   "gemma4:26b-a4b-it-qat", so every Max final went to qwen3.6:35b-a3b.
+5. **Smaller ones.** Four takes of one model were four peer rewrites of the same prompt, one after another (Pro's slowest
+   stage); a 503 "busy" for a moment marked the server down for a minute and sent the rest to the Mac; a capped call to
+   gpt-oss (a plan's 120 tokens) could spend its cap reasoning and come back empty; a model deleted on the server stayed in
+   the rows until the next check; every chat paid a check first even seconds after the server answered.
+   Stale names: none of the deleted ministral-3:14b, llama3.2:1b or qwen3.6:27b is named for the server; the catalog's
+   Llama 3.2 1B and Ministral 3 14B are this computer's own models and stay.
+
+**What changed.**
+- **The approved lineup** (`SRV_LINEUP`, its own section `6b786 engines-7`): Fast gemma4:12b; Thinking gpt-oss:20b alone
+  (draft, review, final, reasoning "low"); Pro gpt-oss:20b and gemma4:12b drafting, gemma4:26b-a4b writing; Max every model
+  that fits the card (Max = all), gemma4:26b-a4b writing, qwen3.6:35b-a3b for a long or many-part ask
+  (`srv_lineup_level` "hard"), gpt-oss:120b for one at Max or Ultra effort ("long"). A tag matches its own builds
+  (`srv_tag_is`: the -it-qat build; never gpt-oss:120b for gpt-oss:20b). Seated by `server_mode_seats` (a mode on one
+  server) and `resolve_tier_seats` (the main picker, looked up softly); a server with none of the tags is seated as
+  before, one with some of them seats those and fills from its own ranking. **Nothing of this computer drafts beside a
+  lineup**; each seat keeps its local copy behind it. The writers (`lineup_server_composer`, `max_composer_pick`):
+  Pro's and Max's may run partly in the server's memory ("spill", 6b783's exception widened to Pro by the approval);
+  Thinking's stays on the card.
+- **Thinking on one model is still the craft**: a new branch in the handler runs `run_council(craft=True)` for a
+  one-seat Thinking (a full turn only: a greeting or a short turn is still one pass, 6b570), the review and final on the
+  same model, `_think: "low"` on the draft's, the review's and the final's system message, and the fact-check asked for
+  "low" too. A main-picker seat that fails before any word falls to its local copy, as the single seat did.
+- **server_stream**: gpt-oss:20b always loads at 16K (`SRV_MODEL_CTX`, a take's pin too), so its stages, takes and side
+  passes share one load; a card that refuses it is asked the gateway's own and not asked again (`_srv_ctx_refused`);
+  a capped call to gpt-oss gets at least 4,096 (`srv_predict`; a one-token load stays one); an instant "busy" is asked
+  again once after 1.5 s (`SRV_BUSY_*`); the model that answered is noted as on the card (`_srv_resident`); a 404 drops
+  the model from the server's rows.
+- **The card kept still**: a side pass (title, memory, plan, rescue) takes the model on the card when it suits the pass
+  (`server_resident`, ≤ 32B) and reasons "low"; the fact-check then runs on the writer itself. Pro asks one peer
+  rewrite a model. A server that answered in the last two minutes isn't checked before the next chat (`srv_heard_lately`).
+  **The model on the card keeps its context** (`srv_on_card`): a shorter ask of the model that answered last (the
+  fact-check on the writer, a title, the next question) asked for the gateway's 8K again and Ollama reloaded weights it
+  had loaded at 12-16K for the final (9.6 s for gemma4:26b-a4b); it now asks for what the model was loaded with, until
+  another model answers there or twenty minutes pass. **Pro's rewrites start with the model the drafts left on the
+  card** (`server_on_card`): gemma4:12b drafted last, so it rewrites first and gpt-oss:20b second, one swap where the
+  roster's order made two; the writer still reads the rewrites in the drafts' order.
+- **The next model warmed** (`6b786 warm`, `/api/warm`, the page's `warmNext`): when the window opens or comes to the front,
+  the model the mode asks first is loaded on its server by a one-token ask. Never a wake, never in quiet hours, never while
+  a chat runs, not when it is on the card already, once in four minutes. This computer's engines are never warmed by it.
+- Copy (bubble notes): Fast on a lineup server "gemma4:12b answers on Ollama1, with a second pass."; Thinking on one
+  model "gpt-oss:20b drafts, reviews its draft and writes the final on Ollama1."; Pro's approved pair by name,
+  "gpt-oss:20b and gemma4:12b draft and revise, then Ollama1 writes the final." (it said "It seats 2 of its 5: that
+  many fit in the time a blend has", as if a cap had left two).
+
+**Measured on Ollama1** (2026-11-14 16:56 EST, gateway quiet, seven asks straight to its Ollama as the gateway's user,
+the card left empty after; scratchpad eng7-tools/measure-1.log): gpt-oss:20b cold load 3.2 s, a num_ctx change 8K→16K a
+4.1 s reload, warm 0; a Thinking-sized ask at 16K: reasoning "medium" first word 6.8 s, whole 16.8 s; "low" first word
+0.14 s, whole 12.8 s (173 tok/s both); gemma4:12b swap-in 4.4 s, first word 7.6 s (it reasons by default); back to
+gpt-oss 4.1 s; gemma4:26b-a4b-it-qat partly in memory: load 9.6 s, 115 tok/s.
+
+**Before and after, on a stand-in card\*** (scratchpad eng7-tools/sim786.py: `run_council` of cede711 and of this build on
+stand-in models, a card that holds what 16 GB holds, reloads on a model or num_ctx change and costs what Ollama1
+measured above; no real model ran). One question a mode, the card as that mode's last turn left it:
+
+| Mode | first word of the answer, before → after | whole turn, before → after | loads, before → after | writer, before → after |
+|---|---|---|---|---|
+| Fast | 6.8 s\* → 3.0 s\* | 20.7 s\* → 15.8 s\* | 0 → 0 | gpt-oss:20b → gemma4:12b |
+| Thinking | 39.2 s\* → 8.2 s\* | 55.4 s\* → 17.6 s\* | 4 → 0 | gpt-oss:20b → gpt-oss:20b |
+| Pro | 144.4 s\* → 83.5 s\* | 160.7 s\* → 100.1 s\* | 6 → 4 | gpt-oss:20b → gemma4:26b-a4b |
+| Max | 81.4 s\* → 76.2 s\* | 104.0 s\* → 92.5 s\* | 6 → 5 | qwen3.6:35b-a3b → gemma4:26b-a4b |
+
+\* Estimates from the stand-in, not timed answers: the loads and tokens a second are Ollama1's own (measured), the
+tokens a stage writes and reasons are assumed (a 900-token draft, a 1,200-token final; gpt-oss "medium" 1,100-1,500
+reasoning tokens a pass, "low" 10-50), and four takes at once are assumed to run 2.2 times slower each. His ledger's
+real Thinking turns before were 57-72 s. Pro and Max stay long because each model writes four takes and the
+26B writer loads partly into memory (9.6 s); that is the approved shape, not a wait left in.
+
+**Checks.** A 6b786 block, in process out of the source (the servers section on a stand-in gateway with Ollama1's rows,
+resolve_tier_seats, run_council on stand-in models, the handler's and page's wiring): 20 checks and 24 mutants, each
+caught. Re-pins, none loosened: `_sv_ns`, `_p2_council` and 6b783's `_a774_run` run the 6b786 section (their code now
+reads the lineup); `_p2c_seats`, `_smc_seats` and `_p2c_first` seat the lineup's models on their stand-in server; the
+live "busy" check allows for the one retry; 6b783's "120b for every Max answer" mutant moved to `max_composer_pick`'s
+level line; three mutant anchors moved to the lines as they read now (`_P2_MUT` "latest not the bare name", Muse's
+"a critic asks for high", 6b783's "a model held in memory alone"). Found by a scan worth repeating after any edit of a
+pinned line: every string constant of the gauntlet that the old source held and the new one doesn't is a pin or an
+anchor to move. Run in process, alone (no copy of the app started, one niced process): the 6b786 block, the server-modes
+and peer blocks with their 208 mutants, Muse's 19 and 6b783's 42, all caught.
+The full gauntlet goes to the server runner (base cede711 there: 813 PASS and its three known live reds). **The
+runner's stay-awake hold does not hold**: its lock is /var/tmp/ctest-run.lock and `ollama1-idle.service` runs with
+PrivateTmp=yes, so the service never sees the file; the server suspended at 18:49:52 EST in the middle of a run
+("sleeping: idle 30 minutes") and the run stood still until the 19:19:54 alarm. A lock the service can see (under
+/run/lock or /var/lib) is the kit's fix; not made here (the sleep code is changed only with someone home).
+
 ## 6b787 — qa-7: the last experience pass for 7.0 (branch qa-7, from beta-10 cede711; per Patrick: "make the entire experience perfect", "it just feels rough… like alpha", "Claude and Astra just feel so much more perfect")
 
 **How it was walked.** A first-time user's walk of every flow, in an offscreen WKWebView (uf-tools' `wkd`) and headless

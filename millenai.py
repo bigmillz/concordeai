@@ -154,6 +154,7 @@ MACHINE_STATE = frozenset((
     # loaded with and the thread's "reuse it" flag: engine facts, nothing personal
     "_srv_think", "_srv_think_refused", "_srv_ctx_seen", "_srv_sticky",
     "_srv_par",          # (6b782) a council take's pinned num_ctx and sampling, on its own thread
+    "_srv_ctx_refused",  # (6b786) the (server, model) pairs whose card refused their fixed context: engine facts
     # (6b560) the (server, model) pairs that refused think:false
     "_srv_nothink_refused",
     # (6b522) the tokenizers loaded for documents and each model's context and
@@ -5224,7 +5225,15 @@ def resolve_tier_seats(name: str, ctx=None) -> list:
     # their normal order, skipping a model the server already seated (the
     # same tag). The per-server switch is the way back to local-first.
     seats = []
-    for m in srv_rank(cands, role, "normal", speeds):
+    ranked = srv_rank(cands, role, "normal", speeds)
+    # THE APPROVED LINEUP (6b786): a server that holds the mode's own models seats them, and only them: nothing of
+    # this computer drafts beside it (Pro's every-local-model fill loaded six engines in a row on Patrick's Mac).
+    # Looked up softly: a namespace without the lineup seats as before
+    _lu = globals().get("srv_lineup_seats")
+    lineup = _lu(cands, name, ranked) if _lu is not None else []
+    if lineup:
+        count = len(lineup)
+    for m in (lineup or ranked):
         if len(seats) >= min(count, SRV_SEATS_MAX):
             break
         seats.append({"label": m["label"], "fb": "", "params": m.get("params"),
@@ -7952,56 +7961,50 @@ def answer_style(text: str, pack: str = "", question: str = "") -> tuple:
 # that we can do a lot better"; the lead's approved lineup: gemma4:26b-a4b, qwen3.6:35b-a3b, gpt-oss:120b for the
 # hardest). The two MoE models carry 3-4B active weights, so the server runs them partly in its memory at a fair pace;
 # for Max's final writer only (as 6b496 allows the catalog's coders for the Code lane), one of these may be "gpu+ram"
-# where every other seat and merge stays on the card. gpt-oss:120b only for the hardest questions (max_hard).
-SRV_MAX_COMPOSERS = ("gemma4:26b-a4b", "qwen3.6:35b-a3b")
-SRV_MAX_HARD = "gpt-oss:120b"
+# where every other seat and merge stays on the card. (6b786) The lineup lives in SRV_LINEUP: gemma4:26b-a4b writes,
+# qwen3.6:35b-a3b for a hard ask, gpt-oss:120b for a long ask at Max or Ultra effort (srv_lineup_level); Pro's and
+# Thinking's writers come from the same table, Pro's gemma4:26b-a4b on the same "partly in memory" terms.
 
 
-def max_hard(question: str, effort=None) -> bool:
-    """The hardest questions, for the largest writer: Max or Ultra effort
-    and a long or many-part ask in the person's own words."""
-    q = str(question or "")
-    q = q.rsplit("PROMPT: ", 1)[-1] if "PROMPT: " in q else q[-1200:]
-    return str(effort or "").lower() in ("max", "ultra") and (len(q) >= 300 or q.count("?") >= 3)
-
-
-def max_composer_pick(models, hard: bool = False):
+def max_composer_pick(models, hard=False):
     """The Max writer among a server's listed models (rows with "name",
-    "placement"): the first of SRV_MAX_COMPOSERS it has (gpt-oss:120b
-    first for a hard question), placed on the card or partly in memory,
-    never "ram" alone. None when it has none of them."""
-    order = ((SRV_MAX_HARD,) if hard else ()) + SRV_MAX_COMPOSERS + (() if hard else (SRV_MAX_HARD,))
-    have = {}
-    for m in models or ():
-        if isinstance(m, dict) and m.get("name") and m.get("placement") in ("gpu", "gpu+ram"):
-            have.setdefault(str(m["name"]).lower().replace(":latest", ""), m)
-    for tag in order:
-        if tag == SRV_MAX_HARD and not hard:
-            continue
-        if tag in have:
-            return have[tag]
-    return None
+    "placement"), by the approved lineup (6b786, SRV_LINEUP["Max"]):
+    gemma4:26b-a4b, qwen3.6:35b-a3b for a hard ask ("hard"), gpt-oss:120b
+    first for a long ask at Max or Ultra effort ("long", or True as 6b783's
+    callers say it), placed on the card or partly in memory, never "ram"
+    alone; a tag matches its own builds (the server's gemma4:26b-a4b-it-qat).
+    None when it has none of them."""
+    level = "long" if hard is True else hard if hard in ("long", "hard") else ""
+    return srv_lineup_composer(models, "Max", level)
 
 
-def max_server_composer(ctx, server_name: str = "", question: str = "", effort=None):
-    """{"label", ...} for Max's final writer on ctx's paired server (the named
-    one, else the first that is answering), from its last check; None when
-    none lists an approved writer."""
+def lineup_server_composer(ctx, mode: str, server_name: str = "", question: str = "", effort=None):
+    """{"label", ...} for `mode`'s final writer on ctx's paired server (the
+    named one, else the first that is answering), by the approved lineup
+    (6b786: Pro's gemma4:26b-a4b, Thinking's gpt-oss:20b, Max's by the ask),
+    from its last check; None when none lists one."""
     try:
         entries = _srv_read(ctx)
     except Exception:
         return None
-    hard = max_hard(question, effort)
+    level = srv_lineup_level(question, effort) if mode == "Max" else ""
     for e in entries:
         if not _srv_paired(e) or (server_name and e.get("name") != server_name):
             continue
+        if not server_name and e.get("prefer") is False:
+            continue          # the per-server switch keeps the modes off it (6b339)
         s = _srv_seen.get(e["id"]) or {}
         if not s.get("reachable") or s.get("err"):
             continue
-        m = max_composer_pick(s.get("models") or [], hard)
+        m = srv_lineup_composer(s.get("models") or [], mode, level)
         if m is not None:
             return dict(m, label=e["name"] + SERVER_SEP + m["name"], server=e["name"], sid=e["id"])
     return None
+
+
+def max_server_composer(ctx, server_name: str = "", question: str = "", effort=None):
+    """Max's final writer on ctx's paired server (lineup_server_composer)."""
+    return lineup_server_composer(ctx, "Max", server_name, question, effort)
 
 
 # A NAME FROM WHAT IS REMEMBERED (6b783: "Bathys MG", his Focal headphones, dictated "Batiste" and "Baptiste", was read
@@ -29781,6 +29784,141 @@ def _usage_at_exit():
 atexit.register(_usage_at_exit)
 
 
+# ==== 6b786 engines-7: begin ====
+# THE APPROVED LINEUP ON YOUR SERVER (6b786, engines-7, per Patrick: "make the entire experience perfect, like
+# engines and everything"; Max and Pro "fast and strong"). The modes chose a server's models by size alone, so on
+# Ollama1 (an RTX 5070 Ti, 16 GB) Fast took gpt-oss:20b, Thinking reviewed on ministral-3:14b and every stage swapped
+# the card (13.8 GB + 9.1 GB don't fit together), and a check that didn't reach /v1/info in its five seconds left the
+# card's size unknown, so the modes seated only what happened to be loaded (ministral, kept warm by the side passes)
+# instead of gpt-oss:20b. The lead's approved lineup, by mode, as tags (a tag matches its own quantizations:
+# "gemma4:26b-a4b" is the server's "gemma4:26b-a4b-it-qat"):
+#   Fast      gemma4:12b
+#   Thinking  gpt-oss:20b drafts, reviews and writes the final (reasoning "low", 16K context, room to reason)
+#   Pro       gpt-oss:20b and gemma4:12b draft, gemma4:26b-a4b writes the final
+#   Max       every model drafts (Max = all); gemma4:26b-a4b writes, qwen3.6:35b-a3b for the hardest asks and
+#             gpt-oss:120b for a long ask at Max or Ultra effort
+# A server that holds none of a mode's tags is seated as before (strongest that fits its card); one that holds some
+# of them seats those, the rest from its own ranking. Nothing of this computer is seated beside a full lineup: the
+# server trumps the Mac (Patrick, 6b357), and Pro's every-local-model fill loaded six engines in a row on his Mac.
+# Self-contained: the gauntlet runs it beside the servers section and the answers-2 section.
+SRV_LINEUP = {
+    "Fast": {"draft": ("gemma4:12b",)},
+    "Thinking": {"draft": ("gpt-oss:20b",), "compose": ("gpt-oss:20b",), "think": "low"},
+    "Pro": {"draft": ("gpt-oss:20b", "gemma4:12b"), "compose": ("gemma4:26b-a4b",), "spill": True},
+    "Max": {"compose": ("gemma4:26b-a4b",), "hard": ("qwen3.6:35b-a3b",), "long": ("gpt-oss:120b",), "spill": True},
+}
+# "spill": the mode's writer may run partly in the server's memory ("gpu+ram": the MoE writers, 3-4B active, at a
+# fair pace; 6b783's exception for Max, 6b786's for Pro); every draft, and Thinking's writer, stays on the card
+# the context a model is always loaded with on a server (Ollama reloads a model whose num_ctx changes: Thinking's
+# draft at 8K, its final at 16K and a title at 8K were three loads of the same 13.8 GB). gpt-oss:20b at 16K holds a
+# Thinking final's prompt and its reasoning (13,319 prompt tokens already ran on Ollama1's card, 2026-11-14).
+SRV_MODEL_CTX = {"gpt-oss:20b": 16384}
+# gpt-oss reasons before it writes: a short side pass's own cap (120 or 160 tokens) went on its reasoning and the
+# answer came back empty, so a capped call to it gets at least this many
+SRV_PREDICT_MIN = 4096
+SRV_PREDICT_RX = re.compile(r"^gpt-oss(?::|$)", re.I)
+SRV_RESIDENT_S = 20 * 60        # a model this app used on a server is taken as still loaded this long (keep_alive 30 m)
+
+
+def srv_tag_key(tag) -> str:
+    t = str(tag or "").strip().lower()
+    return t[:-len(":latest")] if t.endswith(":latest") else t
+
+
+def srv_tag_is(name, want) -> bool:
+    """Whether server tag `name` is the lineup's `want`: the same tag, or one
+    of its own builds ("gemma4:26b-a4b-it-qat" is "gemma4:26b-a4b"; never
+    "gpt-oss:120b" for "gpt-oss:20b")."""
+    k, w = srv_tag_key(name), srv_tag_key(want)
+    return bool(w) and (k == w or k.startswith(w + "-"))
+
+
+def srv_lineup_find(rows, tag):
+    """The row among rows (dicts with "name") that is `tag`, the exact tag first."""
+    hits = [m for m in rows or () if isinstance(m, dict) and srv_tag_is(m.get("name"), tag)]
+    hits.sort(key=lambda m: (srv_tag_key(m["name"]) != srv_tag_key(tag), str(m.get("label") or m["name"])))
+    return hits[0] if hits else None
+
+
+def srv_lineup_seats(cands, mode, ranked=()) -> list:
+    """The rows of cands that draft `mode` on a server (SRV_LINEUP's "draft",
+    in its order), filled to the lineup's count from `ranked` (the server's own
+    ranking) when it lacks some; [] when it holds none of them, or the mode has
+    no drafters of its own (Max: every model)."""
+    want = (SRV_LINEUP.get(mode) or {}).get("draft") or ()
+    out = []
+    for t in want:
+        m = srv_lineup_find(cands, t)
+        if m is not None and all(m is not x for x in out):
+            out.append(m)
+    if not out:
+        return []
+    for m in ranked or ():
+        if len(out) >= len(want):
+            break
+        if all(m is not x for x in out) and all(m.get("label") != x.get("label") for x in out):
+            out.append(m)
+    return out
+
+
+def srv_lineup_level(question: str, effort=None) -> str:
+    """Max's writer by the ask (6b786): "long" for a long or many-part ask at
+    Max or Ultra effort (gpt-oss:120b), "hard" for one at any other effort
+    (qwen3.6:35b-a3b), else "" (gemma4:26b-a4b)."""
+    q = str(question or "")
+    q = q.rsplit("PROMPT: ", 1)[-1] if "PROMPT: " in q else q[-1200:]
+    if not (len(q) >= 300 or q.count("?") >= 3):
+        return ""
+    return "long" if str(effort or "").lower() in ("max", "ultra") else "hard"
+
+
+def srv_lineup_composer(models, mode: str, level: str = ""):
+    """The row among a server's listed models (_srv_models' rows) that writes
+    `mode`'s final: the level's own first ("long", "hard"), then the mode's
+    composers, then (Max) the hardest's; placed on the card or partly in its
+    memory when the mode allows it ("spill"), never in memory alone ("ram").
+    None when it has none of them."""
+    spec = SRV_LINEUP.get(mode) or {}
+    places = ("gpu", "gpu+ram") if spec.get("spill") else ("gpu",)
+    order = tuple(spec.get(level) or ()) if level else ()
+    if level == "long":
+        order += tuple(spec.get("hard") or ())
+    order += tuple(spec.get("compose") or ())
+    if level != "hard":
+        order += tuple(spec.get("hard") or ())
+    rows = [m for m in models or () if isinstance(m, dict) and m.get("name")
+            and m.get("placement") in places]
+    for t in order:
+        m = srv_lineup_find(rows, t)
+        if m is not None:
+            return m
+    return None
+
+
+def srv_model_ctx(model) -> int:
+    """The context `model` is always loaded with on a server (SRV_MODEL_CTX), or 0."""
+    for t, n in SRV_MODEL_CTX.items():
+        if srv_tag_is(model, t):
+            return int(n)
+    return 0
+
+
+def srv_predict(model, max_tokens) -> int:
+    """num_predict for a capped call: at least SRV_PREDICT_MIN for a model
+    that reasons before it writes (gpt-oss); 0 for an uncapped call."""
+    n = int(max_tokens or 0)
+    if n > 8 and SRV_PREDICT_RX.match(srv_tag_key(model)):
+        return max(n, SRV_PREDICT_MIN)
+    return n          # (a load-only ask of one token stays one token)
+
+
+def srv_lineup_think(mode: str):
+    """The reasoning level `mode` asks of the models that take one, or None."""
+    return (SRV_LINEUP.get(mode) or {}).get("think")
+
+# ==== 6b786 engines-7: end ====
+
+
 # ==== servers: begin ====
 # YOUR OWN SERVERS (6b334, per Patrick, 2026-09-29). A model server the
 # person owns answers chats with its own Ollama models: a server at
@@ -29942,6 +30080,12 @@ def srv_nothink() -> bool:
 # asks for the context that model was last loaded with, when it holds the
 # prompt, so the weights already on the card answer.
 _srv_ctx_seen = {}             # (server id, model) -> the num_ctx last sent (0: the gateway's own)
+_srv_ctx_refused = set()       # (6b786) (server id, model) whose card refused its fixed context (SRV_MODEL_CTX)
+# (6b786) server id -> (model, time): the model this app last had answer there, so on its card still (keep_alive
+# is 30 minutes): a side pass or a check takes it rather than swap the card for a smaller one
+_srv_resident = profile_cache("_srv_resident", {})
+SRV_BUSY_RETRY_S = 10.0        # (6b786) a "busy" this soon after the ask is asked again, once
+SRV_BUSY_WAIT_S = 1.5
 _srv_sticky = threading.local()
 
 
@@ -30531,6 +30675,14 @@ def _srv_fail_why(e, status: int, js: dict, model: str = "") -> ServerError:
     if code in ("gpu_spill", "ram_pressure"):
         return ServerError("fit", "%s couldn’t keep %s in memory. It stopped." % (name, model or "the model"), code)
     if status == 404 and model:
+        # (6b786) a model deleted on the server since its last check (ministral-3:14b, llama3.2:1b and
+        # qwen3.6:27b on 2026-11-14) leaves the rows now, so the next seat, side pass or lineup doesn't ask it again
+        try:
+            _s = _srv_seen.get(e["id"]) or {}
+            if isinstance(_s.get("models"), list):
+                _s["models"] = [m for m in _s["models"] if not (isinstance(m, dict) and m.get("name") == model)]
+        except Exception:
+            pass
         return ServerError("missing", "%s isn\u2019t installed on %s."
                            % (model, name), code)
     if not code and (status == 502 or status == 503 or 520 <= status <= 530):
@@ -30651,7 +30803,10 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
         _think = False
     _think_box = [_think]
     _off_box = [not _think and srv_nothink() and (e.get("id"), model) not in _srv_nothink_refused]
-    if getattr(_srv_sticky, "on", False):
+    # THE MODEL ON THE CARD KEEPS ITS CONTEXT (6b786): a shorter ask of the model that just answered (the fact-check
+    # on the writer, a title, the next question) asked for the gateway's 8K again, and Ollama reloaded the weights
+    # it had loaded at 12-16K for the final (9.6 s on Ollama1's gemma4:26b-a4b). Any ask of it now is "sticky"
+    if getattr(_srv_sticky, "on", False) or srv_on_card(model, e.get("id")):
         _was = _srv_ctx_seen.get((e.get("id"), model))
         if _was is not None and (_was or SRV_CTX_DEFAULT) >= (_ctx or SRV_CTX_DEFAULT):
             _ctx = _was
@@ -30660,13 +30815,19 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
     _pin = getattr(_srv_par, "ctx", None)
     if _pin is not None:
         _ctx = int(_pin)
+    # (6b786) the context this model is always loaded with (SRV_MODEL_CTX: gpt-oss:20b at 16K), so its stages,
+    # takes and side passes share one load; not once its card has refused it
+    _floor = srv_model_ctx(model) if (e.get("id"), model) not in _srv_ctx_refused else 0
+    if _floor and (_ctx or SRV_CTX_DEFAULT) < _floor:
+        _ctx = _floor
+        _srv_ctx_seen[(e.get("id"), model)] = _ctx
     _samp = dict(getattr(_srv_par, "opts", None) or {})
 
     def _body(ctx):
         d = {"model": model, "messages": _srv_messages(messages),
              "stream": True,
              "options": dict(dict({"temperature": 0.75}, **_samp),
-                             **({"num_predict": int(max_tokens)} if max_tokens else {}),
+                             **({"num_predict": srv_predict(model, max_tokens)} if max_tokens else {}),
                              **({"num_ctx": int(ctx)} if ctx else {}))}
         if _think_box[0] is not None:
             d["think"] = _think_box[0]
@@ -30675,6 +30836,7 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
         return json.dumps(d, separators=(",", ":")).encode("utf-8")
     body = _body(_ctx)
     t0, sent, last, got_any = time.time(), [0], {}, [False]
+    _busy_once = [False]
     _tick = [t0]
     # an explicit pick and "<name> Only" wait as long as a model load takes
     # (minutes); a mode's server seat or a funnel asks for a short first-token
@@ -30702,6 +30864,8 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
             if _ctx and js.get("code") == "gpu_fit":
                 # the card can't hold the longer context (6b516): the
                 # gateway's own, and the model is NOT noted as too big
+                if _floor:
+                    _srv_ctx_refused.add((e.get("id"), model))     # (6b786) its fixed context isn't asked again
                 _ctx = 0
                 _srv_ctx_seen[(e.get("id"), model)] = 0
                 body = _body(0)
@@ -30719,6 +30883,14 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
                 _srv_nothink_refused.add((e.get("id"), model))
                 _off_box[0] = False
                 body = _body(_ctx)
+                continue
+            if (js.get("code") == "busy" and not _busy_once[0] and time.time() - t0 < SRV_BUSY_RETRY_S
+                    and attempt < 3):
+                # BUSY FOR A MOMENT IS NOT DOWN (6b786): the gateway's instant "busy" (its queue full, a take of
+                # another device's) marked the whole server down for a minute and sent every later seat and the
+                # merge to this computer's engines; asked again once, a second and a half later
+                _busy_once[0] = True
+                time.sleep(SRV_BUSY_WAIT_S)
                 continue
             raise _srv_fail(e, resp.status, js, model)
         try:
@@ -30739,6 +30911,8 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
                 except (OSError, _hc.HTTPException):
                     raise ServerError("offline", "%s stopped answering "
                                       "partway through." % e["name"]) from None
+                if not got_any[0]:
+                    _srv_resident[e.get("id")] = (model, time.time())    # (6b786) on its card now
                 got_any[0] = True
                 if _sk is not None:
                     _sk.settimeout(SRV_IDLE_S)
@@ -31201,6 +31375,10 @@ def server_mode_seats(e, mode: str, speeds=None) -> tuple:
     if not n or not role:
         return [], "", 0
     ranked = srv_rank(server_only_cands(e), role, "normal", speeds)
+    # the approved lineup first (6b786): Fast gemma4:12b, Thinking gpt-oss:20b, Pro gpt-oss:20b and gemma4:12b
+    lineup = srv_lineup_seats(ranked, mode, ranked)
+    if lineup:
+        return [m["label"] for m in lineup], "fits", len(ranked)
     if ranked:
         return ([m["label"] for m in ranked[:n if mode == "Max" else min(n, SRV_SEATS_MAX)]],
                 "fits", len(ranked))
@@ -31239,7 +31417,12 @@ def server_mode_state(e, mode: str, speeds=None) -> dict:
     elif how == "smallest":
         note = ("Nothing on %s fits its card, so its smallest model answers alone and may spill into memory." % n)
     elif mode == "Fast":
-        note = ("%s’s strongest model that fits its card, with a second pass." % n)
+        note = (("%s answers on %s, with a second pass." % (out["model"], n))
+                if srv_tag_is(out["model"], SRV_LINEUP["Fast"]["draft"][0]) else
+                ("%s’s strongest model that fits its card, with a second pass." % n))
+    elif mode == "Thinking" and k == 1:
+        # one model does the whole craft there (6b786): it drafts, reviews and writes the final, nothing swaps
+        note = "%s drafts, reviews its draft and writes the final on %s." % (out["model"], n)
     elif k == 1:
         note = "Only one model on %s suits %s, so it answers alone." % (n, mode)
     elif mode == "Max":
@@ -31248,6 +31431,10 @@ def server_mode_state(e, mode: str, speeds=None) -> dict:
         # one writer, a critic, a checked final (6b515)
         note = ("%s’s strongest model drafts, a second reviews, %s writes the final and a quick model checks facts."
                 % (n, n))
+    elif mode == "Pro" and k == 2 and any(srv_tag_is(out["model"], t) for t in SRV_LINEUP["Pro"]["draft"]):
+        # the approved pair (6b786), by name: two on purpose, not what a cap left
+        note = ("%s and %s draft and revise, then %s writes the final."
+                % (out["model"], seats[1].split(SERVER_SEP, 1)[1], n))
     else:
         note = ("%d models on %s draft and revise, then %s writes the final." % (k, n, n))
         if mode == "Pro" and of > k:
@@ -31523,7 +31710,54 @@ def server_side_pick(ctx, role: str = "fast", effort: str = "fast"):
     if not cands:
         return None
     top = srv_rank(cands, role, effort, server_speeds(ctx))
+    if role == "fast" and top:
+        # THE MODEL ON THE CARD TAKES THE SIDE PASS (6b786): a 16 GB card holds gpt-oss:20b or a 12-14B model, not
+        # both, so a title or a fact-check on "the quick one" after a Thinking answer swapped the card twice (the
+        # pass's load, then the next answer's). One this app had answer there lately, or the check saw loaded,
+        # takes it when it suits the pass and is no giant
+        res = server_resident(ctx, top)
+        if res is not None:
+            return res
     return top[0] if top else None
+
+
+def srv_on_card(model, sid) -> bool:
+    """Whether `model` is the one this app last had answer on server `sid`
+    within SRV_RESIDENT_S (6b786): on its card still, at the context it was
+    last asked with."""
+    r = _srv_resident.get(sid)
+    return bool(r and r[0] == model and time.time() - r[1] < SRV_RESIDENT_S)
+
+
+def server_on_card(label, ctx=None) -> bool:
+    """srv_on_card for a seat's label ("Ollama1 \u00b7 gemma4:12b"); False for
+    any other label, and when it can't be told."""
+    try:
+        if not server_label(label):
+            return False
+        e, model = server_pick(label, ctx if ctx is not None else bound_ctx())
+        return e is not None and srv_on_card(model, e.get("id"))
+    except (StaleProfile, BrokenPipeError, ConnectionResetError):
+        raise
+    except Exception:
+        return False
+
+
+def server_resident(ctx, rows, max_params: float = 32.0):
+    """The row of rows (server_mode_candidates') whose model is on its
+    server's card now: the one this app last had answer there within
+    SRV_RESIDENT_S (_srv_resident), else one the last check saw loaded whole;
+    None when none is, or it is bigger than max_params billions."""
+    now = time.time()
+    for m in rows or ():
+        r = _srv_resident.get(m.get("sid"))
+        if r and r[0] == m.get("name") and now - r[1] < SRV_RESIDENT_S \
+                and (m.get("params") or 0) <= max_params:
+            return m
+    for m in rows or ():
+        if m.get("loaded") and m.get("gpu_pct") == 100 and (m.get("params") or 0) <= max_params:
+            return m
+    return None
 
 
 def server_side_text(messages: list, ctx=None, role: str = "fast", max_tokens: int = 0):
@@ -31536,7 +31770,8 @@ def server_side_text(messages: list, ctx=None, role: str = "fast", max_tokens: i
         return None
     parts = []
     try:
-        with server_first_deadline(SRV_SIDE_FIRST_S):
+        # (6b786) a side pass on a model that reasons asks for its lowest level: a title is no puzzle
+        with server_first_deadline(SRV_SIDE_FIRST_S), server_think("low"):
             server_stream(m["label"], messages, parts.append, max_tokens)
     except (StaleProfile, BrokenPipeError, ConnectionResetError):
         raise
@@ -31613,7 +31848,7 @@ def server_refresh_modes(ctx, limit: float = 5.0, wake: bool = True):
         due = [e for e in _srv_read(ctx)
                if _srv_paired(e) and e.get("prefer") is not False
                and time.time() - float((_srv_seen.get(e["id"]) or {}).get("at") or 0)
-               >= SRV_ONLY_FRESH_S and cai_crypto.available()]
+               >= SRV_ONLY_FRESH_S and cai_crypto.available() and not srv_heard_lately(e)]
     except (StoreReadError, NoProfile):
         return
     if due:
@@ -31626,6 +31861,21 @@ def server_refresh_modes(ctx, limit: float = 5.0, wake: bool = True):
         if wake:
             for e in due:
                 server_wake_if_down(e, ctx)
+
+
+SRV_HEARD_S = 120               # (6b786) a server that answered this long ago is up: no check before the next chat
+
+
+def srv_heard_lately(e) -> bool:
+    """Whether server e answered this app within SRV_HEARD_S, and its last
+    check (under ten minutes old) found it up (6b786): a chat's check, five
+    calls over the tunnel before anything else, is skipped then. A server
+    marked down since is never "heard"."""
+    r = _srv_resident.get(e.get("id"))
+    st = _srv_seen.get(e.get("id")) or {}
+    now = time.time()
+    return bool(r and now - r[1] < SRV_HEARD_S and st.get("reachable") and st.get("auth")
+                and not st.get("err") and now - float(st.get("at") or 0) < 600)
 
 
 def server_mark_down(ctx, name: str, why: str):
@@ -31900,13 +32150,22 @@ def _srv_check(e, limit=None) -> dict:
             # said, none shown: never a guess (6b334)
             gpu = _srv_gpu(ver if st4 == 200 else {}) or _srv_gpu(js)
             _info = None
+            _asked = False
             if gpu is None and time.monotonic() < end - 1:
                 try:
                     st5, info = _srv_json(e, "GET", "/v1/info", timeout=left())
                     gpu = _srv_gpu(info) if st5 == 200 else None
                     _info = info if st5 == 200 else None
+                    _asked = True
                 except ServerError:
                     gpu = None
+            if gpu is None and not _asked:
+                # THE CARD'S SIZE OUTLIVES A SHORT CHECK (6b786): a chat's check has five seconds for five calls
+                # over the tunnel, and one that ran out before /v1/info left the card's size unknown, so the modes
+                # (which need it, _srv_fits) seated only the models that happened to be loaded: ministral-3:14b,
+                # kept warm by the side passes, drafted where gpt-oss:20b was meant to. The gateway reads its card
+                # once, when it starts: the last check's answer stands until one is read again
+                gpu = (_srv_seen.get(e["id"]) or {}).get("gpu")
             seen["gpu"] = gpu
             # (6b782) how many requests the gateway lets share one loaded model (/v1/info's "parallel": 2-8);
             # not asked this time, the last check's; never said, one
@@ -33486,6 +33745,86 @@ def server_wake_ask(sids, ctx, status, step, skip, alive=None):
 
 
 # ==== servers: end ====
+
+# ==== 6b786 warm: begin ====
+# THE NEXT MODEL, LOADED BEFORE IT IS ASKED (6b786): Patrick's first answer of a sitting paid the server's load
+# (gpt-oss:20b, 13.8 GB, several seconds; a ram model much longer) inside his wait. When the window opens or comes
+# back to the front, the model his mode asks first is loaded on its server by a one-token ask, in the background:
+# only a server that answered its last check (never a wake: a sleeping server stays asleep), never in its quiet
+# hours, never while a chat runs here (it would swap the card under it), not when that model is on the card
+# already, and once in SRV_WARM_GAP_S at most.
+SRV_WARM_GAP_S = 240
+SRV_WARM_FRESH_S = 15 * 60      # a check older than this says too little about the server to load anything on it
+_srv_warm_at = profile_cache("_srv_warm_at", {})       # (server id, model) -> when it was last warmed
+
+
+def server_warm_label(ctx, tier) -> str:
+    """The server model a chat in `tier` asks first, from the last check
+    alone (no check, no wake): a mode's first server seat, "<name> Only"'s
+    model, a mode on one server's first seat; '' for anything else."""
+    if not isinstance(tier, str) or not tier:
+        return ""
+    try:
+        if srv_only_tier(tier):
+            sid, mode = srv_tier_parse(tier)
+            e = _srv_find(_srv_read(ctx), sid)
+            if e is None or not _srv_paired(e):
+                return ""
+            if mode:
+                seats = server_mode_seats(e, mode, server_speeds(ctx))[0]
+            else:
+                st = server_only_state(e)
+                seats = [st["label"]] if st["ok"] else []
+            return seats[0] if seats else ""
+        t = (globals().get("TIERS") or {}).get(tier)
+        if not t or t.get("cloud_only"):
+            return ""
+        seats = (globals()["max_tier_seats"](ctx) if t.get("max")
+                 else globals()["resolve_tier_seats"](tier, ctx))
+        return seats[0]["label"] if seats and server_label(seats[0]["label"]) else ""
+    except (StaleProfile, BrokenPipeError, ConnectionResetError):
+        raise
+    except Exception:
+        return ""
+
+
+def server_warm(ctx, tier) -> str:
+    """Load the model a chat in `tier` asks first on its server (above),
+    in the background. The label being warmed, or ''."""
+    label = server_warm_label(ctx, tier)
+    if not label:
+        return ""
+    e, model = server_pick(label, ctx)
+    if e is None or not model:
+        return ""
+    now = time.time()
+    s = _srv_seen.get(e["id"]) or {}
+    if (not s.get("reachable") or s.get("err") or not s.get("auth")
+            or now - float(s.get("at") or 0) > SRV_WARM_FRESH_S or server_quiet(e)):
+        return ""
+    if globals().get("_hurry_jobs"):
+        return ""                  # a chat runs: its stages own the card
+    r = _srv_resident.get(e["id"])
+    if r and r[0] == model and now - r[1] < SRV_RESIDENT_S:
+        return ""
+    if any(m.get("name") == model and m.get("loaded") for m in s.get("models") or [] if isinstance(m, dict)):
+        return ""
+    key = (e["id"], model)
+    if now - float(_srv_warm_at.get(key) or 0) < SRV_WARM_GAP_S:
+        return ""
+    _srv_warm_at[key] = now
+
+    def _go():
+        try:
+            with server_first_deadline(180.0):
+                server_stream(label, [{"role": "user", "content": "hi"}], lambda c: None, 1)
+        except (StaleProfile, BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            pass                   # a warm-up that fails changes nothing: the chat asks as it always did
+    ctx_thread(target=_go, daemon=True).start()
+    return label
+# ==== 6b786 warm: end ====
 
 # ==== 6b781 web via the server: begin ====
 # THE SERVER SEARCHES WHEN THIS COMPUTER CAN'T (6b781, per the lead: every searched turn of Patrick's on 2026-11-14 came
@@ -39013,6 +39352,13 @@ def run_council(labels: list, messages: list, emit, status,
     _eff = getattr(globals().get("_srv_think"), "effort", None)
     if _eff and not max_mode:
         reflect, peer = effort_reflect(reflect, _eff), effort_peer(peer, _eff)
+    # THE MODE THIS COUNCIL RUNS AND ITS REASONING LEVEL (6b786, the approved lineup): Thinking asks gpt-oss for
+    # "low" at every stage (it reasoned at its default, medium, for 1,400 to 3,800 tokens a pass on Ollama1); the key
+    # rides the system message, read by server_stream for the models that take one (looked up softly)
+    _lu_mode = "Max" if max_mode else "Thinking" if craft else "Pro" if peer else ""
+    _lthink = (globals().get("srv_lineup_think") or (lambda m: None))(_lu_mode) if craft else None
+    if _lthink and messages and isinstance(messages[0], dict) and not messages[0].get("_think"):
+        messages = [dict(messages[0], _think=_lthink)] + list(messages[1:])
     # reflection and peer review both run LOCAL passes — off the table
     # when the whole point of the tier is that nothing runs here
     if cloud_only:
@@ -39664,9 +40010,20 @@ def run_council(labels: list, messages: list, emit, status,
         block = "\n\n".join(f"[draft {n}]\n{t[:1200]}"
                              for n, (_l, t) in enumerate(good[:5], 1))
         reviews = []
-        for i, (label, _t) in enumerate(good, 1):
+        _peer_done = set()
+        # THE MODEL ON THE CARD REWRITES FIRST (6b786): the drafts leave their last model on the server's card, and
+        # the rewrites began with the first again: a swap out and a swap back before the writer loads. The rewrites
+        # go to the writer in the drafts' order, as before
+        _on_card = globals().get("server_on_card") or (lambda l: False)
+        _porder = sorted(range(len(good)), key=lambda k: (not _on_card(_take_of.get(good[k][0], good[k][0])), k))
+        for i, (label, _t) in ((k + 1, good[k]) for k in _porder):
             if not model_fits_memory(_take_of.get(label, label)):
                 continue
+            # ONE REWRITE A MODEL (6b786): a model's takes (6b782) read the same drafts under the same prompt, so
+            # four takes of gpt-oss:20b were four near-identical rewrites, one after another (Pro's slowest stage)
+            if _take_of.get(label, label) in _peer_done:
+                continue
+            _peer_done.add(_take_of.get(label, label))
             status(f"peer review: {label} rewriting · {i} of {len(good)}")
             parts = []
             try:
@@ -39680,7 +40037,7 @@ def run_council(labels: list, messages: list, emit, status,
                 continue
             text = strip_think("".join(parts))
             if text and not _looks_degenerate(text) and len(text) > 200:
-                reviews.append((label, text))
+                reviews.append((i, label, text))
                 if server_label(label):
                     _srv_used.append(label)
                 try:
@@ -39689,7 +40046,7 @@ def run_council(labels: list, messages: list, emit, status,
                 except Exception:
                     pass
         if len(reviews) >= 2:
-            good = reviews
+            good = [(_l, _x) for _k, _l, _x in sorted(reviews)]
 
     # Gemma writes the final answer whenever it's on this machine and fits;
     # otherwise fall back to the strongest answering model that fits
@@ -39748,13 +40105,18 @@ def run_council(labels: list, messages: list, emit, status,
                 if srv_only else server_compositor(bound_ctx(), _srv_used))
         except Exception:
             _merge_srv = None
-    if (max_mode and srv_merge and not cloud_only and _pen_kind not in ("server", "local")
+    if (_lu_mode and srv_merge and not cloud_only and _pen_kind not in ("server", "local")
             and comp not in MODEL_ROUTES):
-        # (6b783) Max's final writer: an approved strong model of the server (SRV_MAX_COMPOSERS), not its strongest
-        # card-sized one; a mode on one server alone uses that server's
+        # (6b783) Max's final writer: an approved strong model of the server (SRV_LINEUP, 6b786), not its strongest
+        # card-sized one; a mode on one server alone uses that server's. (6b786) Pro's and Thinking's too: Pro's
+        # gemma4:26b-a4b, Thinking's gpt-oss:20b (the model that drafted, still on the card)
         try:
-            _mxc = max_server_composer(bound_ctx(), labels[0].split(SERVER_SEP, 1)[0] if srv_only else "",
-                                       messages[-1]["content"] if messages else "", _eff)
+            _mxc = (max_server_composer(bound_ctx(), labels[0].split(SERVER_SEP, 1)[0] if srv_only else "",
+                                        messages[-1]["content"] if messages else "", _eff)
+                    if max_mode else
+                    lineup_server_composer(bound_ctx(), _lu_mode,
+                                           labels[0].split(SERVER_SEP, 1)[0] if srv_only else "",
+                                           messages[-1]["content"] if messages else "", _eff))
         except Exception:
             _mxc = None
         if _mxc is not None:
@@ -39846,8 +40208,10 @@ def run_council(labels: list, messages: list, emit, status,
             _persona = ""
         try:
             parts = []
-            _capped(_critic, lambda: run_model(
-                _critic, critic_prompt(question, _texts, persona=_persona), parts.append))
+            _cprompt = critic_prompt(question, _texts, persona=_persona)
+            if _lthink and server_label(_critic) and _cprompt and isinstance(_cprompt[0], dict):
+                _cprompt[0] = dict(_cprompt[0], _think=_lthink)     # (6b786) the review reasons "low" too
+            _capped(_critic, lambda: run_model(_critic, _cprompt, parts.append))
             notes = critic_notes(strip_think("".join(parts)))
             if server_label(_critic):
                 _srv_used.append(_critic)      # resident on the card now
@@ -39907,8 +40271,8 @@ def run_council(labels: list, messages: list, emit, status,
                               corrections=_corrs)
     # the final writer's reasoning level (6b518) rides its own system message,
     # read by server_stream only (a cloud or local writer never sees the key)
-    if craft and server_label(merger) and final_think_level():
-        synth[0]["_think"] = final_think_level()
+    if craft and server_label(merger) and (final_think_level() or _lthink):
+        synth[0]["_think"] = final_think_level() or _lthink      # (6b786) the lineup's "low" unless a dev copy says
     report.update(merger=merger, merged=True)
     # The drafts were each checked, but the merge never was — so a merger
     # that melted down streamed its collapse straight to the reader with
@@ -41346,8 +41710,12 @@ def verify_pass(text: str, report: dict, messages: list, emit, status,
     else:
         budget = VERIFY_BUDGET_S
 
+        # (6b786) Thinking's check reasons "low" too, as its draft, review and final did (a model that takes no level
+        # ignores it)
+        _vt = (globals().get("srv_lineup_think") or (lambda m: None))("Thinking") if report.get("craft") else None
+
         def run(l, m, e):
-            with server_first_deadline(30.0 if server_label(l) else None):
+            with server_first_deadline(30.0 if server_label(l) else None), server_think(_vt):
                 run_model(l, m, e)
     res = verify_answer(run, who if kind != "cloud" else "", question,
                         material, text, budget_s=budget, known=stuck)
@@ -49476,6 +49844,24 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 return
             self._send_json({"ok": True})
             return
+        if self.path == "/api/warm":
+            # THE NEXT MODEL, LOADED BEFORE IT IS ASKED (6b786): the window opened or came to the front; the
+            # model its mode asks first is loaded on the server (server_warm), never this computer's engines
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            try:
+                _wb = json.loads(self.rfile.read(n)) if 0 < n <= 4096 else {}
+            except (ValueError, json.JSONDecodeError):
+                _wb = {}
+            _wt = _wb.get("tier") if isinstance(_wb, dict) else ""
+            _wt = MODE_ALIASES.get(_wt, _wt) if isinstance(_wt, str) else ""
+            try:
+                _wl = server_warm(self.ctx, _wt[:64])
+            except (StaleProfile, BrokenPipeError, ConnectionResetError):
+                raise
+            except Exception:
+                _wl = ""
+            self._send_json({"ok": True, "warm": _wl})
+            return
         if self.path == "/api/chat/hurry":
             # ANSWER NOW (6b257): flips the per-request Event minted in
             # /api/chat. The unguessable id is the whole authorization,
@@ -52315,6 +52701,30 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                             cloud_plan={"mode": "Max", "seats": _max_bench,
                                         "comp": max_cloud_ladder(), "spare": [],
                                         "why": "", "pid": ""})
+            elif (len(council) == 1 and server_label(council[0]) and _plain_turn and not _brief_turn
+                  and _triage == "full" and not _so_fail and not cloud_only
+                  and (tier == "Thinking" or (_srv_only and _so_mode == "Thinking"))):
+                # THINKING ON ONE SERVER MODEL IS STILL THE CRAFT (6b786, the approved lineup: gpt-oss:20b drafts,
+                # reviews and writes the final, reasoning "low", nothing swapping the card). With one seat it used to
+                # be a single plain answer; now run_council's craft, its review and final on the same model
+                # (server_compositor / the lineup's writer), then the fact-check. A mode's seat (not "<name> Only")
+                # that fails before any word falls to this computer's copy, as the single seat did
+                try:
+                    run_council(council, full_messages, memit, status, reflect=True,
+                                # "<name> Only": no cloud and no Advanced pen, as its council below (6b426)
+                                bench_allow=([] if _srv_only else req_cloud), comp=("" if _srv_only else req_comp),
+                                hurry=hurry_ev, srv_only=_srv_only, pen=mode_pen,
+                                srv_first_s=(60.0 if _seat_fb else None),
+                                craft=True, srv_merge=True)
+                except (ServerError, RuntimeError):
+                    _fb1 = _seat_fb.get(council[0], "")
+                    if _srv_only or _model_said[0] or not _fb1:
+                        raise
+                    status("%s didn\u2019t answer. %s answers here." % (council[0].split(SERVER_SEP, 1)[0], _fb1))
+                    emit(Ctl(NUL + "RESET" + NUL))
+                    emit(Ctl(NUL + "RUN:" + json.dumps({"r": [_fb1], "w": "local", "m": _fb1}) + NUL))
+                    _stream_guarded(_fb1, full_messages, memit, status, None,
+                                    "kept the part before it wandered")
             elif (_srv_lbl and _srv_only and _so_mode == "Fast" and not _so_fail
                   and not images):
                 # Fast on that server alone (6b426): its one model, and Fast's
@@ -69695,6 +70105,20 @@ document.addEventListener("visibilitychange",()=>{
     if(statsTimer){clearInterval(statsTimer);statsTimer=null;}
   }else applyStatsPolling();
 });
+// THE NEXT MODEL, LOADED BEFORE IT IS ASKED (6b786): when the window opens or comes back to the front, the server
+// loads the model this mode asks first (/api/warm: never a wake, never this Mac's engines, never during a chat).
+// A boot whose server hasn't been checked yet asks again a little later, twice at most.
+let warmAt=0;
+function warmNext(tries){
+  if(document.hidden||Date.now()-warmAt<60000&&!tries)return;
+  warmAt=Date.now();
+  api("/api/warm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tier:tier||""})})
+    .then(r=>r.ok?r.json():null).then(d=>{if(d&&!d.warm&&(tries||0)<2)setTimeout(()=>warmNext((tries||0)+1),9000);})
+    .catch(()=>{});
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)warmNext();});
+addEventListener("focus",()=>warmNext());
+setTimeout(()=>warmNext(),5000);
 
 /* ---- the aerials' count (the server's SKY_SOURCES), which Horizon's clip chooser reads */
 const SKY_N=parseInt("__SKY_N__",10)||5;   // injected: len(SKY_SOURCES)
