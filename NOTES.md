@@ -26279,3 +26279,49 @@ over the whole page, 0 unscoped; both files compile. **Not verified:** the full 
 server next); the headless Chromium group that failed on the server (6b555, 6b580, 6b590, 6b622, 6b623, 6b624: green
 on the Mac at beta-9, unsorted on Linux); the three live reds that need a paired server; "server card polish: button
 edge", "6b522 truncate in a turn" and "6b546 the chips (node)".
+
+## 6b790 — the rest of the server run's reds, sorted: a page with no model, a pin on the first token block, a chip nobody drew (beta-10; per Patrick: "You drive and show me when it's ready")
+
+Tests only; `millenai.py` is untouched. The qa-7 run's remaining reds, by cause.
+
+**1. The headless Chromium group (6b555 ×2, 6b580, 6b590, 6b622, 6b623, 6b624): the page had no model.** Every copy
+the runner starts is `no-ollama` on Linux: no local model, no cloud key, no paired server. The page is then in its
+no-model state (`hzNoModel` true): the card covers the composer and `send()` returns at `hzNmBlock()`. Every driver
+that sends a question waited for an answer that was never asked for. On the Mac the same drivers pass because a model
+is installed, so they depended on the machine and nobody had said so. All 17 boot scripts now start with one line:
+on `DOMContentLoaded` (the page's own script has run by then) `window.hzNoModel=()=>false`, and a repaint if the
+state was already read. With a model present it changes nothing. 6b628's driver already did this for `hzNmBlock`;
+the no-model state itself is tested by 6b628's node checks, which call the page's real function.
+
+**2. The run ended at 6b624's mutants.** A driver that died half way returned `col: [null, …]`, and `_b624_ok` indexed
+it: a `TypeError` at the top level, so the run stopped there and nothing after 6b624 has ever run on Linux.
+`_b624_ok` now returns every part as `None` when the result has holes: the page check fails (`all`), a mutant is not
+counted as caught (`is False`), and the run goes on.
+
+**3. "server card polish: button edge one step lighter": a real break, on any machine.** The check read `--line` and
+`--line-hi` from the first `:root{` block. Since cohesion-1 (6b777) the first block is the token set, and these two
+live in the third. It now reads every plain `:root{…}` block. Its eight mutants each still break a check.
+
+**4. "6b546 the chips (node)": a real break since 6b775, and it hid 28 mutants.** With Classic removed, `paintChips`
+draws a PDF that is still being read, or can't be, through `docChipHz` alone; the node harness never had it
+(`ReferenceError`), so the check failed on every machine. Worse: the 6b546 mutant sweep counts a mutant as caught when
+any check fails, so since 6b775 all 28 were "caught" by this one red. The harness now carries `SX_PDF_WORDS`,
+`SX_FILE_SVG` and `docChipHz`, and expects what the page draws: "a.pdf Reading… Remove b.pdf This PDF is locked.
+Remove". The three page-side mutants are caught by page checks again; the other 25 belong to the Python units.
+
+**5. "server only (live)": not sorted, made readable.** On the runner the stub saw one call for `small:8b` beside the
+refusal, which is a side pass (a title, a search plan or the memory pass: with no local model they all go to the
+server), not an answer in the pick's place. Which one is not known, so the assertion is unchanged; the detail now
+prints each call's last message, and the next run says.
+
+**Runner artefacts (the runner's own `mac_only.txt`):** "modes (live, the page's own request)", "6b522 a .md file
+beside a paired, preferred server (live)" and "6b522 truncate in a turn" need a local model or its cached tokenizer.
+
+**Ran (on the Mac, node and Python only, no copy and no browser):** `_c546_page` green (three parts); each of the 28
+6b546 mutants against the page checks (3 caught there, 25 not page-side, none missed); `_l42_run` green and its 8
+mutants each caught; `_b624_ok` on an empty, a holed and a half result (no exception); `node --check` on all 17 edited
+driver strings, the same 8 whole programs pass and the same 9 fragments are fragments, before and after;
+`tests_smoketest.py` compiles. **Not verified:** any Chromium driver with the new line (it needs the server, by day);
+"6b546 the pypdf path (Windows, Linux)", still red on Linux and not understood: the pinned install works by hand on
+the server's Python 3.14, so another clause fails; the 25 Python-side 6b546 mutants, which have not had to stand on
+their own since 6b775; everything after 6b624 on Linux; the full gauntlet on this tree.

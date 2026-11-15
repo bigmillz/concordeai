@@ -25389,7 +25389,7 @@ check("server only (live): the server refusing its own pick is said plainly, and
       _so_pr == _so_tier and _scX[1].strip().startswith("⚠️") and _so_want in _scX[1]
       and "ANSWER" not in _scX[1] and "stopped responding" not in _scX[1]
       and "retrying on" not in json.dumps(_scX[2]) and {c[2]["model"] for c in _stX} <= {_so_want},
-      "%r" % [_scX[1][:200], [c[2]["model"] for c in _stX]])
+      "%r" % [_scX[1][:200], [(c[2]["model"], str((c[2].get("messages") or [{}])[-1].get("content"))[:90]) for c in _stX]])
 # drop the model that spills, and check the server again: the mode follows it to the next one
 _o1("/drop", {"name": "sneaky:14b"})
 _svq("/api/servers/test", "POST", {"id": _sid34})
@@ -32999,7 +32999,8 @@ def _l42_run(src):
     import re as _re42
     out = {}
     css = src[src.index("<style>"):src.index("</style>")]
-    tok = dict(_re42.findall(r"--(line|line-hi):(#[0-9a-fA-F]{6})", css[:css.index("}", css.index(":root{"))]))
+    # (6b790) every plain :root block: cohesion's tokens (6b777) come first now, and these two live in a later one
+    tok = dict(_re42.findall(r"--(line|line-hi):(#[0-9a-fA-F]{6})", "".join(_re42.findall(r":root\{[^}]*\}", css))))
     # lighter than the old edge (--line), still well under the hover edge (--dim)
     out["button edge one step lighter"] = (
         "line" in tok and "line-hi" in tok
@@ -42132,6 +42133,9 @@ def _c546_page(src):
           "const document={createElement:()=>({className:'',innerHTML:''})};\n"
           "function chatClamp(){}   // 6b590's fold of a long question, not under test here\n"
           + "\n".join(cst(n) for n in ("DOC_MODE_TXT", "DOC_PDF_BIG", "DOC_PDF_BAD")) + "\n"
+          # (6b790) a PDF still being read, or one that can't be, is drawn by docChipHz alone since 6b775
+          + "\n".join(re.search(r"^var %s=.*$" % n, pg, re.M).group(0) for n in ("SX_PDF_WORDS", "SX_FILE_SVG")) + "\n"
+          + _js522(pg, "docChipHz") + "\n"
           + "\n".join(_js522(pg, n) for n in ("esc", "docSize", "docPl", "docPages", "docK", "docTip", "paintChips",
                                                 "docNeed", "docAsks", "paintDocWarn", "fmtTok", "userBody")) + "\n"
           "let docBudget={label:'Gemma 4 26B',ctx_note:'Reads up to 131,072 tokens here.',limit70:9000,fixed:600,"
@@ -42163,7 +42167,7 @@ def _c546_page(src):
         and txt(o[1]).startswith("\U0001f4c4 atlas.pdf First 412 of 900 pages \u2248400K tokens 1 scanned page skipped")
         and "Page 5 is scanned." in tips(o[1])[0]
         and "atlas.pdf is too long for the model on" in txt(o[2]) and "Split &amp; summarize" in o[2]
-        and txt(o[3]) == "\U0001f4c4 a.pdf Reading\u2026 \u00d7 \U0001f4c4 b.pdf This PDF is locked. \u00d7"
+        and txt(o[3]) == "a.pdf Reading\u2026 Remove b.pdf This PDF is locked. Remove"
         and 'data-k="d" data-i="1"' in o[3] and o[4] is True
         and o[5] == "Sum it up" and "12 pages" in txt(o[6]) and "8,400" in txt(o[6]))
     # the words: short, plain, cross-platform; no middle dots, please, just, simply or we, no exclamation marks
@@ -45882,6 +45886,11 @@ check("6b555 no circles, no rainbow in the beta 3 sky and Ultra: no round radius
 # DevTools protocol with node's own WebSocket, the copy's own page, /api/chat a stand-in stream (a status, a draft, a
 # RESET, the polish); the answer must land whole, with no page error and no "Couldn't send". The mutant (the declaration
 # back inside the try, served in place of the page) must be caught.
+# (6b790) EVERY DRIVER'S BOOT SCRIPT SAYS A MODEL IS THERE. On a machine with no model, no key and no server (the
+# Linux runner: every copy is no-ollama) the page is in its no-model state: the card covers the composer and send()
+# returns at hzNmBlock(), so every driver that sends a question timed out there (6b555, 6b580, 6b590, 6b622, 6b623,
+# 6b624). The boot script replaces hzNoModel once the page's own script has run; on a machine with a model it
+# changes nothing. The no-model state has its own checks (6b628), which run the page's function in node.
 _B3_CDP = r'''// A FULL STREAMED ANSWER THROUGH THE REAL PAGE (6b555, per the beta-2 dripOff bug): headless Chromium driven over the
 // DevTools protocol (no packages: node's own WebSocket), the page served by the copy, /api/chat a stand-in stream (a
 // status, a draft, a RESET, the polish, as a real one arrives), then the landing. Prints {landed, text, errs, sent}.
@@ -45917,7 +45926,7 @@ ch.stderr.on("data", async d => {
   await send("Runtime.enable"); await send("Network.enable");
   await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
   if (mut) await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});}catch(e){}
     (function(){const real=window.fetch.bind(window);window.__sent=0;
       window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){window.__sent++;
@@ -46051,7 +46060,7 @@ ch.stderr.on("data", async d => {
   await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
   await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
   if (mut) await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel","calm");}catch(e){}
     (function(){const real=window.fetch.bind(window);window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){const enc=new TextEncoder();
       return Promise.resolve(new Response(new ReadableStream({start(c){c.enqueue(enc.encode("A short stand-in answer."));setTimeout(()=>c.close(),50);}}),{status:200,headers:{"Content-Type":"text/plain; charset=utf-8"}}));}
@@ -46322,7 +46331,7 @@ check("6b580 the layout: the flow's column only while the chat has room (1000 px
 # flow hidden. Mutants served in place of the page: the byline coming back at the landing (a shift), the follow ignoring
 # the reader (the view creeps), the reveal's window never closing (word boxes pile up).
 _B4_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 140000);") + r'''  const W = +process.argv[9] || 1440;
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.hz.seen","1");}catch(e){}
     (function(){const real=window.fetch.bind(window);window.__sent=0;
       window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){window.__sent++;
@@ -46504,7 +46513,7 @@ ch.stderr.on("data", async d => {
   await send("Browser.grantPermissions", { origin: base, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await send("Emulation.setDeviceMetricsOverride", { width: 1320, height: 900, deviceScaleFactor: 1, mobile: false });
   if (mut) await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel","calm");localStorage.removeItem("millen.sbhide");}catch(e){}
     (function(){const real=window.fetch.bind(window);window.__sent=[];
       window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){let q="";try{const b=JSON.parse(o.body);q=String((b.messages||[]).slice(-1)[0].content||"");}catch(e){}
@@ -46945,7 +46954,7 @@ _LN_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
           : J({ stage: n + 1, total: FN.length, q: FN[n][0], options: FN[n][1].map(l => ({ label: l, why: "Why " + l })) })), 250)); }
       return real(u, o); };
   }
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.hz.seen","1");localStorage.setItem("millen.seen_opening","1");}catch(e){}
     (${stub.toString()})({});`;
   await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
@@ -47278,7 +47287,7 @@ check("6b623 the css: Horizon's markdown rules scoped and flat (no circle, glow 
       and not _md623_css_ok(_md623_css.replace(".hz .msg.ai .body a{overflow-wrap:anywhere}\n", ""), _MILLENAI_SRC), "")
 # LIVE, IN HEADLESS CHROMIUM (6b580's harness): the long answer streamed through the real page by a stand-in /api/chat
 _MD623_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 140000);") + "  const ANSWER = " + json.dumps(_MD623_LONG) + ";\n" + r'''  const W = +process.argv[9] || 760;
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.hz.seen","1");}catch(e){}` + "window.__A=" + JSON.stringify(ANSWER) + ";" + `
     (function(){const real=window.fetch.bind(window);window.__sent=0;
       window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){window.__sent++;
@@ -47438,7 +47447,7 @@ ch.stderr.on("data", async d => {
   await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
   await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
   if (mut) await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(G.has("ghost") ? "full" : "calm")});localStorage.setItem("millen.hz.seen","1");}catch(e){}` + STUB });
   const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (r && r.exceptionDetails) out.errs.push("eval: " + JSON.stringify(r.exceptionDetails).slice(0, 240)); return r && r.result ? r.result.value : undefined; };
   const size = async w => { await send("Emulation.setDeviceMetricsOverride", { width: w, height: 860, deviceScaleFactor: 1, mobile: false }); await ev(`dispatchEvent(new Event("resize"))`); await sleep(350); };
@@ -47565,6 +47574,14 @@ def _b624_run(groups, mutation=None):
     except Exception as e_:
         return {"err": repr(e_)}
 def _b624_ok(r):
+    # (6b790) a driver that died half way leaves holes (a None in col, a ghost with no numbers): every part is then
+    # None, which fails the page check (all) and the mutants' (is False) alike. The first server run to reach this
+    # ended here on a TypeError, and took every later check with it.
+    try:
+        return _b624_ok0(r)
+    except (TypeError, KeyError, AttributeError, IndexError, ValueError):
+        return dict.fromkeys(("col", "drawer", "jump", "newchat", "card", "side", "lanes", "ghost"))
+def _b624_ok0(r):
     S_ = r.get("S") or {}
     k_ = {}
     col = S_.get("col") or []
@@ -47880,7 +47897,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
       const d = ac.createMediaStreamDestination(); g.connect(d); os.start(); lfo.start(); try { ac.resume(); } catch (e) {} return Promise.resolve(d.stream); };
     try { Object.defineProperty(MediaDevices.prototype, "getUserMedia", { value: gum, configurable: true, writable: true }); } catch (e) {}
   }
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.hz.seen","1");localStorage.setItem("millen.seen_opening","1");}catch(e){}
     (${stub.toString()})({});(${extra.toString()})();`;
   await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
@@ -48484,7 +48501,7 @@ check("6b621 Ultra at full strength, its css: the lit glass edge (the line of li
 # knob's settle), the release, the rim's reveal from +400 ms; the motes; then a conversation at Ultra: the sky at 60 %
 # on the working ground, the band fitted to the column, the field short-lived and centred, nothing of the home's show
 _U621_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 180000);").replace('urlPattern: base + "/"', 'urlPattern: base + "/*"') + r'''
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","2");}catch(e){}
     (function(){const real=window.fetch.bind(window);window.__errs=[];addEventListener("error",e=>window.__errs.push(String(e.message)));
       window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){const enc=new TextEncoder(),NUL=String.fromCharCode(0);
@@ -50582,7 +50599,7 @@ ch.stderr.on("data", async d => {
   await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
   await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
   if (mut) await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel","calm");localStorage.setItem("millen.hz.seen","1");localStorage.setItem("millen.seen_opening","1");}catch(e){}` });
   const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (r && r.exceptionDetails) out.errs.push("eval: " + JSON.stringify(r.exceptionDetails).slice(0, 240)); return r && r.result ? r.result.value : undefined; };
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -51012,7 +51029,7 @@ _U628_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 15000
       return real(u, o); };
   }
   const lsfx = scene === "fx" ? "" : `localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});`;
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{${lsfx}localStorage.setItem("millen.hz.seen","1");localStorage.setItem("millen.seen_opening","1");}catch(e){}
     (${stub.toString()})({});`;
   await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
@@ -52168,7 +52185,7 @@ ch.stderr.on("data", async d => {
   const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (r && r.exceptionDetails) out.errs.push("eval: " + JSON.stringify(r.exceptionDetails).slice(0, 240)); return r && r.result ? r.result.value : undefined; };
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const open = async fx => {
-    await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
       try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.hz.seen","1");localStorage.setItem("millen.seen_opening","1");}catch(e){}` });
     let ready = false;
     for (let tries = 0; tries < 2 && !ready; tries++) { await send("Page.navigate", { url: base + "/?hz=time=2026-11-11T02:00:00,aur=.5,media=0" });
@@ -52615,7 +52632,7 @@ ch.stderr.on("data", async d => {
   await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
   if (mut) await send("Fetch.enable", { patterns: [{ urlPattern: base + "/", resourceType: "Document", requestStage: "Response" }] });
   // the Mac shell: html.tl from the first paint (as the server marks it), the token as the shell hands it, a stand-in answer
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel","calm");}catch(e){}
     (function(){const real=window.fetch.bind(window);window.fetch=(u,o)=>{if(String(u).split("?")[0].endsWith("/api/chat")){const enc=new TextEncoder();
       return Promise.resolve(new Response(new ReadableStream({start(c){c.enqueue(enc.encode(${JSON.stringify(RICH)}));setTimeout(()=>c.close(),50);}}),{status:200,headers:{"Content-Type":"text/plain; charset=utf-8"}}));}
@@ -52917,7 +52934,7 @@ check("6b665 pure (node): the proof line says \"5 sources\" once and draws no pi
       _d665_pure_ok(_d665_p) and not _d665_pure_ok(_d665_pm), json.dumps({"ok": _d665_p, "mut": _d665_pm}))
 # (3) live: a seeded long chat at Ultra, no model and no network
 _D665_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000);") + r'''  const W = +process.argv[9] || 1440;
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel",${JSON.stringify(fx)});localStorage.setItem("millen.hz.seen","1");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","4");}catch(e){}`;
   await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
   await send("Emulation.setDeviceMetricsOverride", { width: W, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -54989,7 +55006,7 @@ check("6b770 each of those rules, changed in turn, is caught", all(m_ != page an
 # character must land in the box, and nothing may leave the view (the old G then H took the page home at "paragrap-h").
 # The served mutant without the type-to-focus listener loses the drifted run.
 _L770_TYPE_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel","balanced");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","1");}catch(e){}
     window.__errs=[];addEventListener("error",e=>window.__errs.push(String(e.message)));`;
   await send("Page.enable"); await send("Page.addScriptToEvaluateOnNewDocument", { source: boot });
@@ -55133,7 +55150,7 @@ check("6b773 the box's words: Fast never (even with a check and two models), Pro
 # live: a stand-in council (Pro: a search, three drafts, a review, the merge, a check), a Fast answer with a search and a
 # check, and a Max council stopped from the box, through the real page in headless Chromium
 _L773_CDP = _B3_CDP.split("  const boot = `")[0] + r"""
-  const boot = `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
+  const boot = `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)})}};
     try{localStorage.setItem("millen.fxlevel","balanced");localStorage.setItem("millen.seen_opening","1");localStorage.setItem("millen.effort","1");}catch(e){}
     window.__errs=[];addEventListener("error",e=>window.__errs.push(String(e.message)));
     (function(){const real=window.fetch.bind(window);window.__fk="council";window.__ab=0;
@@ -55857,7 +55874,7 @@ ch.stderr.on("data", async d => {
   await send("Network.setCookie", { name: ckName, value: key, url: base + "/" });
   await send("Page.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", { source: (nat === "1" ? "window.__skyNative=true;" : "") +
-    `window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)}),sky:p=>Promise.resolve(true),skyclip:c=>Promise.resolve(true)}};
+    `document.addEventListener("DOMContentLoaded",()=>{try{window.hzNoModel=()=>false;if(hzNmSt)hzNmPaint(hzNmSt);}catch(e){}});window.pywebview={api:{api_token:()=>Promise.resolve(${JSON.stringify(tok)}),sky:p=>Promise.resolve(true),skyclip:c=>Promise.resolve(true)}};
      addEventListener("unhandledrejection",e=>console.error("unhandledrejection",String(e.reason&&e.reason.stack||e.reason)));` });
   await send("Emulation.setDeviceMetricsOverride", { width: 1320, height: 861, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: base + "/" });
