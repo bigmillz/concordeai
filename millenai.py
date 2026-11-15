@@ -59916,8 +59916,8 @@ html.hz #sidebar{background:var(--chat-panel);-webkit-backdrop-filter:none;backd
 .hz .hz-runs>.hz-apli:has(.decided){margin-top:-8px}
 /* Settings > Your apps (6b779): a row is the app, a grey line, then Remove (an added app) and its switch */
 .hz .acts-ctl{display:flex;align-items:center;gap:12px;flex:none}
-.hz .acts-rm{padding:0;border:0;background:none;font:450 12px/16px var(--hz-font-ui,inherit);color:rgba(255,255,255,.45);cursor:pointer}
-.hz .acts-rm:hover{color:#f0566c}
+.hz .acts-rm{padding:0;border:0;background:none;font:450 12px/16px var(--hz-font-ui,inherit);color:var(--ink-3);cursor:pointer}
+.hz .acts-rm:hover{color:var(--danger)}
 .hz #acts-list:empty{display:none}
 .hz #acts-note:empty{display:none}
 .hz #acts-note{margin:8px 0 0}
@@ -59925,7 +59925,7 @@ html.hz #sidebar{background:var(--chat-panel);-webkit-backdrop-filter:none;backd
 /* a Your apps step (6b779): "Show script" on its state line, the script under it in mono */
 .hz .hz-run .hz-actx{margin:0 0 0 12px;padding:0;border:0;background:none;font:inherit;color:var(--ln-meta);-webkit-text-fill-color:var(--ln-meta);cursor:pointer}
 .hz .hz-run .hz-actx:hover{color:var(--ln-ink);-webkit-text-fill-color:var(--ln-ink)}
-.hz .hz-run>.hz-actpre{grid-column:2;margin:4px 0 0;padding:8px 12px;border-radius:6px;background:rgba(255,255,255,.04);font:400 12px/16px var(--hz-font-mono);
+.hz .hz-run>.hz-actpre{grid-column:2;margin:4px 0 0;padding:8px 12px;border-radius:var(--r-chip);background:rgba(255,255,255,.04);font:400 12px/16px var(--hz-font-mono);
   color:var(--ln-ink2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
 .hz .hz-run>.hz-actpre[hidden]{display:none}
 /* its card is one line: the tag and "Needs your approval", Skip and Approve at its end */
@@ -80540,7 +80540,7 @@ document.addEventListener("paste",e=>{
 });
 // ---- AUTO SLEEP ONLY BY HAND (6b777; high priority: Pat's server had auto sleep switched on from his Mac twice, from the
 // real app and from a test window, without his meaning to). Every way the page could send it was walked: the switch's
-// change event is the only sender (srvPost("sleep")); a repaint rebuilds the cards with innerHTML and dispatches nothing;
+// change event is the only sender (the one sleep post, in srvSleepSend); a repaint rebuilds the cards with innerHTML and dispatches nothing;
 // no code sets the switch or dispatches a change on it; but a switch keeps the keyboard focus when Settings closes over
 // it, so a Space typed afterwards (any sentence) toggles the hidden switch and saves it. Now: (1) the change counts only
 // when it is a real press (isTrusted) on a switch that is on screen, in a window that has the focus; (2) turning it on

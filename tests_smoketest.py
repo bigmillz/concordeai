@@ -31909,7 +31909,7 @@ _W46_MUT = [
     ("the minutes box not clamped", "return {v:Math.max(5,Math.min(1440,n)),clamped:n<5||n>1440};", "return {v:n,clamped:false};"),
     ("the controls usable while it's off", 'else if(z.st==="off")v.hint', 'else if(z.st==="off"&&false)v.hint'),
     ("a failed read shown as the last value", 'if(write&&p.st==="ok")return', 'if(p.st==="ok")return'),
-    ("a switch and 30 minutes shown before it is read", "    if(!z.unknown&&!z.disabled)h+='<div class=\"sx-srow\">", "    if(true)h+='<div class=\"sx-srow\">"),
+    ("a switch and 30 minutes shown before it is read", "    if(!z.unknown&&(!z.disabled||z.held))h+='<div class=\"sx-srow sx-sleeprow'", "    if(true)h+='<div class=\"sx-srow sx-sleeprow'"),   # (6b785) the row's own class, and a held one shows
     ("the last opening's values shown while it loads", 'gs.forEach(s=>{srvSleep[s.id]={st:"load"};});',
      'gs.forEach(s=>{if(!srvSleep[s.id])srvSleep[s.id]={st:"load"};});'),
     ("a failed read called off", 'if(k==="offline"||!k)return {st:"off"};', 'if(k==="offline"||!k)return {st:"ok",enabled:false,minutes:30,supported:true};'),

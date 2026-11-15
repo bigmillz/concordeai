@@ -26512,3 +26512,25 @@ parts; no sentence end asked; no capital asked; a list item's lines parted). 6b6
 its mutants, and the citation-chip check, pass unchanged.
 **Not verified:** either in a real page (the setter and the renderer in node only); the stream's patching
 (`mdPatch`) across the moment one paragraph becomes two; the full gauntlet (the server run, by day).
+
+## 6b794 — three checks the merges left red, found without a run (beta-10; per Patrick: "You drive and show me when it's ready")
+
+No behaviour changes. Three checks could not pass on beta-10's own text, and each was read out one at a time
+against the page the app serves (no copy started, no browser):
+
+- **"auto sleep: mutations"** — one mutant's anchor was the sleep row before 6b785 gave the row its own class
+  (`sx-srow sx-sleeprow`) and let a held one show (`!z.disabled||z.held`). The anchor is the line as it is now.
+- **6b778 "Servers' sleep switch"** — the test counts `srvPost("sleep"` on the page to prove one writer
+  (`srvSleepSend`). A comment spelled the same call, so the count was 2. The comment says "the one sleep post,
+  in srvSleepSend".
+- **6b777 "the tokens"** — two literals from actions-1 (`.hz .acts-rm` colours, `.hz-actpre`'s 6 px corner) are on
+  tokens now (`--ink-3`, `--danger`, `--r-chip`). magic-2's five film greeting shadows are pinned by 6b776's
+  numeric checks and predate the lint on its branch, so they are in `tests_tokens_allow.json`, one each. The
+  list then had slack (53 keys no longer on the page, 87 counts too high), which let the check's own mutant
+  ("one more 8 px corner") through: every entry is now the page's count, 560 keys to 542.
+
+**Checked.** Each of the three by itself against the served page with the edits mirrored; the 52 top-level checks
+from 6b775 on the same way (43 pass; 9 need a live copy or a browser and wait for the server run); the node
+checks (6b792, 6b793, 6b623, the citation chips) unchanged.
+**Not verified:** the allow-list against a Linux copy's page (it was counted on the Mac's, with the C++ window);
+the full gauntlet (the server run, by day).
