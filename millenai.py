@@ -59292,6 +59292,24 @@ html:not(.hz) .sx-abhero{display:none}
 /* the greeting's bloom (its ::before, 22 % wider than the words) never makes the page scroll sideways on a phone (beta 4:
    24 px at 390); clipped across only, at the home's own edges, where the light has already faded */
 .hz #hero{overflow-x:clip}
+/* ---- THE SECTIONS HAVE A COLOUR EACH (7.0.1, per Patrick: "Make the other Settings sections less bland too"): the
+   rail's icon, a lit tile by the heading, a wash behind the top of the pane and a faint edge on its groups */
+.hz #about-veil #sx-p-general,.hz #about-veil .snav[data-pane="sx-p-general"]{--sx-hue:143,183,255}
+.hz #about-veil #sx-p-look,.hz #about-veil .snav[data-pane="sx-p-look"]{--sx-hue:190,150,255}
+.hz #about-veil #p-models,.hz #about-veil .snav[data-pane="p-models"],.hz #about-veil #snav-models{--sx-hue:108,214,196}
+.hz #about-veil #p-cloud,.hz #about-veil .snav[data-pane="p-cloud"]{--sx-hue:112,198,255}
+.hz #about-veil #p-servers,.hz #about-veil .snav[data-pane="p-servers"]{--sx-hue:158,160,255}
+.hz #about-veil #p-usage,.hz #about-veil .snav[data-pane="p-usage"]{--sx-hue:240,186,116}
+.hz #about-veil #p-persona,.hz #about-veil .snav[data-pane="p-persona"]{--sx-hue:244,150,184}
+.hz #about-veil #set-nav .snav .sx-ico{color:rgb(var(--sx-hue,143,183,255))}
+.hz #about-veil #set-nav .snav.on{background-image:linear-gradient(90deg,rgba(var(--sx-hue,143,183,255),.26),rgba(var(--sx-hue,143,183,255),.03) 75%)}
+.hz #about-veil #set-nav .snav.on .sx-ico{color:#fff}
+.hz #about-veil .spane:not(#p-about).on{background:radial-gradient(38% 120px at 38% 120px,rgba(var(--sx-hue,143,183,255),.15),transparent 100%) no-repeat}
+.hz #about-veil .spane>.set-h,.hz #about-veil #p-usage>.us-head:first-child .us-title{display:flex;align-items:center;gap:14px}
+.hz #about-veil .sx-hico{width:42px;height:42px;flex:none;box-sizing:border-box;padding:9px;border-radius:12px;color:#fff;
+  background:linear-gradient(145deg,rgba(var(--sx-hue),.6),rgba(var(--sx-hue),.14));
+  box-shadow:inset 0 0 0 1px rgba(var(--sx-hue),.5),0 8px 24px -8px rgba(var(--sx-hue),.7)}
+.hz #about-veil .spane .sx-group{border-color:rgba(var(--sx-hue,143,183,255),.2)}
 /* ============================================================ HORIZON end */
 
 /* ==== bring your chats (6b529): styles begin ==== */
@@ -77741,6 +77759,10 @@ function sxNight(v,g){
   if(!v||v.querySelector("#sx-x"))return;
   v.querySelectorAll("#set-nav .snav").forEach(b=>{const k=b.id==="snav-models"?"models":b.dataset.pane;
     if(SX_RAIL_ICO[k]&&!b.querySelector(".sx-ico"))b.insertAdjacentHTML("afterbegin",sxSvg(SX_RAIL_ICO[k],"sx-ico"));});
+  // each section's heading wears its own icon (7.0.1, per Patrick: "Make the other Settings sections less bland too")
+  [["sx-p-general","sx-p-general"],["sx-p-look","sx-p-look"],["p-models","models"],["p-cloud","p-cloud"],["p-servers","p-servers"],["p-usage","p-usage"],["p-persona","p-persona"]].forEach(([id,k])=>{
+    const h=g("#"+id+(id==="p-usage"?">.us-head:first-child .us-title":">.set-h"));
+    if(h&&!h.querySelector(".sx-hico"))h.insertAdjacentHTML("afterbegin",sxSvg(SX_RAIL_ICO[k],"sx-hico"));});
   const card=g("#about-card"),x=document.createElement("button");
   x.id="sx-x";x.type="button";x.setAttribute("aria-label","Close");x.title="Close (Esc)";
   x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';

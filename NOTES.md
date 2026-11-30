@@ -23487,3 +23487,10 @@ the rail and `sxSetFirst` opens on it, so Settings opens on the hero. In the Mac
 right to mirror the window buttons and keep the lanes centred, which left the gear 96 px from the edge; `#hz-right`
 now reaches 72 px into that space (24 px from the edge, as the brand is from the lights), the lanes unmoved. The
 6b625 live pin opens on About; its count of General's controls switches to General first.
+
+**The other sections** (per Patrick: "Make the other Settings sections less bland too"). Each section has a colour
+(`--sx-hue`, on its pane and its rail row): the rail's icon, a gradient on the chosen row, a lit icon tile by the
+heading (`.sx-hico`, put there by `sxNight` from `SX_RAIL_ICO`, so heading text is unchanged), a soft wash behind the
+top of the pane and a faint edge on the groups. The rules sit at the end of the Horizon block, outside the 6b625 polish
+block, like the About hero's glow.
+
