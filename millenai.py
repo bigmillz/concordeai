@@ -14930,6 +14930,8 @@ MACHINE_IO = frozenset((
     # 6b546: the PDF reader: its install record, a PDF's 0600 stage file under run/ and the
     # worker's own output file (nothing of a profile's: the text goes back to the request)
     "_ensure_pdf_reader", "pdf_extract", "_pdf_text_worker",
+    # 7.0.1: a big text file's passages ranked in an in-memory index (":memory:", nothing on disk)
+    "doc_search",
     # run/ notes, locks and the instance lock
     "run_file", "drop_run_file", "sweep_run_files", "single_instance",
     "_write_instance_note", "_write_boot_note", "_drop_instance_note",
@@ -59542,12 +59544,19 @@ html.tl:not(.tl-fs).hz #main:has(#hero) #hz-right,html.tl:not(.tl-fs).hz:not(.hz
    column stays the window's centre */
 html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-top,
 html.tl:not(.tl-fs).hz.sbhide body:not(:has(#main #hero)) #hz-top{padding-right:96px}
+/* the gear in the corner (7.0.1, per Patrick: "move the gear icon more to the right ... not awkwardly a little to the
+   left"): the right side keeps its 96 px so the lanes stay centred, and the right group reaches into it, 24 px from
+   the edge as the brand is from the lights */
+html.tl:not(.tl-fs).hz:not(.hz-sbopen) body:has(#main #hero):not(.sbopen) #hz-right,
+html.tl:not(.tl-fs).hz.sbhide body:not(:has(#main #hero)) #hz-right{margin-right:-72px}
 /* HALF A SCREEN IN THE MAC SHELL (beta 5, per Patrick: "allow half-screen"; the window goes down to 640 pt): at 760 and
    under the sidebar is a drawer over the page, so whatever the sidebar's setting the header starts at the window's left
    edge, under the lights, and keeps their zone (both sides, so the lanes stay centred) unless the drawer is open over it */
 @media (max-width:760px){
   html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-top,
   html.tl:not(.tl-fs).hz body:not(:has(#main #hero)):not(.sbopen) #hz-top{padding-left:96px;padding-right:96px}
+  html.tl:not(.tl-fs).hz body:has(#main #hero):not(.sbopen) #hz-right,
+  html.tl:not(.tl-fs).hz body:not(:has(#main #hero)):not(.sbopen) #hz-right{margin-right:-72px}
 }
 /* the band: opaque under the header in the working views, a short fade below it; nothing reads through the header */
 .hz #main:not(:has(#hero)) #hz-top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-16px;z-index:-1;pointer-events:none;
@@ -77698,7 +77707,9 @@ function sxSetPanes(v,g){
     nav.insertBefore(mg,nav.querySelector('.snav[data-pane="p-persona"]')||null);nav.insertBefore(mk2,mg.nextSibling);
     mg.addEventListener("click",e=>{e.stopImmediatePropagation();settingsPane("p-models");},true);}
   const rp=nav.querySelector('.snav[data-pane="p-persona"]');if(rp&&mk2)nav.insertBefore(rp,mk2.nextSibling);
-  const ra=nav.querySelector('.snav[data-pane="p-about"]');if(ra)nav.appendChild(ra);
+  // About first (7.0.1, per Patrick: "move about in settings, preferably to the top. It looks kind of weird at the
+  // bottom"), and Settings opens on it (sxSetFirst): the hero greets you, the rest follows
+  const ra=nav.querySelector('.snav[data-pane="p-about"]');if(ra)nav.insertBefore(ra,nav.firstElementChild);
 }
 // ---- NIGHT EDITION (6b625, Pat's pick A of two directions, 2026-11-11: "Apple System Settings, night edition"): a line
 // icon by each section in the rail, a quiet × in place of the Close footer, and the rows in grouped inset lists. The
@@ -77767,7 +77778,7 @@ function sxTerse(v,g){
   const bd=g("#bm-desc");if(bd&&window.MutationObserver){const f=()=>bd.classList.toggle("sx-cost",/cost money/i.test(bd.textContent));f();new MutationObserver(f).observe(bd,{childList:true,characterData:true,subtree:true});}
 }
 // where Settings opens: General (the old About pane's first purpose, updates)
-function sxSetFirst(){return sxSimple&&$("#sx-p-general")?"sx-p-general":"p-about";}
+function sxSetFirst(){return "p-about";}   // About is first in the rail (7.0.1)
 // ---- SERVERS, MUCH CLEANER (6b625, per Patrick: "It still looks like way too much for me, bud. Like, we can make this
 // much cleaner."). One card a server: its name, the host in small grey, ONE status word (Awake, Asleep, Can't reach; a
 // server the relay or Wake-on-LAN can wake is Asleep, never an error), Wake when asleep, "Use for answers", the models

@@ -7,4 +7,5 @@ Big text files, a steadier screen, and About with its looks back.
 - **A file that can't be used says why.** Too big, not a text file, or one file too many.
 - **Steps hold still.** The steps beside an answer no longer flicker while it's being written.
 - **Drag in a file while it answers.** The answer pauses while you hold a file over the window, then carries on.
-- **About looks like itself again,** and opens when you choose About from the menu.
+- **About looks like itself again.** It's first in Settings, and Settings opens on it.
+- **The gear sits in the corner,** at the same distance from the edge as the name on the left.

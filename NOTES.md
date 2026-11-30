@@ -23480,3 +23480,10 @@ outside the 6b625 polish block, being Settings' one glow, and the gauntlet's no-
 The About menu item (both shells) passes `p-about` to `openAbout(pane)`. The gear and the command rows hand
 `openAbout` their click event, which must read as no pane (the first cut opened Settings on nothing; the 6b625 live
 check caught it).
+
+**Settings and the gear** (per Patrick: "move about in settings, preferably to the top. It looks kind of weird at the
+bottom ... the settings just seems bland right now", and "move the gear icon more to the right"). About is first in
+the rail and `sxSetFirst` opens on it, so Settings opens on the hero. In the Mac shell the header keeps 96 px on the
+right to mirror the window buttons and keep the lanes centred, which left the gear 96 px from the edge; `#hz-right`
+now reaches 72 px into that space (24 px from the edge, as the brand is from the lights), the lanes unmoved. The
+6b625 live pin opens on About; its count of General's controls switches to General first.

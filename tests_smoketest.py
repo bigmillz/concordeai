@@ -48286,7 +48286,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
       caps:leaves.filter(e=>!e.closest(".sx-ablock")&&getComputedStyle(e).textTransform==="uppercase"&&getComputedStyle(e).display!=="none").map(e=>e.textContent.trim().slice(0,16)),
       sw:(()=>{const h=getComputedStyle(document.documentElement).overflowX,y=getComputedStyle(document.body).overflowX,clip=v=>v==="hidden"||v==="clip",locked=clip(h)||(h==="visible"&&clip(y));return [locked?innerWidth:document.documentElement.scrollWidth,innerWidth];})(),focus:${AE},
       rows:[...v.querySelectorAll("#set-nav>.snav")].filter(e=>e.offsetParent!==null).map(e=>e.textContent.trim()),
-      genCtl:[...v.querySelectorAll("#sx-p-general .toggle-row,#sx-p-general .sl-seg,#sx-p-general .sl-menu,#sx-p-general .about-btn")].filter(e=>e.offsetParent!==null).length,
+      genCtl:(()=>{const a=document.activeElement,cur=(v.querySelector(".spane.on")||{}).id;settingsPane("sx-p-general");const n=[...v.querySelectorAll("#sx-p-general .toggle-row,#sx-p-general .sl-seg,#sx-p-general .sl-menu,#sx-p-general .about-btn")].filter(e=>e.offsetParent!==null).length;if(cur)settingsPane(cur);if(a&&a.focus)a.focus();return n;})(),
       panes:["#sx-p-general","#sx-p-look","#p-about"].map(s=>{const p=v.querySelector(s);return p?[...p.querySelectorAll("#beta-row,#autochk-toggle,#about-check,#up-notes,#look-row,#fx-level-row,#micwarm-toggle,#set-spec,#about-site,#sx-aboutline,#sx-whatsnew")].map(e=>e.id).join(","):null;}),
       about:[(v.querySelector("#sx-aboutline")||{}).textContent||"",getComputedStyle(v.querySelector("#set-spec")).display],
       kids:[...v.querySelectorAll("#snav-models-kids>.snav")].filter(e=>e.offsetParent!==null).map(e=>e.textContent.trim()),
@@ -48424,9 +48424,9 @@ def _px_set_ok(r, phone=False):
                  else s_.get("w") == 800 and s_.get("h") == 620 and s_.get("radius") == "16px" and s_.get("rail") == 212 and s_.get("railDir") == "column")
             and (s_.get("lab") or [0] * 5)[4] == "none" and s_.get("caps") == []
             and s_.get("rowH") == 40 and s_.get("rowBg") == "rgba(255, 255, 255, 0.12)" and s_.get("mono") == []
-            and (s_.get("focus") or "").startswith("button.snav|General")
-            and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-look"] and (r.get("arrow") or [""])[0].startswith("button.snav|Appearance")
-            and s_.get("rows") == ["General", "Appearance", "Models", "You", "About"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]
+            and (s_.get("focus") or "").startswith("button.snav|About")   # 7.0.1: About first, Settings opens on it
+            and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-general"] and (r.get("arrow") or [""])[0].startswith("button.snav|General")
+            and s_.get("rows") == ["About", "General", "Appearance", "Models", "You"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]
             and s_.get("genCtl") == 5 and s_.get("adv") == [True]   # (beta 4) + the Dictation language menu (6b641) in the Microphone group
             and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes,micwarm-toggle", "look-row,fx-level-row", "sx-aboutline,about-site,set-spec"]
             and bool(re.match(r"ConcordeAI \d.* \(build \d+\)", (s_.get("about") or [""])[0])) and (s_.get("about") or ["", ""])[1] == "none"
