@@ -9175,10 +9175,10 @@ check("Settings: the channel between Stable and Nightly is called Beta (its valu
 # open (the palette) leaves the pane alone. Checked in a browser too.
 # (6b327: the stats poll calls paintAccount() too, earlier in the page;
 # the slice ends at openAbout's own call)
-_oa0 = page.index("async function openAbout(){")
+_oa0 = page.index("async function openAbout(pane){")   # 7.0: the pane to open on
 _oa = page[_oa0:page.index("paintAccount();", _oa0)]
 check("Settings reopens on its first pane (About in Classic, General in Horizon), whatever pane it was closed on",
-      'if(aboutVeil.hidden)settingsPane(typeof sxSetFirst==="function"?sxSetFirst():"p-about");' in _oa   # 6b625: Horizon's first pane is General
+      'if(aboutVeil.hidden)settingsPane(pane||(typeof sxSetFirst==="function"?sxSetFirst():"p-about"));' in _oa   # 6b625: Horizon's first pane is General; 7.0: About asks for p-about
       and _oa.index("settingsPane") < _oa.index("aboutVeil.hidden=false")
       and 'b.addEventListener("click",()=>settingsPane(b.dataset.pane))' in page
       and page.count('.classList.toggle("on",p.id===') == 1,
@@ -43031,7 +43031,8 @@ check("the shell's menu bar is the curated one: ConcordeAI (About, Settingsâ€¦ â
       and "#[cfg(not(debug_assertions))]\n    let view = Submenu::with_items(app, \"View\", true, &[&sidebar, &fullscreen])?;" in _rs_menu
       and "let name = app.package_info().name.clone();" in _rs_menu and '"ConcordeAI"' not in _rs_menu
       and '"updates", "Check for Updates\\u{2026}", !nightly' in _rs_menu
-      and '"settings" | "about" => Some("typeof openAbout===\'function\'&&openAbout()")' in _rs_act
+      and '"settings" => Some("typeof openAbout===\'function\'&&openAbout()")' in _rs_act
+      and '"about" => Some("typeof openAbout===\'function\'&&openAbout(\'p-about\')")' in _rs_act   # 7.0: About opens on About
       and 'MenuItem::with_id(app, "about", format!("About {}", name)' in _rs_menu
       and "PredefinedMenuItem::about(" not in _rs_main          # no native About panel: no standard title bar anywhere
       and "hzSidebarToggle()" in _rs_act and "about-check" in _rs_act
@@ -48282,7 +48283,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
     return {w:Math.round(r.width),h:Math.round(r.height),bg:cs.backgroundColor,radius:cs.borderTopLeftRadius,veil:getComputedStyle(v).backgroundColor,rail:Math.round(rail.width),railDir:getComputedStyle(v.querySelector("#set-rail")).flexDirection,
       rowH:Math.round(rr.height),rowBg:getComputedStyle(row).backgroundColor,lab:[lab.textContent,ls.fontSize,ls.fontWeight,ls.textTransform,getComputedStyle(lab).display],
       mono:leaves.filter(e=>/mono/i.test(getComputedStyle(e).fontFamily.split(",")[0])).map(e=>e.textContent.trim().slice(0,16)),
-      caps:leaves.filter(e=>getComputedStyle(e).textTransform==="uppercase"&&getComputedStyle(e).display!=="none").map(e=>e.textContent.trim().slice(0,16)),
+      caps:leaves.filter(e=>!e.closest(".sx-ablock")&&getComputedStyle(e).textTransform==="uppercase"&&getComputedStyle(e).display!=="none").map(e=>e.textContent.trim().slice(0,16)),
       sw:(()=>{const h=getComputedStyle(document.documentElement).overflowX,y=getComputedStyle(document.body).overflowX,clip=v=>v==="hidden"||v==="clip",locked=clip(h)||(h==="visible"&&clip(y));return [locked?innerWidth:document.documentElement.scrollWidth,innerWidth];})(),focus:${AE},
       rows:[...v.querySelectorAll("#set-nav>.snav")].filter(e=>e.offsetParent!==null).map(e=>e.textContent.trim()),
       genCtl:[...v.querySelectorAll("#sx-p-general .toggle-row,#sx-p-general .sl-seg,#sx-p-general .sl-menu,#sx-p-general .about-btn")].filter(e=>e.offsetParent!==null).length,

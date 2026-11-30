@@ -1106,7 +1106,9 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 /// About's button, the sidebar folds the one way the header's button does).
 fn menu_action(id: &str) -> Option<&'static str> {
     match id {
-        "settings" | "about" => Some("typeof openAbout==='function'&&openAbout()"),
+        "settings" => Some("typeof openAbout==='function'&&openAbout()"),
+        // About opens on the About pane (7.0, per Patrick: "It should open with about")
+        "about" => Some("typeof openAbout==='function'&&openAbout('p-about')"),
         "updates" => Some(
             "typeof openAbout==='function'&&(openAbout(),document.getElementById('about-check')&&document.getElementById('about-check').click())",
         ),

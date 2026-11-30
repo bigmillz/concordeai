@@ -310,8 +310,8 @@ static NSString* focus_name() {
 - (void)eval:(NSString*)js {
   [self.web evaluateJavaScript:js completionHandler:nil];
 }
-- (void)menuAbout:(id)s {
-  [self eval:@"typeof openAbout==='function'&&openAbout()"];
+- (void)menuAbout:(id)s {   // About opens on the About pane (7.0, per Patrick)
+  [self eval:@"typeof openAbout==='function'&&openAbout('p-about')"];
 }
 - (void)menuSettings:(id)s {
   [self eval:@"typeof openAbout==='function'&&openAbout()"];

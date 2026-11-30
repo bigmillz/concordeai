@@ -23448,3 +23448,20 @@ on a rule tight-1 had already replaced (rows are 56 there), so it changed nothin
 The "page not ready" drives from 6b628 on did not reproduce: 6b625, 6b628, 6b631, 6b644 (Chromium and the real WKWebView) and 6b665 with its mutants ran in two
 trimmed runs on tight-2 (53 and 40 checks) with nothing red but the one mutant above. The WKWebView run's FileNotFoundError, with no path, points at a missing
 browser binary or temp folder on that machine at that moment, not at the page.
+
+## 6b692 — ConcordeAI 7.0: the line graduates (build 283, per Patrick, 2026-11-30)
+
+Per Patrick: "let's consider this version 7 release", "drop the beta part in About, just version 7.0", and get it back on
+flyconcordefly.com. ConcordeAI comes off the shelf it was put on on 2026-11-27. 7.0 = 7.0 beta 5 (v282, 044755f) with
+APP_BETA 0: no code changed, so About reads "ConcordeAI 7.0" and the release is the Latest one, which the 6.x and beta
+installs are offered. Cut from a fresh clone outside Drive (the Drive checkout was behind at beta 4 and is left as it
+was), with `CONCORDE_SHELL=cpp ./release.sh 7.0.0`: beta 4 and 5 shipped the C++ window (6b618), and release.sh alone
+would have built the Tauri one. Signed with the Developer ID, notarized and stapled, as beta 5 was. The site's
+ConcordeAI card is a full card again, with a new screenshot at Ultra (concorde-site). The Playground
+(bigmillz/concordeai-playground) is a separate copy and changes nothing here.
+The About pane's hero (per Patrick, 2026-11-30: "our about window lost its prettiness. It should open with about."):
+6.1's About in 7.0's look, chosen from a render of 6.1's and 7.0 beta 2's: the mark and the CONCORDE**AI** lockup
+(`.vghost`, its own gradient id `sx-ab-vmg`) over a faint ice wash, the version large (`.sx-abver`, 54/300, the Ultra
+glow), then the facts line and the site as before (`#sx-aboutline` unchanged, so its pin holds). `openAbout(pane)` takes
+the pane to open on; the About menu item (Tauri's `menu_action`, the C++ shell's `menuAbout:`) passes `p-about`, while
+Settings…, ⌘, and the gear still open on General. The menu pin in the gauntlet says so.

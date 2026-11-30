@@ -59022,6 +59022,16 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz #about-veil #p-usage select{min-width:0;max-width:100%;text-overflow:ellipsis}
 .hz #about-veil #p-usage .bm-pick,.hz #about-veil #p-usage .bm-tg{flex-wrap:wrap;min-width:0}
 /* ==== THE POLISH (6b625): end ==== */
+/* the About hero (7.0, per Patrick: "our about window lost its prettiness"): the mark and lockup, the version large.
+   Outside the polish block on purpose: this logo is Settings' one glow */
+html:not(.hz) .sx-abhero{display:none}
+.hz #about-veil .sx-abhero{display:flex;flex-direction:column;align-items:center;gap:18px;position:relative;margin:6px 0 22px;padding:34px 0 30px;
+  border-radius:16px;background:radial-gradient(120% 90% at 50% 0%,rgba(143,183,255,.10),rgba(165,139,255,.04) 45%,transparent 75%);overflow:hidden}
+.hz #about-veil .sx-abhero .sx-ablock{position:relative;font-size:26px;opacity:1;overflow:visible;margin:0;display:inline-flex;align-items:center;gap:12px}
+.hz #about-veil .sx-abhero .sx-ablock svg{width:1.5em;height:1.23em;margin:0;filter:drop-shadow(0 0 10px rgba(159,192,255,.6)) drop-shadow(0 0 26px rgba(110,150,255,.32))}
+.hz #about-veil .sx-abhero .sx-abver{font:300 54px/1 var(--hz-font-ui);letter-spacing:-.02em;color:#f4f5f8;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 18px rgba(159,192,255,.45),0 0 48px rgba(165,139,255,.22)}
+.hz #about-veil .sx-abhero .sx-abver:empty{display:none}
 /* ==== ULTRA AT FULL STRENGTH AND THE WORKING VIEWS' SKY (6b621, per Patrick: "I don't think we have enough VFX going on
    right now. But also, it's very important that the chat page and also obviously the code page and all that looks really
    dialed in"). The demo's Ultra (beta/DESIGN.md "The Ultra moment", "The arrival's hang", "Ultra, pushed further") and
@@ -72461,10 +72471,11 @@ function bmCvPaint(){
   $("#bmv-runs").addEventListener("change",e=>{const i=e.target;if(!i||!i.dataset.run)return;
     bmSel[i.dataset.run]=i.checked;bmCvPaint();});
 })();
-async function openAbout(){
+async function openAbout(pane){
   // Settings always opens on About (6b318, per Patrick), never on
   // whichever pane it was closed on
-  if(aboutVeil.hidden)settingsPane(typeof sxSetFirst==="function"?sxSetFirst():"p-about");   // Horizon opens on General (6b625)
+  // the About menu item passes "p-about" and opens there (7.0, per Patrick: "It should open with about")
+  if(aboutVeil.hidden)settingsPane(pane||(typeof sxSetFirst==="function"?sxSetFirst():"p-about"));   // Horizon opens on General (6b625)
   aboutVeil.hidden=false;
   if(typeof slSelAll==="function")slSelAll();   // a look changed to Horizon since load draws its controls now (6b551)
   paintAccount();                    // the Account pane (6b257)
@@ -77509,6 +77520,11 @@ function sxSetPanes(v,g){
   const av=g("#about-ver"),bn=bd&&(/\d+/.exec(bd.textContent)||[])[0];if(av&&bn&&av.textContent.indexOf("build")<0)av.textContent=av.textContent.trim()+" (build "+bn+")";
   const line=document.createElement("p");line.id="sx-aboutline";line.className="sx-aboutline";
   const h=ab.querySelector(".set-h");(h?h.after(line):ab.prepend(line));if(sp){sp.classList.add("sx-gone");ab.appendChild(sp);}
+  // THE HERO (7.0, per Patrick: "our about window lost its prettiness"): 6.1's About in this look, the mark and
+  // the lockup, the version large under them in the Ultra ice, then the facts line and the site as before
+  const hero=document.createElement("div");hero.id="sx-abhero";hero.className="sx-abhero";
+  hero.innerHTML='<span class="vghost sx-ablock"><svg viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="sx-ab-vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#sx-ab-vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span><div class="sx-abver"></div>';
+  hero.querySelector(".sx-abver").textContent=ver||"";line.before(hero);
   if(site){site.classList.add("sx-site");ab.appendChild(site);}
   sxAboutLine(v);if(sp&&window.MutationObserver)new MutationObserver(()=>sxAboutLine(v)).observe(sp,{childList:true,characterData:true,subtree:true});
   body.insertBefore(gen,ab);body.insertBefore(look,ab);
