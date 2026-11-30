@@ -8,5 +8,6 @@ Big text files, a steadier screen, and About with its looks back.
 - **Steps hold still.** The steps beside an answer no longer flicker while it's being written.
 - **Drag in a file while it answers.** The answer pauses while you hold a file over the window, then carries on.
 - **About looks like itself again.** It's first in Settings, and Settings opens on it.
+- **Models, all in view.** The presets, image and video generation, and cleaning up are on the Models screen with no Manage button. Each model says what it's for and has its own Remove, and **Check now** looks for model updates.
 - **Settings has some colour.** Each section has its own icon and tint.
 - **The gear sits in the corner,** at the same distance from the edge as the name on the left.

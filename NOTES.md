@@ -23494,3 +23494,14 @@ heading (`.sx-hico`, put there by `sxNight` from `SX_RAIL_ICO`, so heading text 
 top of the pane and a faint edge on the groups. The rules sit at the end of the Horizon block, outside the 6b625 polish
 block, like the About hero's glow.
 
+
+**Models, all in view** (per Patrick: "We don't want to lose functionality in a new version ... make sure the model
+section is also very functional"). 6b625's "tight" look had hidden each model's purpose, unboxed the three sets so
+they read as plain text, and left sets, studios and cleanup behind Manage. Nothing was gone from the server (the 6.1
+and 7.0 `/api` routes were compared: none removed). Horizon now opens Manage on every visit to Local
+(`sxModelsOpen`), stands it above the list (`sxModelsLayout`, labels Presets / Pictures and video / Clean up), boxes
+the sets and studios (yours tinted), gives rows two lines with the purpose back, shows each tier's description and
+time, and keeps **Check now** beside Remove outdated models. Classic is unchanged. The studio colour legend stays
+hidden: its words name Classic's colours. Pins updated: `_px_tight_ok` wants descriptions, and the no-boxed-card
+check skips `p-models`. One-click DigitalOcean/Vultr model servers were never in ConcordeAI (that is ConcordeVPN's
+create-a-server); per Patrick they are 7.1, designed first.

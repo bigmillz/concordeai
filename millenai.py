@@ -59097,9 +59097,7 @@ html:not(.hz) #sx-lanehome{display:none}
 .hz #about-veil #sx-ver-row #up-reldate{display:none}
 .hz #about-veil #sx-news{display:block;font:450 12px/16px var(--hz-font-ui);color:var(--sx-meta)}
 .hz #about-veil #sx-news:empty{display:none}
-.hz #about-veil .ros-row .rd:not(.rerr){display:none}
-.hz #about-veil .ros-row .rg{grid-column:3;justify-self:end}
-.hz #about-veil #studio-row .stdesc,.hz #about-veil #studio-row .stlegend,.hz #about-veil #studio-row .sttier i{display:none}
+.hz #about-veil #studio-row .stlegend{display:none}   /* its words name the Classic colours */
 .hz #about-veil #studio-row .stnotch span{text-transform:none;letter-spacing:0}
 /* the tier bars (6b625): silver where it runs well, the ice accent on the chosen one, amber only where it is a real
    caution (fits when the computer is clear), graphite where it is too big; no green, no red */
@@ -59310,6 +59308,26 @@ html:not(.hz) .sx-abhero{display:none}
   background:linear-gradient(145deg,rgba(var(--sx-hue),.6),rgba(var(--sx-hue),.14));
   box-shadow:inset 0 0 0 1px rgba(var(--sx-hue),.5),0 8px 24px -8px rgba(var(--sx-hue),.7)}
 .hz #about-veil .spane .sx-group{border-color:rgba(var(--sx-hue,143,183,255),.2)}
+/* MODELS, ALL IN VIEW (7.0.1): the sets and the picture and video makers are boxes you can see to press, the one that
+   is yours is tinted, and a model is two lines: its name, then what it is for */
+.hz #about-veil #p-models #manage-box{margin:0 0 20px;padding:0;border:0;background:none}
+.hz #about-veil #p-models .sx-mlab{margin:20px 0 8px 14px}
+.hz #about-veil #p-models #plan-row{gap:10px}
+.hz #about-veil #p-models #plan-row .set-card,.hz #about-veil #p-models #studio-row .studio{padding:14px;border-radius:12px;border:var(--sx-hl) solid rgba(255,255,255,.1);background:rgba(255,255,255,.045)}
+.hz #about-veil #p-models #studio-row .studio+.studio{margin-top:10px}
+.hz #about-veil #p-models #plan-row .set-card{cursor:pointer}
+.hz #about-veil #p-models #plan-row .set-card:hover{border-color:rgba(var(--sx-hue),.55);background:rgba(255,255,255,.07)}
+.hz #about-veil #p-models #plan-row .set-card.current{border-color:rgba(var(--sx-hue),.75);background:rgba(var(--sx-hue),.13)}
+.hz #about-veil #p-models .ros-row{grid-template-columns:8px minmax(0,1fr) auto auto;grid-template-rows:auto auto;row-gap:0;min-height:60px;padding-top:6px;padding-bottom:6px}
+.hz #about-veil #p-models .ros-row .rs{grid-column:1;grid-row:1/3}
+.hz #about-veil #p-models .ros-row .rn{grid-column:2;grid-row:1}
+.hz #about-veil #p-models .ros-row .rd{grid-column:2;grid-row:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hz #about-veil .ros-row .rd:not(.rerr){display:block}
+.hz #about-veil #p-models #autoclean-bar{display:flex;align-items:center;gap:12px;padding:4px 14px;border-radius:12px;border:var(--sx-hl) solid rgba(255,255,255,.07);background:rgba(255,255,255,.045)}
+.hz #about-veil #p-models #autoclean-bar>.toggle-row{flex:1;border:0;margin:0;padding:8px 0}
+.hz #about-veil #p-models #autoclean-bar>#clean-now{margin:0;align-self:center}
+.hz #about-veil #p-models .ros-row .rg{grid-column:3;grid-row:1/3;align-self:center;justify-self:end}
+.hz #about-veil #p-models .ros-row .rrm,.hz #about-veil #p-models .ros-row .rin,.hz #about-veil #p-models .ros-row .rgo{grid-column:4;grid-row:1/3}
 /* ============================================================ HORIZON end */
 
 /* ==== bring your chats (6b529): styles begin ==== */
@@ -61570,6 +61588,7 @@ const ADV_USE={
   "Hermes 4 14B":"creative writing, roleplay and tool use",
   "Ministral 3 14B":"long context, natural prose",
   "Qwen 3.5 9B":"reasoning, code and STEM",
+  "Qwen 3.5 Vision 9B":"reads pictures and screenshots",
   "Gemma 4 12B":"strong generalist, good merge writer",
   "Gemma 4 26B":"Strongest local model; best local compositor",
   "DeepSeek R1 8B":"step-by-step reasoning",
@@ -72046,6 +72065,7 @@ function settingsPane(id){
   if(id==="p-usage")loadBench();      // and the benchmark's runs (6b331)
   if(id==="p-servers")loadServers(true).then(srvSleepLoadAll);   // each server checked (6b334), its sleep setting read (6b346)
   if(id==="p-servers")srvSetsLoadAll();   // and its models and the three sets (6b407)
+  if(id==="p-models"&&typeof sxModelsOpen==="function")sxModelsOpen();   // Horizon shows it all (7.0.1)
 }
 /* ------------------------------------------------ Settings › Usage (6b325)
    The four figures and the chart come from /api/usage (the usage
@@ -73565,7 +73585,7 @@ function paintCleanNote(){
     note.textContent="Outdated models use "+muGB(c.gb);
     btn.textContent="Clean up";btn.hidden=false;
   }else{
-    note.textContent="Everything is current";btn.hidden=true;
+    note.textContent="Everything is current";btn.textContent="Check now";btn.hidden=!sxHz();
   }
 }
 $("#clean-now").addEventListener("click",openModelUpdates);
@@ -77663,7 +77683,7 @@ function sxSetSimplify(){
   if(ps){const h=ps.querySelector(".set-h");if(h)h.textContent="Servers";ps.querySelectorAll(":scope>.tdesc").forEach(gone);
     const ab2=ps.querySelector(":scope>.srv-about");if(ab2)ab2.textContent="Drafts leave your machines only when a cloud model combines them.";}
   // Local: no paragraph under the heading. Cloud: six words on the face, the whole of what leaves one click away
-  const pm=g("#p-models");if(pm)pm.querySelectorAll(":scope>.tdesc").forEach(gone);
+  const pm=g("#p-models");if(pm){pm.querySelectorAll(":scope>.tdesc").forEach(gone);sxModelsLayout(g);}
   const pc=g("#p-cloud"),td=pc&&pc.querySelector(":scope>.tdesc");
   if(td){const p=document.createElement("p");p.className="sx-cline";p.textContent="While on, prompts leave your machines. ";
     const b=document.createElement("button");b.type="button";b.className="sx-link";b.id="sx-cloud-more";b.textContent="Details";b.setAttribute("aria-expanded","false");
@@ -77674,6 +77694,16 @@ function sxSetSimplify(){
 // FIVE PANES (6b625, per Patrick): General is the updates and the microphone (the version with What's new and Check
 // now on one row, the channel, automatic checks, keeping the microphone ready); Appearance is Look and Effects; About is
 // one quiet line and the site. The page's own nodes move (ids and handlers kept).
+// EVERYTHING IN VIEW (7.0.1, per Patrick: "make sure the model section is also very functional"): the sets, pictures
+// and video, and cleaning up stand above the list with no Manage button to find; every model keeps its purpose and
+// its Remove
+function sxModelsLayout(g){
+  const box=g("#manage-box"),ros=g("#roster");if(!box||!ros)return;
+  ros.before(box);const foot=g("#roster-foot");if(foot)foot.classList.add("sx-gone");
+  [["#plan-row","Presets"],["#studio-row","Pictures and video"],["#autoclean-bar","Clean up"]].forEach(([id,t])=>{
+    const n=g(id);if(!n)return;const l=document.createElement("p");l.className="sx-glab sx-mlab";l.textContent=t;n.before(l);});
+}
+function sxModelsOpen(){const b=$("#manage-box");if(sxSimple&&b&&b.hidden)$("#roster-manage").click();}
 function sxPane(id,title){const s=document.createElement("section");s.className="spane";s.id=id;s.setAttribute("aria-label",title);
   const h=document.createElement("div");h.className="set-h";h.textContent=title;s.appendChild(h);return s;}
 function sxRow(label,sub,ctl){const r=document.createElement("div");r.className="sx-row";const t=document.createElement("div");t.className="sx-rowt";

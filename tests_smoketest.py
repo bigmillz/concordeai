@@ -48320,7 +48320,7 @@ _PX_CDP = _B3_CDP.split("  const boot = `")[0].replace("}, 90000);", "}, 120000)
       if(id==="p-usage")o.prose=["#us-fresh","#bm-note"].map(s=>{const e=p.querySelector(s);return e?getComputedStyle(e).display:"none";}).concat([(()=>{const e=p.querySelector("#bm-desc");return e&&!e.classList.contains("sx-cost")?getComputedStyle(e).display:"none";})()]);
       p.querySelectorAll(".tdesc,.kn-hint,.sx-cline,#fx-level-note,#micwarm-note,#sugg-note,#know-privacy,#turbo-note").forEach(e=>{if(e.offsetParent!==null&&!e.closest(".sx-advc")){const t=e.textContent.replace(/Details$/,"").trim();if(t.split(/ +/).length>6)o.long.push(id+": "+t.slice(0,48));}});
       if(id==="p-models")o.rosH=Math.max(0,...[...p.querySelectorAll(".ros-row")].filter(e=>e.offsetParent!==null).map(e=>Math.round(e.getBoundingClientRect().height)));
-      p.querySelectorAll(".us-card:not(.us-chart),.plan-card,.set-card,#acct-card").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopWidth!=="0px")o.cards.push(id+" boxed "+(e.id||e.className));});
+      p.querySelectorAll(".us-card:not(.us-chart),.plan-card,.set-card,#acct-card").forEach(e=>{if(id!=="p-models"&&e.offsetParent!==null&&getComputedStyle(e).borderTopWidth!=="0px")o.cards.push(id+" boxed "+(e.id||e.className));});
       p.querySelectorAll(".sx-group,.sx-srv,#cloudkey-box,.us-grid,.us-chart").forEach(e=>{if(e.offsetParent!==null&&getComputedStyle(e).borderTopLeftRadius!=="12px")o.cards.push(id+" group "+(e.id||e.className));});
       p.querySelectorAll(":scope>.sx-group>.toggle-row,:scope>.sx-group>#beta-row,:scope>.sx-group>#look-row,:scope>.sx-group>#fx-level-row,:scope>.sx-group>.sx-row:not(#sx-ver-row),:scope>.toggle-row,:scope>.sx-row:not(#sx-ver-row)").forEach(e=>{if(e.offsetParent!==null)o.rows.push(Math.round(e.getBoundingClientRect().height));});}
     o.pad=getComputedStyle(v.querySelector("#about-body")).paddingLeft;
@@ -48407,7 +48407,7 @@ def _px_live(width, mode="full", mutation=None):
     except Exception as e_:
         return {"err": repr(e_)}
 def _px_tight_ok(t, phone=False):   # (6b691, tight-1's chunkier Settings) rows 56 (the channel's 3-way control wraps under its label on a phone: 82), the roster's 64, the pane's padding 32 (16 on a phone)
-    return (t.get("wordy") == [] and t.get("rd") == 0 and (t.get("tips") or 0) > 0 and (t.get("gh") or [""])[0] == "Installed"
+    return (t.get("wordy") == [] and (t.get("rd") or 0) > 0 and (t.get("tips") or 0) > 0 and (t.get("gh") or [""])[0] == "Installed"
             and t.get("prose") == ["none", "none", "none"] and t.get("wn") == ["none", "block", "true", "none"] and t.get("long") == [] and t.get("cards") == []
             and sorted(t.get("rows") or []) == ([56, 82] if phone else [56]) and (t.get("nrows") or 0) >= 5 and 0 < (t.get("ver") or 0) <= 20
             and 0 < (t.get("rosH") or 0) <= 64 and t.get("pad") == ("16px" if phone else "32px")
@@ -48474,7 +48474,7 @@ _px_mw = [
     ("About left as four things at once (no General, Appearance or Voice)", [["  sxSetPanes(v,g);\n", ""]]),
     ("⌘, opens nothing in the page", [['  addEventListener("keydown",sxComma,true);\n', ""]]),
     ("the job-shaped prompt back in You", [["ps.placeholder=\"Short, direct answers\";", ""]]),
-    ("the models' purposes back beside them", [[".hz #about-veil .ros-row .rd:not(.rerr){display:none}", ""]]),
+    ("the models' purposes hidden again", [[".hz #about-veil .ros-row .rd:not(.rerr){display:block}", ".hz #about-veil .ros-row .rd:not(.rerr){display:none}"]]),
     ("You's long labels back", [['nm.before(sxLabel("user-name","Name"))', 'nm.before(sxLabel("user-name","What should Concorde call you?"))']]),
     ("rows 40 high again (tight-1's are 56; 6b691 re-pinned, the mutant moved with them)", [[".hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:56px;padding:8px 0}", ".hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:40px;padding:4px 0}"]]),
     ("What's new back on General's face", [[".hz #about-veil #sx-p-general:not(.sx-notes)>#up-notes{display:none}", ""]]),
@@ -48623,6 +48623,10 @@ _px_t9c = [("the green back", ".hz #about-veil #studio-row .stnotch.green i{back
 _px_t9cr = [(d_, _px_tiers_css_ok(_px_css.replace(a_, b_, 1)) if a_ in _px_css else "anchor missing") for d_, a_, b_ in _px_t9c]
 _px_t9m = [("no meaning in the tooltip", 'if(w&&t.indexOf(w)<0)n.setAttribute("title",t+" \\u00b7 "+w);', "")]
 _px_t9mr = [(d_, _px_tips(page.replace(a_, b_, 1)) == _PX_TIPS_WANT if a_ in page else "anchor missing") for d_, a_, b_ in _px_t9m]
+check("7.0.1 Models, all in view: sets, studios and cleanup stand above the list with no Manage button, opened on each visit, boxed, each model with its purpose, and Check now always there",
+      "function sxModelsLayout(g){" in page and 'if(id==="p-models"&&typeof sxModelsOpen==="function")sxModelsOpen();' in page
+      and ".hz #about-veil .ros-row .rd:not(.rerr){display:block}" in page and ".hz #about-veil #p-models #plan-row .set-card.current{" in page
+      and 'btn.textContent="Check now";btn.hidden=!sxHz();' in page and '"Qwen 3.5 Vision 9B":"reads pictures and screenshots"' in page)
 check("6b625 Manage's image and video tiers in the current palette: silver where a tier runs well, ice on the chosen one, amber only for \"fits when the Mac is clear\", graphite when too big, no green or red; each tier's tooltip says what its colour means, once; four mutants caught",
       _px_tiers_css_ok(_px_css) and _px_t9 == _PX_TIPS_WANT and all(r_ is False for _, r_ in _px_t9cr + _px_t9mr),
       "%r %r %r" % (_px_t9, _px_t9cr, _px_t9mr))
