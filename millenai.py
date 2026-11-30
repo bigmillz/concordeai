@@ -75433,7 +75433,9 @@ function hzHeaderSides(top){
   const br=$("#hz-brand");if(br&&br.scrollWidth>br.clientWidth+1)l=true;   // nothing in the left group clipped away
   const m=$("#hz-mark"),mr=vis(m);if(mr&&m.scrollWidth>Math.ceil(mr.width)+1)l=true;
   const t=$("#hz-title"),tv=vis(t);if(tv&&t.textContent.trim()&&tv.width<Math.min(96,t.scrollWidth))l=true;
-  const rg=$("#hz-right");if(rg)for(const e of rg.children){const b=vis(e);if(!b)continue;if(b.left<cr-.5||b.right>R0+.5)r=true;}
+  // the right group may reach into the shell's reserved right zone (7.0.1: the gear in the corner): its edge is that far out
+  const rg=$("#hz-right"),R1=R0+Math.max(0,-(parseFloat(rg?getComputedStyle(rg).marginRight:0)||0));
+  if(rg)for(const e of rg.children){const b=vis(e);if(!b)continue;if(b.left<cr-.5||b.right>R1+.5)r=true;}
   return {l,r};
 }
 function hzHeaderOK(top){const f=hzHeaderSides(top);return !f.l&&!f.r;}
