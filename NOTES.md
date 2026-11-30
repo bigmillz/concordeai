@@ -23449,19 +23449,34 @@ The "page not ready" drives from 6b628 on did not reproduce: 6b625, 6b628, 6b631
 trimmed runs on tight-2 (53 and 40 checks) with nothing red but the one mutant above. The WKWebView run's FileNotFoundError, with no path, points at a missing
 browser binary or temp folder on that machine at that moment, not at the page.
 
-## 6b692 — ConcordeAI 7.0: the line graduates (build 283, per Patrick, 2026-11-30)
+## 6b692 — 7.0.1: big text files, steady steps, a drop while answering, About (per Patrick, 2026-11-30)
 
-Per Patrick: "let's consider this version 7 release", "drop the beta part in About, just version 7.0", and get it back on
-flyconcordefly.com. ConcordeAI comes off the shelf it was put on on 2026-11-27. 7.0 = 7.0 beta 5 (v282, 044755f) with
-APP_BETA 0: no code changed, so About reads "ConcordeAI 7.0" and the release is the Latest one, which the 6.x and beta
-installs are offered. Cut from a fresh clone outside Drive (the Drive checkout was behind at beta 4 and is left as it
-was), with `CONCORDE_SHELL=cpp ./release.sh 7.0.0`: beta 4 and 5 shipped the C++ window (6b618), and release.sh alone
-would have built the Tauri one. Signed with the Developer ID, notarized and stapled, as beta 5 was. The site's
-ConcordeAI card is a full card again, with a new screenshot at Ultra (concorde-site). The Playground
-(bigmillz/concordeai-playground) is a separate copy and changes nothing here.
-The About pane's hero (per Patrick, 2026-11-30: "our about window lost its prettiness. It should open with about."):
-6.1's About in 7.0's look, chosen from a render of 6.1's and 7.0 beta 2's: the mark and the CONCORDE**AI** lockup
-(`.vghost`, its own gradient id `sx-ab-vmg`) over a faint ice wash, the version large (`.sx-abver`, 54/300, the Ultra
-glow), then the facts line and the site as before (`#sx-aboutline` unchanged, so its pin holds). `openAbout(pane)` takes
-the pane to open on; the About menu item (Tauri's `menu_action`, the C++ shell's `menuAbout:`) passes `p-about`, while
-Settings…, ⌘, and the gear still open on General. The menu pin in the gauntlet says so.
+7.0 (build 283, 36eb6a6) was cut on 2026-11-30 from another session as the Tauri shell, with APP_BETA 0 and no other
+change. Everything here is on top of it. Per Patrick: "we need to fix text import because I can't get a text file in
+there. And it won't let me drag it in while it's trying to answer. And on the right, the steps when they're running
+still have this flicker", then "it's also truncating long text files" and "It's a 15 megabyte text file."
+
+**Text files.** Anything 2 MB or over was dropped without a word (`f.size<2_000_000` on both paths), and a text file
+that wasn't .md or .txt was cut at 50,000 characters in the page and again on the server. Now: up to 40 MB
+(`DOC_FILE_MAX`, `DOC_BIG_CHARS`); any text file over `DOC_OTHER_CHARS` is a document turn, read whole on this
+computer; over `DOC_MAX_CHARS` it defaults to mode `search` (`doc_search`: passages of about 1,600 characters ranked by
+FTS5's bm25 on the question's words, at most `DOC_SEARCH_TOKENS`, in file order; with no match, samples spread across
+the file, said so). Patrick chose "both": the chip's **Read all of it** sets `split`, which now condenses the summaries
+again while they're still too long (`DOC_REDUCE_ROUNDS`) instead of cutting their end. A big file isn't measured or
+tokenized whole. Refusals are chips or a line over the composer. Not done: the file still isn't kept for follow-ups.
+
+**The flicker.** The stream's frames are re-read whole on every chunk, so every STEP and RUN frame replayed, a step
+went run/done/run, and each change rebuilt the flow's `innerHTML`, replaying `hzFlIn` on every row. Frames already
+applied are passed over (`stepSeen`, `runSeen`, the status line's `mmcSeen`) and `flowPaint` patches rows by `data-k`.
+Measured on a stand-in stream: rows removed about 21,000 → 4, row entrances 17 → 2.
+
+**Dragging while answering.** Not reproduced: a synthetic drop mid-stream worked in headless Chromium, and a native
+drag into WKWebView wasn't driven. The likely cause is the answer's body being replaced every frame under the pointer,
+so the drip pauses while a file is over the window (`fileDragAt`, 300 ms) and dragenter is cancelled too.
+
+**About.** The hero (per Patrick: "our about window lost its prettiness. It should open with about."): the mark and
+lockup (`.vghost`, gradient id `sx-ab-vmg`) over a faint ice wash, the version large (`.sx-abver`); its CSS sits
+outside the 6b625 polish block, being Settings' one glow, and the gauntlet's no-capitals check exempts `.sx-ablock`.
+The About menu item (both shells) passes `p-about` to `openAbout(pane)`. The gear and the command rows hand
+`openAbout` their click event, which must read as no pane (the first cut opened Settings on nothing; the 6b625 live
+check caught it).

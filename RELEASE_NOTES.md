@@ -1,18 +1,10 @@
-**ConcordeAI 7.0**
+**ConcordeAI 7.0.1**
 
-A new Mac app, a new look, and your own things within reach.
+Big text files, a steadier screen, and About with its looks back.
 
-- **A native Mac app.** A lighter, quicker window made for the Mac, with your chats and settings carried over as they are.
-- **Horizon.** A night-sky home with a soft aurora, Chat, Code and Funnels in one switch, and effort from Low to Ultra.
-- **Ultra.** More stars, a slow twist through the aurora, and a moment of its own when you slide to it. Everyday levels stay calm.
-- **Bring your chats.** Drop a ChatGPT, Claude or Gemini export on the window. It's read on your computer.
-- **Your own stuff.** Ask about your notes and past chats with cited answers, and attach PDFs, read locally.
-- **Answers that read beautifully.** A warm reading typeface, smooth streaming, and lists, tables, footnotes and long links that come out right.
-- **Fewer wasted searches.** Sums, how-tos and questions about the chat itself get answered directly, and follow-ups keep their topic.
-- **Honest when things go wrong.** A dropped connection says so, with Continue and Try again. No internet? It tells you plainly.
-- **Code shows its work.** Every command is listed with its state, and anything that changes your server waits for your OK.
-- **Funnels, step by step.** One clear flow, your picks collected at the top, and a final pick that keeps to your numbers.
-- **Dictation that keeps up.** Press ⌘D (Ctrl+D on a PC) and talk; it stops on its own when you pause.
-- **A calmer Settings.** Five short sections, one line per setting, the details a click away.
-
-Signed and notarized: on a Mac it opens like any other app, and updates are checked against the signature before they install. On Windows: More info › Run anyway.
+- **Big text files come in.** Drag in or attach text files up to 40 MB. A question searches the file and answers from the matching parts; **Read all of it** summarizes every part instead (slow on a very large file).
+- **Long files aren't cut short.** Logs, spreadsheets saved as CSV, code and other text files are read whole, and more file types are accepted.
+- **A file that can't be used says why.** Too big, not a text file, or one file too many.
+- **Steps hold still.** The steps beside an answer no longer flicker while it's being written.
+- **Drag in a file while it answers.** The answer pauses while you hold a file over the window, then carries on.
+- **About looks like itself again,** and opens when you choose About from the menu.

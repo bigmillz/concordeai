@@ -63946,7 +63946,7 @@ function paintSteps(){
   const sig=spineSig(o)+(nowBtn?(hurriedNow?"|h":"|n"):"")+(wakeSkipNow?"|w":"");
   if(box._sig===sig&&box.firstChild){spineTick(box,shown,el2,etaTxt);return;}
   box._sig=sig;
-  if(isHz()){o.srcs=stepSrcs||[];box.classList.add("live");box.innerHTML=flowHTML(o);}   // the live flow (6b580)
+  if(isHz()){o.srcs=stepSrcs||[];box.classList.add("live");flowPaint(box,flowHTML(o));}   // the live flow (6b580), in place (7.0.1)
   else box.innerHTML=spineHTML(o);
   spineTick(box,shown,el2,etaTxt);
   if(!box.classList.contains("warm"))follow();
@@ -64479,6 +64479,26 @@ function spineHTML(o){
     +(srcs.length?'<div class="bsrc"><div class="howsec">'+srcs.length+' source'+(srcs.length===1?"":"s")+'</div>'+srcList(srcs)+'</div>':"")
     +(rows.some(r=>r.indexOf('class="mdl"')>=0)?'<button type="button" class="showm">'
       +(document.body.classList.contains("showmodels")?"Hide models":"Show models")+'</button>':"");
+}
+// IN PLACE (7.0.1): the live flow's rows are kept. A row that didn't change isn't touched; one that did keeps its
+// node, so it never fades in twice; only a new row arrives with the entrance
+function flowPaint(box,html){
+  const ol=box.querySelector(":scope>ol.fl");
+  const t=document.createElement("template");t.innerHTML=html;
+  const nol=t.content.querySelector("ol.fl"),nf=t.content.querySelector(".fl-foot");
+  if(!ol||!nol){box.innerHTML=html;box.querySelectorAll(":scope>ol.fl>li,:scope>.fl-foot").forEach(e=>e._h=e.outerHTML);return;}
+  const old=new Map([...ol.children].map(li=>[li.dataset.k,li]));
+  let at=ol.firstElementChild;
+  [...nol.children].forEach(li=>{
+    const h=li.outerHTML;let cur=old.get(li.dataset.k);
+    if(cur){old.delete(li.dataset.k);if(cur._h!==h){cur.className=li.className;cur.innerHTML=li.innerHTML;}}
+    else cur=li;
+    cur._h=h;
+    if(cur===at)at=at.nextElementSibling;else ol.insertBefore(cur,at);
+  });
+  old.forEach(li=>li.remove());
+  const f=box.querySelector(":scope>.fl-foot");
+  if(f&&nf&&f._h!==nf.outerHTML){nf._h=nf.outerHTML;f.replaceWith(nf);}
 }
 // between rebuilds only the clock and the live step's hairline move
 function spineTick(box,shown,secs,eta){
@@ -65422,7 +65442,14 @@ const IMP_DROP=/\.(zip|json)$/i;   // what may be a ChatGPT, Claude or Gemini ex
 const hasFiles=e=>!!(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files"));
 addEventListener("dragover",e=>{
   if(!hasFiles(e))return;
+  fileDragAt=performance.now();
   e.preventDefault();e.dataTransfer.dropEffect="copy";});
+// A FILE CAN LAND WHILE AN ANSWER IS WRITING (7.0.1, per Patrick: "it won't let me drag it in while it's trying to
+// answer"): the answer's redraw pauses while a file is held over the window, so nothing is replaced under the pointer
+let fileDragAt=-1e9;
+const fileHeld=()=>performance.now()-fileDragAt<300;
+addEventListener("dragenter",e=>{if(hasFiles(e)){fileDragAt=performance.now();e.preventDefault();}});
+addEventListener("drop",()=>{fileDragAt=-1e9;});
 addEventListener("drop",e=>{
   if(!hasFiles(e))return;
   e.preventDefault();
@@ -65889,6 +65916,7 @@ async function send(){
     const dripTick=(now)=>{
       if(dripOff)return;
       now=typeof now==="number"?now:performance.now();
+      if(fileHeld()){cad.last=0;requestAnimationFrame(dripTick);return;}   // a file over the window (7.0.1)
       // DRAFT TO FINAL (6b580): the draft stays on screen at full ink while the polish gathers; then only the words
       // that changed cross-fade in (250 ms); unchanged text is never touched, so it never flickers
       if(swapHold&&isHz()){
@@ -65943,6 +65971,10 @@ async function send(){
     const reader=resp.body.getReader(),dec=new TextDecoder();
     let raw="";
     const apSeen=new Set();     // approval cards already drawn (6b309)
+    // THE STEPS HOLD STILL (7.0.1, per Patrick: "the steps when they're running still have this flicker"): the frames
+    // are re-read whole on every chunk, so a STEP or RUN frame already applied is passed over. Replayed, a step went
+    // run, done, run again on every chunk, and the panel was rebuilt each time
+    let stepN=0,stepSeen=0,runN=0,runSeen=0,mmcSeen="";
     while(true){
       const {done,value}=await reader.read();
       if(done)break;
@@ -65951,9 +65983,11 @@ async function send(){
       // streamText() also keeps only what follows the last RESET
       // the frames are re-read whole on every chunk: the per-call list is
       // rebuilt each time rather than deduplicated (6b528)
+      stepN=runN=0;
       usage.length=0;runInfo=null;
       full=streamText(raw,{
         RUN:j=>{
+                if(++runN<=runSeen)return;runSeen=runN;
                 try{const d=JSON.parse(j);
                   if(d.w==="cloud"&&!/cloud/.test(lastModels))
                     lastModels=(lastModels+" cloud").trim();
@@ -66000,7 +66034,8 @@ async function send(){
         CTX:j=>{try{locCtx=(JSON.parse(j).loc)||"";}catch(e){}},
         PLACEHINT:j=>{try{placeHint=JSON.parse(j);}catch(e){}},
         PLACES2:j=>{try{places=JSON.parse(j);}catch(e){}},
-        STEP:j=>{try{const sd=JSON.parse(j);addStep(sd);if(globalThis.hzReady)hzTele("step",sd);
+        STEP:j=>{if(++stepN<=stepSeen)return;stepSeen=stepN;
+                 try{const sd=JSON.parse(j);addStep(sd);if(globalThis.hzReady)hzTele("step",sd);
                  // the server answered the wake: its bars are read now (6b461)
                  if(sd&&sd.id==="wake"&&sd.s==="done"&&/^Woke /.test(sd.l||""))
                    srvUseKick();}catch(e){}},
@@ -66022,7 +66057,7 @@ async function send(){
         paintDrafts(aiDiv,drafts,true,status);
       // the council reports into the SAME tree the searches use
       const mmc=/(\d+)\s*of\s*(\d+)/.exec(status||"");
-      if(mmc)addStep({id:"council",l:"Asking the models",
+      if(mmc&&status!==mmcSeen&&(mmcSeen=status))addStep({id:"council",l:"Asking the models",
         s:(+mmc[1]>=+mmc[2]?"done":"run"),d:mmc[1]+" of "+mmc[2]});
       // a merge that collapsed mid-stream sends RESET \u2014 everything
       // streamed before it is gone (streamText), the replacement kept
@@ -72598,6 +72633,7 @@ function bmCvPaint(){
     bmSel[i.dataset.run]=i.checked;bmCvPaint();});
 })();
 async function openAbout(pane){
+  if(typeof pane!=="string")pane="";   // the gear and the menu rows hand their click event (7.0.1)
   // Settings always opens on About (6b318, per Patrick), never on
   // whichever pane it was closed on
   // the About menu item passes "p-about" and opens there (7.0, per Patrick: "It should open with about")
