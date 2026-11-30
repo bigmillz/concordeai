@@ -8732,7 +8732,7 @@ check("the page on a PC: no `ollama` commands, PC mic and SSH advice, drops atta
       and "Or just click a model with a green dot" not in _pg
       and 'addEventListener("drop",e=>{\n  if(!hasFiles(e))return;' in _pg
       and 'addEventListener("dragover",e=>{\n  if(!hasFiles(e))return;' in _pg
-      and "else if(DROP_TEXT.test(f.name)&&f.size<2_000_000)addDocFile(f);" in _pg
+      and "else if(DROP_TEXT.test(f.name)&&f.size<DOC_FILE_MAX)addDocFile(f);" in _pg
       and "if(!upGo.disabled)upGo.textContent=" in _pg
       and "select{color-scheme:dark}" in _pg and "select option{background:#16171b;color:#ececec}" in _pg
       and "scrollbar-color:#3a3b41 transparent;" in _pg
@@ -41808,9 +41808,9 @@ def _c522_units(src, T):
     r2 = ns["doc_request_docs"]({"docs": [{"name": "a.csv", "text": "x" * 60000},
                                           {"name": "B.TXT", "text": T, "mode": "split"}, {"name": "c.md", "text": "z"}]})
     r3 = ns["doc_request_docs"]({"docs": [{"name": "n.md", "text": "q", "mode": "rm -rf"}]})
-    got["a request: a .md or .txt makes a document turn, read whole; other files ride capped as before; two at most"] = (
-        r1 is None and r2 is not None and len(r2) == 2 and r2[0]["local"] is False and len(r2[0]["text"]) == 50000
-        and r2[0]["mode"] == "full" and r2[1]["local"] and r2[1]["text"] == T[:2_000_000] and r2[1]["mode"] == "split"
+    got["a request: a .md or .txt makes a document turn, read whole; a long other file too; two at most"] = (
+        r1 is not None and r2 is not None and len(r2) == 2 and r2[0]["local"] is True and len(r2[0]["text"]) == 60000
+        and r2[0]["mode"] == "full" and r2[1]["local"] and r2[1]["text"] == T[:40_000_000] and r2[1]["mode"] == "split"
         and r3[0]["mode"] == "full" and ns["doc_request_docs"]({"docs": [{"name": "e.md", "text": "  "}]}) is None)
     # truncate
     ok, cuts = True, []
@@ -42086,12 +42086,12 @@ def _c522_page(src):
     pg = src[h0:src.index('\n"""\n', h0)]
     ad = _js522(pg, "addDocFile")
     got["a .md or .txt is read whole as UTF-8 (strict, else U+FFFD and said), an estimate at once, then measured"] = (
-        "const DOC_LOCAL=/\\.(md|txt)$/i;" in pg and "if(DOC_LOCAL.test(f.name)){" in ad
-        and 'try{text=new TextDecoder("utf-8",{fatal:true}).decode(buf);}' in ad
+        "const DOC_LOCAL=/\\.(md|txt)$/i;" in pg and "if(!DOC_LOCAL.test(f.name)&&text.length<=DOC_OTHER)" in ad
+        and 'try{text=new TextDecoder(wide||"utf-8",{fatal:true}).decode(buf);}' in ad
         and 'catch(e){text=new TextDecoder("utf-8").decode(buf);bad=true;}' in ad
-        and 'tok:Math.ceil(text.length/4),exact:false,mode:"full"});\n      paintChips();docMeasure();\n      return;' in ad
-        and ad.index("return;") < ad.index(".slice(0,50000)")
-        and "else if(f.size<2_000_000)addDocFile(f);" in pg)
+        and 'tok:Math.ceil(text.length/4),exact:false,mode:big?"search":"full"});\n      paintChips();docMeasure();' in ad
+        and ".slice(0,50000)" not in ad
+        and "else if(f.size<DOC_FILE_MAX)addDocFile(f);" in pg)
     pc = _js522(pg, "paintChips")
     got["the chip: name, size, tokens (≈ while estimated), not-UTF-8, the choice; clicks delegated from the container"] = (
         "docSize(d.bytes||0)+'</i>'" in pc and "(d.exact?'':'\\u2248')+docK(d.tok)+' tokens</i>'" in pc
@@ -42522,9 +42522,9 @@ def _c546_page(src):
     got["the page: .pdf in the picker and the drop, read through api() before the 2 MB text cap; send waits for "
         "a PDF being read and never sends one that failed"] = (
         'accept="image/*,.pdf,.txt,.md,' in pg
-        and "    else if(DOC_PDF.test(f.name))addPdfFile(f);\n    else if(f.size<2_000_000)addDocFile(f);" in pg
+        and "    else if(DOC_PDF.test(f.name))addPdfFile(f);\n    else if(f.size<DOC_FILE_MAX)addDocFile(f);" in pg
         and "    else if(DOC_PDF.test(f.name))addPdfFile(f);      // read on this computer (6b546)\n"
-            "    else if(DROP_TEXT.test(f.name)&&f.size<2_000_000)addDocFile(f);" in pg
+            "    else if(DROP_TEXT.test(f.name)&&f.size<DOC_FILE_MAX)addDocFile(f);" in pg
         and 'api("/api/doc/pdf",{method:"POST",headers:{"Content-Type":"application/pdf"},' in ap
         and "fetch(" not in ap and "if(f.size>DOC_PDF_MAX)d.err=DOC_PDF_BIG;" in ap
         and "if(pendingDocs.includes(d)){paintChips();if(d.local)docMeasure();}" in ap
@@ -42675,7 +42675,7 @@ _C546_MUT = [
     ("PDFKit off a Mac", "    if not IS_MAC:\n        return None\n    for p in (resource(DOC_PDF_HELPER)", "    for p in (resource(DOC_PDF_HELPER)"),
     ("a hung helper waited for", "                if not done.wait(cap + DOC_PDF_GRACE_S):", "                if not done.wait(3600):"),
     ("the copy left behind", "    finally:\n        drop_run_file(path)\n", "    finally:\n"),
-    ("a PDF sliced as text", "    else if(DOC_PDF.test(f.name))addPdfFile(f);\n    else if(f.size<2_000_000)addDocFile(f);", "    else if(f.size<2_000_000)addDocFile(f);"),
+    ("a PDF sliced as text", "    else if(DOC_PDF.test(f.name))addPdfFile(f);\n    else if(f.size<DOC_FILE_MAX)addDocFile(f);", "    else if(f.size<DOC_FILE_MAX)addDocFile(f);"),
     ("sent while being read", "    try{await Promise.all(pendingDocs.filter(d=>d.busy).map(d=>d.wait));}finally{sendAsking=false;}", "    sendAsking=false;"),
     ("the scanned count off the chip", "+(d.scanned?'<i class=\"dcm dcbad\">'+docPl(d.scanned,\"scanned page\")+' skipped</i>':'')", ""),
     ("the server asked", "    kind, argv = _pdf_reader()\n", "    kind, argv = _pdf_reader()\n    ollama_url('/api/show')\n"),

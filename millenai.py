@@ -33677,7 +33677,16 @@ DOC_CHARS_PER_TOK = 4        # the estimate where the model's tokenizer isn't he
 DOC_HISTORY = 6              # earlier messages a document turn keeps
 DOC_NOTE_ROOM = 96           # tokens kept for each document's partial/summary note
 DOC_VISION = "Qwen 3.5 Vision 9B"   # reads the pictures when a turn has both
-DOC_MODES = ("full", "truncate", "split")
+DOC_MODES = ("full", "truncate", "split", "search")
+# BIG TEXT FILES (7.0.1, per Patrick: a 15 MB text file couldn't be brought
+# in, and long ones were cut): any text file over DOC_OTHER_CHARS is read on
+# this Mac, whole. One over DOC_MAX_CHARS is far past any model's context, so
+# it is searched for the question ("search") unless the person asks for all of
+# it ("split": every part summarised, then the summaries condensed to fit)
+DOC_BIG_CHARS = 40_000_000   # the page's 40 MB cap, in characters
+DOC_SEARCH_TOKENS = 8000     # the most a search sends: more only slows the answer
+DOC_SEARCH_CHARS = 1600      # a passage the search ranks, cut at line ends
+DOC_REDUCE_ROUNDS = 4        # summaries of summaries, at most
 DOC_ASK = "Summarize the attached file(s) and note anything notable."
 DOC_FRAME = ("The user attached the following document(s). Their contents are "
              "real data provided by the user — read them and answer from "
@@ -33726,10 +33735,12 @@ def doc_request_docs(req):
                 or not d["text"].strip():
             continue
         name = str(d.get("name") or "file")[:200]
-        loc = doc_is_local(name)
+        loc = doc_is_local(name) or len(d["text"]) > DOC_OTHER_CHARS
+        text = d["text"][:DOC_BIG_CHARS] if loc else d["text"]
         mode = d.get("mode") if loc and d.get("mode") in DOC_MODES else "full"
-        out.append({"name": name, "mode": mode, "local": loc,
-                    "text": d["text"][:DOC_MAX_CHARS if loc else DOC_OTHER_CHARS]})
+        if len(text) > DOC_MAX_CHARS and mode != "split":
+            mode = "search"
+        out.append({"name": name, "mode": mode, "local": loc, "text": text})
         if len(out) >= DOC_MAX_DOCS:
             break
     return out if any(d["local"] for d in out) else None
@@ -34174,6 +34185,58 @@ def doc_local_pick(tier="", model="", models=None, agent="", images=False):
     return (best, "best") if best else ("", "none")
 
 
+def doc_passages(text, size=None):
+    """text cut into passages of about `size` characters, at line ends."""
+    size = size or DOC_SEARCH_CHARS
+    out, a, n = [], 0, len(text)
+    while a < n:
+        b = min(n, a + size)
+        if b < n:
+            p = text.rfind("\n", a + size // 2, b)
+            if p < 0:
+                p = text.rfind(" ", a + size // 2, b)
+            if p >= 0:
+                b = p + 1
+        out.append(text[a:b])
+        a = b
+    return out
+
+
+def doc_search(text, question, budget, counter):
+    """(excerpts, matched): the passages of a long text that best match the
+    question's words, within `budget` tokens, in the file's order. With no
+    word to go on, or none found, samples spread evenly across the file
+    (matched False)."""
+    parts = doc_passages(str(text or ""))
+    query = know_fts_query(str(question or ""))
+    ranked = []
+    if query and parts:
+        db = sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE VIRTUAL TABLE p USING fts5(t)")
+            db.executemany("INSERT INTO p(rowid, t) VALUES (?, ?)", enumerate(parts))
+            ranked = [r[0] for r in db.execute(
+                "SELECT rowid FROM p WHERE p MATCH ? ORDER BY bm25(p) LIMIT 400", (query,))]
+        except sqlite3.Error:
+            ranked = []
+        finally:
+            db.close()
+    matched = bool(ranked)
+    if not matched and parts:
+        # the first, the last and an even spread between them
+        n = max(2, min(len(parts), int(budget) * DOC_CHARS_PER_TOK // DOC_SEARCH_CHARS))
+        ranked = [round(i * (len(parts) - 1) / (n - 1)) for i in range(n)] if len(parts) > 1 else [0]
+    picked, used = [], 0
+    for i in dict.fromkeys(ranked):
+        t = counter.count(parts[i]) + 12      # its place line
+        if used + t > budget:
+            continue
+        picked.append(i)
+        used += t
+    return ("\n\n".join("[Part %d of %d of the file]\n%s" % (i + 1, len(parts), parts[i].strip("\n"))
+                        for i in sorted(picked)), matched)
+
+
 def doc_answer(label, docs, question, history, system, emit, step, status,
                gone=lambda: False, images=None) -> dict:
     """Answer a turn that carries documents on `label`, a model of this Mac,
@@ -34199,49 +34262,88 @@ def doc_answer(label, docs, question, history, system, emit, step, status,
     fixed = doc_fixed(c, system, hist, docs, q)
     room = max(0, limit - fixed)
     for d in docs:
-        d["tok"] = c.count(d["text"])
+        # a very big file is estimated: tokenizing it all takes too long
+        d["tok"] = (len(d["text"]) // DOC_CHARS_PER_TOK if len(d["text"]) > DOC_MAX_CHARS
+                    else c.count(d["text"]))
     total = sum(d["tok"] for d in docs)
     info = {"label": label, "ctx_max": ctx_max, "ctx_src": src, "ctx_use": ctx_use,
             "capped": capped, "limit": limit, "fixed": fixed, "tokens": total,
             "exact": c.exact, "num_ctx": run_kw.get("num_ctx", 0), "parts": 0,
-            "sum_s": 0.0, "truncated": [], "forced": []}
+            "sum_s": 0.0, "truncated": [], "forced": [], "searched": []}
     step("read", "Read on " + DOC_HERE + ": " + label, "done",
          "%s%s tokens, %s fit" % ("" if c.exact else "\u2248", _doc_fmt(total),
                                   _doc_fmt(limit)))
     notes = []
     if total > room:
         room = max(0, room - DOC_NOTE_ROOM * len(docs))    # a note will be said
+        # a big file is searched for the question (7.0.1)
         for d in docs:
-            if d.get("mode") != "split":
+            if d.get("mode") != "search":
                 continue
-            shell = sum(c.count(m["content"]) for m in doc_sum_prompt(d["name"], 99, 99, "", q))
-            parts = doc_split(d["text"], max(256, min(DOC_CHUNK_MAX, limit - shell - DOC_SUM_ROOM)), c,
-                              DOC_PDF_MARK_RX if doc_is_pdf(d["name"]) else None)   # a PDF on its pages (6b546)
-            n, sums, t0 = len(parts), [], time.time()
-            for i, part in enumerate(parts, 1):
-                if gone():
-                    raise DocStopped()
-                step("council", "Summarizing part %d of %d" % (i, n), "run", d["name"])
-                status("Summarizing part %d of %d" % (i, n))
-                got = []
-
-                def tap(ch, _g=got):
-                    _g.append(ch)
-                    if len(_g) % 32 == 0 and gone():
+            step("council", "Searching " + d["name"], "run", "")
+            status("Searching " + d["name"])
+            # what the other files leave, never more than a search needs
+            others = sum(x["tok"] for x in docs if x is not d and x.get("mode") != "search")
+            n_search = sum(1 for x in docs if x.get("mode") == "search")
+            budget = min(DOC_SEARCH_TOKENS, max(256, (room - min(others, room // 2)) // n_search))
+            text, matched = doc_search(d["text"], q, budget, c)
+            step("council", "Searched " + d["name"], "done",
+                 "Matching parts" if matched else "Samples")
+            what = ("the matching parts" if matched else
+                    "samples from across the file (nothing matched the question’s words)")
+            d.update(name="%s (%s)" % (d["name"], "matching parts" if matched else "samples"),
+                     text=text)
+            d["tok"] = c.count(text)
+            info["searched"].append([d["name"], matched])
+            notes.append("The document “%s” is not the whole file: it holds %s. "
+                         "Answer from what is here. If it doesn’t settle the question, "
+                         "say the rest of the file wasn’t read, and that “Read all of it” "
+                         "reads every part." % (d["name"], what))
+        total = sum(d["tok"] for d in docs)
+        for d in docs:
+            if d.get("mode") != "split" or total <= room:
+                continue
+            name = d["name"]
+            shell = sum(c.count(m["content"]) for m in doc_sum_prompt(name, 99, 99, "", q))
+            size = max(256, min(DOC_CHUNK_MAX, limit - shell - DOC_SUM_ROOM))
+            share = max(256, room - (total - d["tok"]))
+            body, t0, first = d["text"], time.time(), 0
+            # summarise every part; while the summaries are still too long,
+            # summarise them in turn, so nothing is cut off the end (7.0.1)
+            for round_ in range(DOC_REDUCE_ROUNDS):
+                parts = doc_split(body, size, c,
+                                  DOC_PDF_MARK_RX if doc_is_pdf(name) and not round_ else None)   # a PDF on its pages (6b546)
+                n, sums = len(parts), []
+                first = first or n
+                verb = "Condensing" if round_ else "Summarizing"
+                for i, part in enumerate(parts, 1):
+                    if gone():
                         raise DocStopped()
-                run_model(label, doc_sum_prompt(d["name"], i, n, part, q), tap, **run_kw)
-                sums.append("[Part %d of %d]\n%s" % (
-                    i, n, strip_think("".join(got)).strip() or "(no summary came back)"))
-            info["parts"] += n
+                    step("council", "%s part %d of %d" % (verb, i, n), "run", name)
+                    status("%s part %d of %d" % (verb, i, n))
+                    got = []
+
+                    def tap(ch, _g=got):
+                        _g.append(ch)
+                        if len(_g) % 32 == 0 and gone():
+                            raise DocStopped()
+                    run_model(label, doc_sum_prompt(name, i, n, part, q), tap, **run_kw)
+                    sums.append("[Part %d of %d]\n%s" % (
+                        i, n, strip_think("".join(got)).strip() or "(no summary came back)"))
+                info["parts"] += n
+                body = "\n\n".join(sums)
+                if c.count(body) <= share or n < 2:
+                    break
             info["sum_s"] += time.time() - t0
-            step("council", "Summarized %d parts" % n, "done",
+            step("council", "Summarized %d parts" % first, "done",
                  "%.0f s" % (time.time() - t0))
-            d.update(name="%s (summaries of %d parts)" % (d["name"], n),
-                     text="\n\n".join(sums))
-            d["tok"] = c.count(d["text"])
+            total -= d["tok"]
+            d.update(name="%s (summaries of %d parts)" % (name, first), text=body)
+            d["tok"] = c.count(body)
+            total += d["tok"]
             notes.append("The document “%s” holds summaries of the file’s "
                          "%d parts, each written for this question; it is not the file "
-                         "itself." % (d["name"], n))
+                         "itself." % (d["name"], first))
         total = sum(d["tok"] for d in docs)
     if total > room:
         for d in docs:
@@ -60018,7 +60120,7 @@ __CODE_ROWS__
     <div id="composer">
 
       <input type="file" id="fpick" multiple hidden
-        accept="image/*,.pdf,.txt,.md,.markdown,.csv,.json,.js,.ts,.py,.html,.css,.log,.sh,.yaml,.yml,.xml,.toml,.rtf">
+        accept="image/*,.pdf,.txt,.md,.markdown,.csv,.json,.js,.ts,.py,.html,.css,.log,.sh,.yaml,.yml,.xml,.toml,.rtf,.text,.tsv,.jsonl,.ndjson,.jsx,.tsx,.htm,.zsh,.ini,.conf,.cfg,.sql,.srt,.vtt,.tex,.swift,.c,.h,.cc,.cpp,.hpp,.m,.mm,.go,.rs,.java,.kt,.rb,.php">
       <textarea id="input" rows="1" placeholder="Ask anything"></textarea>
       <div id="crow">
       <!-- Horizon's mode picker and effort slider (6b526, 6b534): the mode's
@@ -65084,6 +65186,21 @@ const DOC_PDF_MAX=64*1048576;
 const DOC_PDF_BIG="This PDF is too big. The most is 64 MB.";
 const DOC_PDF_BAD="This PDF can\u2019t be read.";
 const DOC_MODE_TXT={truncate:"Truncated",split:"Summarized"};
+// BIG TEXT FILES (7.0.1, per Patrick): any text file up to 40 MB comes in whole. Over DOC_BIG characters no model
+// can hold it, so the question searches it; "Read all of it" on its chip summarizes every part instead
+const DOC_FILE_MAX=40*1048576,DOC_BIG=2000000,DOC_OTHER=50000;
+const DOC_TOO_BIG="Too big. The most is 40 MB.",DOC_NOT_TEXT="This isn\u2019t a text file.",DOC_UNREAD="This file can\u2019t be read.";
+const DOC_TWO="Two files at a time. Remove one first.";
+let docNoteT=0;
+function docNote(t){
+  const w=$("#docwarn");if(!w)return;
+  w.innerHTML='<div class="dw-n">'+esc(t)+'</div>';w.hidden=false;
+  clearTimeout(docNoteT);docNoteT=setTimeout(()=>paintDocWarn(),6000);
+}
+function docRefuse(f,why){
+  if(pendingDocs.length>=2){docNote(why===DOC_TWO?why:f.name+": "+why);return;}
+  pendingDocs.push({name:f.name,text:"",bytes:f.size,err:why});paintChips();
+}
 let docBudget=null,docErr="",docSeq=0;
 function docSize(n){
   return n<1024?n+" B":n<1048576?(n/1024).toFixed(n<10240?1:0)+" KB":(n/1048576).toFixed(1)+" MB";}
@@ -65122,10 +65239,13 @@ function paintChips(){
     :d.local
     ?'<span class="docchip dloc'+(d.bad?' dbad':'')+(d.pdf?' dpdf':'')+'" title="'+esc(docTip(d))+'">📄 '
       +'<span class="dcn">'+esc(d.name)+'</span><i class="dcm">'+(d.pdf?docPages(d)+'</i>':docSize(d.bytes||0)+'</i>')
-      +'<i class="dcm">'+(d.exact?'':'\u2248')+docK(d.tok)+' tokens</i>'
+      +(d.big?'':'<i class="dcm">'+(d.exact?'':'\u2248')+docK(d.tok)+' tokens</i>')
       +(d.scanned?'<i class="dcm dcbad">'+docPl(d.scanned,"scanned page")+' skipped</i>':'')
       +(d.bad?'<i class="dcm dcbad">Not UTF-8</i>':'')
-      +(DOC_MODE_TXT[d.mode]?'<i class="dcmode" data-k="m" data-i="'+i+'" title="Undo">'
+      +(d.big?'<i class="dcm">'+(d.mode==="split"?"Reads every part":"Searches it")+'</i><i class="dcmode" data-k="b" data-i="'+i+'" title="'
+        +(d.mode==="split"?"Answers from the parts that match your question":"Summarizes every part. Can take an hour or more.")+'">'
+        +(d.mode==="split"?"Search instead":"Read all of it")+'</i>':'')
+      +(!d.big&&DOC_MODE_TXT[d.mode]?'<i class="dcmode" data-k="m" data-i="'+i+'" title="Undo">'
         +DOC_MODE_TXT[d.mode]+'</i>':'')
       +'<b data-k="d" data-i="'+i+'" title="Remove">×</b></span>'
     :'<span class="docchip" title="'+esc(d.name)+'">📄 '+esc(d.name.slice(0,22))+
@@ -65136,6 +65256,7 @@ $("#imgchips").addEventListener("click",e=>{
   const b=e.target.closest("[data-k]");if(!b)return;
   const i=+b.dataset.i;
   if(b.dataset.k==="m"){if(pendingDocs[i])pendingDocs[i].mode="full";paintChips();return;}
+  if(b.dataset.k==="b"){const d=pendingDocs[i];if(d)d.mode=d.mode==="split"?"search":"split";paintChips();return;}
   (b.dataset.k==="i"?pendingImages:pendingDocs).splice(i,1);
   paintChips();docMeasure();
 });
@@ -65145,7 +65266,7 @@ $("#imgchips").addEventListener("click",e=>{
 function docNeed(){
   if(!docBudget||!docBudget.limit70)return 0;
   let n=docBudget.fixed||0;
-  pendingDocs.forEach(d=>{n+=d.local?(d.tok||0):Math.ceil((d.text||"").length/4);});
+  pendingDocs.forEach(d=>{if(!d.big)n+=d.local?(d.tok||0):Math.ceil((d.text||"").length/4);});
   return n+Math.ceil(input.value.length/4);
 }
 // over the 70% line with a file nobody has chosen for yet
@@ -65156,7 +65277,7 @@ function docAsks(){
 function paintDocWarn(nudge){
   const w=$("#docwarn");
   if(!docAsks()){w.hidden=true;w.innerHTML="";return;}
-  const loc=pendingDocs.filter(d=>d.local),b=docBudget;
+  const loc=pendingDocs.filter(d=>d.local&&!d.big),b=docBudget;
   const tok=loc.reduce((n,d)=>n+(d.tok||0),0),need=docNeed();
   // the line is 70% of what the model holds here (b.ctx_use); the room for the
   // files is the line less everything else the message takes
@@ -65191,7 +65312,7 @@ function docSel(){
 }
 function docSelKey(){return JSON.stringify([docSel(),pendingImages.length>0]);}
 async function docMeasure(){
-  const loc=pendingDocs.filter(d=>d.local),my=++docSeq;
+  const loc=pendingDocs.filter(d=>d.local&&!d.big),my=++docSeq;   // a big one is searched, not measured
   if(!loc.length){docBudget=null;docErr="";paintDocWarn();return;}
   const key=docSelKey();
   try{
@@ -65256,32 +65377,36 @@ async function addPdfFile(f){
   })();
 }
 async function addDocFile(f){
-  if(pendingDocs.length>=2)return;
+  if(pendingDocs.length>=2){docNote(DOC_TWO);return;}
   try{
-    if(DOC_LOCAL.test(f.name)){
+    {
       // UTF-8, WHOLE (6b522): a strict decode says whether the file is valid
       // UTF-8; one that isn't is still read, what couldn't be read as U+FFFD,
       // and the chip says so. No 50,000-character slice; the 2 MB cap stands
       const buf=await f.arrayBuffer();
       let text,bad=false;
-      try{text=new TextDecoder("utf-8",{fatal:true}).decode(buf);}
+      const bom=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
+      const wide=bom[0]===255&&bom[1]===254?"utf-16le":bom[0]===254&&bom[1]===255?"utf-16be":"";
+      try{text=new TextDecoder(wide||"utf-8",{fatal:true}).decode(buf);}
       catch(e){text=new TextDecoder("utf-8").decode(buf);bad=true;}
-      if(!text.trim())return;
-      pendingDocs.push({name:f.name,text,local:true,bytes:f.size,bad,
-        tok:Math.ceil(text.length/4),exact:false,mode:"full"});
+      if(text.slice(0,4096).indexOf("\u0000")>=0){docRefuse(f,DOC_NOT_TEXT);return;}
+      if(!text.trim()){docRefuse(f,"This file is empty.");return;}
+      if(pendingDocs.length>=2){docNote(DOC_TWO);return;}   // another landed while this one was read
+      if(!DOC_LOCAL.test(f.name)&&text.length<=DOC_OTHER){pendingDocs.push({name:f.name,text});paintChips();return;}
+      const big=text.length>DOC_BIG;
+      pendingDocs.push({name:f.name,text,local:true,bytes:f.size,bad,big,
+        tok:Math.ceil(text.length/4),exact:false,mode:big?"search":"full"});
       paintChips();docMeasure();
-      return;
     }
-    const text=(await f.text()).slice(0,50000);
-    if(text.trim()){pendingDocs.push({name:f.name,text});paintChips();}
-  }catch(e){}
+  }catch(e){docRefuse(f,DOC_UNREAD);}
 }
 $("#attach").addEventListener("click",()=>$("#fpick").click());
 $("#fpick").addEventListener("change",()=>{
   [...$("#fpick").files].forEach(f=>{
     if(f.type.startsWith("image/"))addImageFile(f);
     else if(DOC_PDF.test(f.name))addPdfFile(f);
-    else if(f.size<2_000_000)addDocFile(f);
+    else if(f.size<DOC_FILE_MAX)addDocFile(f);
+    else docRefuse(f,DOC_TOO_BIG);
   });
   $("#fpick").value="";
 });
@@ -65292,7 +65417,7 @@ $("#fpick").addEventListener("change",()=>{
 // composer), and only what the attach button accepts: a PDF read as
 // text reached the model as garbage framed as real data. A PDF goes to
 // addPdfFile since 6b546, read on this computer as the button reads it.
-const DROP_TEXT=/\.(txt|md|markdown|csv|json|js|ts|py|html|css|log|sh|ya?ml|xml|toml|rtf)$/i;
+const DROP_TEXT=/\.(txt|text|md|markdown|csv|tsv|json|jsonl|ndjson|js|jsx|ts|tsx|py|html?|css|log|sh|zsh|ya?ml|xml|toml|ini|conf|cfg|rtf|sql|srt|vtt|tex|swift|c|h|cc|cpp|hpp|m|mm|go|rs|java|kt|rb|php)$/i;
 const IMP_DROP=/\.(zip|json)$/i;   // what may be a ChatGPT, Claude or Gemini export
 const hasFiles=e=>!!(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files"));
 addEventListener("dragover",e=>{
@@ -65306,11 +65431,12 @@ addEventListener("drop",e=>{
   [...(e.dataTransfer.files||[])].forEach(f=>{
     // a .zip or .json may be a chat export: the importer looks first (impDropCheck), and
     // anything it doesn't recognise lands the way it always did
-    const old=()=>{if(DROP_TEXT.test(f.name)&&f.size<2_000_000)addDocFile(f);else skip(f.name);};
+    const old=()=>{if(!DROP_TEXT.test(f.name))skip(f.name);else if(f.size<DOC_FILE_MAX)addDocFile(f);else docRefuse(f,DOC_TOO_BIG);};
     if(f.type.startsWith("image/"))addImageFile(f);
     else if(IMP_DROP.test(f.name)&&typeof impDropCheck==="function")impDropCheck(f,old);
     else if(DOC_PDF.test(f.name))addPdfFile(f);      // read on this computer (6b546)
-    else if(DROP_TEXT.test(f.name)&&f.size<2_000_000)addDocFile(f);
+    else if(DROP_TEXT.test(f.name)&&f.size<DOC_FILE_MAX)addDocFile(f);
+    else if(DROP_TEXT.test(f.name))docRefuse(f,DOC_TOO_BIG);
     else skipped.push(f.name);
   });
   if(skipped.length)skip(skipped[0]);
