@@ -88,6 +88,7 @@ import webbrowser
 # gauntlet's container lint fails a module-level container that is
 # mutated anywhere and declared neither way.
 MACHINE_STATE = frozenset((
+    "_search_down",                     # the search backup's hold: this connection, not a person
     # the profile machinery itself, and flags keyed by folder, not person
     "_PROFILE", "_PROFILE_CACHES", "_CACHE_BLANK", "_PFL", "_tl_ctx",
     "_written", "_STORE_BLOCKED", "_legacy_pending", "_data_rev",
@@ -13706,7 +13707,8 @@ def _kept_keys_raw(folder: str, every: bool):
     pv = d.get("providers") if isinstance(d.get("providers"), dict) else {}
     keep = {} if every else {k: v for k, v in pv.items()
                              if not (isinstance(v, dict) and v.get("sync") is True)}
-    if keep != pv or "account" in d or (every and d.get("active")):
+    had_search = every and d.pop("search", None) is not None
+    if keep != pv or "account" in d or had_search or (every and d.get("active")):
         d["providers"] = keep
         d.pop("account", None)
         if every:
@@ -23301,7 +23303,7 @@ def _page_text(url: str, cap: int = 2600, meta: list = None) -> str:
 # engine ddgs no longer lists is skipped, never replaced by its "auto". Settings
 # names both, and each answer that searched says which it asked.
 SEARCH_ENGINES = ("duckduckgo", "brave")
-SEARCH_ENGINE_NAMES = {"duckduckgo": "DuckDuckGo", "brave": "Brave"}
+SEARCH_ENGINE_NAMES = {"duckduckgo": "DuckDuckGo", "brave": "Brave", "tavily": "Tavily"}
 _SEARCH_BACKENDS = SEARCH_ENGINES
 _search_hits = {}             # engine -> calls made (an answer reads its own diff)
 _search_hits_lock = threading.Lock()
@@ -23332,7 +23334,7 @@ def search_engines_since(snap: dict) -> list:
     """The engines asked since snap (search_hits_snapshot), by their names. Two
     answers searching at once may each list the other's: over, never under."""
     with _search_hits_lock:
-        return [SEARCH_ENGINE_NAMES[k] for k in SEARCH_ENGINES
+        return [SEARCH_ENGINE_NAMES[k] for k in SEARCH_ENGINE_NAMES
                 if _search_hits.get(k, 0) > (snap or {}).get(k, 0)]
 
 
@@ -23446,11 +23448,59 @@ def _search_proxy():
     return _SEARCH_PROXY["url"]
 
 
+# THE SEARCH BACKUP (7.0.2, per Patrick: "stuck with this glitch again where it can't get live results"). Behind a
+# VPN on a datacenter address DuckDuckGo answers a bot page and Brave 429, so every search came back empty. A person
+# may save a Tavily key (Settings > Models > Cloud): when DuckDuckGo gives nothing, the search words go there, and for
+# BACKUP_HOLD_S the next searches go straight there (the fan-out's 8 s budget can't wait for a blocked engine twice).
+# No key, no call. A test copy calls it only through the provider stub.
+BACKUP_SEARCH_URL = "https://api.tavily.com/search"
+BACKUP_HOLD_S = 300.0
+_search_down = {"until": 0.0}
+
+
+def _backup_search_key() -> str:
+    """This profile's saved search-backup key, or ""."""
+    v = _cloud_all().get("search")
+    return str(v.get("key") or "") if isinstance(v, dict) else ""
+
+
+def _backup_call(key: str, query: str, limit: int) -> list:
+    """One request; raises on any failure. Rows shaped like the engines'."""
+    req = urllib.request.Request(
+        _provider_url(BACKUP_SEARCH_URL),
+        data=json.dumps({"query": query[:400], "max_results": max(1, min(20, int(limit))),
+                         "search_depth": "basic"}).encode("utf-8"),
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                 "User-Agent": "MillenAI/%s" % APP_VERSION})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        got = json.loads(r.read(2_000_000).decode("utf-8", "replace"))
+    return [{"title": str(x.get("title") or ""), "href": str(x.get("url") or ""),
+             "body": str(x.get("content") or "")[:600]}
+            for x in (got.get("results") or []) if isinstance(x, dict) and x.get("url")]
+
+
+def _backup_text(key: str, query: str, limit: int) -> list:
+    """The backup's rows, or [] (no key, a test copy, any failure)."""
+    if not key or ((SEARCH_STUB or _hook_arg("search-fixture")) and not _PROVIDER_STUB):
+        return []
+    _search_note("tavily")
+    try:
+        return _backup_call(key, query, limit)
+    except Exception:
+        return []
+
+
 def _ddg_text(query: str, limit: int = 5, timelimit=None) -> list:
     """Raw engine hits, trying several backends until one answers.
     Never raises — an empty list means every engine struck out.
     `timelimit` ('d', 'w', 'm', 'y'): the engine's own date filter (6b520)."""
     proxy = _search_proxy() if IS_WIN else None
+    key = _backup_search_key()
+    if key and time.time() < _search_down["until"]:
+        rows = _backup_text(key, query, limit)
+        if rows:
+            return rows
+        key = ""                       # it failed too: the engines, and no second try
     for backend in _SEARCH_BACKENDS:
         if not search_engine_ok(backend):
             continue
@@ -23459,9 +23509,16 @@ def _ddg_text(query: str, limit: int = 5, timelimit=None) -> list:
             rows = (DDGS(proxy=proxy) if proxy else DDGS()).text(
                 query, max_results=limit, backend=backend, timelimit=timelimit)
             if rows:
+                _search_down["until"] = 0.0
                 return rows
         except Exception:
-            continue
+            pass
+        if key:                        # right after the first engine, before the second
+            rows = _backup_text(key, query, limit)
+            key = ""
+            if rows:
+                _search_down["until"] = time.time() + BACKUP_HOLD_S
+                return rows
     return []
 
 
@@ -46366,6 +46423,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                              "turbo": bool(profile_local(self.ctx).get("turbo")),
                              "bench": [lbl for lbl, _c in cloud_bench()],
                              "providers": provs,
+                             "search": bool(_backup_search_key()),
                              # ESTIMATED balances (6b441): only a provider
                              # the person set one for; never a key
                              "balance": cloud_balance_est(self.ctx)})
@@ -47310,6 +47368,33 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                         pass
                 _set_turbo(self.ctx, False)
                 self._send_json({"ok": True, "off": True})
+                return
+            if which == "search":
+                # the search backup's key: tested with one real search, kept beside the cloud keys, and it
+                # never turns cloud models on
+                if len(key) < 12:
+                    self._send_json({"ok": False, "err": "Paste the whole key."})
+                    return
+                try:
+                    _backup_call(key, "test", 1)
+                except urllib.error.HTTPError as exc:
+                    self._send_json({"ok": False, "err": "Tavily refused that key (HTTP %s)." % exc.code})
+                    return
+                except Exception:
+                    self._send_json({"ok": False, "err": "Couldn\u2019t reach Tavily. Nothing was changed."})
+                    return
+                try:
+                    with _cloud_txn():
+                        cur = _cloud_read_strict()
+                        cur["search"] = {"key": key}
+                        _cloud_write_to(self.ctx, cur)
+                except StaleProfile:
+                    raise
+                except Exception:
+                    self._send_json({"ok": False, "err": _KEY_NOT_SAVED})
+                    return
+                _search_down["until"] = 0.0
+                self._send_json({"ok": True, "search": True})
                 return
             spec = {
                 # defaults only matter when discovery fails (6b307):
@@ -57119,6 +57204,9 @@ __HZ_FONTS__
 }
 /* ---- the Look and Effects rows in Settings > About, in the pane's own row style */
 #look-row,#fx-level-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* Classic: the Look and Dictation rows match Update channel's size and select */
+html:not(.hz) #look-row,html:not(.hz) #dictlang-row{font-size:12px;margin:6px 0}
+html:not(.hz) #look-sel,html:not(.hz) #dict-lang{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
 #fx-level-note{font-size:12px;color:#9aa6c6;margin:-4px 0 8px}
 /* ---- a phone-width window (6b534): the lockup steps aside for the lanes; the mode
    and the effort take their own row in the composer */
@@ -59870,6 +59958,94 @@ html.tl:not(.tl-fs).hz #main:not(:has(#hero)) #chat-scroll:not(.fn-stuck){
 .hz #about-veil #us-plot{max-width:100%;overflow:hidden}
 .hz #about-veil #us-svg{display:block;width:100%;max-width:100%;height:auto}
 /* ==== TIGHT-2 (6b691): end ==== */
+/* ==== VPN TWIN (7.0.2, per Patrick: "get the settings to look more like they used to ... like in our VPN app, they
+   just look so bland"; picked: "VPN twin, but no globe in the background"). The lockup and the machine's facts head
+   the rail, a white bar marks the section, headings are spaced mono capitals, rows sit on hairlines with no boxes,
+   switches are white, over a still field of stars. Last in the sheet so it wins. ==== */
+.hz #about-veil{--tw-ui:'Space Grotesk','Inter',system-ui,sans-serif;--tw-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --tw-line:rgba(255,255,255,0.13);--tw-dim:#8b8d95;--sl-ui:var(--tw-ui);--hz-font-ui:var(--tw-ui);--sans:var(--tw-ui);--helv:var(--tw-ui);--disp:var(--tw-ui)}
+.hz #about-veil #about-card{font-family:var(--tw-ui);border:1px solid rgba(255,255,255,0.16);background-color:#121217;
+  background-image:radial-gradient(1.4px 1.4px at 8% 12%,rgba(255,255,255,0.72),transparent),radial-gradient(1.4px 1.4px at 19% 71%,rgba(255,255,255,0.48),transparent),
+    radial-gradient(1.8px 1.8px at 31% 33%,rgba(220,230,255,0.64),transparent),radial-gradient(1.4px 1.4px at 38% 90%,rgba(255,255,255,0.56),transparent),
+    radial-gradient(1.4px 1.4px at 47% 8%,rgba(255,255,255,0.64),transparent),radial-gradient(1.4px 1.4px at 55% 58%,rgba(220,230,255,0.40),transparent),
+    radial-gradient(2px 2px at 64% 22%,rgba(255,255,255,0.80),transparent),radial-gradient(1.4px 1.4px at 71% 80%,rgba(255,255,255,0.56),transparent),
+    radial-gradient(1.4px 1.4px at 79% 41%,rgba(255,255,255,0.48),transparent),radial-gradient(1.2px 1.2px at 86% 9%,rgba(255,226,190,0.80),transparent),
+    radial-gradient(1.4px 1.4px at 91% 63%,rgba(220,230,255,0.64),transparent),radial-gradient(1.4px 1.4px at 96% 31%,rgba(255,255,255,0.56),transparent),
+    linear-gradient(180deg,#101014,#17171d)}
+@media (min-width:641px){
+.hz #about-veil #about-card{width:min(900px,calc(100vw - 32px));height:min(700px,calc(100vh - 40px));grid-template-columns:248px minmax(0,1fr)}
+.hz #about-veil #set-rail{padding:30px 14px 14px;background:rgba(0,0,0,.22);border-right:1px solid var(--tw-line)}
+.hz #about-veil #about-body{padding:28px 34px 32px}
+.hz #about-veil #set-brand{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 0 20px}
+.hz #about-veil #set-brand #set-wing{width:56px;height:auto}
+.hz #about-veil #set-brand b{font-size:14px;letter-spacing:.12em}
+.hz #about-veil #set-spec{display:block;flex:none;margin:0 6px 14px;padding:0 0 14px;border:0;border-bottom:1px solid var(--tw-line)}
+.hz #about-veil #set-spec>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;margin:0;border:0}
+.hz #about-veil #set-spec :is(dt,dd){margin:0;font:400 11.5px/15px var(--tw-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tw-dim)}
+.hz #about-veil #set-spec dd{color:#d6d7dc;text-align:right;white-space:nowrap}
+}
+/* the rail: words only, a white bar on the one you're in */
+.hz #about-veil #set-nav{gap:2px}
+.hz #about-veil #set-nav .snav .sx-ico,.hz #about-veil .sx-hico{display:none}
+.hz #about-veil .snav,.hz #about-veil #snav-models{flex:none;height:36px;padding:0 20px;border-radius:0 9px 9px 0;border-left:3px solid transparent;font:500 15px/1 var(--tw-ui);color:#b9bac1}
+.hz #about-veil .snav-kid{padding-left:36px;font-size:14px}
+.hz #about-veil #set-nav .snav.on{background:rgba(255,255,255,.07);background-image:none;border-left-color:#fff;color:#fff}
+@media (max-width:640px){.hz #about-veil .snav,.hz #about-veil #snav-models{border-left:0;border-radius:9px;padding:0 12px}}
+/* headings: spaced mono capitals */
+.hz #about-veil .set-h,.hz #about-veil #p-usage>.us-head:first-child .us-title{margin:0 0 10px;font:500 12px/18px var(--tw-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--tw-dim)}
+.hz #about-veil .sx-glab,.hz #about-veil #p-models .sx-mlab,.hz #about-veil .ros-gh,.hz #about-veil .us-k,.hz #about-veil .srv-h,.hz #about-veil .sx-sub{margin:22px 0 4px;
+  font:500 11.5px/18px var(--tw-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--tw-dim)}
+.hz #about-veil .sx-sub2{display:none}
+.hz #about-veil .spane:not(#p-about).on{background:none}
+/* rows on hairlines, no boxes */
+.hz #about-veil .spane .sx-group,.hz #about-veil .sx-advc.sx-group{border:0;border-radius:0;background:none;overflow:visible}
+.hz #about-veil .sx-group>*,.hz #about-veil .sx-group>#sx-ver-row,.hz #about-veil .sx-group>#beta-row,.hz #about-veil .sx-group>#look-row,.hz #about-veil .sx-group>#fx-level-row,
+.hz #about-veil .sx-group>#dictlang-row,.hz #about-veil .sx-group>.toggle-row{padding-left:0;padding-right:0;border-bottom:1px solid var(--tw-line);background-image:none}
+.hz #about-veil .sx-group>.toggle-row:hover,.hz #about-veil .sx-group>label.sx-line:hover{background-color:transparent}
+.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:60px;padding-top:10px;padding-bottom:10px}
+.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,
+.hz #about-veil label.sx-line>span,.hz #about-veil .sx-srow,.hz #about-veil .sx-sleep,.hz #about-veil .ros-row .rn,.hz #about-veil .sx-srv-id b{font-family:var(--tw-ui);font-weight:500;font-size:15.5px;color:#f0f0f3}
+/* a line under the switches and picks that need one */
+.hz #about-veil :is(#autochk-toggle,#micwarm-toggle,#look-row,#fx-level-row)>span:first-of-type{white-space:normal;overflow:visible}
+.hz #about-veil :is(#autochk-toggle,#micwarm-toggle,#look-row,#fx-level-row)>span:first-of-type::after{display:block;font:400 13px/18px var(--tw-ui);color:var(--tw-dim)}
+.hz #about-veil #autochk-toggle>span:first-of-type::after{content:"At launch and once a day."}
+.hz #about-veil #micwarm-toggle>span:first-of-type::after{content:"On for 15 seconds after you dictate."}
+.hz #about-veil #look-row>span:first-of-type::after{content:"Horizon is the new home. Classic is the one before."}
+.hz #about-veil #fx-level-row>span:first-of-type::after{content:"How much of the page moves."}
+/* switches: white when on, a round knob */
+.hz #about-veil .switch,.hz #about-veil input[type=checkbox].sx-sw{width:44px;height:26px;border-radius:13px;background:#2b2c32}
+.hz #about-veil .switch::after,.hz #about-veil input[type=checkbox].sx-sw::after{top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#9a9ba2}
+.hz #about-veil .toggle-row.on .switch,.hz #about-veil input[type=checkbox].sx-sw:checked{background:#ededee}
+.hz #about-veil .toggle-row.on .switch::after,.hz #about-veil input[type=checkbox].sx-sw:checked::after{left:3px;transform:translateX(18px);background:#121217}
+/* keys and picks: squared */
+.hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet,.hz #about-veil .ros-row .rrm,.hz #about-veil .ros-row .rin{border-radius:10px;border:1px solid rgba(255,255,255,.1);background:#1c1d23;font-family:var(--tw-ui);font-weight:600;color:#f0f0f3}
+.hz #about-veil .about-btn:hover:not(:disabled),.hz #about-veil .ros-row .rrm:hover,.hz #about-veil .ros-row .rin:hover{background:#26272e;border-color:rgba(255,255,255,.2)}
+.hz #about-veil .about-btn.danger{border-color:rgba(232,65,90,.45)}
+.hz #about-veil .sl-seg,.hz #about-veil .sl-menu{border-radius:10px}
+.hz #about-veil .sx-link{color:#fff;text-decoration:underline;text-underline-offset:3px}
+/* About: the version large in the wide face, as the VPN's */
+.hz #about-veil .sx-abhero{gap:6px;margin:4px 0 18px;padding:10px 0 6px;background:none;border-radius:0}
+.hz #about-veil .sx-abhero .sx-abver{font:400 44px/1.1 'Michroma',var(--tw-ui);letter-spacing:.02em;text-shadow:none}
+@media (min-width:641px){.hz #about-veil .sx-abhero .sx-ablock{display:none}}
+.hz #about-veil #sx-g-about>*{min-height:56px}
+.hz #about-veil #sx-g-about>.sx-site,.hz #about-veil #p-about .sx-site{color:#d6d7dc}
+/* Models, Cloud, Servers, Usage: the same rows; only what you press keeps an edge */
+.hz #about-veil .ros-row,.hz #about-veil #p-models .ros-row{padding-left:0;padding-right:0;border:0;border-radius:0;border-bottom:1px solid var(--tw-line);background:none}
+.hz #about-veil .ros-gh+.ros-row,.hz #about-veil #roster>.ros-row:first-child{border-top:0}
+.hz #about-veil #cloudkey-box,.hz #about-veil .us-grid,.hz #about-veil .us-card.us-chart,.hz #about-veil #p-models #autoclean-bar,.hz #about-veil #srv-add.sx-open{padding-left:0;padding-right:0;border:0;border-bottom:1px solid var(--tw-line);border-radius:0;background:none}
+.hz #about-veil .sx-srv{border:0;border-bottom:1px solid var(--tw-line);border-radius:0;background:none}
+.hz #about-veil .sx-srv-top,.hz #about-veil .sx-srv>.sx-srow,.hz #about-veil .sx-srv>.sx-advb,.hz #about-veil .sx-srv>.srv-msg,.hz #about-veil .sx-srv>.sx-srv-adv{padding-left:0;padding-right:0;background-image:none}
+.hz #about-veil #p-models,.hz #about-veil .snav[data-pane="p-models"]{--sx-hue:255,255,255}
+.hz #about-veil #p-models #plan-row .set-card,.hz #about-veil #p-models #studio-row .studio{border:1px solid var(--tw-line);background:rgba(255,255,255,.03)}
+.hz #about-veil #p-models #plan-row .set-card.current{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.09)}
+/* the VPN's order: lockup, facts, then the sections */
+@media (min-width:641px){.hz #about-veil #set-brand{order:-2}.hz #about-veil #set-spec{order:-1}}
+.hz #about-veil #sx-p-general>.sx-sub2+.sx-glab{display:none}
+.hz #about-veil #p-cloud .sx-cline,.hz #about-veil #p-servers .srv-about{margin:0 0 18px}
+.hz #about-veil #p-usage .us-title{font:500 12px/18px var(--tw-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--tw-dim)}
+.hz #about-veil #p-usage .us-title svg{display:none}
+@media (max-width:640px){.hz #about-veil #set-rail{margin-right:48px}}   /* the sideways rail ends before the x */
+/* ==== VPN TWIN: end ==== */
 </style>
 </head>
 <body>
@@ -60496,7 +60672,7 @@ __CODE_ROWS__
     </section>
     <section class="spane" id="p-cloud">
       <div class="set-h">Cloud</div>
-      <p class="tdesc">Optional. While on, cloud models answer and your prompts leave your machines. Gemini pictures and video go to Google whenever a Gemini key is saved. Keys stay saved when off. A question that needs the web goes, as typed, to DuckDuckGo, and to Brave when DuckDuckGo has nothing; weather and place questions send the place name.</p>
+      <p class="tdesc">Optional. While on, cloud models answer and your prompts leave your machines. Gemini pictures and video go to Google whenever a Gemini key is saved. Keys stay saved when off. A question that needs the web goes, as typed, to DuckDuckGo, and to Brave when DuckDuckGo has nothing; weather and place questions send the place name. With a Tavily search backup key saved, Tavily gets the search words when DuckDuckGo gives nothing.</p>
       <label id="turbo-row" hidden><input type="checkbox" id="turbo">
         <span>Cloud models</span></label>
       <div id="turbo-note" hidden></div>
@@ -60507,6 +60683,7 @@ __CODE_ROWS__
             <option value="groq">Groq (free tier)</option>
             <option value="claude">Claude (paid)</option>
             <option value="kimi">Kimi K3 (paid)</option>
+            <option value="search">Search backup: Tavily (free tier)</option>
           </select>
           <input id="ck-key" type="password" autocomplete="off"
                  placeholder="API key">
@@ -71487,6 +71664,12 @@ function pickServerModel(label){
     if(e.key==="Tab"){e.preventDefault();$("#srvall-close").focus();}});
 })();
 loadServers(false).then(()=>{if(srvList.some(s=>s.paired))loadServers(true);});
+$("#ck-provider").addEventListener("change",async()=>{
+  const note=$("#ck-note");note.textContent="";
+  if($("#ck-provider").value!=="search")return;
+  try{const c=await(await api("/api/cloud")).json();
+    note.textContent=c.search?"A search backup key is saved.":"Get a free key at tavily.com, then paste it here.";}catch(e){}
+});
 $("#ck-save").addEventListener("click",async()=>{
   const note=$("#ck-note"),key=$("#ck-key").value.trim();
   if(!key){note.textContent="Paste a key first.";return;}
@@ -71497,6 +71680,8 @@ $("#ck-save").addEventListener("click",async()=>{
       body:JSON.stringify({provider:$("#ck-provider").value,key:key})})).json();
     // a rate-limited key still SAVES (it's a good key) — say what
     // happened rather than claiming it's live when it's resting
+    if(d.ok&&d.search){note.textContent="✓ Search backup saved. It’s used when DuckDuckGo gives nothing.";
+      $("#ck-key").value="";return;}
     if(d.ok){note.textContent=d.warn?"⏳ "+d.warn
         :"✓ "+d.name+" works. Cloud models are on.";
       $("#ck-key").value="";
@@ -76295,6 +76480,14 @@ function setLook(v,quiet){
   v=v==="classic"?"classic":"horizon";
   hzTraceKill();
   try{localStorage.setItem("millen.look",v);}catch(e){}
+  // A CHANGE OF LOOK RELOADS THE PAGE (7.0.2, per Patrick: "clicking the classic interface option totally breaks
+  // it"): Horizon rebuilds Settings in place, and Classic's sheet can't dress that (icons filled the window). A reload
+  // draws the picked look from scratch, after any answer being written; Settings comes back open.
+  if(!quiet&&document.documentElement.classList.contains("hz")!==(v==="horizon")){
+    let kept=false;
+    try{kept=localStorage.getItem("millen.look")===v;if(kept)sessionStorage.setItem("millen.look.back","1");}catch(e){}
+    if(kept){const go=()=>{if(document.body.classList.contains("gen"))setTimeout(go,500);else location.reload();};go();return;}
+  }
   const sel=$("#look-sel");if(sel&&sel.value!==v)sel.value=v;
   const root=document.documentElement,was=root.classList.contains("hz");
   if(v==="horizon"&&!was){root.classList.add("hz");hzStart();
@@ -76417,6 +76610,8 @@ function hzInit(){
   const sel=$("#look-sel");
   if(sel){try{sel.value=localStorage.getItem("millen.look")==="classic"?"classic":"horizon";}catch(e){}
     sel.addEventListener("change",()=>setLook(sel.value));}
+  try{if(sessionStorage.getItem("millen.look.back")){sessionStorage.removeItem("millen.look.back");
+    setTimeout(()=>{if(typeof openAbout==="function")openAbout(hzLook==="classic"?"p-about":"sx-p-look");},900);}}catch(e){}
   hzMenuWire();
   const clist=$("#chat-list");
   if(clist&&window.MutationObserver)new MutationObserver(()=>{if(root.classList.contains("hz")){hzSideLive();hzRenameCheck();}}).observe(clist,{childList:true});
@@ -77740,7 +77935,7 @@ function sxSetPanes(v,g){
   [up,bd].forEach(n=>{if(n)n.classList.add("sx-gone");});
   const av=g("#about-ver"),bn=bd&&(/\d+/.exec(bd.textContent)||[])[0];if(av&&bn&&av.textContent.indexOf("build")<0)av.textContent=av.textContent.trim()+" (build "+bn+")";
   const line=document.createElement("p");line.id="sx-aboutline";line.className="sx-aboutline";
-  const h=ab.querySelector(".set-h");(h?h.after(line):ab.prepend(line));if(sp){sp.classList.add("sx-gone");ab.appendChild(sp);}
+  const h=ab.querySelector(".set-h");(h?h.after(line):ab.prepend(line));   // the facts (sp) stay at the head of the rail (VPN twin)
   // THE HERO (7.0, per Patrick: "our about window lost its prettiness"): 6.1's About in this look, the mark and
   // the lockup, the version large under them in the Ultra ice, then the facts line and the site as before
   const hero=document.createElement("div");hero.id="sx-abhero";hero.className="sx-abhero";

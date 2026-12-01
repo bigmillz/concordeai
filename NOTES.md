@@ -23505,3 +23505,14 @@ time, and keeps **Check now** beside Remove outdated models. Classic is unchange
 hidden: its words name Classic's colours. Pins updated: `_px_tight_ok` wants descriptions, and the no-boxed-card
 check skips `p-models`. One-click DigitalOcean/Vultr model servers were never in ConcordeAI (that is ConcordeVPN's
 create-a-server); per Patrick they are 7.1, designed first.
+
+## 7.0.2 (build 285)
+
+Per Patrick, from the Playground. Settings under Horizon takes the VPN app's layout, which is Classic's: lockup and
+machine facts heading the rail, a white bar on the open section, spaced mono capitals, hairline rows, white switches, a
+still starfield and no globe (the "VPN TWIN" style block, last in the sheet; #set-spec stays in the rail). A change of
+Look reloads the page: Horizon rebuilds Settings in place and Classic drew it with window-high icons. Live search gets a
+backup (Tavily, key in cloud.json under "search"): a VPN's datacenter address drew a bot page from DuckDuckGo and 429
+from Brave, so every search came back empty. Cut after parse, stand-in search checks and screenshots only; the full
+gauntlet was not run (Patrick's call), and older style pins are expected to disagree with the new Settings.
+
