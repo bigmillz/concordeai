@@ -45393,7 +45393,12 @@ HZ_FONT_FILES = (("Michroma", "Michroma-Regular.ttf", "normal"),
                  # fonts/OFL-SourceSerif4.txt). Since 6b692 it is also the home greeting's face; its optical-size axis
                  # (opsz) is on automatic, so the large greeting is drawn with the display cut. Until the file loads the
                  # stack falls to Charter / Iowan Old Style / Georgia, which a Mac has.
-                 ("Source Serif 4", "SourceSerif4Variable.woff2", "normal", "200 900", "woff2"))
+                 ("Source Serif 4", "SourceSerif4Variable.woff2", "normal", "200 900", "woff2"),
+                 # SETTINGS AS THE VPN'S (per Patrick: "more closely mimic the VPN settings"): ConcordeVPN's two faces,
+                 # for Settings alone (OFL 1.1, their licences beside them in fonts/)
+                 ("Space Grotesk", "SpaceGrotesk-Variable.ttf", "normal", "300 700"),
+                 ("IBM Plex Mono", "IBMPlexMono-Regular.ttf", "normal", "400"),
+                 ("IBM Plex Mono", "IBMPlexMono-Medium.ttf", "normal", "500"))
 _HZ_FONT_RX = re.compile(r"/static/fonts/([A-Za-z0-9_-]+\.(?:ttf|otf|woff2?))")
 # NO FONT HOST AT RUNTIME (6b692, per Patrick: the type is one system; supersedes 6b620's "local first").
 # The page names four faces and all four ship in fonts/: Inter (the interface), Source Serif 4 (the
@@ -62593,90 +62598,102 @@ html.hz body #hz-menu .hz-opt[aria-checked=true]>b:not(#_)::after{background:var
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner:not(#_){max-width:calc(var(--col-w) + 2 * var(--hz-col-side,var(--sp-10)))}
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer:not(#_){max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
 /* ==== QA-7 (6b787): end ==== */
-/* ==== VPN TWIN (7.0.2, per Patrick: "get the settings to look more like they used to ... like in our VPN app, they
-   just look so bland"; picked: "VPN twin, but no globe in the background"). The lockup and the machine's facts head
-   the rail, a white bar marks the section, headings are spaced mono capitals, rows sit on hairlines with no boxes,
-   switches are white, over a still field of stars. Last in the sheet so it wins. ==== */
-.hz #about-veil{--tw-ui:'Space Grotesk','Inter',system-ui,sans-serif;--tw-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
-  --tw-line:rgba(255,255,255,0.13);--tw-dim:#8b8d95;--sl-ui:var(--tw-ui);--hz-font-ui:var(--tw-ui);--sans:var(--tw-ui);--helv:var(--tw-ui);--disp:var(--tw-ui)}
-.hz #about-veil #about-card{font-family:var(--tw-ui);border:1px solid rgba(255,255,255,0.16);background-color:#121217;
-  background-image:radial-gradient(1.4px 1.4px at 8% 12%,rgba(255,255,255,0.72),transparent),radial-gradient(1.4px 1.4px at 19% 71%,rgba(255,255,255,0.48),transparent),
-    radial-gradient(1.8px 1.8px at 31% 33%,rgba(220,230,255,0.64),transparent),radial-gradient(1.4px 1.4px at 38% 90%,rgba(255,255,255,0.56),transparent),
-    radial-gradient(1.4px 1.4px at 47% 8%,rgba(255,255,255,0.64),transparent),radial-gradient(1.4px 1.4px at 55% 58%,rgba(220,230,255,0.40),transparent),
-    radial-gradient(2px 2px at 64% 22%,rgba(255,255,255,0.80),transparent),radial-gradient(1.4px 1.4px at 71% 80%,rgba(255,255,255,0.56),transparent),
-    radial-gradient(1.4px 1.4px at 79% 41%,rgba(255,255,255,0.48),transparent),radial-gradient(1.2px 1.2px at 86% 9%,rgba(255,226,190,0.80),transparent),
-    radial-gradient(1.4px 1.4px at 91% 63%,rgba(220,230,255,0.64),transparent),radial-gradient(1.4px 1.4px at 96% 31%,rgba(255,255,255,0.56),transparent),
-    linear-gradient(180deg,#101014,#17171d)}
+/* ==== SETTINGS AS THE VPN'S (per Patrick: "more closely mimic the VPN settings ... much more refined and detailed"):
+   ConcordeVPN's Settings, measured off its window: Space Grotesk for the words, IBM Plex Mono capitals spaced .2em for
+   the headings and the facts, hairline rows 60 high, white switches, squared keys, a still starfield; no globe. ==== */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_){--v-ui:'Space Grotesk','Inter',system-ui,sans-serif;--v-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --v-line:rgba(255,255,255,.085);--v-dim:#8e9099;--v-ink:#f1f1f4;--v-ink2:#c3c4cb}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{font-family:var(--v-ui);border:1px solid rgba(255,255,255,.1);border-radius:16px;background-color:#121217;
+  background-image:radial-gradient(1.4px 1.4px at 8% 12%,rgba(255,255,255,.7),transparent),radial-gradient(1.4px 1.4px at 19% 71%,rgba(255,255,255,.45),transparent),
+    radial-gradient(1.8px 1.8px at 31% 33%,rgba(220,230,255,.6),transparent),radial-gradient(1.4px 1.4px at 38% 90%,rgba(255,255,255,.5),transparent),
+    radial-gradient(1.4px 1.4px at 47% 8%,rgba(255,255,255,.6),transparent),radial-gradient(1.4px 1.4px at 55% 58%,rgba(220,230,255,.4),transparent),
+    radial-gradient(2px 2px at 64% 22%,rgba(255,255,255,.75),transparent),radial-gradient(1.4px 1.4px at 71% 80%,rgba(255,255,255,.5),transparent),
+    radial-gradient(1.4px 1.4px at 79% 41%,rgba(255,255,255,.45),transparent),radial-gradient(1.6px 1.6px at 86% 9%,rgba(255,226,190,.7),transparent),
+    radial-gradient(1.4px 1.4px at 91% 63%,rgba(220,230,255,.6),transparent),radial-gradient(1.4px 1.4px at 96% 31%,rgba(255,255,255,.5),transparent),
+    radial-gradient(1.2px 1.2px at 24% 48%,rgba(255,255,255,.35),transparent),radial-gradient(1.2px 1.2px at 83% 92%,rgba(255,255,255,.35),transparent),
+    linear-gradient(180deg,#0f0f13,#17171d)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card :is(button,input,select,textarea,label,span,b,p,div,a){font-family:inherit}
 @media (min-width:641px){
-.hz #about-veil #about-card{width:min(900px,calc(100vw - 32px));height:min(700px,calc(100vh - 40px));grid-template-columns:248px minmax(0,1fr)}
-.hz #about-veil #set-rail{padding:30px 14px 14px;background:rgba(0,0,0,.22);border-right:1px solid var(--tw-line)}
-.hz #about-veil #about-body{padding:28px 34px 32px}
-.hz #about-veil #set-brand{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 0 20px}
-.hz #about-veil #set-brand #set-wing{width:56px;height:auto}
-.hz #about-veil #set-brand b{font-size:14px;letter-spacing:.12em}
-.hz #about-veil #set-spec{display:block;flex:none;margin:0 6px 14px;padding:0 0 14px;border:0;border-bottom:1px solid var(--tw-line)}
-.hz #about-veil #set-spec>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;margin:0;border:0}
-.hz #about-veil #set-spec :is(dt,dd){margin:0;font:400 11.5px/15px var(--tw-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tw-dim)}
-.hz #about-veil #set-spec dd{color:#d6d7dc;text-align:right;white-space:nowrap}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{width:min(920px,calc(100vw - 32px));height:min(720px,calc(100vh - 40px));grid-template-columns:260px minmax(0,1fr)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-rail{padding:30px 16px 16px;background:rgba(0,0,0,.24);border-right:1px solid var(--v-line)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-body{padding:30px 36px 36px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 0 22px;margin:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand #set-wing{width:58px;height:auto}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand b{font-family:'Michroma',var(--v-ui);font-size:14px;letter-spacing:.12em}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec{display:block;margin:0 4px 16px;padding:0 0 16px;border:0;border-bottom:1px solid var(--v-line);background:none;border-radius:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec>div:not(.sx-gone){display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:0;padding:3px 0;margin:0;border:0;background:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec :is(dt,dd){margin:0;font:400 11.5px/16px var(--v-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec dd{color:#d8d9de;text-align:right;white-space:nowrap}
 }
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sx-set-title{display:none}
 /* the rail: words only, a white bar on the one you're in */
-.hz #about-veil #set-nav{gap:2px}
-.hz #about-veil #set-nav .snav .sx-ico,.hz #about-veil .sx-hico{display:none}
-.hz #about-veil .snav,.hz #about-veil #snav-models{flex:none;height:36px;padding:0 20px;border-radius:0 9px 9px 0;border-left:3px solid transparent;font:500 15px/1 var(--tw-ui);color:#b9bac1}
-.hz #about-veil .snav-kid{padding-left:36px;font-size:14px}
-.hz #about-veil #set-nav .snav.on{background:rgba(255,255,255,.07);background-image:none;border-left-color:#fff;color:#fff}
-@media (max-width:640px){.hz #about-veil .snav,.hz #about-veil #snav-models{border-left:0;border-radius:9px;padding:0 12px}}
-/* headings: spaced mono capitals */
-.hz #about-veil .set-h,.hz #about-veil #p-usage>.us-head:first-child .us-title{margin:0 0 10px;font:500 12px/18px var(--tw-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--tw-dim)}
-.hz #about-veil .sx-glab,.hz #about-veil #p-models .sx-mlab,.hz #about-veil .ros-gh,.hz #about-veil .us-k,.hz #about-veil .srv-h,.hz #about-veil .sx-sub{margin:22px 0 4px;
-  font:500 11.5px/18px var(--tw-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--tw-dim)}
-.hz #about-veil .sx-sub2{display:none}
-.hz #about-veil .spane:not(#p-about).on{background:none}
-/* rows on hairlines, no boxes */
-.hz #about-veil .spane .sx-group,.hz #about-veil .sx-advc.sx-group{border:0;border-radius:0;background:none;overflow:visible}
-.hz #about-veil .sx-group>*,.hz #about-veil .sx-group>#sx-ver-row,.hz #about-veil .sx-group>#beta-row,.hz #about-veil .sx-group>#look-row,.hz #about-veil .sx-group>#fx-level-row,
-.hz #about-veil .sx-group>#dictlang-row,.hz #about-veil .sx-group>.toggle-row{padding-left:0;padding-right:0;border-bottom:1px solid var(--tw-line);background-image:none}
-.hz #about-veil .sx-group>.toggle-row:hover,.hz #about-veil .sx-group>label.sx-line:hover{background-color:transparent}
-.hz #about-veil #beta-row,.hz #about-veil #look-row,.hz #about-veil #fx-level-row,.hz #about-veil #dictlang-row,.hz #about-veil .toggle-row,.hz #about-veil .sx-row,.hz #about-veil .sx-line{min-height:60px;padding-top:10px;padding-bottom:10px}
-.hz #about-veil .sx-rowt b,.hz #about-veil .toggle-row>span,.hz #about-veil #p-about .toggle-row span,.hz #about-veil #beta-row>span,.hz #about-veil #look-row>span,.hz #about-veil #fx-level-row>span,.hz #about-veil #dictlang-row>span,
-.hz #about-veil label.sx-line>span,.hz #about-veil .sx-srow,.hz #about-veil .sx-sleep,.hz #about-veil .ros-row .rn,.hz #about-veil .sx-srv-id b{font-family:var(--tw-ui);font-weight:500;font-size:15.5px;color:#f0f0f3}
-/* a line under the switches and picks that need one */
-.hz #about-veil :is(#autochk-toggle,#micwarm-toggle,#look-row,#fx-level-row)>span:first-of-type{white-space:normal;overflow:visible}
-.hz #about-veil :is(#autochk-toggle,#micwarm-toggle,#look-row,#fx-level-row)>span:first-of-type::after{display:block;font:400 13px/18px var(--tw-ui);color:var(--tw-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav{gap:2px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .sx-ico{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{height:38px;padding:0 18px;gap:0;border-radius:0 9px 9px 0;border-left:3px solid transparent;background:none;font:500 15.5px/1 var(--v-ui);letter-spacing:0;color:#b6b8bf}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav:hover{color:#fff;background:rgba(255,255,255,.04)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav.on{background:rgba(255,255,255,.075);border-left-color:#fff;color:#fff}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav-kid{padding-left:18px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx3-navh{margin:16px 0 4px 21px;font:500 11px/16px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
+@media (max-width:640px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{border-left:0;border-radius:9px;padding:0 12px}html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec{display:none}}
+/* headings: spaced mono capitals, as the VPN's ABOUT and GENERAL */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .spane>.set-h,html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-usage>.us-head:first-child .us-title{margin:0 0 8px;font:500 12.5px/18px var(--v-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .spane>.set-h svg,html.hz #about-veil.sx3.sxv:not(#_):not(#_) .us-title svg,html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-hico{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-glab,.sx-mlab,.ros-gh,.us-k,.srv-h,.sx-sub){margin:26px 0 2px;padding:0;font:500 11.5px/18px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .spane.on{background:none}
+/* rows on hairlines; the title 15.5, its line 13 under it */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group>*{margin:0;padding-left:0;padding-right:0;border:0;border-bottom:1px solid var(--v-line);background:none;background-image:none;border-radius:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-row,.sx3-row,.toggle-row,.sx-line,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,#len-row){min-height:64px;padding-top:12px;padding-bottom:12px;align-items:center}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-rowt>b,.toggle-row>span,.sx-line>span,#beta-row>span,#fx-level-row>span,#dictlang-row>span,#dictmic-row>span,.ckm b,.ros-row .rn,.sx-srv-id b,.sx-srow){font:500 16px/21px var(--v-ui);letter-spacing:0;color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx3-help,.sx-rowt>span,.sx-rowt>div,.ros-row .rd,.ros-row .rg,#up-reldate,.sx-grey,.tdesc,.sx-sub2,.kn-note,#know-line,#know-nums,#know-engine){font:400 13.5px/19px var(--v-ui);letter-spacing:0;color:var(--v-dim)}
 /* switches: white when on, a round knob */
-.hz #about-veil .switch,.hz #about-veil input[type=checkbox].sx-sw{width:44px;height:26px;border-radius:13px;background:#2b2c32}
-.hz #about-veil .switch::after,.hz #about-veil input[type=checkbox].sx-sw::after{top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#9a9ba2}
-.hz #about-veil .toggle-row.on .switch,.hz #about-veil input[type=checkbox].sx-sw:checked{background:#ededee}
-.hz #about-veil .toggle-row.on .switch::after,.hz #about-veil input[type=checkbox].sx-sw:checked::after{left:3px;transform:translateX(18px);background:#121217}
-/* keys and picks: squared */
-.hz #about-veil .about-btn,.hz #about-veil .bm-btn,.hz #about-veil .about-btn.slim,.hz #about-veil .about-btn.quiet,.hz #about-veil .ros-row .rrm,.hz #about-veil .ros-row .rin{border-radius:10px;border:1px solid rgba(255,255,255,.1);background:#1c1d23;font-family:var(--tw-ui);font-weight:600;color:#f0f0f3}
-.hz #about-veil .about-btn:hover:not(:disabled),.hz #about-veil .ros-row .rrm:hover,.hz #about-veil .ros-row .rin:hover{background:#26272e;border-color:rgba(255,255,255,.2)}
-.hz #about-veil .about-btn.danger{border-color:rgba(232,65,90,.45)}
-.hz #about-veil .sl-seg,.hz #about-veil .sl-menu{border-radius:10px}
-.hz #about-veil .sx-link{color:#fff;text-decoration:underline;text-underline-offset:3px}
-/* About: the version large in the wide face, as the VPN's */
-.hz #about-veil .sx-abhero{gap:6px;margin:4px 0 18px;padding:10px 0 6px;background:none;border-radius:0}
-.hz #about-veil .sx-abhero .sx-abver{font:400 44px/1.1 'Michroma',var(--tw-ui);letter-spacing:.02em;text-shadow:none}
-@media (min-width:641px){.hz #about-veil .sx-abhero .sx-ablock{display:none}}
-.hz #about-veil #sx-g-about>*{min-height:56px}
-.hz #about-veil #sx-g-about>.sx-site,.hz #about-veil #p-about .sx-site{color:#d6d7dc}
-/* Models, Cloud, Servers, Usage: the same rows; only what you press keeps an edge */
-.hz #about-veil .ros-row,.hz #about-veil #p-models .ros-row{padding-left:0;padding-right:0;border:0;border-radius:0;border-bottom:1px solid var(--tw-line);background:none}
-.hz #about-veil .ros-gh+.ros-row,.hz #about-veil #roster>.ros-row:first-child{border-top:0}
-.hz #about-veil #cloudkey-box,.hz #about-veil .us-grid,.hz #about-veil .us-card.us-chart,.hz #about-veil #p-models #autoclean-bar,.hz #about-veil #srv-add.sx-open{padding-left:0;padding-right:0;border:0;border-bottom:1px solid var(--tw-line);border-radius:0;background:none}
-.hz #about-veil .sx-srv{border:0;border-bottom:1px solid var(--tw-line);border-radius:0;background:none}
-.hz #about-veil .sx-srv-top,.hz #about-veil .sx-srv>.sx-srow,.hz #about-veil .sx-srv>.sx-advb,.hz #about-veil .sx-srv>.srv-msg,.hz #about-veil .sx-srv>.sx-srv-adv{padding-left:0;padding-right:0;background-image:none}
-.hz #about-veil #p-models,.hz #about-veil .snav[data-pane="p-models"]{--sx-hue:255,255,255}
-.hz #about-veil #p-models #plan-row .set-card,.hz #about-veil #p-models #studio-row .studio{border:1px solid var(--tw-line);background:rgba(255,255,255,.03)}
-.hz #about-veil #p-models #plan-row .set-card.current{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.09)}
-/* the VPN's order: lockup, facts, then the sections */
-@media (min-width:641px){.hz #about-veil #set-brand{order:-2}.hz #about-veil #set-spec{order:-1}}
-.hz #about-veil #sx-p-general>.sx-sub2+.sx-glab{display:none}
-.hz #about-veil #p-cloud .sx-cline,.hz #about-veil #p-servers .srv-about{margin:0 0 18px}
-.hz #about-veil #p-usage .us-title{font:500 12px/18px var(--tw-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--tw-dim)}
-.hz #about-veil #p-usage .us-title svg{display:none}
-@media (max-width:640px){.hz #about-veil #set-rail{margin-right:48px}}   /* the sideways rail ends before the x */
-/* ==== VPN TWIN: end ==== */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.switch,input[type=checkbox].sx-sw){width:48px;height:28px;border-radius:14px;background:#2a2b31;box-shadow:none;border:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.switch,input[type=checkbox].sx-sw)::after{top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#8f9098;box-shadow:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked){background:#eeeef0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked)::after{left:3px;transform:translateX(20px);background:#141419}
+/* keys: squared, a quiet edge */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.about-btn,.bm-btn,.ros-row .rrm,.ros-row .rin){height:40px;padding:0 18px;border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#1b1c22;font:600 15px/1 var(--v-ui);letter-spacing:0;color:var(--v-ink);box-shadow:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.about-btn,.bm-btn,.ros-row .rrm,.ros-row .rin):hover:not(:disabled){background:#25262d;border-color:rgba(255,255,255,.2)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .about-btn.danger{border-color:rgba(232,65,90,.45);color:#ff8c9c}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-link{font:500 14px/1 var(--v-ui);color:var(--v-ink2);text-decoration:underline;text-underline-offset:3px}
+/* the segmented picks, the menus, the fields */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg{height:38px;padding:3px;border-radius:11px;background:#0d0d11;border:1px solid var(--v-line)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button{height:30px;border-radius:8px;font:500 14px/1 var(--v-ui);color:var(--v-ink2)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button[aria-pressed=true],html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button.on{color:#141419}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-hi{top:3px;bottom:3px;left:3px;border-radius:8px;background:#eeeef0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-menu{height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#1b1c22;font:500 14.5px/1 var(--v-ui)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(input[type=text],input[type=password],input[type=search],input[type=number],input:not([type]),textarea){border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#0d0d11;font:400 15px/1.3 var(--v-ui)}
+/* About: the version large in the wide face, one line under it, as the VPN's */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 22px;padding:12px 0 4px;background:none;border-radius:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abver{font:400 52px/1.1 'Michroma',var(--v-ui);letter-spacing:.02em;color:#fafafc;text-shadow:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-absub{margin:0;font:400 15px/20px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-about #sx-g-updates>:first-child{border-top:1px solid var(--v-line)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sxv-lic{padding:6px 0 14px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sxv-lic[hidden]{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-licrow{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border:0;font:400 14px/19px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-licrow b{font-weight:500;color:var(--v-ink)}
+/* Local, Cloud, Servers, Usage: the same rows; only what you press keeps an edge */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.ros-row,#p-models .ros-row){padding-left:0;padding-right:0;border:0;border-radius:0;border-bottom:1px solid var(--v-line);background:none;background-image:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.us-grid,.us-card.us-chart,#p-models #autoclean-bar,#srv-add.sx-open,.sx-srv){padding-left:0;padding-right:0;border:0;border-bottom:1px solid var(--v-line);border-radius:0;background:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(#p-models #plan-row .set-card,#p-models #studio-row .studio,#mg-stats>div){border:1px solid var(--v-line);border-radius:12px;background:rgba(255,255,255,.03)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #plan-row .set-card.current{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.08)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-gone{display:none!important}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button[aria-checked="true"],html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button.on{color:#141419}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button:not([aria-checked="true"]):not(.on):hover{color:#fff;background:none}
+@media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{grid-template-columns:280px minmax(0,1fr)}}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec :is(dt,dd){letter-spacing:.05em}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{height:34px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx3-navh{margin:14px 0 2px 21px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand{padding-bottom:18px}
+@media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-rail{width:270px;min-width:270px;flex:0 0 270px;box-sizing:border-box}}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm{min-height:64px;padding:10px 0;gap:12px;font:500 16px/21px var(--v-ui);color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm .sx3-ckst{font:400 12px/16px var(--v-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec>div.sxv-orig{display:none!important}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-title{font:500 11.5px/18px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-head svg{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm .ckn:empty{display:none}
+/* ==== SETTINGS AS THE VPN'S: end ==== */
 </style>
 </head>
 <body>
@@ -80066,6 +80083,7 @@ function sxSetSimplify(){
     p.appendChild(b);td.before(p);td.classList.add("sx-cfull");}
   sxNight(v,g);
   if(typeof sx3Build==="function")sx3Build(v,g);   // SETTINGS-3 (6b778): seven sections, a flat rail, the app's density
+  if(typeof sxVpn==="function")sxVpn(v,g);         // and dressed as ConcordeVPN's (per Patrick)
 }
 // FIVE PANES (6b625, per Patrick): General is the updates and the microphone (the version with What's new and Check
 // now on one row, the channel, automatic checks, keeping the microphone ready); Appearance is Look and Effects; About is
@@ -80343,6 +80361,7 @@ function sxSrvWire(){
 }
 // a pane asked for by name that now lives inside another (the account is You's)
 function sxSetRedirect(id){
+  if((id==="sx-p-look"||id==="sx-p-voice")&&$("#about-veil.sxv"))id="sx-p-general";   // Appearance and Voice are General's (VPN Settings)
   if(!sxSimple)return id;
   if(typeof sx3On!=="undefined"&&sx3On&&(id==="p-account"||id==="p-know"))id="sx-p-privacy";   // the account, importing, erasing and your stuff are Privacy and data's (6b778)
   if(id==="p-account"){const a=$("#sx-adv-p-persona");const b=a&&a.previousElementSibling;if(a&&a.hidden&&b)b.click();id="p-persona";}
@@ -80519,6 +80538,59 @@ function sx3Build(v,g){
   sx3Switches(v);
 }
 // ==== settings-3 (6b778): end ====
+
+// ==== SETTINGS AS THE VPN'S: begin ====
+// SETTINGS AS THE VPN'S (per Patrick, after 7.0.2: "I want the AI settings to more closely mimic the VPN settings. The AI
+// ones just look kind of dry and like very new software, versus the VPN app where they look much more refined and
+// detailed"; and before: "the About page looks kind of bland, so we may have to pull some features out of General or
+// merge them together. Obviously, don't put V23 super speed in the corner"). ConcordeVPN's Settings, on SETTINGS-3's
+// nodes: the lockup and the machine's facts head the rail; About first, the version large, then the updates, the
+// website and the licences; General holds Appearance and Voice; spaced mono capitals over hairline rows, white
+// switches, squared keys, a still field of stars. The page's own nodes move, so their ids and handlers stay.
+var SXV_LIC=[["ConcordeAI","GPL-3.0 or later"],["Inter","SIL Open Font License 1.1"],["Source Serif 4","SIL Open Font License 1.1"],
+  ["Space Grotesk","SIL Open Font License 1.1"],["IBM Plex Mono","SIL Open Font License 1.1"],["Michroma","SIL Open Font License 1.1"]];
+function sxvLab(t){const l=document.createElement("p");l.className="sx-glab";l.textContent=t;return l;}
+function sxVpn(v,g){
+  if(!v||v.classList.contains("sxv")||!v.classList.contains("sx3"))return;v.classList.add("sxv");
+  const rail=g("#set-rail"),brand=g("#set-brand"),spec=g("#set-spec"),nav=g("#set-nav");
+  // the rail: the lockup, the facts, the sections (as the VPN's)
+  if(spec&&brand){spec.classList.remove("sx-group");brand.after(spec);
+    const L={version:"Version","models installed":"Models",chip:"Chip",memory:"Memory"};
+    spec.querySelectorAll(":scope>div").forEach(d=>{const dt=d.querySelector("dt"),k=dt&&dt.textContent.trim().toLowerCase();if(dt&&L[k])dt.textContent=L[k];
+      if(k==="accel")d.classList.remove("sx-gone");});}
+  const av=g("#about-ver"),vrow=av&&av.closest("#set-spec>div");
+  if(vrow){const cl=vrow.cloneNode(true);cl.querySelectorAll("[id]").forEach(e=>e.removeAttribute("id"));vrow.classList.add("sxv-orig");vrow.after(cl);
+    const dd=cl.querySelector("dd"),f=()=>{if(dd)dd.textContent=av.textContent.replace(/\s*\(build \d+\)\s*$/i,"").trim();};f();
+    if(window.MutationObserver)new MutationObserver(f).observe(av,{childList:true,characterData:true,subtree:true});}
+  // About: the version large with one line under it, the updates, then the website and the licences
+  const ab=g("#p-about"),hero=g("#sx-abhero"),gen=g("#sx-p-general");
+  if(ab&&hero){
+    const t=id=>((g(id)||{}).textContent||"").trim(),bn=(/\d+/.exec(t("#sx-build"))||[])[0];
+    const sub=document.createElement("p");sub.className="sxv-absub";
+    const fill=()=>{const mem=t("#spec-mem");sub.textContent=[bn?"Build "+bn:"",t("#spec-chip"),mem&&mem!=="—"?mem:""].filter(Boolean).join(" · ");};
+    fill();if(window.MutationObserver&&g("#spec-mem"))new MutationObserver(fill).observe(g("#spec-mem"),{childList:true,characterData:true,subtree:true});
+    hero.appendChild(sub);
+    const up=g("#sx-g-updates"),ul=up&&up.previousElementSibling,notes=g("#up-notes");
+    if(up){const b=g("#sx-ver-row .sx-rowt b");if(b)b.textContent="Updates";hero.after(up);if(notes)up.after(notes);if(ul&&ul.classList.contains("sx-glab"))ul.remove();}
+    const site=g("#about-site"),key=(txt,f)=>{const k=document.createElement("button");k.type="button";k.className="about-btn slim";k.textContent=txt;k.addEventListener("click",f);return k;};
+    const lic=document.createElement("div");lic.id="sxv-lic";lic.hidden=true;
+    SXV_LIC.forEach(([n,l])=>{const r=document.createElement("div");r.className="sxv-licrow";const a=document.createElement("b");a.textContent=n;const c=document.createElement("span");c.textContent=l;r.append(a,c);lic.appendChild(r);});
+    const lk=key("View",()=>{lic.hidden=!lic.hidden;lk.textContent=lic.hidden?"View":"Hide";lk.setAttribute("aria-expanded",lic.hidden?"false":"true");});
+    const web=sx3Row("Website","flyconcordefly.com",key("Open",()=>{if(site)site.click();}),"sxv-web");
+    const lr=sx3Row("Licences","The app and its typefaces",lk,"sxv-licr");
+    const gl=document.createElement("div");gl.className="sx-group";gl.id="sxv-g-links";gl.append(web,lr,lic);(notes||up||hero).after(gl);
+    const s3=g("#p-about .sx3-site");if(s3)s3.classList.add("sx-gone");
+    const sh=g("#p-about>.set-h");if(sh)sh.textContent="About";}
+  // General: Appearance, then Voice (their own sections go)
+  const look=g("#sx-g-look"),vg=g("#sx3-g-voice"),dn=g("#dictdl-note");
+  if(gen){const gs=gen.querySelector(".sx-sub2");if(gs)gs.classList.add("sx-gone");
+    if(look)gen.append(sxvLab("Appearance"),look);if(vg)gen.append(sxvLab("Voice"),vg);if(dn)gen.appendChild(dn);}
+  ["sx-p-look","sx-p-voice"].forEach(id=>{const pn=g("#"+id);if(pn)pn.classList.add("sx-gone");const b=nav&&nav.querySelector('.snav[data-pane="'+id+'"]');if(b)b.classList.add("sx-gone");});
+  // the rail's order: About first
+  const ra=nav&&nav.querySelector('.snav[data-pane="p-about"]');if(ra)nav.insertBefore(ra,nav.firstElementChild);
+  const body=g("#about-body");if(body&&ab)body.insertBefore(ab,body.firstElementChild);
+}
+// ==== SETTINGS AS THE VPN'S: end ====
 // ==== wake-js (6b710): begin ====
 // THE WAKE, FELT (6b710, per Patrick: "I want more perfect and more VFX too when it launches the server. I want
 // everything perfect."). One short line that follows what the app can know: Sending wake signal (until the packets and
