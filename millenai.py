@@ -62746,6 +62746,9 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #acts-addrow #acts-name{flex:1 1 aut
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #acts-addrow #acts-add{flex:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .acts-row{min-height:64px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group>:is(#ck-note,#turbo-note,.srv-msg,#imp-settings-note):empty{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #manage-note.sxv-pnote{display:block;margin:10px 0 0;min-height:20px;padding:0;font:500 14px/20px var(--v-ui);letter-spacing:0;color:var(--v-ink2)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #manage-note.sxv-pnote:empty{display:block}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #plan-row .set-card:active{transform:scale(.99)}
 /* ==== SETTINGS AS THE VPN'S: end ==== */
 </style>
 </head>
@@ -80641,6 +80644,11 @@ function sxVpn(v,g){
   ["sx-p-look","sx-p-voice"].forEach(id=>{const pn=g("#"+id);if(pn)pn.classList.add("sx-gone");const b=nav&&nav.querySelector('.snav[data-pane="'+id+'"]');if(b)b.classList.add("sx-gone");});
   // What's new opens under the updates, in a box of its own
   {const wn=g("#sx-whatsnew"),nt=g("#up-notes");if(wn&&nt)wn.addEventListener("click",()=>{nt.classList.toggle("sxv-open");wn.setAttribute("aria-expanded",nt.classList.contains("sxv-open")?"true":"false");});}
+  // A preset's answer sits right under the presets (it was at the foot of the pane, off screen: "the preset buttons
+  // don't work"); a click shows at once what it did
+  {const pr=g("#plan-row"),mn=g("#manage-note");if(pr&&mn){pr.after(mn);mn.classList.add("sxv-pnote");mn.setAttribute("role","status");mn.setAttribute("aria-live","polite");}
+   if(pr)pr.addEventListener("click",e=>{const c=e.target.closest&&e.target.closest(".set-card");if(!c||!mn)return;
+     setTimeout(()=>{if(!mn.textContent)mn.textContent="Working\u2026";},0);},true);}
   // Your apps says what it is
   {const h=g("#p-acts>.set-h");if(h&&!g("#sxv-acts-sub")){const t=document.createElement("p");t.id="sxv-acts-sub";t.className="sxv-lede";
     t.textContent="ConcordeAI can work in apps on this Mac when you ask it to. Each app is off until you turn it on.";h.after(t);}}
