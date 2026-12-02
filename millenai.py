@@ -62692,7 +62692,60 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm .sx3-ckst{font:400 1
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec>div.sxv-orig{display:none!important}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-title{font:500 11.5px/18px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-head svg{display:none}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm .ckn:empty{display:none}
+/* TIDIED (7.1 beta 2, per Patrick: "things that are misaligned, things without boxes around them, things that are stuffed together") */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sx-abhero .sx-abver{font-family:'Michroma','Space Grotesk',sans-serif!important;font-size:40px;letter-spacing:.03em;text-transform:uppercase}
+/* the x has a strip of its own: nothing scrolls under it */
+@media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-main{padding-top:54px;box-sizing:border-box}html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-body{padding-top:0}}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-lede{margin:0 0 14px;font:400 14px/20px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes.sxv-open{display:block;box-sizing:border-box;width:auto;margin:14px 0 6px;padding:16px 18px;border:1px solid var(--v-line);border-radius:12px;background:rgba(255,255,255,.03);max-height:300px;overflow:auto;font:400 14px/21px var(--v-ui);color:var(--v-ink2)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes.sxv-open :is(ul,ol){margin:8px 0;padding-left:20px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes.sxv-open li{margin:4px 0}
+/* Local: two even tiles, the makers one line when installed, a model's two lines together, keys centred */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #mg-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #mg-stats>div{padding:14px 16px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #mg-stats dt{font:500 11px/16px var(--v-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #mg-stats dd{margin:4px 0 0;font:500 20px/26px var(--v-ui);color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #plan-row .set-card{padding:16px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;height:auto;min-height:0;padding:16px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>*{flex:1 1 100%;margin:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead{flex:1 1 0;display:flex;align-items:center;gap:10px;min-width:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead b{font:500 16px/21px var(--v-ui);color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead em{font:400 13.5px/19px var(--v-ui);font-style:normal;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead .stgear{margin-left:auto;position:static}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.stacts{flex:0 0 auto;margin-left:auto;display:flex;gap:8px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio:not(:has(>.sthead+.stacts))>.sthead{flex-basis:100%}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row{row-gap:2px;min-height:68px;padding-top:10px;padding-bottom:10px;align-items:center}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row .rn{align-self:end}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row .rd{align-self:start}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.ros-row .rrm,.ros-row .rin,.ros-row .rgo){display:inline-flex;align-items:center;justify-content:center;text-transform:capitalize;cursor:pointer}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #autoclean-bar{gap:14px;padding:6px 0}
+/* Cloud: the names start at the edge when no row has a mark */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models:not(:has(.ckt,.ckx,.ckz)) .ckn{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models:not(:has(.ckt,.ckx,.ckz)) .ckm{grid-template-columns:minmax(0,1fr) auto auto}
+/* Servers: nothing indented off its hairline; a server's presets are boxes, as on this computer */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-srv,html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-srv>*,html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-srv .sx-srv-top,html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-srv .sx-srv-adv{padding-left:0!important;padding-right:0!important}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-sets{margin:18px 0 0;padding:0;border:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-sets .srv-sh{margin:0 0 10px;font:500 11.5px/18px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card{position:relative;margin:0;padding:16px;border:1px solid var(--v-line);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card:hover{border-color:rgba(255,255,255,.3)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card.current{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.08)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card .cur{position:absolute;top:-10px;right:12px;margin:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-sets .srv-hint{margin:12px 0 0;font:400 13.5px/19px var(--v-ui);color:var(--v-dim)}
+@media (max-width:760px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow{grid-template-columns:1fr}}
+/* Usage: the benchmark's controls each on a line with room */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm{margin-top:30px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .bm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm-tg{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 12px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm-hw{margin:0 0 14px;font:400 13.5px/19px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm-pick{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}
+/* Your apps: the field and its key side by side */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #acts-addrow{display:flex;align-items:center;gap:10px;margin-top:14px;border:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #acts-addrow #acts-name{flex:1 1 auto;width:auto;min-width:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #acts-addrow #acts-add{flex:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .acts-row{min-height:64px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group>:is(#ck-note,#turbo-note,.srv-msg,#imp-settings-note):empty{display:none}
 /* ==== SETTINGS AS THE VPN'S: end ==== */
 </style>
 </head>
@@ -72335,7 +72388,7 @@ const CK_PROVS=[["gemini","Gemini"],["groq","Groq"],["claude","Claude"],
 // the paid providers with no balance of their own to ask (Claude): never a
 // free tier, and Kimi shows the figure Moonshot itself reports. Every figure
 // carries a * and the footnote is always on the row. Pure, so node runs it.
-const CK_BAL_IDS=["claude"];
+const CK_BAL_IDS=[];   // the estimated Claude balance is gone (7.1, per Patrick: "remove the Claude balance ... a deprecated feature")
 const CK_BAL_NOTE="* Estimated from this app\u2019s calls since you set it. The real figure is at console.anthropic.com.";
 function ckBalUsd(n){
   const v=Math.round((+n||0)*100)/100;
@@ -74009,7 +74062,7 @@ function actsPaint(){
   const v=actsView,box=$("#acts-list"),lv=$("#acts-level"),nt=$("#acts-level-note");if(!v||!box)return;
   if(lv&&lv.value!==v.autonomy)lv.value=v.autonomy;     // a drawn select repaints itself (slSel)
   if(nt)nt.textContent=ACTS_LEVEL[v.autonomy]||"";
-  box.innerHTML=(v.apps||[]).map(a=>{const sub=actsSub(a),bi=a.name==="Audio Hijack"||a.name==="Sound";
+  box.innerHTML=(v.apps||[]).filter(a=>a.installed||a.on||a.name!=="Audio Hijack").map(a=>{const sub=actsSub(a),bi=a.name==="Audio Hijack"||a.name==="Sound";
     return '<div class="sx-srow acts-row" data-n="'+esc(a.name)+'"><div class="sx-rowt"><b>'+esc(a.name)+'</b>'
       +(sub?'<span class="sx-grey">'+esc(sub)+'</span>':"")+'</div><div class="acts-ctl">'
       +(bi?"":'<button type="button" class="acts-rm" aria-label="Remove '+esc(a.name)+'">Remove</button>')
@@ -80586,6 +80639,11 @@ function sxVpn(v,g){
   if(gen){const gs=gen.querySelector(".sx-sub2");if(gs)gs.classList.add("sx-gone");
     if(look)gen.append(sxvLab("Appearance"),look);if(vg)gen.append(sxvLab("Voice"),vg);if(dn)gen.appendChild(dn);}
   ["sx-p-look","sx-p-voice"].forEach(id=>{const pn=g("#"+id);if(pn)pn.classList.add("sx-gone");const b=nav&&nav.querySelector('.snav[data-pane="'+id+'"]');if(b)b.classList.add("sx-gone");});
+  // What's new opens under the updates, in a box of its own
+  {const wn=g("#sx-whatsnew"),nt=g("#up-notes");if(wn&&nt)wn.addEventListener("click",()=>{nt.classList.toggle("sxv-open");wn.setAttribute("aria-expanded",nt.classList.contains("sxv-open")?"true":"false");});}
+  // Your apps says what it is
+  {const h=g("#p-acts>.set-h");if(h&&!g("#sxv-acts-sub")){const t=document.createElement("p");t.id="sxv-acts-sub";t.className="sxv-lede";
+    t.textContent="ConcordeAI can work in apps on this Mac when you ask it to. Each app is off until you turn it on.";h.after(t);}}
   // the rail's order: About first
   const ra=nav&&nav.querySelector('.snav[data-pane="p-about"]');if(ra)nav.insertBefore(ra,nav.firstElementChild);
   const body=g("#about-body");if(body&&ab)body.insertBefore(ab,body.firstElementChild);
