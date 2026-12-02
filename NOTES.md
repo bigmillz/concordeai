@@ -26677,3 +26677,12 @@ THE VPN'S" block; `:not(#_)` twice to outrank SETTINGS-3's one): the lockup and 
 version large, the updates, the website and licences; General takes Appearance and Voice. Space Grotesk and IBM Plex
 Mono come from ConcordeVPN's fonts/ (OFL). Cut as a beta at Patrick's word while the full test run on the merge was
 still going: expect pin reds from the merged Settings.
+
+## 7.1 beta 2 (build 287) — Settings tidied, the fonts put back (per Patrick, on beta 1)
+
+Per Patrick's list on beta 1 (screenshots): the stat tiles, the makers' rows, model rows and keys, a server's presets, the
+benchmark's controls, the x clear of the page, What's new in a box, Your apps explained with its field and key side by
+side, the Claude balance removed (`CK_BAL_IDS` empty), Audio Hijack listed only where installed. Nightly stays hidden on a
+Developer-ID-signed Mac (6b761: the CI nightlies are ad hoc, so the update would fail at the last step); not changed. Fonts: the greeting Space Grotesk again, answers Inter
+(the serif of 6b690/6b692 is gone from both), the sidebar name Michroma, Settings words Inter with IBM Plex Mono
+capitals for headings. Not covered by the full gauntlet (the run on the first merge was still going).
