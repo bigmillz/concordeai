@@ -125,7 +125,7 @@ if(APPLE)
     COMMAND lipo -create ${_vobjs} -output "${VOICE_OBJ}"
     DEPENDS "${VOICE_SWIFT}" COMMENT "swiftc voice_sa.swift (${CMAKE_OSX_ARCHITECTURES})" VERBATIM)
   set_source_files_properties("${VOICE_OBJ}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
-  add_executable(ConcordeAI MACOSX_BUNDLE src/mac/app.mm src/mac/engine_panel.mm src/mac/voice.mm "${VOICE_OBJ}" "${ICON}")
+  add_executable(ConcordeAI MACOSX_BUNDLE src/mac/app.mm src/mac/engine_panel.mm src/mac/voice.mm src/mac/sky.mm "${VOICE_OBJ}" "${ICON}")
   set_source_files_properties("${ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
   target_compile_options(ConcordeAI PRIVATE -fobjc-arc)
   get_filename_component(_swiftbin "${SWIFTC}" REALPATH)
@@ -134,7 +134,9 @@ if(APPLE)
   target_link_options(ConcordeAI PRIVATE "-L${_sdk}/usr/lib/swift" "-L${_tc}/../lib/swift/macosx"
     "-Wl,-rpath,/usr/lib/swift")
   target_link_libraries(ConcordeAI PRIVATE concorde_core "-framework Cocoa" "-framework WebKit"
-    "-framework AVFoundation" "-framework Speech" "-framework CoreMedia")
+    "-framework AVFoundation" "-framework Speech" "-framework CoreMedia"
+    "-framework CoreAudio" "-framework IOKit"
+    "-framework Metal" "-framework QuartzCore" "-framework CoreVideo" "-framework ImageIO")
   if(CONCORDE_PROBE)
     target_compile_definitions(ConcordeAI PRIVATE CONCORDE_PROBE=1)
   endif()
@@ -207,4 +209,15 @@ if(CONCORDE_FUZZ)
   # Apple clang ships no libFuzzer)
   target_compile_options(fuzz_rewrite PRIVATE -fsanitize=fuzzer,undefined -fno-sanitize-recover=undefined -g -O1)
   target_link_options(fuzz_rewrite PRIVATE -fsanitize=fuzzer,undefined)
+endif()
+
+# THE NATIVE SKY'S HARNESS (6b695): sky.mm under a transparent web view in a
+# window nobody sees (alpha 0, no Dock icon). Not part of the app; it prints the
+# sky's frame pacing as JSON. Build and run:
+#   cmake -S cpp -B /tmp/skyb -G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64 && ninja -C /tmp/skyb sky_spike
+if(APPLE)
+  add_executable(sky_spike spikes/sky/sky_spike.mm src/mac/sky.mm)
+  target_compile_options(sky_spike PRIVATE -fobjc-arc -Werror)
+  target_link_libraries(sky_spike PRIVATE "-framework Cocoa" "-framework WebKit" "-framework Metal"
+    "-framework QuartzCore" "-framework CoreVideo" "-framework AVFoundation" "-framework CoreMedia" "-framework ImageIO")
 endif()

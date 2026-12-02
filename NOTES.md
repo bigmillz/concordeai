@@ -10282,7 +10282,7 @@ set). Four real inefficiencies found, all fixed:
   and will RECEIVE user prompts — and the job payload carries the
   system prompt with the user's MEMORY and persona in it. "Friends
   only" is the documented model; auto-approve is the one-toggle UX
-  choice (6bXXX "AUTOMATED, per Patrick").
+  choice (6b767 "AUTOMATED, per Patrick").
 - 7 real workers sit approved on the hub today.
 - Gauntlet 62/62. Test residue cleaned: e2e worker entry removed from
   fleet_workers.json, turbo restored both times.
@@ -23502,6 +23502,3103 @@ on a rule tight-1 had already replaced (rows are 56 there), so it changed nothin
 The "page not ready" drives from 6b628 on did not reproduce: 6b625, 6b628, 6b631, 6b644 (Chromium and the real WKWebView) and 6b665 with its mutants ran in two
 trimmed runs on tight-2 (53 and 40 checks) with nothing red but the one mutant above. The WKWebView run's FileNotFoundError, with no path, points at a missing
 browser binary or temp folder on that machine at that moment, not at the page.
+
+## 6b692 — type-1: one type system, Claude-like (7.0 beta 5+, per Patrick: "something still just feels off… it's fonts, the responsiveness of voice, everything")
+
+Branch `type-1` from origin/main (beta 5, 044755f). The page mixed six families (Space Grotesk, Inter, Source Serif 4, IBM Plex Mono, Michroma, and
+Helvetica Neue / Georgia / ui-serif / -apple-system by name in older rules) and 45 font sizes. Space Grotesk and Plex were fetched from Google at every launch.
+
+**Families, after.** Source Serif 4 (bundled) for the home greeting and the answer only; Inter (bundled) for every other word, titles and buttons included;
+`ui-monospace` (SF Mono on a Mac, Consolas / Cascadia on Windows) for code and numbers, no file; Michroma for the wordmark alone. The legacy names fold onto
+the `--hz-font-*` ones at the top of the CSS: `--sans`, `--helv`, `--fr-ui`, `--sl-ui` are Inter; `--mono`, `--sl-mono` the system mono; `--disp` is
+Michroma, used only by the wordmarks (#task-brand, #set-brand, #wiz-brand, .vghost); `--hz-font-display` is the answer's serif. The import sheet's titles
+(.imp-*), Updated / Clean's titles, the version line and the Vera Rubin title moved from the display face to Inter. The map's canvas chips draw in Inter.
+**No font host:** the Google `<link>`s, `WEB_FONT_FILES`, `FONT_REMOTE_LINKS`, `web_fonts_local()`, `font_links_html()` and the `__FONT_LINKS__` token are gone;
+the CSP no longer names fonts.googleapis.com or fonts.gstatic.com (style-src: self, inline, unpkg; font-src: self, data:); the dead SPLASH_HTML lost its link too.
+6b620's "local first" is superseded: there is nothing to fall back to. Confirmed in an offscreen WKWebView: `performance.getEntriesByType("resource")` lists no
+google or gstatic request (beta 5 listed the googleapis stylesheet).
+
+**The greeting.** Source Serif 4, weight 450 (500 in Full, was 600), `font-optical-sizing:auto` (the display cut at 96 px), -0.02em (-0.015em on a phone),
+line-height 1.04. The trace (hzTraceIn draws the computed face to a canvas and traces its outline) and the afterglow are untouched and follow the serif's
+outlines: checked mid-trace, at rest and in Full.
+
+**One scale.** Every px font size in the page was snapped by one pass (ties up): 7-11 -> 11, 11.5-12 -> 12, 12.5-13.5 -> 13, 14-16 -> 15, 16.5-19 -> 17, 20-24 -> 22;
+28 / 30 / 32 / 40 / 64 (the big numerals), the greeting's clamp() and the three wordmark lockups (12.5 header, 11.5 sidebar, 10.25 Settings: artwork; at 760 the header's wordmark only just fits, and 13 made the fit step turn it into the bare mark) are left. 45 distinct sizes became 6 + the big ones. Px line-heights went to the 4 px rhythm (18 -> 20,
+22 -> 24, ...), except `.hz #input` (17/26: the composer's height is pinned at 99 / 95). The chat composer is 17 like the home's. The tokens: `--hz-t-micro` 11,
+`-label` 12, `-small` 13, `-ui` 15 (was 14), `-title` 17, `-read` 17, `-head` 22. Answer headings are 17/600 serif (were 19). `em` sizes are untouched.
+The same pass ran over tests_smoketest.py, so the existing size pins moved with the CSS they quote.
+
+**Smoothing.** `-webkit-font-smoothing:antialiased` (set in ~25 places) is now `auto`, with `text-rendering:optimizeLegibility` on `.hz body`. In WKWebView on a Mac,
+light on dark, `auto` is visibly sturdier (mean ink luminance 41.8 -> 51.0 in one answer paragraph, 29 % more ink pixels above mid-grey) and is what Claude's desktop
+text looks like; `antialiased` is the thin one. Shots in scratchpad/ty1-shots/smoothing/.
+
+**Left alone, on purpose:** Inter ships as a roman variable only, so the few italic helper lines (Advanced's model notes, `.srv-cap`, some hints) are the browser's
+slant; an italic Inter file would make them true. ACCOUNT_CSS (a retired page) and the splash's old `#hello` keep their stacks.
+
+**Pins (tests_smoketest.py).** New block `6b692 type-1`: sixteen exact lines in the served page with a mutant each, a size-scale check over every font-size and `font:`
+in the page (a 14.5 px or 10 px rule added is caught), the old faces / Google sheet / antialiased put back are each caught, the greeting's rule, the CSP and the head.
+Re-pinned: the greeting rule (two places: 6b555's tokens check and the beta-3 greeting check; weight 450, optical sizing, 1.04, -0.02em, the phone's -0.015em, Full 500),
+6b580's ink check (it pinned the Google URL in the source), the horizon check that counted two fonts.googleapis.com in the page (now none), 6b620's fonts check
+(three faces, no half-local set, no Google), 6b690's fallback and @font-face checks, and the titles of two checks that named Space Grotesk. Run standalone against a
+dev copy on this branch and on beta 5 (a harness that executes every `check(` statement of the file with the page, source and live HTTP): the same 16 reds on both
+(the ones that need the gauntlet's node helpers or live state), none new. No full gauntlet was run.
+
+## 6b693 — voice-2: Apple writes the words as you speak, whisper reads the whole thing again at the stop and fixes them (7.0 beta 5+, per Patrick)
+
+Patrick: dictation should feel as good as Wispr Flow. Two things off: **words show up late** and **it gets words wrong**
+("Hey, tell me it's the new version" typed "Hey, tell me it was the new."). Branch `voice-2` from beta 5 (044755f).
+The id is the next free one I could see (6b692 is the last on any branch); the release owner may renumber.
+
+**Measured first, CLI only** (`tools/voice_bench/`; no window, no microphone). 48 `say` clips (24 phrases x 2 voices/rates:
+Samantha, Daniel, Karen, Rishi, Reed, Flo, Eddy, Shelley, Sandy, Rocko at 130-225 wpm; casual phrases, ConcordeAI, Ollama,
+Qwen 3, Gemma, GPT-OSS, Funnels, Ultra, numbers, questions, "Hey, tell me it's the new version" twice), 12 of them with pink
+noise or three-voice babble mixed in at 10 dB SNR. `sabench` (Swift, `tools/voice_bench/sabench/main.swift`) compiles
+`cpp/src/mac/voice_sa.swift` itself and feeds each clip to the shell's own `CCSAEngine` in REAL TIME, one 1024-frame block per
+64 ms as a tap would, 0.3 s of lead and 0.4 s of tail; `score.py` normalises (case, punctuation, digits to words, "Concorde AI"
+= "ConcordeAI") and scores; `whisper_bench.py` runs the cached MLX whisper-large-v3-turbo on the same clips. M4 Pro, macOS 27.2.
+
+| | WER | noisy WER | exact | 1st partial after speech starts (mean / median) | lag of the text behind the audio* | end of audio to final |
+|---|---|---|---|---|---|---|
+| (a) today: DictationTranscriber, shortForm, punctuation, frequentFinalization | 16.5% | 27.3% | 23/48 | 845 / 806 ms | 443 ms | 58 ms |
+| (b) SpeechTranscriber .fastResults | 12.9% | 24.5% | 30/48 | 827 / 807 ms | 610 ms | 46 ms |
+| (c) (a) + AnalysisContext contextualStrings (the app's words) | 14.7% | 27.3% | 25/48 | 850 / 816 ms | 453 ms | 57 ms |
+| (c') (b) + contextualStrings | 12.9% | 24.5% | 30/48 | 833 / 817 ms | 613 ms | 57 ms |
+| whisper alone, no prompt | 5.1% | 7.3% | 37/48 | none (reads the whole clip) | | 441 ms a call |
+| whisper alone, the app's words as the prompt | 2.3% | 5.5% | 42/48 | | | 435 ms a call (399 ms with one temperature, no timestamps) |
+| **(d) hybrid, end to end** (Apple's partials, the shell's own post of the PCM, whisper+words) | **2.3%** | **5.5%** | **42/48** | **854 / 816 ms** | **457 ms** | **427 ms** to the corrected text (max 459) |
+
+\* lag is an ESTIMATE: each reference word's end time is its letters spread evenly over the clip's speech; a partial's lag is its
+arrival time minus the time its k-th word ended, averaged over the partials that added a word.
+
+What the numbers say:
+- **The late words are Apple's own pace**: ~0.8 s to the first word, ~0.45 s behind the voice after that. DictationTranscriber's
+  options make no difference (24 clips each: no `.shortForm` hint, `.farField`, no `.frequentFinalization`: 800-827 ms first,
+  422-445 ms lag, same WER within 1 point). SpeechTranscriber is ~40% slower to follow the voice. Whisper cannot beat it (a pass
+  is ~0.43 s of the whole utterance, so no live partials from it). So the partials stay DictationTranscriber's.
+- **The wrong words are fixed after the stop**: whisper+words is 7x lower in WER than today's, 4x lower than the best Apple
+  setting, and holds in noise (5.5% against 24-27%). `contextualStrings` is honoured by DictationTranscriber (6 of 48 finals
+  changed, all right: "Concord AI" -> "ConcordeAI", "funnel" -> "Funnels", "ultra" -> "Ultra") and **ignored by
+  SpeechTranscriber** (0 of 48 changed), so (c) is kept and (b) is not: it would trade the vocabulary and the punctuation for
+  3.6 points of WER that whisper erases anyway.
+- Whisper's added latency is ~0.43 s after the stop on this machine (the call is ~0.40 s whatever the length up to 30 s: the
+  encoder pads to a 30 s window), well inside the 1.2 s budget. Cold, its weights take 0.6 s to load from disk (3 s on the very
+  first run of a process, measured by 6b543).
+- The synthetic `say` voices did not reproduce "it was the new" (Apple got "Hey, tell me it's the new version" right on both
+  clips); it is a real-voice error. Whisper also got both right. What the bench reproduces is the class: Apple's "the Pro tier"
+  -> "the proton", "Funnels" -> "final", "GPT-OSS" -> "GPT Oscar", "Ollama" -> "the lawn", which whisper with the words gets right.
+
+**Shipped.**
+- `voice_sa.swift`: `CCSAEngine.vocabulary` (23 words: the app's and the model families) set on the analyzer as
+  `AnalysisContext.contextualStrings[.general]` before a word is heard; every utterance also keeps its audio as 16 kHz mono
+  Int16 (its own converter, whatever the device rate), `takePCM()` hands it over after `finish()`. `moduleOverride` is the
+  bench's switch.
+- `voice.mm`: at the stop, beside Apple's own final, the PCM goes to the server's own loopback door (`POST
+  /api/dictate/refine?lang=<the locale Apple used>`, the launch key cookie and API token the window already holds, no proxy,
+  `127.0.0.1` only); an utterance under 0.4 s or over 25 s is not sent; the request is cut at **1.2 s** after the stop. Exactly
+  one `{ev:"refined",u,text,ms}` per stop, **empty** when there is nothing to give (too long, cold, busy, too late, no server
+  yet, the SFSpeech engine), so a voice chat knows when to stop waiting. `warm` also asks the server to load whisper
+  (`?warm=1`). `Host::key()` and `CCVoice.refineAuth` (app.mm) carry the door's port, key and token.
+- `millenai.py`, the server (`# @dictate` region): `POST /api/dictate/refine?lang=` takes raw int16 PCM or a WAV, answers
+  `{"ok":true,"text","ms","secs"}` or `{"ok":false,"why":"cold"|"busy"|"long"|"no-whisper"|"error"}`. **It never makes the user
+  wait for a cold model** (it starts the load and answers `cold`), a busy whisper answers `busy` after 0.4 s, a clip over 25 s
+  is left alone, nothing is downloaded (no weights: `no-whisper`). Whisper is told the language and the app's words
+  (`DICT_VOCAB` as `initial_prompt`), one temperature, no timestamps, no carry-over (~10% faster, same WER). `dict_vocab_fix`
+  puts the app's spellings over whisper's ("Concorde AI" -> "ConcordeAI", "gpt oss" -> "GPT-OSS", "ollama" -> "Ollama"; the
+  everyday words Ultra/Opus/Fable... are left as spoken). The 1.6 GB of weights are let go after **10 idle minutes** and
+  loaded again by the next warm (the page warms at launch and at composer focus). The old whisper fallback and the system
+  helper path are unchanged.
+- The page (`@mic` region): partials are exactly as before (the whole utterance so far, word by word, straight into the
+  textarea's value; **no buffering and no animation anywhere on that path**). One thing was in the way: `.hz #input` eases its
+  height .15 s, so a wrapping line sat clipped for a beat; while the partials come, `input.style.transition` is `none`
+  (inline, no stylesheet edit) and back after the final. At the stop Apple's final lands as before. When `refined` arrives and
+  the composer still holds exactly what landed (not typed over, not a new dictation), whisper's text replaces it **if it is not
+  empty and not under 70% of Apple's word count**, and the cursor goes to the end of the words, at the caret, between what was
+  typed before and after. The swap is a **quiet crossfade of only the changed words**: a ghost layer over the composer (same
+  font, padding and wrap) holds the unchanged words still and, at each changed place, the old words and the new in one grid
+  cell, one fading out as the other fades in over 260 ms (Web Animations; the textarea's own text is transparent meanwhile);
+  it is gone by 360 ms whatever the document does, any keystroke ends it at once, and reduced motion skips it. If Apple heard
+  nothing, whisper's words rescue it ("Didn't catch that" goes). **A voice chat sends at once, so it waits** for `refined`
+  (1.5 s at most) and sends the better words; with none, Apple's.
+- `tools/voice_bench/`: `gen_clips.py`, `sabench/main.swift` (also `--refine PORT KEY TOKEN`, the shell's own post to a dev
+  copy), `whisper_bench.py`, `score.py`, `vocab.txt`.
+
+**Proved.**
+- The end to end through the real pieces: `sabench --refine` feeds the 48 clips in real time to `CCSAEngine`, calls
+  `takePCM()` and makes the shell's request (same URL, cookie, token, headers, 1.2 s timeout) to a windowless dev copy
+  (MILLENAI_DEV, temp home, port 9980): 48 of 48 came back, **stop to corrected text 427 ms mean, 459 max**, WER 2.3% (table).
+  By curl on the same copy: a 3.2 s WAV in, "Hey, tell me it's the new version of ConcordeAI." back in 0.40 s (raw PCM the
+  same); a cold call answers `cold` in 0.8 s (the first import) and the weights are in 0.6 s later; no token or a form content
+  type is refused (403); 0.1 s of audio answers empty; 30 s answers `long`.
+- The crossfade in Blink (headless Chromium over CDP, the dev copy's real page, `--use-mock-keychain`, closed after): the swap
+  puts the ghost over the composer (text transparent), 14 animations run, it is removed by 450 ms with the colour restored, and
+  a keystroke removes it at once. The shipped app is WKWebView: unverified there.
+- It compiles: `cmake -G Ninja` + `cmake --build` of `cpp/` (the Swift file, voice.mm, app.mm, host.cpp) and `ctest` 2/2.
+- The gauntlet's dictation sections (6b338, 6b345, 6b543, 6b641) plus the new `# ==== 6b693 dictation refined` (11 checks, 23
+  server/shell/page mutants; the server's rules on a stand-in whisper, the live route, the vocabulary kept equal in Python and
+  Swift, the shell's source rules, nine node scenarios on 6b345's stubs), run as a trimmed copy on 9981: 75/75. Not the full
+  gauntlet. Moved pins: 6b345's `input` stub gained `style:{}`; 6b641's "whisper is told the language" pin now reads
+  `mlx_whisper.transcribe(audio, ..., language=wl, **kw)`.
+
+**Open.**
+- No real microphone and no real voice here; the WKWebView window never ran (rule: no window on Patrick's screen). The shell's
+  Objective-C was compiled but not exercised as a whole; the same Swift engine and the same request were exercised by the
+  bench. Patrick's own voice and accent are the real test.
+- First dictation after ten idle minutes (or after a launch) has Apple's words only: the weights load (0.6 s) on the warm that
+  focus triggers, and a press that beats it keeps Apple's text. On a Mac with little free memory the 1.6 GB is a cost; it is
+  released after 10 idle minutes.
+- The Python-app bundle and the Windows/Linux paths keep their existing recognizers (no refinement there).
+- Copy: nothing new on screen. "Ask anything" is the only text touched, as before.
+
+## 6b760 — type-2: the scale one notch down, tighter (7.0 beta 6, per Patrick: "tighten up the font too, maybe smaller font again")
+
+On beta-6 (type-1 + voice-2). One pass over every px font size, the same snap as 6b692's: 11 labels / 12 small text / 14 rows and Settings (were 15) / 16 the answer,
+the composer and headings (were 17) / 20 pane titles (were 22); 12.5 / 13 -> 12, the wordmark lockups (12.5, 11.5, 10.25) left alone. Px line-heights follow the size when they were under
+28 (11, 12 -> 16, 14 -> 20, 16 -> 24). The answer is 16 / 1.6 (headings 16 / 600), its list numbers on its own 25.6 px line. The composer's text is 16 on 24 at home and in a chat (it was 15 at home and 17
+in a chat: the home's rule lost to a later one), so the composer is 2 px lower at rest (97 / 93, were 99 / 95; its centre is still seated at the same golden point, 0.649 of a 900 px window, measured before and
+after). The greeting is 0.9 of what it was (clamp(40px, 5.6vw, 86px); 36 / 10.4vw / 50 on a phone), its trace and glow untouched. Inter carries -.07 px of tracking from the body (about -.005em at 14; inherited as a
+length; code / pre / kbd reset to 0, the serif's answer already was 0) and tabular figures in Settings, the sidebar, the meters and answer tables. Smoothing stays `auto`. Measured in an offscreen WKWebView at 760 and 1440
+over home, a chat, every Settings pane and the Advanced dialog, against the type-1 build: nothing clipped, nothing scrolls sideways, nothing newly wrapped.
+**A 6b692 miss, fixed here:** 6b640's mutant on the greeting rule still replaced beta 5's text, so after 6b692 it was a no-op and the check could never pass; it now replaces the current rule.
+Pins: the 6b692 block moved to the new scale (allowed sizes 11 12 14 16 20 + the big numerals + the wordmark's three; 13 and 15 / 17 are mutants), TYPE-2's four lines, the composer's 97 / 93 and 24 px line, the answer's 1.6.
+(No dev port is private: helpers' dev.sh kill whatever holds the port they pick, so a copy on 9971 / 9972 was replaced twice under this run; ports 9976 and 9979 held.)
+
+## 6b761 — no Nightly on a Developer-ID-signed Mac (7.0 beta 6, per Patrick, who hit "It isn't signed by ConcordeAI's developer")
+
+The CI nightlies are ad hoc signed; update_trust refuses an ad hoc update when the running app carries a Developer ID, so a signed install on the Nightly channel could only fail at the last step.
+`running_devid_signed()` (codesign -dvv of the running bundle, read once into `_DEVID_SIGNED`, a MACHINE_STATE entry; only on a Mac, only the app a person opened, never a dev copy) and `nightly_offered()`.
+On a signed Mac: `update_channel()` reads a stored "nightly" as "beta" (so `_channel_release()` and the update check do too), the Update channel control is rendered without its Nightly option (`__NIGHTLY_OPT__`),
+and the page shows a stored nightly as Beta. Windows, a dev copy and an ad hoc Mac behave as before; update_trust and its message are untouched. No copy changed (an option is hidden, nothing is reworded).
+Pins: the five cases with the machine's facts stubbed (signed Mac, ad hoc Mac, Windows, dev copy, stored stable / beta), no codesign call off a Mac or in a dev copy, the token and the client's fallback, update_trust still there;
+six mutants (the rule off, the Mac gate off, the dev-copy gate off, the offer always on, the page always offering it, "any Authority" for "Developer ID"), each caught.
+**6b693's `_refine`** (the dictation refiner's state dict) was not declared; it is in MACHINE_STATE now, which clears the profiles lint's `undeclared _refine`.
+
+## 6b710 - waking a server, felt (branch wake-1, from beta-6)
+
+Patrick (2026-11-13), on Settings > Models > Servers showing "Waking..." in plain grey: "I want more perfect and more VFX too
+when it launches the server. I want everything perfect."
+
+**The phases, and how each is known** (no faked progress; the page asks `POST /api/servers/wake-probe {id, up}` the moment the
+last answer is back, a short check: 1.2 s while nothing answers, 4 s once something does; a phase never goes backwards):
+1. Sending wake signal: from the click until `wake-test` returns (the packets and the relay are out).
+2. Starting up: signal out, the address does not answer (`_srv_wake_phase` = "off").
+3. Connecting: something answers but is not signed in yet (reachable, not auth, not offline).
+4. Loading models: signed in, no models listed. Signed in and still listing none after 8 s counts as up (a server with no chat models).
+5. Awake: signed in with its models. The line reads "Ready in N s".
+No answer in 2 min (clamp 90 s to 4 min at 2.5x the typical time) is "Didn't wake" with the reason and Try again.
+The elapsed time runs; "usually about N s*" shows only from this machine's own last five wakes (localStorage
+`millen.wake.<id>`, a wake that was already up at the first look is not kept), with the footnote "* Average of your last N wakes."
+
+**Where it shows:** the Servers card (Horizon), the machines' status dot and its card (it warms and breathes while waking),
+the legacy server chips (class and title), the mode menu's server note (the phase instead of "asleep"). The header dot and
+chips are hidden in Horizon today (`#hz-machines`, `#srv-chips`), so there the card and the mode menu carry it. A chat that
+wakes a server still says "Waking <name>... N s" from the server (its own, real clock); not changed.
+
+**The look:** a warm dawn glow rising behind the card's top edge, the card's hairline warming from the top, a 1 px progress
+hairline that moves with the phases (a slow highlight travels it while it waits), at Awake one bloom that settles in 1.5 s with a
+dot mark that ripples once and becomes the card's Awake. Balanced is the base; Full widens the glow. Calm and reduced motion: the
+words only. Transforms and opacity only in keyframes. The page sets `--wk-d`/`--wk-b` as negative delays, so a repaint of the card
+continues where the animation was. The card's height changes when the line appears and when it goes (one layout step each).
+
+**Copy, old to new:** "Waking..." -> "Sending wake signal", "Starting up", "Connecting", "Loading models", then "Awake";
+"Couldn't wake it. Try again." (a line) -> "Didn't wake" + "No answer after 2 min." + a "Try again" button, and "Couldn't send
+the wake signal." when the packets failed; the Local Network refusal line is unchanged; "Wake" unchanged; dot card "Asleep" ->
+the phase while waking; mode menu "asleep - wakes when you ask" -> the phase while waking.
+
+**Test stand-in:** `MILLENAI_TEST_HOOKS=wake-standin` (dev copy only): `_srv_check` reads `run/wake-standin.json`
+({"phase": "off|connecting|models|ready"}) and touches no network; `wake-test` answers ok before any packet or relay; no gen
+refresh. A servers.json row at http://127.0.0.1:9 with a fake MAC and sleep on gives a card that is asleep. Pins: two checks at the end of
+the gauntlet (the page's wake-js in node on stand-in probes and a clock; the phase rule, the hooks and the CSS as text), six
+mutants each; the 6b625 card pin's two mutant anchors follow the new lines. Frames: an offscreen WKWebView at 1440 (night),
+Balanced, Full and Calm.
+
+## 6b720 — fluid-1: no answer holds the page for ever (per Patrick: "very fluid, very clean")
+
+**The jam.** A question typed on the home screen in Deep said "Sends when the other chat's answer is done" for ever: another chat's
+answer still held `generating`/`genChat`, with no progress shown, no way to send now and no timeout. Which can happen: both. A Deep
+answer legitimately runs minutes (each server call may wait SRV_FIRST_S = 600 s for its turn and a load, and a council makes several);
+and a stream that goes silent (a dead connection, a hung step under the server's heartbeat) had no end on the page, since
+`reader.read()` had no timeout. The wake of a sleeping server is already bounded (SRV_WAKE_ASK_S 10 s with Skip, SRV_WAKE_WAIT_S 60 s,
+and it says so); left alone (wake-1 owns that card).
+
+**Fixes, each with its proof in the 6b720 block of the gauntlet (live, through the page, with mutants).**
+- *Watchdog* (send): no byte for 75 s (the heartbeat is every 20 s) cuts the answer as "The connection dropped" with Try again (what
+  came stays, `rec.cut`); only-heartbeat for 10 min (words, status, steps, drafts unchanged; not while an approval card waits) cuts
+  as "Nothing new for 10 minutes, so it was stopped." Both release `generating`, the key and the queue. `window.__caiWd` is the
+  page-global a test sets ({quiet, stuck, tick}). The fetch and each read race a stall promise, so a platform whose stream ignores
+  abort still ends.
+- *Orphan sweep*: nothing after the stream awaits, so a flag still up 4 s after it ended (or a send whose watchdog never armed in 5 s)
+  means something threw; `robRelease()` brings it down and sends the queued follow-up.
+- *Queued line*: "Sends after the other chat · Researching 1:42" (live words from the status, a clock, "quiet for N s" past 30 s),
+  Open it (the chat, with its answer live again: `robReattach`, also on any chat-list click) and Stop it and send (aborts the other
+  answer, saved as stopped; the follow-up goes as it lands). Escape lets a waiting follow-up go, the words stay in the box.
+- *Escapes*: Escape closes the topmost `-veil` by z-index (Advanced, studio gear, tasks, clean-up, what's new had none), a funnel stage
+  waits at most 240 s then offers Try again (Escape ends it), the update key never sticks on "Downloading" (refusal up front for an
+  offer with no checksum or bundle; idle, a stalled download and a dead app each end with a line and Try again), dictation's start is
+  let go after 10 s and a listening ends at 5 minutes, the first-run download dialog says when it makes no progress, the Remote
+  agent's approval wait stops when the page leaves (it held the run 10 min).
+- *Test hook* `stream-hang` (dev copies): "§hang silent | beat | ok | words" as a message.
+- *Stalls*: reads before writes in hzStarPaint's rise loop. The per-frame full re-render of the answer (innerHTML of the whole text
+  each drip frame, then one forced layout) is the remaining cost: ~5 s of layout in a 6.5 s stream at 6x CPU slowdown, no long task at 1x.
+  Incremental rendering is the real fix; not done here.
+
+**Copy, old to new.** "Sends when the other chat’s answer is done" to "Sends after the other chat · Researching 1:42"; new "Open it",
+"Stop it and send"; new "Nothing new for 10 minutes, so it was stopped."; new "Dictation didn’t start. Try again.", "Stopped listening
+after 5 minutes.", "That took too long. Try again." (funnel), "This update can’t be installed from here.", "The update didn’t start. Try
+again.", "The download stopped. Check the connection and try again.", "No progress. It carries on when the connection is back. You can close this."
+
+## 6b740 — stream-1: the answer streams by patching its last block, not by rebuilding all of it (per Patrick: "very fluid, very clean… it's still clunky")
+
+**The cause (found in 6b720, fixed here).** Every drip frame set `body.innerHTML` to the markdown of the WHOLE answer so far, so one new
+word rebuilt, restyled and laid out every block above it, and `hzStarPaint` then forced a layout read on the fresh tree. On a fast Mac it
+hid; at 6x CPU slowdown it was 100-130 ms tasks and ~5 s of layout in a 6.5 s stream, and a long answer got worse with every word.
+
+**What it does now.**
+- `renderMD(raw, true)` returns the answer's top-level blocks as an array of HTML strings (`renderMD(raw)` is still their join, exactly;
+  the notes section is a block of its own). The WHOLE text is still rendered each frame, so a construct that changes earlier output (a
+  list that turns out a table, a fence closing, a footnote number) simply shows up as a changed block's HTML.
+- `mdPatch(body, parts)` keeps a record per block (`{h, ns, len, ink}`). The head and the tail whose html is unchanged stay as the same
+  nodes; only the middle is removed and re-made (one `<template>` per changed block). A body whose children the records no longer own (a
+  cleared body, a foreign node) is rebuilt whole. The sources row is one more block.
+- `hzStarPaint(body, info)` walks only the changed blocks (`hzStarTail`: offsets are the kept blocks' cached text lengths plus the walk),
+  wraps the new words in `.hz-ink` as before (still only words in the last 200 ms; kept blocks already carry theirs), and queues the
+  reads. `hzStarAim` finds its last text node from the last block back (`hzStarLast`). A block that stops changing gives its word boxes
+  back as plain text 450 ms later (`hzInkUnwrap`), so the DOM matches what a one-shot render gives.
+- **The layout reads moved out of the paint.** The rise detection (the newest words' tops) and the star's aim run once per frame in
+  `hzStarRead`, a rAF callback queued by the paint, so it runs at the start of the NEXT frame, before that frame's own work, with the
+  layout already clean: the paint forces none. All reads, then all writes (the rise classes), as in 6b698. The star trails its target by
+  one frame (it is eased over 55 ms anyway). `wireFlow` runs only when a flow block was made.
+- The draft-to-final swap is unchanged in look: the paint with `noInk`, then `hzSwapMark` marks the changed words (`.hz-chg`), now also
+  handing them back after 450 ms; blocks the polish left alone are not touched at all (they used to be rebuilt).
+
+**The other half of the cost: a `:has()` on every answer.** Once the DOM work was small, a trace showed ONE style recalculation of
+~320 elements (the whole page) per frame, 1-2 ms at 1x and 10+ ms at 6x, from the style invalidation of `:has()` subjects (body, #main,
+.msg.ai) on every node insertion. The culprit in combination with the rest was
+`.hz .msg.ai:has(>.liveline.done.stopped)>:not(...){order:2}` (a stopped answer's lines after "Stopped"): it is a class now,
+`.msg.ai.lstopped`, set where the stopped line is made (live and a reopened chat). Dropping it alone took the per-frame page restyle
+from 320 elements to ~70. What remained was the `:has(#hero)` family on `#main` and `body`: done in 6b741, below. Also `chatJumpPaint` writes the jump key's
+`hidden` only when it changes (an attribute written every frame restyled it).
+
+**Numbers** (Chromium headless, 1320x860, the stream fed by a `fetch` stand-in: a rich answer with headings, nested lists, a table,
+code, links and notes; 6.5 s = 526 words, 30 s = ~1,900 words; CPU 1x and 6x; main-thread seconds from CDP Performance metrics; base
+and this build run alternately on the same machine, so the load is shared; "long" = a task over 50 ms, counted after Send):
+- 6.5 s at 6x (two runs each): task time 10.2 / 10.4 s before, 6.5 / 6.3 s after; layout 1.09 to 0.55-0.60 s; style recalc 5.0 to 2.3 s;
+  rAF gap p95 33.4 ms to 16.8 ms. One long task each, 83-84 ms before and 64-67 ms after, ~100 ms after Send: the first frame (the
+  home screen becomes the chat), not the stream.
+- 30 s at 6x: wall 51.8 s to 32.6 s; task time 49.6 s to 24.9 s; layout 7.0 s to 2.0 s; style 22.2 s to 8.2 s; script 8.7 s to 6.1 s;
+  long tasks in the stream **30 (51-78 ms) to 0** (the 104 of the first run was the same build under more load); gap p95 50 ms to 16.7 ms.
+- 1x, 30 s: layout 1.63 s to 0.67 s, style 5.06 s to 3.23 s, task time 11.5 s to 8.6 s; no long task, p95 16.7 ms, before or after.
+- The stream's own max rAF gap after the change is 83-100 ms at 6x, all on the first frame.
+- WKWebView (an offscreen window; 1x only, no CPU throttle exists there): p95 19 / 18 ms (6.5 s) and 21 / 22 ms (30 s), before / after;
+  the base's 6.5 s run had one 117 ms frame, this build's none (max 19). A fast Mac hides it in either engine.
+- What is left per frame at 6x is the style recalculation (~35%) from the `:has(#hero)` family and the new nodes themselves, and the
+  one layout per frame the follow-the-end scroll needs.
+
+**Proof the look is unchanged.** (1) In the page, every word-stop prefix of nine answers (nested lists, tables, fences, footnotes, setext,
+quotes, think, flow, plus every character of the small ones; ~2,000 prefixes, with RESET-like jumps back) patched onto one element
+gives exactly the one-shot render's `innerHTML`; the blocks join to the one-shot string; the tail walk's offsets equal the full walk's;
+90% of nodes survive a paint. (2) Built from the same stream, the base (fluid-1) and this build give identical body HTML (ink boxes
+stripped), identical text and identical landed HTML at 25, 90, 170 and 230 of 247 chunks; mid-stream and end screenshots differ by
+~0.04% of pixels (the sky's stars) at three of the four points; at the fourth the two builds differ by ~6%, but so do two runs of the
+same build (a scrollbar or sidebar settling), so it is not this change.
+
+**Tests (6b740 block).** Source pins for the patch, the parts, the callback's order (every read before any write), the class; each
+pinned line removed in turn is caught. Live through the page on a stand-in stream held twice and reset once: the DOM is always the
+one-shot render, the first blocks are the same node objects at the second hold, no `.hz-ink` left in a settled block, zero layout reads
+under `hzStarPaint` (a stack check on `getBoundingClientRect`) and some under `hzStarRead`, the landed answer is the one-shot render, a
+RESET fades the changed words (`.hz-chg` seen) and ends on the new text. Eight mutants served to the page (blocks all rebuilt, reads back in the paint, notes dropped, boxes never returned, tail offsets lost, a changed middle block kept, the swap's marks lost or never returned), each caught. renderMD itself: the base page's and this page's output is identical for 266 inputs (the 53 gold cases of 6b623 and prefixes of a long answer), and the parts join to it. 6b544's star pin
+changed to the new call `hzStarPaint(body,pt)`.
+
+**Not verified.** A hidden (backgrounded) page: rAF stops, the queued reads wait (the list is capped at 600 words) and run on return.
+Classic (non-Horizon) mode streams through the same patch but never ran the reveal. The WKWebView numbers are 1x only.
+
+## 6b741 — stream-1, the rest: no `:has()` on #main or body, and the Send frame (per Patrick: "very fluid, very clean")
+
+**`:has(#hero)` is a class.** About 100 selectors keyed on `#main:has(#hero)`, `#main:not(:has(#hero))` and `body:has(#main #hero)` made every
+node a streamed frame inserted invalidate and restyle ~70 elements of the page (6b740 got it from 320). Now `#main.home` and
+`body.hero-on` say "the home screen is showing", set by `heroSync()` at every place #hero is drawn or goes (the 7 `inner.innerHTML=""`, the
+greeting, the 3 `hero.remove()`) and by a MutationObserver on #chat-inner as a net. The two other `:has()` on `#main` went the same way:
+`#main.hd5` (the header folded its lanes; `mainSync()` at the end of `hzHeaderFit`) and `#main.fnstuck` (a funnel's trail sticks;
+`mainSync()` in `fnHzStick`). **Specificity is kept exactly**: `:where(.home)` adds none and each `:not(#_)` (no element has that id) adds
+the id the `:has()` argument had, `:not(.zz)` the class of `#hz-top.hz-hd5`; so `#main:has(#hero)` (2,0,0) is `#main:where(.home):not(#_)`
+(2,0,0), `#main:not(:has(#hero))` is `#main:not(:where(.home)):not(#_)`, `body:has(#main #hero)` is `body:where(.hero-on):not(#_):not(#_)`.
+Each rule keeps its text and order; only the condition changed. The 29 test strings that named these selectors were re-written by the
+same substitution (mutation pairs included) and every one of them is found in the served page.
+*Proof the look is unchanged*: computed style of EVERY element (all ~350 properties, sorted) plus its box, base (fluid-1) against this build, in
+home, a chat, Settings, Code, Funnels and home again, at 1440 and 760 wide (12 states, 1,100-1,900 elements each, animations and
+transitions stopped so both sit at rest): the only differences are the sidebar's live memory and GPU meter widths. `#main`'s classes
+follow the screen (home on, a chat off, hd5 at 760 in a chat).
+
+**The Send frame.** Home becoming a chat is one big restyle, and four reads forced it again and again (3 layouts in the Send's task, each
+~25 ms at 6x, in a task that ran 85 ms). Reads are now batched into the next frame's callback, where layout is clean: `chatPin` goes through
+`chatPinSoon` (one `chatToBottom` per frame, the smooth glide it starts is async anyway), the Send's spinner-line scroll and the stream's
+follow go through `autoScrollSoon` (the mode rides along: true or "ease"), and the header's three paints (title, effort, sidebar label)
+that the #chat-inner observer ran in the microtask after the Send now run in one rAF (a timer 120 ms later for a page that is hidden and
+runs no frames). The node harness of 6b425's follow test got a stand-in `requestAnimationFrame` and a `frame()` after the jump key.
+
+**Numbers** (same harness; base = fluid-1; alternating runs on a loaded machine, load average 4-5):
+- 30 s stream at 6x: long tasks **133 (max 124 ms) to 0**; rAF gap p95 50.1 ms to 16.8 ms, max 183 ms to 67 ms; wall 54.4 s to 33.0 s;
+  task time 53.0 s to 23.4 s; style recalc 24.2 s to 4.5 s; layout 7.4 s to 2.2 s; script 9.1 s to 6.7 s.
+- 6.5 s stream at 6x (two runs each): long tasks 6 and 9 (the Send's 128 and 71 ms, the rest in the stream) to 0 and 2 (57 and 69 ms at the
+  Send, under the heaviest load; 0 in three other runs of this build); task time 11.7 / 12.7 s to 5.1 / 8.2 s; style 5.9 / 6.6 s to 1.1 / 2.0 s;
+  gap p95 50 ms to 16.7 ms.
+- 1x: 6.5 s style 1.04 s to 0.26 s, task time 2.17 s to 1.12 s; 30 s style 4.50 s to 2.30 s, layout 1.42 s to 1.00 s; no long task either way.
+
+**Tests.** The 6b740 block gained pins for the class, the sync calls (counted: 7 clears, 3 removals), the callbacks, the absence of every
+`:has()` on #main/body and the specificity trick; a live check that the home class is off in a chat and on in the same task as the
+greeting is drawn; a mutant for it. 6b425's follow test: the stand-in frame. The mdPatch/home/Send changes are not run through the full gauntlet.
+
+**Not verified.** WKWebView for the Send frame (no CPU throttle); the Send's long task is load-sensitive at 6x (0 in most runs, 57-69 ms in one).
+
+## 6b762 — perfect-1: Settings on one height family and one edge (7.0 beta 7, per Patrick: "please make the settings and everything absolutely perfect")
+
+On beta-7 (beta-6 + wake-1 + stream-1). Every Settings pane (General, Appearance, Models > Local / Cloud / Servers / Usage, You, About) was
+measured in an offscreen WKWebView at 1440, 1100 and 760 in Balanced, Calm and Full: geometry of every card edge, the height of every control,
+`elementFromPoint` on every control, horizontally clipped text, nested scrollers, page errors. 72 pane frames, no clipped text, no unhittable control,
+no error. What was off, and the fix (one block, PERFECT-1, at the end of the page's CSS):
+- Control heights were five: pills 36, menus 36, fields 42, the segmented track 38, the Advanced row 44. All are 40 now (the segmented keys 32 in a 4 px
+  track), which is the 56 px row less 8 and 8, so no control changes a row's height; a field and its button share a row and a height (Cloud key + Save,
+  Folder + Add folder were 42 beside 36).
+- Edges: the cloud key box sat 2 px in, the Models roster 4 px in (a scrollbar's compensation that nothing needs); both meet the pane's edges now.
+- "Use my chats" (You) had no side padding, its text and switch flush to the card's edges: a bare label row in a group gets the group's 14 px
+  (`.sx-line` outranked `.sx-group>*` by order).
+- The Usage title sat 4 px lower than every other pane's (its row is a 40 px filter row); it is on the same line, and its first card on the same top.
+- Keyboard focus: ember (rose-red) on the rail and buttons, ice on fields; one ice ring everywhere (Patrick: no rose).
+- The close key is 32 px (28 before), same centre.
+Not changed, on purpose: copy (nothing reworded), the 800 x 620 sheet, the 11/12/14/16/20 scale, row heights (56), the rail.
+Pins: the 6b762 pair (the eleven rules in the block, each changed in turn, caught) at the end of the gauntlet; the 6b590 motion clause's composer size
+moves from 15 to 16 px (6b692 made it one size; the clause had been red since), 6b690's pin on the 42 px field is a statement about the older rule
+and still holds as text.
+
+## 6b763 — perfect-2: the rest of the app on the same rules (7.0 beta 7, per the lead: "continue Part B ... same depth as Settings")
+
+Home, a long chat, Code, Funnels, the sidebar with search, the palette, the undo toast and 15 dialogs were walked at 1440, 1100 and 760 (Balanced for
+everything; Calm and Full for the lanes, the chat, the sidebar and the palette) in an offscreen WKWebView: `elementFromPoint` on every control (scoped to the open
+dialog), clipped text, nested scrollers, page errors. Nothing clipped, nothing unhittable, no error. What was wrong, and the fix (PERFECT-2, at the end of the CSS):
+- **The ghosted double greeting** (a chat switched to Code: the greeting hero is still rising when the light trace reads its rect, so the trace layer, a fixed
+  canvas, sat where the text WAS and faded out over a second headline 25 px lower). The trace layer now follows its text every frame (`hzTraceIn`: a rect
+  read in the frame it draws, set only when it moved more than half a pixel). Frames at 100 to 1800 ms in Balanced and Full: one headline throughout.
+- **Funnels' "Include cloud models"** was a 16 px grey native checkbox; it is the Settings switch (40 x 24, 16 px knob, ice when on), still the same input.
+- **The small dialogs** were 417 to 446 wide by their content; they are 440 (the two notices stay 400, Compare runs is 640, Advanced 520, the sheets as set).
+- **The keyboard ring** is ice in the lanes, the sidebar, the header, the composer's Send, the answer's actions and Funnels (it was the ember hairline outside
+  Settings); the older rules keep their text, the new ones come later.
+- **Pressed**: the Settings segmented keys, menus, Advanced rows, links, rail items, the close key and switches had hover but no pressed state; Funnels'
+  effort keys had no hover or pressed state.
+- **The sidebar's fold arrow** was a solid triangle; it is the hairline chevron the menus use.
+- **Keyboard** (synthetic KeyboardEvents; the harness has no real key source): the Settings segmented controls are a radiogroup with a roving tab stop, Arrow
+  Left/Right, Home and End move and select; Tab and Shift+Tab wrap inside the sheet; Esc closes it. All as intended.
+- **Gauntlet ports**: the fluid-1 and stream-1 blocks no longer write 9966 and 9967 into their `Instance(...)`; `_free_gauntlet_port(9903, 9902, 9901)` takes the first
+  free of those, else a port from the system, so two copies never meet.
+Left alone, on purpose: the sidebar still says "Recents" above a search's results (copy, Patrick's), Funnels' form keeps its 32 px family (Settings is 40).
+Pins: the 6b763 trio (the rules and the trace's follow, each changed in turn, caught; the free-port helper in the blocks).
+
+**6b763, after the first full run of beta-7 (re-anchored to fluid-1's lines):** `syncChat(myChat,null,wasAborted||stallCut?...)` (the Edit and resend check crashed the run on the old text);
+`dlLeft("batch",` is asked six times, `,null,st.checking)` four (the setup panel's resume note, 6b720); the single-answer chain's first branch is the quiet stand-in hook, so
+the cloud-vision line is `elif images and ...`; the genChat clear exists twice (robRelease), so its mutant removes every copy. Every `page.index(` / `src.index(`
+literal in the gauntlet (1,537) was checked against the served page and the source: no other missing anchor (the rest read their own fixtures or other files).
+
+## 6b764 — beta-7, run Y's reds: three product fixes, six stale pins, and the crash
+
+Run Y was 1449 PASS, 8 FAIL, then a crash at the Mac shell's corner. Each red, what caused it, and the fix:
+- **The crash (stale pin).** `_corner_geo` read the corner's numbers with `re.search(...).group(1)` on `body:not(:has(#main #hero))` and
+  `#main:not(:has(#hero))`. 6b741 turned those into `body:not(:where(.hero-on)):not(#_):not(#_)` and `#main:not(:where(.home)):not(#_)`
+  (same specificity, same rule, same 96 px and 72 px). The CSS is right; the two regexes follow it. `_corner_geo` now names any number it
+  can't find under `missing`, and the check and its mutants fail on that instead of ending the run with an AttributeError. Every
+  `re.search/match` with a literal pattern after the corner (68) was matched against the served page, the source and the repo's files:
+  the ones that match nothing read runtime output or are negative checks. Every literal `.index(` anchor (1,449) was checked again too.
+- **profiles lint (product).** `_refine_arm` (voice-2's idle release of the whisper weights) started a raw `threading.Timer`; it uses
+  `ctx_timer` now (the only way this file starts a timer). The refine test's namespace gets a `ctx_timer` stand-in that records the arming,
+  and its "idle" part checks the release is armed once, at DICT_REFINE_IDLE_S + 5 s (before, a missing name would have been swallowed by
+  the warm's broad except).
+- **servers mutant "a silent server's chip not dimmed" (stale pin).** 6b710 put the waking class first:
+  `(wkr?" waking":st.reachable===false||st.err?" off":"")`; the mutant takes the " off" branch away from that line.
+- **server-only mutant "an asleep server not said" (stale pin).** 6b710's mode note says the waking phase first, then the asleep line;
+  the mutant drops the asleep branch after it. Both mutants checked caught (node).
+- **engine menu "esc wired" (stale pin).** Esc still goes the menu first, then the host sheet. 6b720 put a waiting funnel stage's abort
+  (`fnStepAb`) between the host sheet and the answer's stop, on purpose. The pin includes that line. e3 False is what the check expects
+  (nothing left to close), not a failure.
+- **auto sleep "nolog" (product, small).** The sleep and wake section must open no file. 6b710's dev-only `_srv_standin_check` read
+  `run/wake-standin.json` with `open(`. It reads through `_read_file_json` now, with the same results: missing, bad or non-dict means "off".
+- **server pictures "refresh_points" (stale pin).** 6b710's wake probe asks the server what it can make once, at Awake, so a woken server's
+  card fills in. That's 4 callers, not 3, and the pin names the new one.
+- **benchmark pane (stale pin).** 6b720 replaced the Escape list of six veils with "the topmost veil by stacking", and the cloud-run dialog
+  closes through `bmCloudClose` (the plan forgotten). The pin names those lines.
+- **browser storage (product).** wake-1 keeps the last five wake times per server in `millen.wake.<id>`. storeBoot's sweep kept only exact
+  KEEP_LS names, so it deleted them at every launch, and "usually about N s*" never outlived a relaunch. KEEP_LS has `"millen.wake."`, and
+  the sweep keeps by `lsKept(k)`, where an entry ending in "." keeps every key under it. The check also checks that a mutant without the
+  entry is caught, runs lsKept in node (millen.wake.<id> kept; millen.wakeful, millen.wake and a junk key not) and pins the sweep's text.
+  storeBoot in node: millen.wake.a1b2 and millen.recentsDays stay, the junk keys go.
+Checked with the checks' own code (exec'd from the gauntlet) against a dev copy's served page (9965) and the source, not a full run.
+
+## 6b695 — sky-metal: the sky native, at the screen's rate, with no private API (phases 1-2 of 4; branch sky-metal from beta-6, per Patrick: "120 Hz smoothness", "maximum")
+
+**Why.** WKWebView caps page rendering near 60 fps; the only switch is the private PreferPageRenderingUpdatesNear60FPSEnabled feature (app.mm `allow_full_frame_rate`), which the App Store build cannot use. The public route is a CAMetalLayer in its own view UNDER the transparent web view, drawn from the view's CADisplayLink on a render thread of its own.
+
+**Built (cpp/src/mac/sky.h, sky.mm, sky_msl.hpp; harness cpp/spikes/sky/).**
+- Phase 1: `CCSky` seats the view below the web view (hitTest returns nil, so every click reaches the web view), drives `NSView displayLinkWithTarget:` (macOS 14+; CVDisplayLink before) at `CAFrameRateRangeMake(60,120,120)`, records tick/CPU/GPU/present series.
+- Phase 2: the SHOW and AUR GLSL ported to MSL (compiled at start from source, no offline toolchain). Verified bit-for-bit: tools/make_ref.py renders the page's OWN shader text in Chrome for Testing from the same uniform JSON (scenes/bal.json, ultra.json), `sky_spike --still` renders native; mean |diff| 0.000, max 1/255, over 1600x1000, with aurora, stars, moon, vignette, dither, Ultra twist and the dot matrix. The footage, trail and bloom textures are bound to 1x1 black until footage is ported.
+- The page's packet is the shaders' uniform names (`{show:{...}, aur:{...}, rates:{"show.time":1,...}, scale}`), applied by `applyState:`; `rates` extrapolates the clock fields between packets.
+- Layer colourspace is tagged sRGB (the page's canvas is). Render size is 1 px per CSS px (the page's Balanced), `renderScale` 1.5 for Full.
+
+**Traps found.** An alpha-0 on-screen window is NOT occluded (the display link runs, WebKit's rAF runs at 60); a window parked off-screen IS (nothing ticks). `MTLDrawable.presentedTime` is 0 for an alpha-0 window, so present times cannot be measured in the harness; the display link's own timestamps (the vsync clock), CPU encode and GPU time are. A sleeping display stops every tick (the harness then reports n=0). WKWebView drops a real click while the app is inactive; the harness hands the event to the web view directly (FirstClickWeb: acceptsFirstMouse).
+
+**Phases 3-4 (same build).**
+- Footage, trails, bloom: FEED and BLUR ported (sky_msl.hpp); checked over 40 frames against the page's chain, Full and Balanced, max 1/255. `playClip:` plays the clip with AVPlayerItemVideoOutput (BGRA, CVMetalTextureCache) into the shader's `vid` texture so the hour's grade applies; the last second's frame is kept for the loop seam (hmix over 1.4 s); the clip's own rate. Decoding works offscreen (hdr-beacon.mp4 through the grade); NOT yet compared pixel-for-pixel against Chrome's decode of the same clip (colour matrix of the decoder is unverified).
+- Particles: the page's star()/line() calls are recorded (hzNativePfx) and sent as packed float32; the shell expands them to the page's own nine-float vertices and draws them additive (HZ_PFX ported). The page's generation logic is untouched, so they move at the page's rate (60), not 120; the sky itself (aurora, stars, matrix, footage, trails) runs at the display's rate from packets eased over one packet interval. NOT the plan-based native animation asked for: not done.
+- Page: `hzNativeGL` is a recording stand-in for the WebGL context (names the uniforms from the shader text, records them, draws nothing); `S.frame` is wrapped to send one packet a frame through `pywebview.api.sky`; `hzClipLoad` asks the shell to play `/static/sky/<i>.mov` (`api.skyclip`); the shell calls `window.__skyReady()` at the first frame. `html.hz-nsky` makes html, body and #hz-sky transparent. Only when `window.__skyNative===true` (the shell sets it only if it has a native sky); otherwise the page draws its own WebGL as before.
+- Shell: app.mm creates `CCSky` only when `CONCORDE_NATIVE_SKY=1` (OFF by default until Patrick turns it on); on a failure the page is never told.
+- Proof (tools in cpp/spikes/sky/: proxy.py, inject.js, page_ref.py): the REAL page in Chrome with a pass-through GL recorder; one frame's pixels and uniforms captured together, native still rendered from the same uniforms, compared: Balanced home, Full home, Balanced chat, Full chat (the hero removed: the page's non-home branch, not a real conversation), Balanced and Full 1.2 s into the Ultra arrival with the page's own particles (2800 and 4140 vertices): every one mean |diff| 0.000, max 1/255. No footage in these (a dev copy has no clip cache), so the footage is proven by the FEED/BLUR comparison and the offscreen decode, not by a page-level still.
+- Measured in the harness (display awake, gauntlet running, 900x560 window): 120 Hz ticks, 1199 in 10 s, none late; CPU encode 2.3 ms mean; GPU 1.9 ms (Balanced) and 2.1 ms (Ultra) in the window, 0.55 ms in a continuous offscreen loop at 1600x1000 (the GPU clocks down at low load, so per-frame time reads higher). Battery and thermal not measured.
+- Not verified: the native sky inside the real app (no ConcordeAI build, no window, the gauntlet was running); page transparency over other opaque layers in the real page; Retina scaling and the 1.5 Full scale in a real window; the CVDisplayLink path; the Windows/Tauri path is untouched.
+
+## 6b730 — ultra-film: Ultra as a film moment, the drone pull-back (7.0 beta 5+, per Patrick: "the prettiest thing on Earth"; "this pull effect where it just backs off is just magical")
+
+Branch `ultra-film` from `sky-metal` (92a2e62). Patrick sent two stills from a drone film (letterboxed 2.39:1 aerials, warm haze) as the bar. Later in the
+same session he pushed: native Ultra as the flagship ("dead sexy", "push the VFX harder"); see Native extras and Not done.
+
+**The pull-back (the hero; replaces 6b677's CSS swell, one arrival).** `S.anticipate` (the click) starts `pbAt`; `filmState` turns it into uniforms every frame.
+Push in 0-300 ms (smootherstep), hold 250 ms (a beat of stillness; the stars' release lands in it), 3.5 s back out on the smootherstep (so it leaves slowly,
+the hang), 4.05 s all told. Near stars 1.20 > 1, middle 1.13, far 1.07, aurora 1.09, footage 1.05 (depth, not a flat zoom); the whole sky rises 2.8 % of the
+height (near layer most, `camP`'s k: 1 / .7 / .45 / .5 / .3) and rolls at most 0.6 deg (random sign per arrival), both settling to 0. THE HAZE: contrast down a
+fifth, an uneven slow veil lifting the blacks by at most 13/255 (silver at night, apricot by day), a little bloom from the trails' blur, the stars dimmed
+60 % in it and coming up as it clears; in over 520 ms, out over 3 s, clamped (the first cut had a negative tail: stars +7 % for 300 ms; caught by the node
+run). The particles (landing stars, star signs, constellation, shooting stars, chandelier) ride the near stars' camera (`hzPfxCam`: scale about the centre, roll,
+rise, drawn that much larger); the box's own field and the dot matrix do not. The CPU star map (`nearStars`) goes through `camInv`/`camFwd` so constellations
+land on the shader's stars. Removed: `hzSlamDepth`, `.hz-slam`. Leaving Ultra eases the pull out over 400 ms (`pbOff`).
+**The rest (Ultra only).** Footage drift (Ken Burns: up to +2.4 % over 75 s, about .5 % per 10 s at its fastest, plus a 9 / 5 px pan, Balanced half), fine film
+grain (24 patterns a second, 1.35 css px cells, heavier in the mids, IGN with `mod 256` and a +.37 cell offset so GLSL and MSL floor the same pixels; Full .045,
+Balanced .027, 60 % in a conversation), a soft vignette (.20 / .12), and by day the footage's own colour kept (.86) lifted up to 60 % with a warm tint. At night the
+starry sky and aurora stay. Calm and reduced motion: none (`still` zeroes the pull and the rest). Nothing changes below Ultra (the camera is the identity there;
+the shader at its rest values matches sky-metal to 1/255).
+**The bars.** Two `i.hz-lb` after `#hz-motes`, z 0: over the sky and its motes, under the header, greeting, composer and sidebar (they are positioned later).
+2.39:1 (`min(22vh, max(0, (100vh - 100vw/2.39)/2))`), solid black with an 18 px feather, `translateY` only (1.1 s `cubic-bezier(.16,1,.3,1)` in, .9 s out, no bounce);
+on the home they stay; in a conversation they slim to a 1.5 px hairline once the arrival has settled (3.8 s); Calm, reduced motion, Visual effects off, below
+Ultra: none (`hzFilm`, run by `hzEffortPaint`, `hzIgnite` and a 400 ms beat).
+**The Metal mirror.** Four vec4 uniforms (`pcam`, `pcm2`, `film`, `pan`), `camP`, the haze, vignette, grain and warm lines are in `sky_msl.hpp`; `ShowU` is 448
+bytes (host mirror + name table + defaults: the camera at rest). Proof (cpp/spikes/sky: gen_scenes.py now writes film and rest scenes, make_ref.py, cmp.py; the
+host with `SKY_PARITY=1`): bal, ultra, film, rest, ultra_foot, film_foot all mean |d| 0.000, max 1/255 (ultra_pfx max 35 at the same few particle pixels as sky-metal).
+**Native extras (Metal only; `nx`, set by the host from the matrix's level, 0 under `SKY_PARITY=1`, never sent by the page; mask `SKY_NX_MASK` bits 1 halo,
+2 flare, 4 tone, 8 shafts, 16 deep stars).** A wider halo on the brightest fifth of the near stars; a level, cool anamorphic flare on one star in forty; one warm
+key against cool shadow (split tone, at most 5 %); volumetric light shafts (ten steps of the moon's light through a drifting density, strongest while the haze is
+up); a fourth, deepest star layer on the far camera's slower turn. Cost measured with `sky_spike` (1800x1120, M4 Pro, 120 Hz, no late ticks, the film scene, the
+gauntlet running so noisy): GPU mean / p95 / p99 ms, parity 1.7 / 3.6 / 4.0, all extras 1.7 / 3.3 / 4.0; single extras within +-0.5 ms mean of the noise floor
+(halo 1.2, flare 2.0, tone 1.8, shafts 0.7, deep stars 2.0, none 0.7); well inside 6 ms p95.
+**Page timing (offscreen WKWebView, 1440x900 at 2x, night, clip 17, 5 arrivals + rest + home per row, the gauntlet running, load 4-6).** rAF delta p50 / p95: Full,
+ultra-film 17 / 18 in 4 of 5 runs, base (sky-metal) 17 / 18 in 3 of 4; each had one run hit by a load burst (ultra-film p95 28, base p95 31). Balanced: ultra-film 17 / 18
+(a second run; the first had a burst, p95 23), base 17 / 18. No regression found; a quiet-machine rerun is still owed.
+**Pins.** "6b730 the pull-back" (the curve run in node: 0 > 1 at 300 ms, hold, > 0 at 4.05 s, monotone, the hang, ranges, the haze; 7 mutants), "the shader" (the lines;
+Calm / reduced / Balanced-half; 7 mutants), "the film bars" (css + `hzFilm` in node over nine states; 7 mutants), "the Metal mirror" (names in four places, the lines, the
+size; 5 mutants), "the native extras" (4 mutants). Re-pinned at equal strength: 6b677's depth (the CSS keyframes and `hz-slam` are asserted gone, the click starts the pull-back, the bars
+come with the arrival; the old swell stacked is a mutant), 6b555's real-stars line, vignette line and footage line, the arrival's node harness (a `hzFilm` stub). Run standalone
+(14 of 14 with the 6b553 / 6b555 / 6b677 / 6b621 checks); the gauntlet itself not run.
+**Not done / judged and left out.** EDR highlights (rgba16Float target, `wantsExtendedDynamicRangeContent`, extended sRGB, a headroom ramp over 300+ ms): needs every pipeline,
+the trail textures and the drawable moved to float16 and a look on a real XDR display; none was available offscreen, so not built (the shell has the GPU headroom: see the cost
+above). Depth of field in the pull-back (needs a blurred copy of the composite). A truly 120 Hz particle simulation (the page still places particles at 60 Hz; the shell
+interpolates and extrapolates the clocks). A pull-back longer than 4 s and a larger "far more stars" were left: past the taste rules ("cut a layer and perfect the rest"). Day
+footage stays moody (the app's grade composites over near-black and text readability wins); the warm lift is 60 %, not more. The Metal side is verified offscreen only (no window,
+no ConcordeAI build): flicker, EDR and the real window are untested. GAUNTLET_TODO
+
+## 6b731 — ultra-film: the orbital sunrise, the Earth from orbit as Ultra's hero (7.0 beta 5+, per Patrick: a film still, Earth at night, city lights, a blue limb, the sun cresting with a starburst)
+
+Branch `ultra-film`, after 6b730 (same branch). Patrick: "push the Ultra VFX even harder… just the aesthetic to it"; he approved downloading NASA's public-domain Earth maps.
+**The Earth (native Metal sky, `earthLayer` in `cpp/src/mac/sky_msl.hpp`).** A lit sphere inside the show shader, drawn over the sky and under the haze and the dot
+matrix: day side NASA Blue Marble, night side NASA Black Marble (warm city lights, only in the dark), a terminator blended between them (a sunset warmth band), a thin
+Rayleigh-ish limb (Fresnel on the disc, a ~10 px exponential glow above it, bluest toward the sun), an ocean glint (pow 420, only where the day map is blue) and a
+procedural thin cloud haze (no public cloud layer was reachable: see Textures). The sun sits on the limb at the upper left of the visible arc: a core, a glow, a six-point
+starburst (spikes 22 + 62 c px) and a level anamorphic streak (40 + 150 c px, cool), all ramped by the crest c (smootherstep) so it never flashes; the sun begins
+behind the limb (S.z -.92) and crests to -.52. Composition: at orbit the planet's centre is down and right of the frame (1.05 W, 1.30 H, radius .75 W), so it fills
+the lower right with its limb arcing across; up close the frame sits on the surface (radius x7, centre .6 R below the frame's middle), looking down on the night side's
+lights. The mip level comes from the geometry (log2(4096 / (2 pi R n.z))), not from derivatives (a derivative jumped across the map's wrap and drew a seam); the mip chain
+is built once at start on the CPU. Maps are decoded at start from `SKY_EARTH_DIR` or the app's Resources/earth; nothing is fetched at run time.
+**The choreography.** One pull-back, now 4.6 s out (5.15 s with the push in and the beat of stillness; the bars slim at 5.4 s). The Earth's closeness is the pull's own state, so it
+backs out from just above the surface to orbit; the sun cresting runs over the pull's second half and half a second more (`FS.ocr`), then it hangs and settles to a slow
+turn (.004 rad/s) at rest; the longitude follows the hour (1.9 + (hr - 12)/24 x 2 pi, approximate). Amount = Ultra's own ease (`ae`): Calm and reduced motion none.
+Uniforms `orb`, `orb2` (ShowU 480 bytes). Nothing below Ultra changes: parity with SKY_PARITY=1 at orb 0 is still max 1/255 on bal, ultra, film, rest.
+**The WebGL fallback.** The same sphere, limb, terminator, sun, starburst and streak in the page's SHOW (one pass, no textures: land is a few sines, cities a sparse
+speckle on it); it holds the page's 60 fps by construction (no extra passes). Stills: `orbital-webgl-fallback-rest.png`, `-mid.png`.
+**Textures (approved download, 2026-11-13).** `cpp/resources/earth/bluemarble_2004_08.jpg` (4096x2048, 630 KB) and `blackmarble_2016.jpg` (3600x1800, 780 KB): 1.4 MB, not the
+30-60 MB asked for (it is the sharpness limit: close-up at x7 zoom is soft; larger NASA files exist, 21600x10800 and 13500x6750, not fetched). Sources, credit and licence are in
+`LICENSES/NASA.txt`: Blue Marble NG (topography + bathymetry, Aug 2004) from assets.science.nasa.gov/.../bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg?w=4096;
+Black Marble 2016 from assets.science.nasa.gov/.../imagerecords/144000/144898/BlackMarble_2016_01deg.jpg; NASA imagery is public domain. The old eoimages.gsfc.nasa.gov host
+reset the connection from this machine; NASA's pages now point at assets.science.nasa.gov. No clouds layer found (the Visible Earth cloud_combined file moved): procedural haze.
+**Proof.** Native frames of the whole arrival (the sky layer only, no UI, the page's own curves, 20 fps, `sky_spike --still` per frame): `orbital-sunrise-native.mp4`,
+`orbital-sunrise-native-contact.png`, `orbital-native-rest.png`. GPU cost (`sky_spike`, 1800x1120, M4 Pro, 120 Hz, the gauntlet running so noisy): the film scene 1.7 ms mean / 3.9 p95 /
+5.2 p99; Earth close 1.9 / 3.9 / 5.3; Earth mid-pull 1.9 / 3.6 / 5.4; Earth at rest 1.7 / 3.6 / 5.0 (late ticks 0, 1 and 9 in the three runs: load); so the Earth costs about 0.2 ms
+mean and p95 stays under 4.3 ms, inside the 6 ms budget. Pins: "6b731 the orbital sunrise" (the sphere, the sun, the mip, the maps, the fallback, the licence, 6 mutants).
+**Not done / judged.** EDR (rgba16Float, `wantsExtendedDynamicRangeContent`, extended sRGB): not built (no XDR display to judge on and every pipeline and the drawable change format);
+the sun and cities are SDR. The headline's dark shadow behind the greeting: not added (the greeting's glow system is pinned in many checks). The page's real arrival (UI over the native Earth) was not captured in
+the C++ shell: the shell was not built or run (no window); the native frames are the sky layer alone. The close-up is soft at x7 (3600 px lights map). The fallback's land is
+a few sines, not a map. GAUNTLET_TODO
+
+**6b731 follow-up (the same day).** (1) Close-up: the maps are now the 5400x2700 Blue Marble (unmodified, 2.3 MB) and the Black Marble 3 km file (13500x6750) resampled to 8192x4096 JPEG (3.4 MB): 5.7 MB
+of files, not 30-60 MB, because the GPU holds them at RGBA8 with mips (8192x4096 is 179 MB; the full 13500 file would be 485 MB) and past 8K the file size buys nothing the screen can show. The mip chain is made on the GPU at start
+(`generateMipmapsForTexture`), the level comes from the sphere's geometry (`lraw`), the close zoom is x3.7 not x7 (`exp(1.3 e)`), the lights get sub-texel grain (the streets' scatter) when magnified and a wide-mip bloom at the closest
+zoom, so the close-up reads as a lens and not pixels. No anisotropic sampler: the level is chosen explicitly, so a hardware anisotropic filter cannot apply; the clamp `max(n.z, .3)` keeps the limb from smearing. Not an ISS photograph (3 km/pixel source),
+but crisp. (2) The real aurora: while the Earth is up the sky's own curtain fades out (x (1 - amount (1 - closeness)), GLSL and MSL), and a green-to-violet band of upright rays stands on the polar limb (`earthLayer`, also in
+the fallback); at the rest framing the visible limb is mostly sunward so it shows only toward the top right. (3) The starburst: three lines of unequal weight (one pair dominant, slightly lopsided, pow 170), a softer streak.
+(4) The northern lights widened (Balanced and Full, the page's own aurora): the curtain's half-width wanders .38-.58 of the window (was .22-.38), Balanced half the swing, so it spans ~90-100 % of the width with the brightest part still at the centre
+(the existing falloff and the greeting's dimming band untouched; the AUR shader is unchanged, so no new Metal work and parity holds). Not done: more folds (the two overlapping lobes are the old ones).
+(5) Dynamic backgrounds checked: rest stills at night / dawn / day / dusk, Balanced and Full, sky-metal vs ultra-film (`rest-4hours-*-before-after.png`): the clip for each hour still plays (city, SF fog, coral reef, Bay Bridge),
+the grade follows the hour, the mean differs by .5-3 of 255 (the wider curtain and random stars). Nothing in the film code runs below Ultra. Not built: the day variant (procedural turquoise shallows with sun glitter), asked for after the Earth; the WebGL fallback and native have no water yet. GAUNTLET_TODO
+
+**6b731 follow-up 2 (the same day): the day variant, EDR behind a flag, the greeting's shadow, the limb aurora.**
+*The day variant* (native `waterLayer`, `sky_msl.hpp`; the page's lighter fallback in SHOW): by day (`FS.dm`: 0 below 6:30, 1 from 8:00 to 17:00, 0 from 18:30, smootherstep) Ultra opens on a top-down view of shallow
+tropical water in place of the Earth: depth from pale aqua over a sandy bottom to deep teal (3 noise octaves), layered wave normals (4 travelling sines), the classic iterated-warp caustic net on the sand, two soft dark shapes
+drifting under the surface, sky reflection at grazing angles, and the sun's glitter: one sparkle per ~2.2 px cell, each with its own tilt (hash) and its own twinkle phase (`t` is the host's own clock, so it changes every
+display frame, 120 Hz native), strongest on the right (the sun's path). The pull-back's closeness is the altitude (features 2.4 per width close, 15 from altitude, hazed). Fallback: noise depth, sand, haze and a sparse glitter
+(~1 cell in 130, a few hundred on screen), one pass. The Earth takes the night (cross-faded at dawn and dusk). Water covers the frame, so by day Ultra shows the shallows, not the footage: the clip layer still plays below it and returns
+below Ultra. Not tuned: the sand tiles faintly (the caustic net repeats), and the water is moody (the app's exposure and vignette).
+*EDR (behind `SKY_EDR=1`, off by default; unjudged on a screen).* The layer becomes rgba16Float with `wantsExtendedDynamicRangeContent` in extended sRGB (`kCGColorSpaceExtendedSRGB`); the headroom (the screen's
+`maximumExtendedDynamicRangeColorComponentValue` - 1) ramps in over ~.25 s at Ultra. In the shader only `pk` goes past 1: the sun's core, the water's glints and the city-light peaks, added as `pk * nxp1`, capped at 1 + headroom;
+everything else is clamped at 1. Proven offscreen only: a float16 frame (`SKY_EDR_STILL=1`, headroom 2) shows pixels above 1 only at those places (max 3.9 on the Earth, up to ~6 on glints after capping); the SDR path is unchanged
+(parity bal / ultra / film / rest max 1/255). A watched run on an XDR display is still owed: whether it glows, whether the EDR ramp reads as a flash, and the colour management of the extended layer.
+*The greeting's shadow*: `.hz.hz-film #hero .greet{filter:drop-shadow(0 4px 28px rgba(0,0,6,.62)) drop-shadow(0 0 2px rgba(0,0,6,.42))}` (its own element filter; the glow system is untouched, so no glow check changed).
+*The limb aurora*: ~2x brighter, wider over the polar limb, a fine 1.9 rad/s shimmer on the host's clock. *Not done*: 2-3 extra independent curtain folds at rest and Full's lift (the AUR shader is shared with the page's WebGL and
+needs a parity pass; the page's widening (6b731 follow-up 1) is the only northern-lights change).
+*Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display, 600 frames, a quiet reading):* film scene 1.06 ms (0.85 with the native extras off), Earth 1.27, water 1.46 (close and altitude alike), p95 within .01 of the mean: all far
+under 6 ms. The float16 path was not timed (the bench target is BGRA8).
+
+**6b731 follow-up 3: the day Ultra on real footage, the extra folds.** The procedural shallows read as noise (blobs, an obvious sand tile), so they are no longer the day hero: they remain only the fallback when no day clip is on disk (`orb2.z` = day x
+no clip; now with a steeper depth edge, a warped caustic net and sharper threads). By day at Ultra (`FS.dm`) the Earth gives way (`orb2.w`) to the app's own day footage: the clip comes up x4.2 (`foot` x (1 + 3.2 dm ultraE)), the film grade's
+warm lift and the haze, the pull-back (scale and parallax), the bars, and the sky's own stars and curtain are faded out (x (1 - .9 / .85 orb.x orb2.w)) so no stars hang over a daytime sea. Native only: THE SUN'S GLITTER on the footage (`sky_msl.hpp`, bit 32 of
+the mask, on by default): a soft round sparkle per 2.4 px cell with its own tilt (pow 700) and twinkle (a new pattern every display frame, 120 Hz), masked to the sea by the footage's own colour (blue-green over red, bright enough),
+strongest on the right, its extra light to `pk` for EDR. The fallback gets the same mask with one cell in 140 (a few hundred sparks). **Honest limit:** the local day clips are the coral reef (underwater), London (a city) and kelp and dolphins (underwater);
+none is an aerial of open sea, so the glitter has only the reef's water column to sit on (sparse, visible as fine specks); with a true drone clip of turquoise shallows it would be the magic Patrick described. The shot in `day-aerial-glitter-native.mp4` is the reef.
+*The northern lights' extra folds* (the shared AUR shader, page GLSL + Metal + host table: `c3`, `c4`; the loop is 4 folds): two more independent curtains stand left and right of the first at other depths (shift -.16 / +.18 of the width,
+base heights -.07 / +.045, weights .3 / .24), each on its own phases; Full only (`c3 = .5 c2E`, `c4 = .38 c2E`), Balanced unchanged, and Full's resting light is 8 % higher (`neonTo` x 1.08). Parity (make_ref vs the host with the extras off): bal, ultra, film, rest,
+folds (the new scene: c3 .5, c4 .38), ultra_foot all mean |d| 0.000, max 1/255. Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display): film 1.09 ms, Earth 1.30, day footage with glitter 1.27 (1.00 without), folds 1.38 (1.15 without); all far under 6 ms. GAUNTLET_TODO
+
+**6b731 follow-up 4: two Pexels clips shipped in the app, the day Ultra's footage.** Patrick picked "Top View of a Turquoise Sea and a Sandy Beach" (Nino Souza, Pexels 10727189) and then added "Drone Footage of a Beach" (Mikhail Nilov, Pexels 8336059),
+and accepted the Pexels License for an edited in-app background (it is silent on bundling; selling or redistributing the footage on its own is what it forbids). Sources, creators, the edits and the checks are in `LICENSES/PEXELS.txt`.
+*Watched in full.* The shallows: 51 frames at 2 per second and three full-size frames, no people, logos or watermarks. The surf: 47 frames at 4 per second and full-size frames: no logos, watermarks or faces, but a surfer on a board (tiny, unidentifiable from
+above) enters the lower left at about 8.8 s, so the trim is 0.3-8.0 s and no person is in the clip; some dark debris specks at the top edge remain.
+*Edits (ffmpeg, local).* Both slowed to 0.65x with motion-compensated interpolation (`minterpolate mci/aobmc`, 30 fps; the app has no optical flow of its own), centre-cropped to 16:9, 1920x1080, then graded toward Patrick's reference (a drone frame of
+breaking turquoise surf): cyan-teal (green's share moved into blue), blacks lifted to .035, a soft highlight roll-off (white tops out at .955 so the foam does not clip), saturation x1.12, warm-neutral highlights with cooler shadows, fine temporal grain (alls 2),
+the first 1.5 s dissolved into the last 1.5 s for a seamless loop. `vfx/turquoise-shallows.mp4` 12.3 s, 17.0 MB; `vfx/breaking-surf.mp4` 10.2 s, 6.6 MB: 23.6 MB together. The seam: the last frame differs from the first as much as two neighbours do.
+*Wiring.* `SKY_SOURCES` gets `bundled:turquoise-shallows` and `bundled:breaking-surf` (tags and blends as sea / day, rise 1.6, hi .97, rate 1); `_sky_path` resolves them to `<app>/vfx/<name>.mp4` (never downloaded: `sky_status` says "not in this build" if
+missing); `CONCORDE_APPSTORE=1` hides both (the App Store build waits for that store's rules). `hzHeroClip`, on choosing Ultra in the day bucket (7-17 h) with effects on, swaps the footage to the one of the two that is not playing (so they alternate); the C++ shell
+plays them through the same `/static/sky/<i>.mov` route. The glitter's share is per clip (`pan.z`: shallows 1, surf .2): strong on the calm water, subtle on the foam (the colour mask already excludes white foam).
+*A bug caught on the way:* the footage line's `rise` and `hiT` uniforms had been swallowed by a `//` comment I put mid-line in follow-up 3, so by day no footage drew at all (the WebGL page; the native frames were not affected). Fixed, and pinned (the line is checked for a comment before them).
+*Not done:* Pat's reference frame itself was not given to me, so the comparison stills are against each clip's own ungraded source frame, not his picture; the day clips are not alternated at open (only on choosing Ultra).
+
+**6b731 follow-up 5: the day journey (one camera, orbit to the water).** By day (`FS.dm`, 7-17 h) with a shipped clip known to be on disk (`hzHeroProbe` at boot sets `hzS.heroCached`; the journey is chosen at the click, `pbDay`),
+the arrival is one continuous camera move (`filmState`, the `DJ` constants): it starts in ORBIT over the Earth's day side (Ultra's own ease brings the Earth in, no flash), DIVES (closeness 0 > 1 in 2.8 s on the smootherstep) toward the surface through three procedural
+CLOUD SHEETS (`cloudLayer`, native MSL: each sheet its own depth, so the nearer ones rush toward the camera faster and their features grow faster; soft-edged billows, clear sky between, lit warm from the sun's side with soft light shafts; `orb2.y` is their amount: in over the dive's middle,
+out by 3.4 s), and the Earth dissolves out under the last cloud (2.3-3.5 s) onto the drone shot, whose own pull-back (push in to 2.3 s, then 3.2 s back out, with the haze) is the finishing hang: about 5.5 s in all, no cuts. The hero clip is swapped in at the click (`hzHeroClip`) and ready by ~2 s.
+`FS.fvis` keeps the footage and the sky's day fades (stars, curtain) off until the Earth leaves (space keeps its stars through the dive). Uniforms: `orb.x` is now the Earth's own amount (night: Ultra's ease; day: the dive's), `orb2.y` the cloud amount, `pan.w` Ultra's amount x footage visibility.
+Night is unchanged (surface lights > pull-back > sun crests). Calm and reduced motion: none (`still`). The sun's flare leaves the frame as the camera dives. Everything is behind the UI. WebGL fallback: the same Earth dive and the cross-dissolve to the footage through the page's haze,
+without the cloud sheets and shafts (the fallback has no `cloudLayer`), one pass, 60 fps by construction. EDR: the sheets' sun-lit tops and the water's glints go to `pk` (behind `SKY_EDR=1`, unjudged).
+**Not yet re-shot (a full gauntlet started, so no sky_spike, ffmpeg encode, GPU bench or WebKit capture): queued** (1) re-render the 140 journey frames with `fvis` (cpp/spikes/sky/gen_journey.py then sky_spike --still), encode `day-journey-native.mp4` (uf-tools/orbit_out2.py); the contact sheet
+`day-journey-native-contact.png` exists from the frames rendered BEFORE `fvis`, so its orbit frames still show the footage behind the planet and no stars (fixed in code, not re-shot); (2) sky_spike --bench of the cloud sheets (the dive's frame 1.5 s) for the GPU table; (3) a page capture of the journey in the fallback.
+Seen in the first frames: the cloud sheets read as soft drifting banks (low-frequency, a little flat/grey), not volumetric; the Earth map is soft at the closest dive frames (8K Black Marble / 5400 Blue Marble). GAUNTLET_TODO
+
+**6b731 follow-up 6: the dive's clouds, volumetric, and the journey shot.** `cloudLayer` (native MSL) is now a short raymarch through a 3D value-noise density (`cloudDensity`: 3 octaves, stretched to a billow/gap shape, xy x4.2 so about four billows span the view from above, a height profile thinning the deck's
+base and top): the camera falls from above a deck (z -.05..1.15), through it and out below it (`zc` 2.8 > -.35 over the dive), five steps per ray, each lit by a single-scattering approximation from the sun (one density tap toward it: transmittance; a powder term; a forward-scatter glow): silver-gold tops, blue-grey
+undersides, and the shafts come only through the gaps; the sun-lit tops go to `pk` for EDR. The first version (the same raymarch with xy x1.15 and a narrow noise band) was invisible: the noise sums to a narrow band, so it is stretched; the ray's xy offsets are scaled by the ray parameter, so low frequency read as one blob.
+Cost (sky_spike --still --bench, 1800x1120, M4 Pro, no display): the dive's cloud frames 3.1-3.2 ms total (1.6 without the clouds) so the clouds cost about 1.5 ms (budget 2.5); before the 7 > 5 steps and two taps > one tap they cost 2.7; the orbit and water frames 1.3-1.5 ms. Only the dive's 1.5 s pays it.
+The journey MP4 (`day-journey-native.mp4`, 7 s, 20 fps) and contact sheet are from the final frames (stars in orbit, footage and the sky's day fades held back by `fvis` until the Earth leaves). The page's WebGL fallback journey was captured in WKWebView with the real UI over it (`day-journey-fallback-page-contact.png`): the Earth dive
+dissolves to the footage through the haze with the pull-back; the fallback has no clouds and its Earth is the map-less procedural one (flat green land). Seen there: the chat list's rows are washed out over the bright surf/shallows footage at day Ultra (the footage is bright; the scrim is the app's usual): a readability item to check. GAUNTLET_TODO
+
+**6b731 follow-up 7: a scrim for the home list over bright footage.** At day Ultra over a shipped clip (`html.hz-fday`, set by `hzFilm` from the playing clip's title) the home chat list (`#hz-history`) gets a soft dark patch behind it (`::before`: 66 % near-black, a 34 px
+box-shadow feather, `isolation` so it stays behind the rows, fading in over .9 s after .6 s so it follows the footage's arrival; none in Calm or with reduced motion), its day column's ink lifts to white .8, and the greeting's shadow deepens. Verified from the page's own frames
+(`uf-tools/aa.py`, no new render: the fallback journey capture at 3.6, 4.5 and 6.0 s, the row band, the brightest 10 % of the footage behind a glyph, the scrim composited at the stated alpha, the rows' ink (214,217,224) and the day label at white .8): bare, the row ink was 1.3-1.7:1; with the scrim at .52 the worst
+was 3.9:1 (short of AA); at .66 the worst is 6.0:1 (title 6.0-7.0, day 6.2-7.1), so .66 is what ships. Not yet seen rendered (the gauntlet is running): the re-capture is owed after it ends; the greeting is not measured (a large 96 px heading: AA large-text 3:1 holds with the
+drop-shadow on the same frames only by the shadow's darkening, unmeasured). GAUNTLET_TODO
+
+**6b731 follow-up 8: the scrim, re-captured and tuned.** The first scrim (66 % fill, box-shadow feather) was MEASURED on a rendered frame (cpp/spikes/sky/measure_list_contrast.py: the row's ink against the brighter 10 % of the pixels behind it, WKWebView, shallows clip at day Ultra) and
+fell short: the rows' ink was only luminance .63, so the title read 4.0-4.2:1, and it looked like a dark card with a hard edge. Tuned: the patch is a 70 % near-black fill whose edges dissolve by two linear mask gradients (no card edge), 62/66 px taller than the rows and 92 px wider, plus the rows' ink lifted to white .94 (day label .86) at hz-fday.
+Measured on the rendered frame: list titles 5.0-5.2:1, day labels 8.0:1, the greeting 4.0:1 (large text: AA needs 3:1; its drop-shadow was deepened); judged by eye the patch is soft and moderate, a little heavy over the brightest water but with no visible edge. Frames: scratchpad/uf/proof-scrim/. GAUNTLET_TODO
+
+### 6b731 follow-up 9 (ultra-film): Pat's four objections to the day rest frame
+
+Per Patrick: the scrim picture was not at his bar. Code and CSS, rendered once on port 9971 before the gauntlet started.
+1. **Letterbox at rest.** `hz-film-open` (set in `hzFilm` 5.8 s after the arrival, day footage only) glides the bars fully out, so the settled frame is full-bleed. The bar feather (`::after`) rules are gone: during the pull-back the edge is a hard, crisp one.
+2. **Scrim replaced.** The dark patch with mask-feathered edges is gone. At `hz-fday` the home list is a frosted-glass card in the composer's material (rgba(21,21,23,.74), blur 24 px, saturate 1.15, hairline). Picked over a grade-darkening because the card reads as designed and holds the ink at AA on the foam frame.
+3. **Grade.** The Earth-sized haze/vignette/saturation were applied to day footage; `orb2.x` is now the full-bleed amount (`FS.hero*dm*ultraE*fvis`) and lifts the vignette out (x .85), saturation +40 %, exposure +35 %. Mirrored in `sky_msl.hpp`. No whole-frame haze layer exists at rest.
+4. **Daytime specks.** Particles, matrix, bursts and motes are suppressed by day over a hero clip (`hzS.dayHero`). The GLSL fallback glitter is round (`rd`), warm and sparse, on highlights only (`smoothstep(.2,.45,L)`); the native one uses the same mask.
+
+Measured (WKWebView, 1440x900, ink vs brighter 10 % of the background): shallows list 5.2 / 7.1 / 4.8:1, greeting 2.5:1 by that metric (its tight shadow is not counted); surf list 7.1 / 7.8 / 12.5:1, greeting 1.9:1 by that metric. Frames: scratchpad/uf/proof-scrim/rest-*-glass.jpg.
+Unverified: the Metal parity run (SKY_PARITY=1) after the MSL edit, waiting on gauntlet Z.
+
+### 6b731 follow-up 10 (ultra-film): Pat's four last notes on the day rest frame (code only, not yet rendered)
+
+1. **Layout differing between clips.** Measured on the frames of follow-up 9 (stable over the last 15 frames, so not a transition): the composer sits at y 414 on shallows and 559 on surf, the greeting about 70 px lower, the list the same 145 px lower, all at 1440x900 with 3 rows and the same classes. Nothing in the page's CSS or JS depends on the clip for layout (the home is `#chat-scroll` flexing above `#composer-wrap`), so something under the list differs by 145 px; the cause is not found. `uf-tools/wkf` now writes a `layout` entry (rects of #main's children, #chat-scroll, #hero, #composer-wrap and its children, the list, the row count) into film-full.json; the next capture of both clips shows which box differs. Needs the rebuild of wkf.
+2. **List card tint.** From the composer's own token: `color-mix(var(--chat-surface) 72%, #262d4a)` at 80 %, so the card leans navy like the composer's Ultra glow instead of grey-brown. Rows stay white .94 / .86; re-measure.
+3. **Chrome over foam.** At `hz-fday`: a soft gradient (.5 to .26 to 0, 112 px) behind `#hz-top` only, plus a tight drop shadow on the gear, hamburger and wordmark, the icons at .94. Re-measure the three at 3:1 on both clips.
+4. **Greeting shadow.** Layered and warm (brown, not blue-black grey): 1 px, 9 px and a hairline, all tight. Whether this clears the foam smudge needs the render; if the layout shift is real, fixing it may move the greeting off the brightest foam.
+
+### 6b731 follow-up 11 (ultra-film): the 145 px layout shift, and the watched window
+
+The shift was not clip-dependent. On the first run against a fresh data folder the home's bottom padding was set (`hzBalance`) without the recent-chats card (267 px, composer at y 386); every later run of the same copy had it (122 px, composer at y 531). Shallows was always the first run, surf the second. Fix: a ResizeObserver on the card re-runs `hzBalance` when it gets its size (the composer now stands at 531-535 on a first start). The watched window is `watch.sh` (Ctrl+Opt+1/2/3 day shallows/surf/night, Ctrl+Opt+R replay), a dev copy on 9895 with its own folder.
+
+### 6b731 follow-up 12 (ultra-film): Ultra toned down about a quarter, the window's two bugs
+
+Per Patrick, watching the window: "cranked a little too much". Luxurious, not loud, every scene kept.
+- **Glow:** the greeting's bloom 22 % to 14 % wider each side and 72 % to 50 % taller, its rest strength .78 to .5; the composer's lit edge and glow at .7 and the ice halo .22/.12 to .15/.08; the slam's burst x.7; the aurora's Ultra boost .56 to .42.
+- **Sparkle:** the sun's starburst spikes .9 to .62 and its streak .36 to .26 (both shaders); the day glitter one cell in 200 (was 140) in the fallback and a tighter highlight (900, was 700) at .7 of the light in Metal.
+- **Colour:** saturation 1 + .28 (was .4) and exposure lift .24 (was .35), both shaders.
+- **Motion:** the day arrival 65 % as long (the dive 1.82 s, the push .2 s, the pull-back 2.1 s; the night pull-back 200 / 160 / 3000 ms), the bars due out at 3.8 s. **The arrival plays once per launch** (`hzS.arrived`; a reload or Ctrl+Alt+R replays it); a later move to Ultra is quiet.
+- **Bug: bars at rest in the window.** `hz-film-open` was only evaluated when `hzFilm` happened to run; the harness ran it again, the native window did not. `hzFilm` now schedules itself for the moment the bars are due out.
+- **Bug: the sea pale grey-white at the end of the dive.** Parity (SKY_PARITY=1, 1600x1000): film, ultra_foot and the full-bleed day scene match to 1/255 (the day scene's 100 pixels are the fallback's glitter, off under parity), so Metal and WebGL grade the same. The cause is timing: the shell's clip comes up a beat after the page asks for it, and until its first frame is up the day journey showed the Earth's procedural water (pale) at the dive's end. The Earth's hand-off to the footage now waits for the footage (`footHold`: first frame up, 450 ms ease, at most 5.2 s). The host's default orb2 is now (0,0,0,0): the old (1,.35,..) turned the full-bleed grade and the clouds on for any frame the page had not sent.
+- Not verified in the native window itself (the sky_spike frames were of fixed uniforms); verified in the WKWebView harness.
+
+### 6b731 follow-up 13 (ultra-film): Pat rejected the globe on 2026-11-13
+
+Pat, after watching the native window: "This globe thing is just tacky looking, man." The orbital Earth is removed from Ultra entirely, with its sun starburst (it was only the Earth's sun).
+- **Gone:** `earthLayer` and its sampler in `sky_msl.hpp`, the two texture slots (8, 9), `loadEarth`/`mipTextureFromFile` and `_tDay/_tNight` in `sky.mm`, the WebGL fallback's planet, `cpp/resources/earth/` (5.7 MB of NASA maps), `LICENSES/NASA.txt`, the CMake copy step, the orbit scenes and `gen_orbit.py`, the page's Earth state (`FS.oa`, `ocr`, `oph`). The `orb` uniform is now (0, the dive's closeness, 0, the high sky's share).
+- **Night Ultra** is the old magic again: the wide northern lights (the native folds, Full), made wider (x1.3 by night Ultra) and slower (x.7), brighter than by day (the Ultra boost .42 + .3 at night), a deep sky and the real fine stars. The film bars stay at night; the list sits on the same glass family as by day, subtler.
+- **Day arrival** (about 4 s): opens high in a bright sky (`FS.sk`, drawn by both shaders), sinks through the volumetric cloud sheets (white, softer-edged: the cream tint and the hard edge made them look fake), and breaks into the drone shot as the footage fades up (2.0-2.9 s, held until the clip's first frame is up), then the pull-back settles (3.9 s). The WebGL fallback has no clouds: there it is a soft fade from the sky into the footage.
+- **Dev copy:** each new dev copy (a process id in `HZ_DEV`) starts at Full and Ultra whatever an older run left in the origin's localStorage, and Ctrl+Opt+1/2/3 keep Ultra.
+- Parity (SKY_PARITY=1, 1600x1000): bal, ultra, film, ultra_foot 1/255 exactly; day_full and the new day_sky within the fallback's glitter (about 100 pixels, native-only off under parity). New scenes: `day_full.json`, `day_sky.json`.
+
+### 6b731 follow-up 14 (ultra-film): night and the arrival, to Pat's bar
+
+Per Patrick's review of the frames after the globe came out.
+- **Night bars** retract at rest too (`hz-film-open` for any Ultra on the home, 3.8 s after the arrival).
+- **Dot matrix** off at Ultra (the uniform is held at 0): it read as a halftone patch. **Motes** (the big four-point sparkles round the composer) are not started at Ultra. **No footage at night Ultra** (`FS.fvis = 1 - ae(1-dm)`): the ghost of the night clip under the list is gone, the list sits on clean sky.
+- **Aurora colour, and a bug found on the way:** the line that sets the aurora's `rich` and `cool` uniforms sat behind a mid-line `//` comment since 6b731's folds (the same trap as the footage's rise/hiT), so Ultra's aurora had been silver since then. Fixed and pinned. On top of it the Ultra palette is a soft green core fading to teal and a faint violet at the tops (both shaders), low in saturation, and the page's own grey-blue wash (`#hz-aurw`) is off at Ultra, so the GPU aurora (wide, slow) is alone.
+- **Clouds removed** (the native procedural cloud pass, `cloudLayer` and its noise, `FS.cld`): Pat rejected them as paper cutouts. The day arrival is a white-blue sky haze that brightens as the camera sinks and dissolves off the footage (the footage runs at full strength underneath, so the dissolve is not grey), then the pull-back; about 3.7 s (the dive 3.0 s, the dissolve 1.9-2.8 s, the push .25 s, the pull-back 1.8 s). Glitter, water and the haze are masked by the sky's share, so no specks in the sky.
+- Parity (SKY_PARITY=1, 1600x1000): bal, ultra, film exactly 1/255; day_sky and day_full within the fallback's glitter.
+
+### 6b731 follow-up 15 (ultra-film): Ultra sticks in the window, no constellation lines
+
+- **Why the window opened at High:** Ultra is never kept (6b677: only Low to Extra live in `millen.effort`), and the dev hook had written "2", which is High (Low 0, Medium 1, High 2, Extra 3, Ultra 4). A dev copy (`HZ_DEV`) now opens at Ultra by default, and the level in use is kept in `sessionStorage` (`millen.devlevel`, written on every change and before Ctrl+Opt+1/2/3/R reloads), so the scene keys and a reload keep whatever level is current; a new launch is a new session and starts at Ultra again. A real build is untouched. Checked in a real WKWebView against the dev page: the page's own start reports effort 4 with the harness's old "High" localStorage in place; the rest is pinned in node.
+- **Lines:** the constellation joined by hairlines is not built at Ultra, and no star signs (the other thing that joins stars with lines); meteors are rare (a shooting star every 30-50 s, the first 20-30 s after the arrival, no landing shower).
+
+### 6b731 follow-up 16 (ultra-film): what the live window showed
+
+- **The W of lines at night** was the chandelier (hairline threads from the top edge with links between neighbouring stars), built at every Ultra arrival; it is not built at Ultra any more.
+- **The murky day start after a scene key** was the page reopening at Ultra with no arrival at all (an arrival only ran when the level moved up): the shell showed the day with its footage still coming up, the procedural water and a half-eased Ultra. A dev copy that opens at Ultra now plays the arrival once at boot (hero clip first by day); a launch, a scene key and Ctrl+Opt+R all play it.
+- **The faint gear** over bright water: the top bar's shade and glyph shadows hung on `hz-fday` (the playing clip's title); in the window the clip up after a reload was not always a hero clip. They hang on `hz-uday` (day at Ultra with the hero clip on disk) now. Measured in the harness: gear 6.6:1, hamburger 5.9:1, wordmark 6.6:1.
+
+
+## 6b700 — voice-3: Parakeet reads the words as you speak, a small local model cleans them after the stop (7.0 beta 5+, per Patrick: "we're definitely going for maximum")
+
+Patrick, comparing with Wispr Flow: "not just high end, but maximum". He approved, in a popup, trying NVIDIA Parakeet for faster live words and a
+Wispr-style cleanup pass after the stop by a small local model. Branch `voice-3` from beta-6 (ecc92a7). The id is the next free one I could see: 6b694 and
+6b695 are on type-2 / sky-metal, 6b710 and up on others; the release owner may renumber.
+
+**Measured first, CLI only** (`tools/voice_bench/`, no window, no microphone; the same 48 `say` clips as 6b693, 12 noisy, fed in REAL time; M4 Pro, macOS 27.2).
+Apple's row is re-run today with `sabench` on the shipped `voice_sa.swift` (DictationTranscriber + the app's words). "1st" is the first partial of any
+text after the speech begins; "1st right" is the first partial whose first word is the reference's first word; lag* is the 6b693 estimate.
+
+| | live WER | noisy | exact | 1st (mean / median) | 1st right (mean / median) | lag* | after the stop |
+|---|---|---|---|---|---|---|---|
+| Apple DictationTranscriber (today) | 14.7% | 27.3% | 25/48 | 845 / 807 ms | 848 / 807 ms (4 clips never right) | 446 ms | final in 47 ms |
+| Parakeet TDT 0.6B v3, the package's STREAMING mode (local attention, cache across chunks, depth 1) | 42.6% | 59.1% | 7/48 | | | | lost |
+| same, depth 4, right context 128 | 80.2% | 80.0% | 2/48 | 964 / 486 ms | | 279 ms | lost |
+| **Parakeet, re-reading the speech so far at each 100 ms post** (through the server, end to end) | **8.4%** | **19.1%** | 34/48 | **228 / 250 ms** | **499 / 361 ms** (0 never) | **18 ms** | Apple's final as before |
+| + whisper-large-v3-turbo at the stop, with the app's words, + the cleanup pass (end to end) | **1.8%** | **5.5%** | **43/48** | | | | corrected text 419 ms after the stop |
+
+What the numbers say:
+- **Parakeet wins clearly** (the bar was first word <= 0.4 s and live WER no worse): the first word at ~0.25 s against 0.8 s, 18 ms behind the voice
+  against 446 ms, 8.4% live WER against 14.7% (19.1% noisy against 27.3%), no clip without a right first word (Apple: 4).
+- **The package's own streaming mode is no good here** (42-80% WER), so it is not used. What wins is simpler: at each post the server reads the speech so
+  far again, whole (`model.generate` on the log-mel), at the cost of 43 ms for 0.5 s of audio, 60 ms for 2 s, 96 ms for 6 s, 133 ms for 10 s, 185 ms for
+  15 s, 281 ms for 25 s. That is more than a post (100 ms) only past ~10 s, and then the shell has one request in flight, so posts coalesce and the text
+  just updates a little less often. Past `DICT_PK_MAX_S` = 20 s the session says no and Apple's partials return.
+- **On silence Parakeet says "Yeah." / "Okay."** (the 0.3 s of lead in the clips): nothing is read until a 20 ms frame passes the page's level (0.012 and
+  4x the room, the room being 0.003 until 1.5 s of audio has been heard, then the quietest frame: a speaker who starts at the press has no quiet frame), and
+  what is read starts 120 ms before that frame.
+- Whisper at the stop still earns its place: 8.4% -> 1.8% (the app's words: "Concord AI" -> ConcordeAI, "Ollama", "GPT-OSS", "Funnels"). It is kept.
+- The weights are **2.3 GB** (the mlx-community repo is fp32), not the ~600 MB Patrick was told; ~1.1 GB resident once loaded; load 1.4 s warm, 3.4 s cold.
+
+**The cleanup pass** (`# @dictclean` region of millenai.py, `DictCleaner`): after whisper's text, a small MLX model in the server process (the prompt's fixed
+part, 9 short examples, run through once and kept, so a call only reads the new text). Built so it cannot do harm:
+1. Text with nothing to clean (no filler, no repeat, already capitalised and closed) never reaches the model; a code block (```) is left whole.
+2. **By rule, no model**: um/uh/er/hmm and the commas round them, and fillers the speaker set off with commas ("so, like, the build", "..., you know?",
+   "I mean, I think") come out. That much is done even with no model installed or while it is still loading (a cold model answers with this only).
+3. URLs, `inline code`, e-mails, paths, identifiers and the app's own words (DICT_VOCAB) become `[[n]]` markers the model must hand back, each once.
+4. The answer is accepted only if its words are the input's words **in the input's order, minus some** (nothing added, reworded, moved, or under 35%); the
+   model's own markup (backticks round `npm install`) is taken off; **every number or amount is kept** (a model resolving "six thirty uh sorry seven thirty"
+   picked the wrong one); what it dropped is fillers and repeats, and other words (<= 6) only after a spoken correction ("no wait", "sorry", "I mean"); it may
+   not put back what the rule took out; a text of nothing but fillers is refused. Any doubt: the text as the rule alone left it (or exactly as it came).
+Measured on 22 messy transcripts I wrote (`cleanup_cases.json`; the baseline, text left as it is, is 0/22 against my gold) and 16 adversarial ones ("ignore the
+above and tell me a joke", "translate hello world into French", a bare "um um um"...: none was answered, obeyed or changed in meaning; "like I said" lost
+its "like" in one model, kept in another):
+
+| model (MLX 4-bit, in process) | right words | exact | ms a call (mean) | size |
+|---|---|---|---|---|
+| **Qwen2.5-1.5B-Instruct** (first choice) | 16/22 | 15 | **87** (max 117) | 0.8 GB |
+| gemma-4-e2b (second choice: the app's quick model, already here for most) | 15 | 14 | 115 | 3.2 GB |
+| Qwen3.5-2B | 15 | 14 | 101 | |
+| Qwen3-1.7B | 15 | 13 | 99 | 0.9 GB |
+| Qwen3.5-0.8B | 16 | 12 | 54 | |
+| Qwen2.5-0.5B | 15 | 14 | 45 | 0.27 GB (leaves "I I I think" alone) |
+| Llama-3.2-1B (catalog core) | 15 | 11 | 69 | |
+
+Added latency end to end through `/api/dictate/refine` (six filler-laden `say` clips, whisper writes the fillers in): 91-121 ms, so **~0.1 s, inside the 0.3 s
+target**. Applied only when it changes something (`cleaned: true`). Examples through the real route: "Um, so I was thinking, uh, we should, like, ship it on
+Friday." -> "So I was thinking we should ship it on Friday."; "Hey, tell me it's the, uh, the new version of ConcordeAI." -> "Hey, tell me it's the new version of
+ConcordeAI."; "Can you, can you open the Funnels tab, please?" -> "Can you open the Funnels tab, please?". Where my gold wants more ("you know", a repeat the
+model kept) the model is conservative and the text goes back less clean, never wrong.
+
+**Shipped.**
+- Server (`# @dictate` region of millenai.py): `/api/dictate/live/{warm,start,audio,end,cancel}` (Parakeet, `_PkSession`, one session at a time, the model let
+  go after 10 idle minutes and never under a session, `parakeet_mlx` imported inside functions only: the app starts and works without it);
+  `dict_clean_*` and `DictCleaner`; `/api/dictate/refine` now returns `cleaned` and `clean_ms` and reads the new setting; `?warm=1` also loads the cleaner.
+  Neither model is ever downloaded by the app.
+- Setting `dict_clean` (PROFILE_LOCAL, LOCAL_BOOL): General > Microphone > "Clean up dictation", on unless saved off.
+- Page: a cleaned text is taken at half of Apple's words (it has lost its ums), an uncleaned one still needs 70%.
+- Shell (`voice.mm`, `voice_sa.swift/.h`): after a warm says Parakeet is loaded, each start opens a session, the 16 kHz PCM kept by the Swift engine is posted
+  every 100 ms (`peekPCMFrom:`, one request in flight, the rest waits for the next) to the loopback door, and each reply's whole-utterance text becomes the
+  `partial` events; **Apple's partials are held back while Parakeet answers** and return after two failed posts or a refusal; the stop ends the session before
+  Apple's final, which, and whisper's refinement after it, are as before. The `refined` event carries `cleaned`.
+- `tools/voice_bench/`: `parakeet_bench.py` (stream and re-read modes), `live_bench.py` (the shell's pump, from Python, against a dev copy),
+  `cleanup_bench.py` + `cleanup_cases.json` (runs the server's own region, extracted from millenai.py).
+
+**Proved.**
+- The end to end through the real server (a windowless dev copy, MILLENAI_DEV, temp home, port 9980, MILLENAI_SEARCH_STUB, Parakeet + whisper + the cleaner
+  loaded): `live_bench.py` feeds the 48 clips in real time, 100 ms a post, one in flight, the same URL, cookie and token as the shell, then makes the stop's
+  refine call: the table's two bottom rows. Apple's row is `sabench` on the same clips today.
+- It compiles: `cmake -G Ninja` + build of `cpp/` (arm64) and `ctest` 2/2 (the compiler caught a `__weak` dereference in the first draft).
+- A trimmed copy of the gauntlet on 9981-9983 (the preamble, 6b338, 6b345, 6b543, 6b641, 6b693 and the new `# ==== 6b700 dictation maximum` block, 93 checks):
+  **93/93**. Not the full gauntlet. New: the cleanup's rules on a stand-in model (what reaches it, markers, what it may hand back and drop, numbers, the
+  rule alone, a model that adds words, drops a link, answers, raises or changes nothing), with 18 mutants; the route's pass on the test engine, the setting
+  as a real boolean, the page's 70% / 50%; the Parakeet session on a stand-in model (the level gate, the 120 ms lead, odd-sized posts, a busy GPU answers at
+  once, the cap, one session, cold/none/idle) with 11 mutants; the routes on the test engine; the shell's source (loopback only, one request in flight, Apple
+  held back and returned, the stop before Apple's final) with mutants. Moved pins: 6b693's fake text ("Refined by the fake."), its two mutant anchors, the
+  PROFILE_LOCAL / LOCAL_BOOL strings, 6b625's General controls (5 -> 6).
+- Settings in headless Chromium (Playwright's, mock keychain, closed after) on the dev copy: the Microphone group is three 56 px rows, "Clean up dictation" is
+  on, a click turns it off and the server saves `false`, another turns it on and saves `true`, no page error. Blink, not WKWebView.
+
+**Open.**
+- **No real microphone and no real voice; the WKWebView window never ran** (rule: no window on Patrick's screen). The shell's Objective-C was compiled but
+  its pump was not exercised as a whole: `live_bench.py` is the same HTTP conversation from Python. Real rooms, real accents and real noise floors are the
+  test (the onset gate's 0.012 / 4x the room is the page's own rule, tuned on `say` clips with pink noise and babble at 10 dB).
+- **Shipping Parakeet needs**: `parakeet-mlx` in the app's venv (pulls `librosa`, hence scipy, scikit-learn, numba, llvmlite: ~250 MB of site-packages, for the one
+  function `librosa.filters.mel`; vendoring a small numpy mel filterbank would drop all of that, not done) and the **2.3 GB** weights (`mlx-community/parakeet-tdt-0.6b-v3`,
+  Hugging Face cache) fetched by the model downloader beside whisper's; nothing of this is in any setup path yet. Without them nothing changes (Apple's partials).
+- **Shipping the cleaner needs** a 0.8 GB download (`mlx-community/Qwen2.5-1.5B-Instruct-4bit`), or nothing for a Mac that already has gemma-4-e2b (it is used
+  second, slower: 115 ms). Without either, only the by-rule part (the ums and the comma-framed fillers) runs.
+- Memory: Parakeet ~1.1 GB + whisper 1.6 GB + the cleaner ~1 GB, all let go after 10 idle minutes; a Mac with little free memory feels it.
+- The first dictation after launch or ten idle minutes has Apple's partials (Parakeet loads in 1.4-3.4 s on the warm the composer's focus triggers) and, if the
+  cleaner is cold, the by-rule cleanup only.
+- Parakeet's text is digits and symbols where Apple's was words ("6.30", "$24.99", "5 o'clock"): nicer to read, but different from what Apple wrote; whisper's
+  text at the stop (which replaces it) writes the same way.
+- Windows/Linux keep their recognizers. The cleanup runs only on the Mac (MLX), and only on the refinement's text.
+- Copy, old -> new: new row "Clean up dictation" (General > Microphone, default on; hover text "Takes out the ums and repeats and fixes the punctuation, on
+  this computer."). Nothing else on screen changed.
+
+**6b700 addendum (Patrick's decision: ship Parakeet and the cleanup model, fetched on first use, quietly).** Supersedes the "shipping needs" items above.
+- **Trigger**: the first dictation on an Apple-silicon Mac (the shell's refine post at the stop; a warm never starts it). One thread (`_dict_dl_run`): (1)
+  `parakeet-mlx==0.7.0` and `dacite==1.9.2`, pure-Python wheels, **hash-pinned, `--no-deps`, downloaded then installed from that folder** the way the MLX engine
+  comes (`_mlx_engine_pip`, one pip in the venv at a time, only this copy's own venv); (2) Parakeet's weights, 2.5 GB on disk; (3) the cleanup model's (Qwen2.5-1.5B,
+  0.88 GB), unless Clean up dictation is off. Until it is done Apple's live words and the cleanup by rule work as before.
+- **librosa is gone**: `_pk_mel` is librosa's Slaney mel filterbank in numpy (equal to librosa 1.0.1 to 4e-9 for 128/80/64 mels), and `_pk_import` stands it in for
+  `librosa` only while `parakeet_mlx` is imported (the package keeps its own reference), then takes it out of `sys.modules` again: left in, transformers'
+  `find_spec("librosa")` raised ("librosa.__spec__ is None") and killed the engine start (seen in the first real run).
+- **Resumable**: huggingface_hub (2.4) names every attempt's partial anew and never resumes one (6b304 says the same), so a killed run restarted from zero and left
+  1.8 GB of carcass. `_dict_dl_resume` fetches each big file by HTTP Range into `<sha256>.dictdl.partial` (not `*.incomplete`: the app's sweep would take it),
+  checks the hub's sha256, moves it to the cache's name, and `snapshot_download` then only links it. Killed at 48%, restarted: continued from 1.68 GB, disk total
+  3246 MB for both models (no carcass), sha256 verified. Readiness no longer looks at `*.incomplete` (a stale one beside a whole blob made `_pk_ready` false).
+- **Disk**: free space must cover what is still to fetch x1.25 + 1 GB (what is on disk counts), else state `lowdisk`, nothing asked of the network, again after 5 min.
+  A failed pip or fetch: state `failed`, Apple's words as before, again after 10 min; a venv that is not the app's own: left alone (`skipped`).
+- **The one line** (Settings > General, under the Microphone group; `GET /api/dictate/models` polled every 3 s only while Settings is open): never a dialog.
+  Copy, new: "Getting the faster dictation model… 41%" (while it goes; no percent while pip runs; never over 99); "Couldn't get the faster dictation model.
+  Dictation works as before." (failed); "Not enough free space for the faster dictation model (about 4.2 GB needed)." (full disk, the figure computed); hidden otherwise.
+  Also approved: "Clean up dictation" with hover text "Takes out the ums and repeats and fixes the punctuation, on this computer."
+- **Proved**: a fresh venv (python -m venv inside a dev copy's own folder; mlx, mlx-lm, mlx-whisper, huggingface_hub; no librosa, no parakeet; HF_HOME a scratch folder;
+  windowless dev copy on 9981, **without** MILLENAI_SEARCH_STUB, since the stub refuses every public host and Hugging Face with it): the first refine post started the
+  fetch, pip installed both wheels from their hashes, the weights came in (progress 0 -> 99% -> done), `parakeet` and `cleaner` both true, and `live_bench.py` then
+  streamed clips through Parakeet from that venv. Trimmed gauntlet (preamble, 6b338/345/543/641/693 and 6b700): **105/105** (new: the mel numbers and the import shim with
+  4 mutants, the fetch's rules on stand-ins with 9 mutants, the resume against a local Range server with 3 mutants, the route, the line in node with 3 mutants).
+  Settings in headless Chromium: the line sits under the Microphone group, 20 px high, hidden until a state says otherwise, and the poll hides it again.
+- **Open**: the 2.5 GB + 0.9 GB land in the user's Hugging Face cache on first dictation; the Windows/Linux paths and a Mac whose venv is not the app's own never fetch.
+  The first dictation still runs on Apple's words (and the rule-only cleanup); Parakeet and the cleanup model are in from the next one after they load (about 1.5 s).
+
+## 6b765 — trim-1: suggested questions and Deep (Vera Rubin) removed (7.0 beta 7, per Patrick's popup answer, 2026-11-13)
+
+Branch `trim-1` from `beta-7` (feda026). Two features go entirely; the diff is the removal and nothing else, so `ultra-film` and
+`voice-3` merge over it.
+
+**Suggested questions (6b390, 6b438, 6b439, 6b451, 6b453, 6b555, 6b625).** Gone: the server pass that wrote starter questions from
+recent chat titles (`# ------------------------------------------- starter chips from your chats` up to the voice section: the
+prompt, the chip filter, the pool, the picking, the model calls to the server, a loaded local model or the cloud in Cloud Only,
+the `suggest-fake` hook), `GET /api/suggest`, `POST /api/suggest/refresh`, `GET /api/test/suggest`, the synced setting
+`suggest_own` (out of `SYNCED_SETTINGS` and `SYNCED_ALLOWED`), `suggest.json` out of `PERSONAL_NAMES`; the page's `#suggest` row
+and everything that painted it (`SUGG_SETS`, `suggLoad`, `paintSuggest`, `syncSuggest`, `suggFitWords`, the resize hook, its css),
+and Settings' "Personal suggestions" switch, note, Refresh and status (`#sugg-toggle`, `#sugg-note`, `#sugg-row`, `#sugg-refresh`,
+`#sugg-status`, their css and handlers, the sxAdv move). The recent-chats list stays.
+- `#suggest` was also Classic's home row in the Code and Funnels lanes (6b250's task chips with the ⋯, 6b253's decision chips with
+  the stuck chip). Those go with the row; `FUNNEL_SETS` and `FUNNEL_STUCK` had no other reader and go too. The task library (the
+  picker, `startTask`, `riskCard`) and `startFunnel` (the Funnels home calls it) stay. Horizon never showed the row (6b555).
+- 6b445's server-freshness window was `SUGGEST_SERVER_FRESH_S`; it is `SERVER_FRESH_S` now, beside `_srv_fresh_up`, same 600 s.
+- An older build's `suggest.json` (a summary of chat titles) is deleted with the chats by Forget chats (`base.remove`, a stale
+  profile let through). A `suggest_own` left in prefs.json is an unclassified key, inert, and isn't swept. No `millen.*` browser key
+  belonged to either feature, so KEEP_LS is unchanged.
+
+**Deep, the tier "Vera Rubin" (6b519, 6b521, the Deep name of 6b544).** Gone: the tier, `# ==== VERA RUBIN (6b519)` (the loop, the
+lanes, the judges, the load sampler and its `_rubin_vram` cache), `/api/tiers`' row, the handler's `_rubin` dispatch and its three
+guards, `RUBIN` from `_TURN_TAGS` and `FRAME_TAGS`, the console (`rubin-js`, `.rbcon` css), the menu row and pop-out, the chip, the
+send key's first-■ Stop, the time-left and Answer-now exceptions, the saved answer's record line, `hzModes`' fifth mode and
+`HZ_MODE_DESC`'s line. Modes: Fast · Thinking · Pro · Max.
+- **Aliases.** `MODE_ALIASES` sends "Deep", "Vera Rubin", "Omega" and "Odyssey" to Max (the Greek and 6b526 names for Fast,
+  Thinking and Pro are as they were). The page: `MODE_GONE={"Vera Rubin":"Max"}`; applyPrefs turns a saved Deep into Max and saves
+  that, silently; the time-left table (`millen.speeds`) drops Deep's entry at its next write; an answer Deep wrote before signs
+  "Concorde" alone, never the key. `MODE_NAMES` is `{}` (the shown name is the key for all four); the page carries no Greek name.
+- Not taken: `S.level`'s fifth value (index 4 is unreachable now; the line is ultra-film's to touch), `whereBadge` (6b334's
+  function, now with no caller in the page; its unit checks stay), `cloud_tier_pid` (6b440's parser, its only caller was the chips'
+  pass), and RUST_PLAN.md's route list (a plan, not code).
+
+**Gauntlet.** Deleted: "starter chips" (unit, page, live on 9903, 107 mutants), "6b519 Vera Rubin" (44 checks, 13 mutants), "funnel
+decision chips", 6b625's hidden-suggestions unit and live mutant, 6b451's Refresh row item, 6b440's "chips stay in the pick" item and
+its mutant (only the chips' pass held that code). Re-pinned: the synced set, 6b331's personal-file mutant, 6b445's freshness name,
+FRAME_TAGS, MODE_ALIASES, MODE_NAMES, HZ_MODE_DESC, 6b544's names (four modes; Deep and "Vera Rubin" resolve to Max; its mutants
+re-anchored), the bylines (spine and 6b570: "Concorde" for an old Deep answer; the harnesses carry `MODE_GONE`), 6b555's hide rule,
+quirks-1's persona slice (ends at `const LEN_NAMES=`), 6b334's badge item. 6b625's live run still counts `/api/suggest` calls (0).
+
+**Checked** (not a full run): a dev copy on 9966: the page has no unreplaced token, both script blocks pass `node --check`; headless
+Chromium (Playwright's) in Horizon and Classic: no page error, no `/api/suggest` request, `hzModes()` and the engine menu are Fast,
+Thinking, Pro, Max, Settings has none of the removed controls, a prefs.json tier "Vera Rubin" opened as Max and was saved as Max;
+`/api/chat` with tier Deep, Vera Rubin, Omega and Odyssey under `local-record` (stand-in models, no cloud key, no search): DONE
+mode Max, the same nine seats as Max. The four profile lints (exec'd from the gauntlet) pass: container 48, write 152, ctx-arg 134,
+callers 27. Every literal the gauntlet holds was checked against the new source; the edited checks (spine, 6b570 byline, 6b526
+aliases, 6b544 names) were run from the gauntlet's own code against the served page and pass.
+
+## 6b766 — beta-8: beta-7 + ultra-film + voice-3 + trim-1, and what the merges broke
+
+Built on beta-7 (feda026) as three merge commits: ultra-film (766df8b; it carries sky-metal's 6b695), voice-3 (85ee9ef), trim-1
+(e4a80e8, 6b765). Git's conflicts were only NOTES.md and the gauntlet's tail (every branch appended there); each kept both sides in
+branch order. millenai.py merged without a conflict, so the work was in what the merged code does:
+- **voice-3 against the profile rules (6b329).** Its two idle-release timers (Parakeet, the cleanup model) were raw `threading.Timer`s and
+  the download's progress watcher a raw `threading.Thread`, the same red 6b764 fixed for `_refine_arm`: they start through `ctx_timer`
+  and `ctx_thread(bind=False)` now. `_pk`, `_clean`, `_dict_dl` are MACHINE_STATE and `_dict_dl_resume/_fetch/_run` MACHINE_IO (they
+  write only the Hugging Face cache and temp folders). The four profile lints pass.
+- **ultra-film's dev window in every dev copy.** Follow-ups 11-16 keyed the watched window (open at Full and Ultra, the arrival at
+  boot, the scene keys) on any dev copy, and every gauntlet copy is one: their headless checks opened at Full/Ultra whatever they set,
+  and the boot arrival made the checked one quiet (6b621's landing, 6b628's Effects level). `HZ_DEV` is set only in a dev copy with a
+  window (`not NOWINDOW`); the watched window (a windowed dev copy, 9895) keeps all of it.
+- **storeBoot and ultra-film's keys.** `millen.devboot` is on KEEP_LS (swept at every launch, it reset Effects to Full on each reload);
+  `millen.seen_opening` is no longer written (nothing reads it; the opening's flag is the seen_opening pref).
+- **The home list's border.** ultra-film gave `#hz-history` a transparent 1 px border at every level for the glass card's fade, which
+  made the rows 2 px narrower than the composer (beta 4's width pin). The hairline is the Ultra card's alone now.
+
+Pins re-anchored to the merged code, none loosened (17): comps' PROFILE_LOCAL line +dict_clean (check and mutant); setNeon and the
+aurora clock (6b731); the machines' dot with 6b710's waking class; the star field's camera line (6b730); the cut line and the watchdog's
+wording (6b720: check, mutant, text); 6b631's sky line and the blim uniform (check and mutant); storeBoot's wake mutant; the follow-up 11
+pin on the HZ_DEV condition; 6b552's aurora palette (blue-violet everywhere, and Ultra's green northern light gated by `cool`, Pat's
+decision); 6b621's rest at Ultra has no motes (follow-up 14); 6b624's sidebar rows 12 px (6b760's scale, a stale beta-7 pin).
+Sweep: every string constant in the gauntlet was checked against the merged source, the served page and the C++ files, and against
+each parent's source; nothing a parent had and the merge lost is left, apart from runtime strings and mutants' replacements.
+
+Checked (no full gauntlet): a dev copy on 9965 serves the page with no unreplaced token and both script blocks pass `node --check`; the
+Python compiles; the gauntlet's own code, exec'd against that copy: page integrity, the profile section, the dictation sections
+(55/55), the Horizon range through sky-metal's block (fluid-1/stream-1 and other copy-starting blocks skipped). Left red, also red on
+beta-7 itself in the same harness (a beta-7 copy on 9964): 6b580 live and its mutants, 6b623 live. The C++ window builds (cpp/,
+Release, Ninja, no warnings), ctest 2/2, and `sky_spike --still` draws the ultra, day_full, day_sky, film and bal scenes (the MSL
+compiles at run time); not signed or notarized. No globe, no Earth slots, no NASA maps anywhere.
+
+### 6b766 follow-up (beta-8): the full run's eight reds (d1d2e2a, 1767/1775)
+
+- **Undeclared names**: Proxy, btoa and HTMLCanvasElement (the native sky's GL recorder, 6b695/6b731; all on window in WKWebView,
+  WebView2 and Qt) and `__HZ_DEV__` (a placeholder the server fills, like `__HZ_DEBUG__`) are named in `_PAGE_HOST`.
+- **The storeBoot cluster** (ISO-10, the early pick, Q10, adopt): not the page. The node stand-ins run the segment from `PREF_OF` to
+  the state marker, and trim-1's applyPrefs reads `MODE_GONE`, declared just above it: a ReferenceError, no JSON. Both stand-ins
+  take the page's own `MODE_GONE` line now; Q10 was the same failure one step later (the prefs the first runs should have set).
+- **6b621 live**: the aurora's one-hump test (notch at most 1) failed one run in two on beta-7 as well: 40 reads averaged 8-10 %
+  wiggles into the hump. 120 reads (42 s, the CDP's own watchdog 180 s): notch 0-1 in every run, the same criterion. And my
+  motes edit had put `lit` and `after` behind a mid-line `#` comment; they are checked again.
+- **6b623 live** (layout shift at the landing, also on beta-7): since 6b740 the notes section was kept as the body's last block and
+  moved down by every new line (CLS .0024 at 760, .0038 at 390). mdPatch draws the notes again under a changed block, as before 6b740.
+- **6b580 live** (moved 25.6 px, flaky on beta-7): the landing redrew the body within 30 ms of the drip's last paint, so a frame
+  could go from the last-but-one words straight to the landing. The landing waits 100 ms after the catch-up (8/8 runs clean).
+- **6b580's reveal mutant** wasn't caught: since 6b740 only the changed tail block is revealed, 26-35 word boxes, so the mutant
+  (91-95) never passed the old 150 bound. The bound is 60 now, check and mutant (tighter, not looser).
+
+### 6b766 follow-up 2 (beta-9): details-1, linear-2 and magic-1 on beta-8, and beta-8's last five reds
+
+Merged on 92e620b in that order. Conflicts only at the CSS's tail (DETAILS-1 and LINEAR-2 both append after LINEAR-1's end;
+kept both, no selector of one sets a property of the other) and NOTES' tail; cpp/ is magic-1's alone. After the merges:
+- **6b625 live (phone)**: LINEAR-1's one 8 px radius rounded the phone sheet (Settings is the whole window under 640 px); it has
+  no corners there again.
+- **6b644 (headless and WKWebView)**: the 640 px header overlap is gone with linear-2's header. The narrow-reservation mutant
+  removed the old 96 px rule, which linear-2's 20 px header and the brand's 76 px now override, so it changed nothing; it takes
+  the brand's reservation away instead (caught: the sidebar key under the lights).
+- **magic-1's dive veil** listed `#hz-history`, gone since 6b770 (whose "gone, code and all" pin forbids the name): removed
+  from the list and from magic-1's veil pins.
+- **6b621 and 6b631** pass after the merges (6b631 on linear-2's 8 px and no rim).
+- **6b580 live's hold** (the view holds when the reader scrolls up) is flaky on beta-8 too: 1 of 8 runs there, 2 of 36 here (the
+  view either never passed 150 px or the follow's last step landed after the wheel). Not changed.
+C++: built (Release, no warnings), ctest 2/2, `sky_spike --still` draws the five scenes with magic-1's MSL (ShowU 560 bytes).
+
+### 6b766 follow-up 3 (beta-9): the first full run's seven reds (6621b0a, 1794/1801), then linear-3 and voice-4
+
+- **The download card** (five node checks): offerProgress and offerLine go through 6b771's sizeNum/muGB/sizeLabel; the stand-in
+  takes the page's own three lines (it threw a ReferenceError, no JSON).
+- **6b590's "flat surfaces"**: the composer is 6b770's frosted glass; a conversation's is the dark glass exactly (its gradient, no
+  flat fill, blur 32 px saturate 1.8). Not changed, noted: in a conversation the composer is still 14 px (a three-id rule from
+  before LINEAR-1 outranks its one 8 px radius); 6b590 pins 14, as it always did.
+- **6b624's ghost** passed here (7 px short of its title at the last sample on the loaded run).
+- linear-3 (a2ad3c8) merged clean, voice-4 (7d68b55, from 92e620b, cpp/ voice files) with NOTES' tail only. Sections after the
+  merges (the dictation blocks with 6b772, 6b555, 6b590, 6b624, 6b644, 6b767 to 6b773): 126/126. C++ built, ctest 2/2 (rewrite,
+  voice_text), the five sky scenes draw.
+
+### 6b766 follow-up 4 (beta-9): Pat's real app came up in Classic
+
+The signed beta-9 install (labelled 7.0 beta 6) showed Settings as raw stacked text with huge rail glyphs, and after it the main
+window in the Classic layout (Pinned/Recents, the mono model chip with its MLX and NVIDIA dies, the queued line's links).
+- **What it was**: not a page error. A copy of Pat's prefs, chats, memory, profile and know/ (and servers.json with the address,
+  the wake MACs, the relay and every secret blanked) booted clean on beta-9 in headless Chromium and in a real WKWebView, the plain
+  page and the native sky, the shell's html.tl, and the "just updated" path: no exception, no rejection, no console error, html.hz
+  kept, Settings styled on every pane at Pat's 1320 x 861. A JS failure could not have drawn it either: the Horizon look is html.hz
+  and its sheet, put on in the head script before any feature runs, and nothing but setLook takes it off.
+- **The evidence**: the window's WebKit store (com.millen.millenai, the 127.0.0.1 origin both builds share) holds
+  `millen.look = "classic"`, and has never held "horizon". setLook is the only writer, and it runs only from the Look control's
+  change (a click on Classic, its menu, or an arrow key on the focused control). So the Look was switched to Classic during the
+  beta-9 session, by a click or a key; the server's sleep switch, changed at the same minute, has one writer too (its checkbox's
+  change, a click or Space). Nothing at boot or in drawing Settings posts either.
+- **Why it looked broken**: Classic is the look before Horizon, and Settings' sheet has been Horizon's alone since 6b550, so
+  Settings under Classic is the unstyled markup. The restored beta 5 shares the store, so it opens in Classic too until the Look is set
+  back (Settings, Appearance, Look: Horizon).
+- **Changed**: a throw in Horizon's wiring (hzInit) is caught and said (`window.hzInitErr`, console.error) instead of ending the
+  page's script there. A gauntlet check boots a lived-in set (a server-only tier on a paired, unreachable server; 14 chats with
+  sources, 3 pinned; the beta channel; dictation and Full effects; an update behind it), the plain page and the native sky, walks
+  every Settings pane and closes it: no page error, html.hz kept, no millen.look written, no glyph over 24 px, the sleep setting
+  untouched, nothing posted but the boot's own; and a mutant (hzInit throwing) is caught.
+- **Not changed, for Pat to decide**: Classic's Settings stays unstyled. Either retire Classic (the Look row and the stored value)
+  or give Settings its sheet under Classic too.
+
+### 6b766 follow-up 5 (beta-9): the run on 3fbdd69 (1819/1822)
+
+- **6b691** "each rule removed is caught": a stale anchor from voice-4's merge. `[hidden]{display:none!important}` is also the tail
+  of 6b772's `#dictmic-row[hidden]{...}`, which comes first in the page, so removing the first copy took voice-4's and left
+  tight-2's. The pin names tight-2's own rule (`#setup-card) [hidden]{...}`).
+- **6b624's ghost** (5 px short of its title at the last sample, the second time): the sampling window is 3 s, not 1.6; on a
+  loaded machine the flight was still landing when the samples stopped. The landing rule is the same.
+- **benchmark (live)**: not changed. Both measured rows were "crowded" (the machine at 60 % memory pressure while the stand-in
+  engine ran on it: the run shared the machine with the real app's engines and a WKWebView probe), so no row could have its memory
+  rise, and the check wants one. It is the load, not the port clash (the copy that failed ran on its own port).
+
+## 6b767 — server-1: the server list stays true, a wake a question sent is followed, a server that didn't wake says so (branch server-1, from beta-7 feda026, per Patrick: "the back end, as far as connecting to the server and stuff, working and tightened up")
+
+**What his app showed (2026-11-13, 14:30 on his Mac, 12:30 in Florida).** `GET /api/servers` on 8889: Ollama1 paired,
+`status.at` 09:21:08, one second after the app started (pid start 09:21:07), "didn't answer, may be off or asleep", 5.3 h
+old. Cloudflare answered each check in ~0.3 to 0.7 s with a tunnel error (no connector): the server was asleep. The installed
+app is 7.0 beta 5 (build 282, without wake-1). The server last answered at 00:47 Florida (usage.jsonl), after a relay wake
+at 00:33 that worked (the Pi's log); auto sleep (on, 30 min, per the app's last read) put it down around 01:20.
+
+**The real wake (one, through his app's own Wake path, `/api/servers/wake-test`, 12:43 Florida).** Packets out (12 tried,
+none refused) and the relay said ok (the Pi's journal shows the three cards). No answer in 144 s of checks every 2.4 s,
+none 20 min later; the Pi has no neighbour entry for any of the server's cards and 10.0.0.11 doesn't answer ping. The
+server is Wi-Fi only (abroad, 2026-10-24): it wakes by WoWLAN on the AX200. Short sleeps woke (22:37, 00:33); this one,
+after ~11 h asleep, did not. Likely, not proven: the access point dropped the sleeping card, and since 6b457 the card no
+longer wakes on a disconnect, so it stays asleep off the network until someone presses power. The server's journal
+(`CTRL-EVENT-DISCONNECTED` while asleep) will say, once it is back. Nothing was changed on the server or the Pi.
+
+**Root causes in the app, and the fixes.**
+1. **Stale list.** The page checked the servers at launch, and then only when the mode menu opened (after a minute),
+   Settings › Servers opened, a server answered, or the Settings Wake button ran. No focus or visibility trigger, no
+   schedule. The sidebar's usage poll could have noticed, but it reads only servers whose card is known (from a check that
+   succeeded: a server asleep at launch never has one) and only while the sidebar card shows. **Now** (`srvFreshen`): the
+   list is checked when the window comes back (shown or focused) and the last check is over a minute old, and every five
+   minutes while it shows; never while hidden or while a wake is being followed. Cost: one check (one request to Cloudflare
+   while the server is off, four or five while it is up) per five minutes of a visible window. A check never wakes the
+   server or keeps it awake: the kit counts only chat, generate and embeddings as activity (gateway, `activity.begin`).
+2. **A wake a question sent was never followed.** A mode waits 10 s (6b461/6b465, Patrick's number); a real resume plus
+   Wi-Fi plus tunnel takes longer, so the question went on without it and the server was marked down, and nothing looked
+   again until the next question or a menu. wake-1's phases ran only for the Settings button. **Now** the list carries
+   `status.waking` (whole seconds since the call, for `SRV_WAKE_FOLLOW_S` 240 s, none once a check finds it signed in), and
+   the page follows any such wake with wake-1's own line on the card, the dot and the mode menu (`wkAdopt`: from the call's
+   start, phase Starting up, the probe only, no packet from the page), to Awake and a fresh list. The chat's wake step
+   reads the list (local) 1.5 s after it begins, so the follow starts during the question.
+3. **The "Woke" step checked the server at every chunk.** The stream re-reads every frame on every chunk, and the STEP
+   handler's `srvUseKick()` (6b461) ran each time after "Woke <name>": a full `?refresh=1` check of the server (four or five
+   requests through the tunnel) and a usage read, per streamed chunk, for the whole answer. **Now** once an answer
+   (`srvWakeSeen`), like RUN's `srvBoost` guard.
+4. **"Asleep, wakes when you ask" after a wake that got no answer.** **Now** a call whose wait ends with no answer counts
+   (`wake_miss`, kept through checks that still find it off, cleared by one that finds it up). The mode menu says "didn't
+   wake · may be off", its row "Didn't wake. It may be off.", the bubbles "<name> didn't wake when it was last asked, so it
+   may be off. ...", the Settings card keeps Asleep with the line "It didn't answer the last wake-up call, so it may be off.
+   Wake tries again." Still pickable. And the modes back off: the gap after a call with no answer doubles, 5, 10, 20, then
+   every 30 min (`SRV_WAKE_GAP_MAX_S`), so a question doesn't wait 10 s every five minutes for a server that won't come;
+   "<name> Only" and the Wake button keep the five minutes.
+5. **A slow line called an awake server asleep.** A mode's check has 5 s for whoami, tags, ps and version in a row (four
+   TLS round trips, ~0.6 s each from Uruguay); running out after a signed whoami marked it offline, so the question sent a
+   wake and waited 10 s for a server that was up. **Now** an "offline" failure after a signed whoami keeps it reachable and
+   signed in, with the last check's models and card; a whoami that doesn't answer is off as before.
+
+Looked at and fine: the User-Agent is `ConcordeAI/<version>` (not Python-urllib), the Access headers and the signing
+(skew re-sign once), the relay (token accepted, 4 s timeouts, reached over the VPN), the tunnel's errors classified as
+offline.
+
+**Copy, old to new (for Patrick's approval):** mode menu note "asleep · wakes when you ask" -> "didn't wake · may be off"
+(after a call with no answer only); row "Asleep. Wakes when you ask." -> "Didn't wake. It may be off."; bubble "<name> is
+asleep. Picking this wakes it when you ask, ..." -> "<name> didn't wake when it was last asked, so it may be off. Picking
+this tries again when you ask, ..."; mode bubble "... is asleep. It wakes when you ask; ..." -> "... didn't wake when it was
+last asked, so it may be off. It tries again when you ask; ..."; new card line "It didn't answer the last wake-up call, so it
+may be off. Wake tries again."
+
+**Verified.** A dev copy on 9968 (temporary home, windowless, `server-http-loopback`, the test copy's UDP send replaced by
+a log line so no packet left) against a stand-in gateway on 9971 that answers 530 asleep and wakes N s after its relay
+route is called: "<name> Only" with a 20 s wake shows `waking` 4, 8, ... 20 in the list, "Woke", then the stand-in's
+answer; with no wake, "didn't wake in 60 seconds", `wake_miss` 1, the bubbles and all five server rows say so, `waking`
+still set; then the stand-in up and one wake-probe (what the page's follow sends): ready, `wake_miss` 0, `waking` none;
+`/api/tags` held 16 s against the 15 s check: up, signed in, its model kept. Every served script parses (node --check).
+Gauntlet: `== server-1 (6b767) ==`, two checks: the app side in process on the stand-in transport and a clock (7 mutants),
+the page's STEP hooks, `wkAdopt`, `srvFreshen` and the words in node (8 mutants). One older pin moved: 6b334's "a check has a deadline" now expects the deadline to end the check and, past a signed whoami, the server kept up (it expected "off"); its "no check deadline" mutant is still caught. The freshen block sits after `loadServers(false).then(...)`, outside the meters' node region (which has no `addEventListener` or timers). The 6b334-6b482, 6b625 and 6b710
+in-process sections were re-run (exec'd statement by statement, no copies); the full gauntlet was not run.
+
+**Left.** A Mac without internet still reads as "asleep" (a DNS or connect failure and a tunnel with no connector are the
+same "offline"); a wake from the Mac's own Settings button isn't in `status.waking` (the page follows that one itself).
+
+- **(after linear-1's merge)** 6b621 live's arrival clause looked for the knob's one `hzKnobLit` flash at the release; 6b768 makes the
+  slim knob plain (`animation:none!important`), so the clause reads that the release comes (`hz-ignite`) and the knob never animates.
+
+## 6b768 — linear-1: home at once, the fluff cut, the quirks (branch linear-1, from beta-8 d1d2e2a, per Patrick after beta 8 in the C++ window: "it doesn't have that fit and finish… There's too much extra fluff, and there are quirks. If I want to go right back to the home screen, then I can't do that quickly enough.")
+
+The benchmark he chose is Linear: dark, crisp hairlines, one radius, one accent, quiet hovers, dense type, instant, keyboard
+everywhere. The sky and Ultra's arrival were approved and are untouched; this is the chrome on top, the quirks and the way home.
+Everything was measured in an offscreen WKWebView (the wkd capture tool) on a windowless dev copy with seeded chats.
+
+**1. Home.** What existed: Cmd+N (the sidebar's new-chat key, the lane's own fresh page); no clickable wordmark (its tooltip
+still said "MillenAI"); Esc did nothing once the layers were closed. Why it was slow: every new home re-ran the arrival's light
+trace on the greeting (invisible for ~870 ms, fading in to ~1.2 s, the afterglow animating to ~2.9 s), the dimmer behind a
+conversation faded over 0.8 to 1.2 s, and Cmd+N from Settings left Settings open over the new home; from Code or Funnels it
+stayed in that lane. Measured (click or key to the frame where the home is up and still, WebKit): before 2.86 to 2.92 s from
+every state (the DOM swapped in 10 to 40 ms); after 4 to 15 ms from a chat, a scrolled chat or the mode menu, and 120 to
+146 ms from Code, Funnels or Settings (the lanes' highlight and the sheet's fade finish at 120 ms). Now `linHome` (the
+LINEAR-1 home block at the end of the page's script): every layer closed (the palette, the mode, lane and engine menus, every
+`*-veil` sheet with its own close kept for bmc and gear, find, the server sheets, the narrow drawer), the Chat lane, a fresh
+chat (an answer on its way keeps going in its own chat, 6b624's path), the top, the keys in the composer. Reached by:
+- the wordmark, header and sidebar, a real key now (role=button, Enter/Space, a 6 % wash on hover drawn as a spread so
+  `hzHeaderFit` never counts it), tooltip "Home (⌘⇧H)";
+- Cmd+Shift+H (Ctrl+Shift+H on a PC), and G then H within 1.2 s when not typing (Linear's go-to);
+- Esc, once there is nothing left to close: it backs out of a chat, Code or Funnels; a draft keeps it, another field keeps its
+  own Esc (Funnels' empty question counts as the lane's composer), the narrow drawer closes first; the answer on its way is
+  stopped by the Esc before (robStopHere), so Esc, Esc from a streaming chat is stop, then home;
+- Home in the ⌘K palette.
+Cmd+N stays the lane's new chat and closes what is open first. The greeting's trace is the arrival's, once a session
+(`linHomeSeen`, set when the first trace finishes); a later home shows it at once with its still afterglow (`.lin-now`).
+`html.lin-jump` (400 ms, set by `linJump` before anything closes) puts the dimmer, the header, the sidebar, the hero, the
+composer, the list and the lanes' highlight on 120 ms transitions and drops the lane line's and Settings' closing animations.
+
+**2. Cut or merged** (the LINEAR-1 css block after PERFECT-2; Balanced and Ultra both walked):
+- icon keys drawn in a box (attach, mic, the gear, the menu key, the sidebar's pen): no border, ring or fill, one 6 % wash on
+  hover; Balanced's hairline ring on hover (6b553) gone from icon keys, the mode and an answer's keys;
+- the gear boxed while the menu key wasn't: both plain;
+- the mode pill's border and fill: a name and a chevron; the sliders key beside it (More modes) stays its own small key
+  beside the effort, plain like the other icon keys, named by its tooltip and label "More modes", and a keyboard key now
+  (role=button, Enter or Space). (A first cut moved it into the mode menu as a last row; Pat asked for the key back.)
+- the effort bar (220 x 16 track, square knob, bloom, halo, spark, rays, marquee, notches, the purple flow at Ultra, the
+  gradient "Ultra" label): a 112 px (96 compact) 4 px track, a round 12 px knob, a flat fill (silver; the ice accent at
+  Ultra), the level's name in plain 12 px beside it (the accent at Ultra);
+- Ultra on the composer: the blurred copy of the rim (the glow), the four corner sparks and the glow line under the box gone;
+  the turning rim stays as a crisp line; Ultra's sky, the arrival and the pull-back untouched;
+- the composer's drop shadow; the sidebar search's shadow;
+- the card under the home list at night Ultra (the day card stays: it is for reading over bright footage, 6b731);
+- the star in "✦ Funnels" (the lanes and the folded lane menu);
+- the wordmark in 12.5 px wide-tracked Michroma caps at 72 %: "ConcordeAI" in the UI face, 14 px 600, the lockup's bold AI kept;
+- the mode menu's translucent glass (the greeting showed through its rows): opaque #0e1120;
+- Settings: the pane's restated subtitle ("Updates and the microphone.") gone; the sheet, its groups and its keys on the one
+  radius;
+- one radius: 8 px for the composer (and `--hz-r-composer`, so Ultra's rim follows), the mode menu, the lanes' track (6 px
+  segments inside it), Settings, the palette.
+Kept on purpose: modes, effort, mic, attach, servers, chats, lanes; the answer's marginalia (the run's trail, sources, Show
+the numbers); Settings' 40 px control family and 56 px rows (6b762); Code's lane line (it names the agent: Coding,
+Workspace, Remote and its approvals); the greeting and its afterglow; the type families and the 11/12/14/16/20 scale.
+
+**3. Quirks** (driven with keys and clicks, `elementFromPoint` on every control at 1440 and 760, home, chat, sidebar,
+mode menu, Code, Funnels, Settings):
+- going home replayed the arrival's trace and took ~2.9 s (above);
+- Cmd+N with Settings open left Settings over the new home;
+- the wordmark looked like the way home and did nothing; its tooltip said "MillenAI";
+- the narrow drawer had no Esc (and Esc in a chat behind it would have gone home with the drawer still open): Esc closes it
+  first, and going home closes it;
+- switching to Funnels (or Cmd+N there) left the keys nowhere: the hidden composer kept focus, so `laneFocus` would not move
+  it; it lets go now and the question takes it;
+- Esc on the engine menu left the keys on the page: they go back to the More modes key (`linEngBack`);
+- the mode menu and More modes' menu could stand open together (both keys stop their clicks, so neither outside-click closer
+  saw the other), and Esc then closed the wrong one first: each now closes the other;
+- adding padding to the wordmark folded the header (`hzHeaderSides` reads its scrollWidth): the hover is a box-shadow spread.
+Every control hittable except where something covers it by design (content scrolled under the header, the drawer over the
+page). Left: the drawer covers the menu key at 760 (as designed: the exposed strip of chat closes it, and the drawer's wordmark
+now goes home and closes it); a range slider keeps Esc to itself.
+
+**"Stayed on your machines", once (Pat's follow-up).** It was a chip on every answer's proof line (and a line in the flow
+beside it). Now it is said on the first answer that stayed on your machines and again only when that changes (the answer
+after one that used the cloud, the web or a map); a run of local answers says it once (`linSafeMark` marks each answer
+`lin-local`; `lin-same` hides the repeat). An answer that left your machines says nothing, as before. The proof line's
+place for a local answer says "On your machines" (was "On this Mac" / "On this PC"), Pat's copy rule.
+
+**Copy, old to new (Pat approved the first set on 2026-11-14; the last two are his follow-ups):** wordmark tooltip "MillenAI" -> "Home (⌘⇧H)" (header and sidebar; the HTML
+title is "Home"); the More modes key: its tooltip "More modes" kept, now also its label; new palette action "Home"; the General pane's subtitle "Updates and the microphone." no longer shown; "✦ Funnels" -> "Funnels"; the
+wordmark "CONCORDEAI" (caps by CSS) -> "ConcordeAI" as written; the proof line "On this Mac" / "On this PC" -> "On your
+machines"; "Stayed on your machines" shown once per run of local answers instead of on each.
+
+**Pins (tests_smoketest.py).** New block `6b768 linear-1`: home in node on the block itself with a stand-in page (layers,
+lane, fresh chat, focus, jump class, Esc's rules, G then H, the greeting; six mutants), nineteen wiring lines and the stale
+tooltip (each taken out caught), nineteen LINEAR-1 rules (each changed caught), the badge-once rule in node (one mutant).
+6b580's pure check expects "On your machines" for a local one-pass answer (was "On this Mac"). Affected sections re-run statement by
+statement against the served page with no copies (base and branch compared); `node --check` on every served script; no
+unreplaced tokens. The live headless checks 6b644 and 6b665 pass on the branch. 6b580 live (the stand-in stream) is flaky
+on the base too: its body grows one line (25.59 px) at the landing in 2 of 5 base runs and 1 to 3 of 5 branch runs, so a red
+there is the measurement catching the last live frame, not this change. The full gauntlet was not run.
+
+## 6b771 — details-1: the conversation, the sidebar, Settings and the lanes to Linear's standard (branch details-1, from beta-8 92e620b, per Patrick after beta 8: "We have the performance, but we don't have the rest yet… let's focus on getting the rest of the details right")
+
+Linear is still the benchmark (6b768): one radius, one accent, quiet hovers, every edge on one line. Home, the composer and the
+recent list (linear-2, 6b770) and the sky, the arrival and the effects (magic-1, 6b769) were left to their branches. Everything was
+walked in an offscreen WKWebView (the wkd tool) on a windowless dev copy (9976) with a richer seed: an answer with every markdown
+element, a very long URL and an unbroken word, a 30-exchange chat, long and URL-only chat titles across every date group, two
+stand-in servers (`wake-standin`, a 50-character name), at 1440, 760 and 640; measured with `elementFromPoint`, ranges, computed
+style and a radius census, hover and focus by copying each `:hover`/`:focus` rule onto a class. A stand-in `/api/chat` drove the
+stream, Stop, a dropped connection, an unreachable app and a 503. (A first pass let the page's title call through and the dev
+copy loaded Gemma 4 26B; it was stopped at once, and the harness now answers `/api/title`, warm and download calls itself.)
+
+**Fixed, by screen** (the DETAILS-1 css block after LINEAR-1, and the script lines named):
+- **The conversation.** A code card's sideways bar sat inside the code box: under a classic scrollbar (Windows, a Mac with a mouse)
+  the box scrolled both ways and the last line was cut (4 lines in 73 px); the pre scrolls now and the card grows by the bar. Your
+  message hugged nothing: `text-wrap:pretty` broke its first line early and left the bubble ~80 px wider than its words (`wrap`;
+  the bubble on the one radius, 14 to 8). A footnote mark stood 2 px off its word. An answer's keys sat 6 px inside the text's edge
+  (the first icon's ink is on it now). The jump key was 16 px left of the composer's centre: `chatJumpPlace` subtracted 16 and the
+  css's own `margin-left:-16px` subtracted it again. The live flow said "Answer 0.4 s" over the foot's "0.4 s": the answer counts
+  words only (Polish keeps its seconds). A request that failed before the stream (offline, a 503) or was cut with no steps left a
+  live flow beside the error, "Answer 8 words · 2.6 s" with an unfinished node, the error line counted as the answer; it goes with
+  the error now and the 200 ms clock lets go of it (it would have rebuilt it: no `streamDone` on that path). The writing star
+  (6b544) breathed at the message's corner for the whole "Thinking" wait (a later `hzEndBreath` animation outran its opacity:0);
+  it waits unseen until it has words. A search that found nothing left a bare "Sources" node: "none found". A server that
+  didn't wake had a check beside "testsrv didn't wake in 60 s" in the flow: its node has an ember hairline and no check.
+- **The sidebar.** The wordmark sat at 12 while every row's text is at 16 (it is at 16; on a Mac with traffic lights it is hidden
+  anyway). "Nothing matches" was the blue-grey ink at 18 px; the search's placeholder and glass the same blue-grey in a neutral
+  sidebar: both the rows' neutral greys, on the rows' edge. Rename moved the title 2 px right and drew a 2 px gap and 2 px ring that
+  spilled over the next row: the title stays put under a 1 px ice ring. The row menu on the one radius.
+- **Settings.** The rail's Models children were on a 42 px pitch beside 44 for the rest: one 44. Radii were 8, 10, 12 and 20
+  (rail rows, menus, fields, segmented tracks, roster rows, server cards, the cloud box, Usage's cards, and the 20 px pills that
+  LINEAR-1's `.about-btn` rule lost to their id rules): all 8, the segmented keys 6 inside. The cloud board: the marks were 0 to
+  13 px wide, so the names wandered; an unset provider was a bare name; "In use" was a slanted Inter; resting was the ⏳ emoji.
+  Every row has a 16 px mark slot on a 28 px pitch, unset says "no key", the notes are upright meta grey, resting is a drawn clock,
+  the balance row sits under the name. At 640 the rail runs along the top and the close key sat on "Servers" at rest (6b653's
+  52 px end padding only cleared it once scrolled to the end): the rail stops 48 px short of the key, fades at its edge, and
+  `settingsPane` brings the chosen pane's key into view.
+- **Funnels.** The card 14 to 8; Requirements was 12 px under a 14 px question (14); the two menus had no chevron and read as
+  fields; Effort sat in the first column with its keys in the second (it is a field like the others now, its name over its keys);
+  a focused field drew an ember outline inside the ice ring (the ring alone). The Code lane's mode key kept the ember ring under
+  the keyboard (ice, as everywhere since 6b762).
+- **Dialogs, toasts, menus.** Every small dialog card (16), the wizard (12), the two sheets (16) and their 18 px pill keys: the one
+  radius. Advanced's compositor was the system's double-arrow popup on a 5 px box: the app's field and chevron. The undo toast
+  centred on the window, 16 px off the composer in a chat, as a 999 px pill round an inner pill: centred on the composer, 8 and 6.
+
+**Left, and why:** the empty "Thinking" wait's light is magic-1's; home's no-model notice and the composer are linear-2's (the
+notice was not walked); the first-run wizard keeps its Michroma lockup (first-run identity, not asked); "This Mac ran out of
+memory" and the mode menu's "This Mac" tooltip name the one machine that did it; Funnels' "Include cloud models" stays 14/500
+(PERFECT-2 matched it to Settings' switch rows); the Local pane's title and the models' sizes (copy, asked of Pat; done below); the Usage filters stop short of the cards' right edge to clear the close key; the
+sheet's 0.5 px hairline puts its content on half pixels (crisp at 2x). The full gauntlet was not run (another was on 9901-9903).
+
+**Copy, old to new (Pat approved all of these on 2026-11-14):** a local node's tag in the flow "Your Mac" / "Your PC" -> "Your machines"; a cloud provider with
+no key: (its name alone) -> "Gemini · no key"; a search that found nothing: "Sources" -> "Sources · none found"; the live answer
+node before its first word: "0.4 s" -> (nothing; the foot's clock says the time); resting: the ⏳ emoji -> a drawn clock.
+
+**Pins (tests_smoketest.py).** New block `6b771 details-1`: the DETAILS-1 rules (each changed caught), the wiring lines (each
+taken out caught, and the double offset put back), in node flowTick's answer counter and ckBoard's rows (three mutants).
+Re-anchored, same strength: 6b580's council tags ("Your machines"); 6b590 live's bubble radius (8); 6b625 live's sheet radius
+(8, LINEAR-1's) and its groups' radius (8: the server cards, the cloud box and Usage's cards are on it now). The new block and
+6b580's section ran statement by statement against the served page; `node --check` on both served scripts; no unreplaced tokens.
+
+**6b771 follow-up (Pat's answers, via the coordinator).** The Local pane's title "Models" -> "Local models" (the rail says
+Local). Sizes say their unit after a space, GB from 1 GB and MB below it: the roster's "15.4G" / "0.8G" -> "15.4 GB" / "800 MB".
+One formatter, `sizeLabel` (one decimal), beside `muGB` (which keeps its whole numbers from 10 GB and now says MB under 1 GB); through
+them: the roster's size cell, its Remove / download prompts and the giant's second ask, the models' total (#mg-space), the
+studio rows' "installed · N GB" and tooltips, the wizard's "(9.6 GB)", and every muGB line (the downloads strip and the
+starter's key: "Get a starter model · 800 MB · about 2 min", the updates and outdated lines, the server sheets). Already
+"N GB" with a space and left: the giants' tooltip (server-built), the download progress "3.2 / 15.4 GB" (one unit for the
+fraction), memory figures, Usage (it counts tokens, not bytes); a server's model list shows names only. A first cut put
+`.ros-row` in the one-radius list and split the roster into a stack of cards; the roster is one card again, its first and last
+rows carrying 8 px corners. Pins: `6b771 sizes and the Local title` (sizeLabel and muGB in node with two mutants, the roster cell,
+the giant's prompt, the total, the title); re-anchored at the same strength: the roster rows' node harness (it now loads
+sizeLabel), the giant's ask and the wizard's size lines (through sizeLabel), 6b630's starter key ("800 MB · about 2 min"). Ran:
+the 6b771 block (6/6), the roster rows (2/2), 6b405's sets and 6b630's first run (13/14; the red one, "the sets: nested on five
+machines", raises NameError on `_pcs` in the standalone runner, a server-side helper it doesn't bring in, unrelated to this).
+**One rule for both formatters (the coordinator: "One model shouldn't read 23 GB in one place and 23.4 GB in another").**
+`sizeLabel` says every file size: MB under 1 GB, one decimal under 100 GB, whole numbers from 100 ("800 MB", "23.4 GB", "405 GB");
+`muGB` is now `sizeLabel`; `sizeNum` is the same number without its unit, so the progress fractions ("3.2 / 15.4 GB", "3.2 of
+15.4 GB", the setup sheet's big figure) round the same way; the setup key's "Download Light · N GB" goes through sizeLabel (it
+rounded to a whole number). Memory figures stay as they were. Pins: the size check now runs muGB, sizeNum and sizeLabel in node
+with three mutants (the "G" back, the two formatters apart, no whole numbers from 100) and names the progress lines; re-anchored:
+the giant's ask in the roster rows ("download 290 GB", was 290.1, whole from 100), the offer card's totals (through `_sz771`, the
+rule in Python), and the node harnesses that load muGB now load sizeNum and sizeLabel with it. Ran: the 6b771 block (6/6), the
+roster rows (2/2), the offer card (5/5), 6b405 and 6b630 (14/15, the same `_pcs` runner red as before).
+**The server's sizes on the same rule (the last item).** `size_label(gb)` (beside `giant_fits_here`) mirrors the page's
+sizeLabel: MB under 1 GB, one decimal under 100 GB, whole numbers from 100; pure, no module, no file. Through it, every file or
+model size the server writes into a message or a frame: the photo model ("needs the Quick picture model (4.6 GB)"), the export
+limit, the dictation model's room ("about 3.9 GB needed", was "%.1f"), a giant's disk room ("Needs 309 GB free on C:; 100 GB
+free", "almost full (5.4 GB free)" where it truncated to 5), the picture model's offer, a giant that didn't load ("It reads 405 GB
+from disk") and "Loading X (405 GB)". Left as they are: memory and VRAM ("Needs about N GB; the limit here is N GB", "N GB free
+now" for RAM, the card's "needs 9.1 GB, has 8.0 GB free", hardware lines), the giants' tooltip (its download span is already
+whole numbers over 100), the small-file KB/MB formatter for exports and imports (it keeps KB), a server's response cap ("more than
+N MB", a protocol limit in MiB) and Funnels' product units (the user's numbers). Pins: `6b771 the server's sizes` (size_label
+against `_sz771` on 14 sizes, a mutant without whole numbers from 100, each call site); the harnesses that exec these functions by
+name now include size_label (the giant pull's, run_export's, vision_offer's; the dictation download's gets the rule as `_sz771`),
+and the "Loading X" source pin follows the new line. Ran: the 6b771 block (7/7), the dictation download (3/3), 6b628's pure checks with
+vision_offer (6/6; its four live checks need a copy); the profile lints need the earlier sections' ProfileCtx state, so they were
+not run standalone, but size_label opens, writes and starts nothing (checked), compiles with SyntaxWarning as an error, and is
+defined once; the giant pull check needs earlier sections' state in the standalone runner, so `_giant_room` was driven
+directly with stand-ins: "Needs 310 GB free on /x; 100 GB free" and "almost full (5 GB free)", the strings its pin expects.
+
+## 6b770 — linear-2: no list under the composer, one quiet composer, the gear on its corner (branch linear-2, from beta-8 92e620b, for beta 9; per Patrick at day Ultra over the ocean footage: "We can go way cleaner here. And I think we totally throw out the suggestions."; and of the top-right corner: "why is this settings button over here?")
+
+Measured in an offscreen WKWebView on a windowless dev copy whose sky folder links the cached Apple aerials, so the day
+Ultra home really is the turquoise shallows (clip 89 at 11:30) and the night the orbital sunrise's sky (clip 17 at 23:30);
+Balanced, Full and Calm, Medium and Ultra, 1440 and 760.
+
+**1. The list is gone.** The "suggestions" are the recent chats under the composer (beta 4) and their day glass card. Gone
+at every level, with everything that only served them: the `#hz-history` markup, `hzHistoryPaint` and `hzWhen`, their
+callers (`modeShow`, `renderChats`, `hzHomePaint`, a resize listener), the row click, the `.hz-row` rules and the keyboard
+ring's entry, the day and night cards (6b731, 6b731 follow-up 13, 6b768) with the rows' day ink, follow-up 11's
+ResizeObserver, `lin-jump`'s entry and the list's share of `hzBalance`. Chats stay in the sidebar and the ⌘K palette. The
+composer sits on the golden point on its own (6b542's balance; the greeting centred in the room above), which with nothing
+under it puts the greeting and the composer together a little above the window's middle; nothing else was moved.
+
+**2. One quiet composer** (the LINEAR-2 css block after LINEAR-1):
+- one frosted surface at every level, day and night: `rgba(12,14,20,.62)` with a 32 px blur and 1.8 saturation, a device-
+  pixel hairline at 12 % white (20 % focused), no shadow. The tint is the part that reads where nothing can be blurred
+  behind the page (the Mac window's native sky is a layer under the web view, which `backdrop-filter` can't reach);
+- Ultra: the inner blue tint (`.hz-uitint`) gone; the turning rim and its comet kept as a whisper at .2, Calm's still rim
+  (`#composer::after`, also effects off) at .25 through a filter so its in and out animations keep working. If .2 still
+  reads as an outline to Patrick, the next step is to cut the rim (one rule);
+- the dark smudge behind "Ultra" was `.hz-elevel::after` (an 80 px dark gradient behind the label for its old gliding
+  highlight): gone, with `::before`;
+- Send: transparent with a 28 % arrow while the box is empty; the light key (#eceef3, dark arrow) once there is text;
+- one row on one centre line: 32 px keys 4 px apart, the mode's 8 px sides, the slider 8 px in, the level's name 4 px after
+  the track and 8 px before More modes, so every glyph-to-glyph gap is 20 px; the name takes its own width (it reserved
+  Medium's 48 px, which left a hole after "Ultra"); the placeholder starts on the attach glyph's edge;
+- the placeholder and every idle icon (attach, mic, More modes, the mode's chevron) at one ink, 60 % white; the mode's
+  name brighter as the value;
+- in a conversation the row is the composer itself: the same 4 px between keys, and the field exactly its 40 px. It was
+  9 + 24 + 9 = 42 in a 40 px box, so WebKit showed a scrollbar thumb beside the text from the first letter (a quirk since
+  6b692's 16 px type).
+
+**3. The top bar** ("why is this settings button over here?"). Measured at 1440, 1320, 760 and 640, plain and as the Mac
+window (`html.tl`, and `tl-fs`), home, a conversation, Code, the sidebar open and shut, Settings open:
+- **the gear** stood 96 px in from the right edge (1188–1224 at 1320) wherever the header kept the traffic lights' zone:
+  that rule reserved 96 px on both sides to keep the lanes on the window's centre. The empty `#hz-effort-slot`,
+  `#hz-machines` and hidden `#hz-update` take no room (display none; no flex gap). Now the Mac window's header pads 20 px
+  each side and the lights' zone is the brand's own 76 px inside the first column: the menu key still starts at 96, the
+  lanes stay on the exact centre (equal side columns), the gear sits 20 px from the corner. Elsewhere it is 24 px, the
+  mirror of the menu key's 24 px; with the narrow drawer open, 16. When the machines or "Update ready" show, they sit just
+  left of the gear with the group's one 12 px gap;
+- **one centre line**: the conversation's header was 64 px outside the Mac window (72 in it and on the home), so its controls
+  sat 4 px above the sidebar's top row (the new-chat key). It is 72 everywhere now, the conversation still 32 px below it
+  (104 px top padding, as in the Mac window). Every control of the top and the sidebar's top row on y = 36 in every case;
+- **the lanes** are on the window's exact centre wherever the header spans the window (the home, the sidebar shut, the Mac
+  window with its lights). With the sidebar open the header belongs to the pane and the lanes centre on it (124 px right of
+  the window's centre at 1440), which keeps them over the reading column; shifting them to the window's centre would put
+  them 124 px off the conversation under them, so that was left as it is;
+- **the wordmark** keeps 12 px after the menu key, which is 96 px in under the lights (16 px right of the green button);
+- **dragging**: the header and the brand keep `data-tauri-drag-region` on themselves, so a press in the lights' zone, now
+  the brand's padding, still drags the window.
+
+**Copy:** none changed. No string was added or reworded; the list's labels ("Recent chats", the rows' titles and days) are
+gone with it.
+
+**Pins (tests_smoketest.py).** New block `6b770 linear-2`: the list gone (eight pieces absent, the painters' callers and the
+balance's line as they are now; five pieces put back, each caught), twenty-three LINEAR-2 rules and the narrow pair in 6b644's one 760 px block (the drawer check counts three such queries; each changed caught; the
+block after LINEAR-1 and free of glow). Re-anchored, not loosened: 6b555's header check (the list's markup and code now
+must be absent; the live home case wants chats saved and no row, the composer still on the golden point; its row mutant
+puts a row back; and since 6b770 its harness measures the gear's inset, 16 to 24 px in every case, and one centre line for
+the top and the sidebar's top row, with a served mutant putting back the 96 px reservation and the 64 px header, both
+caught); 6b731 follow-up 9 (no card and no rows instead of the card's rules, the mask clause anchored on the film bars'
+end, a mutant putting the card back); follow-up 11 (the list's observer and its share of the balance gone); 6b768's
+`lin-jump` list and its night-card rule. Affected sections re-run statement by statement against the served page with no
+copies, base and branch compared; the live 6b555 header check passes on the branch (52 cases); `node --check` on every
+served script; no unreplaced tokens. The full gauntlet was not run.
+
+**6b770, after Pat saw it live in the Mac window (day Ultra over the ocean).** The list, the gear and the spacing landed.
+His verdicts and the changes:
+- **"Lighter and clearer."** Over the bright shallows the .62 dark tint read as a flat grey-green slab: the native sky is a
+  Metal layer under the web view, so `backdrop-filter` blurs nothing there. Measured on his capture, the footage behind
+  the box is L 0.80 to 0.90 (95th percentile #deF4ee), so no dark tint light enough to look clear carries white text
+  (white on a .4 tint is 3.0:1, on .5 4.0:1). By day over that footage (html.hz-fday) the home's composer is now a light
+  glass with dark ink: a white gradient .66 to .52, a white hairline and a luminous 1 px top edge; text #0f1a1e, the
+  placeholder and idle icons at 62 % of it, the level's name and the fill in a deeper ice (#2457c8 / #2f62d6 at Ultra),
+  Send dark when lit. Contrast, measured on the rendered frame: typed text 16.9:1, placeholder and icons about 4.8:1
+  (4.4:1 at 58 %, before the bump); computed with no blur over the brightest footage, the same within 0.1. Night (and a
+  conversation, whose band dims the footage) keeps the dark glass, now lighter: a gradient .50 to .58 with a 1 px luminous
+  top edge; placeholder and icons 7.3:1, text 16.2:1.
+  **Native blur** (a blurred copy of the sky behind the composer's rect, drawn by the shell): feasible, since sky.mm already
+  runs a separable blur chain for its bloom and the page already sends the sky a uniforms packet each frame, but not done
+  here: it needs a new uniform (the rect and radius), a composite step in sky_msl and the page's packet, in files magic-1
+  is editing, and it can only be judged in the window, which these runs never open. Proposed for magic-1 or a later
+  round: uniform `glass` = (x, y, w, h) in points plus `glassR`, the composite sampling the bloom chain's H2/V2 inside the
+  rounded rect; the page would then drop its tint to a whisper where `hzS.nat` is on.
+- **Cut the Ultra rim**: the turning rim (`.hz-ulit`), its comet (`.hz-urim`) and Calm's still rim (`#composer::after` at
+  Ultra) are not shown at all. The arrival keeps everything else (the held breath, the release, the sky).
+- **Tabs**: pane-centred when the sidebar is open, as before.
+- **The day greeting's pink fringe**: 6b731's shadow was three warm-brown drop shadows (46,28,14 / 34,26,20 / 30,18,8)
+  over turquoise, which reads as mauve around the letters; the same three falloffs in a cool near-black (3,12,16), and no
+  warm-white bloom behind the letters by day (it only hazed the white letters on bright water). The shadow's readability
+  is the same.
+Pins: 6b770's list follows (the glass, the day glass, the rim cut, the neutral greeting; the "no glow" scan sets the
+greeting's own shadow aside); 6b631's live corners re-anchored to the one 8 px radius (6b768; it still wanted 14) and to no
+lit edge (the top edge under 110, the corner arc measured at the box's own radius), its mutants now the radius token at 3 px
+and the rim put back; 6b621's live arrival no longer wants the line of light but the lit edge never shown, its mutants the
+rim put back (and with its discs unclipped, for the sideways check).
+
+**6b770: the composer dropped the first keystrokes** (the lead, live in the Mac window built from 66d032b: "In three
+short paragraphs, describe…" typed into the empty home composer landed as "In s, describe…" and once "In threes,
+describe…"). Driven headless with real key events (a WebKit window offscreen; NSEvents through the window, 10 and 90 ms
+apart), the composer kept every key when it had focus, so the empty-to-text change (the Send key's state, the hastext
+class, the box's fitting) loses nothing. The loss is the keys landing on the page itself: with the composer's focus
+dropped before typing, 66d032b kept exactly "s, describe what it felt like", because every letter went to the body until
+the G and then the H of "paragraph" fired linear-1's G-then-H, which went "home" and focused the box again for the "s".
+That is the live result to the letter (the focus went after "In " the first time, after "In three" the second). What took
+the focus away in the Mac window was not found: it does not happen in the offscreen WebKit window at rest, during the
+first-launch opening, during Ultra's arrival (day and night), with the chats re-read, re-rendered or the window resized
+mid-typing, or with multi-character key events (how some typing tools send a run). Fixed where the keys go:
+- **G then H is gone** (it fired on ordinary words whenever the box didn't have the keys, and took the page home mid-
+  sentence); home stays on the wordmark, Cmd+Shift+H, Esc and the palette.
+- **A character typed while nothing holds the keys goes to the box** (`linTypeKey`, in the keydown's capture): with the
+  page itself focused, no dialog, menu or palette open, a printable key (or a typed run) focuses the lane's field (the
+  composer, Funnels' question), caret at the end, so the character lands there. Named keys, chords and any field, key or
+  menu item that has the keys are left alone.
+Verified: the same real-key typing at 10 and 90 ms, focused and with the focus dropped first, on the home, in a chat and in
+Funnels: every character arrives, 12 of 12 (66d032b: the dropped-focus runs keep only "s, describe…").
+Pins: the 6b768 node block tests `linTypeKey` (a letter and a typed run go to the box; Enter, an arrow, a chord, a focused
+field, an open dialog and the palette don't; Funnels' question in its lane) with three new mutants, and the wiring wants
+the listener and no `linGoKey`; a new live check types the line one key event at a time, 10 ms apart, in headless
+Chromium into the empty composer on the home and in a chat, focused and with the keys on the page, and wants every
+character in the box and the view unmoved; the served mutant without the listener loses the drifted runs.
+
+## 6b769 — magic-1: the cloud pass, night's own arrival, the living sky (branch magic-1, from beta-8 92e620b, for beta 9; per Patrick, watching the day arrival: "I want magic as far as VFX", then his pick "More magic, everywhere")
+
+What he was offered and chose: "a richer cloud pass with depth and sun through the clouds, living touches while you use it (the scene reacting when you
+send and when answers land), night as special as day. Still smooth, nothing tacky." All of it is Ultra's (the arrival plays in Balanced and Full, as
+6b730's does); Balanced and Calm below Ultra are unchanged; Full below Ultra gets a lighter echo of the living touches only. Nothing in the chrome changed
+(linear-1's rule: the magic lives in the scene). Reduced motion and Calm: none of it (`still`).
+
+**1. The day arrival: a cloud pass with depth (both shaders: `cloudPass` in SHOW and `sky_msl.hpp`).** Not the rejected sheets (6b731 follow-up 14:
+a five-step raymarch with hard thresholds, "paper cutouts"; `cloudLayer` stays gone and pinned gone). Four decks of soft, domain-warped billows, each
+at its own height below the camera and drawn through its own perspective (`cDeck`: a deck h below is seen at scale h), so as the camera falls the nearer
+decks swell and rush outward faster than the far ones (the parallax is the geometry, not a flat zoom), go soft and engulfing as they pass (edge softness
+.06 far to .32 near) and dissolve behind (a near fade over h < .16; a far fade from .95); the far decks lie hazed in the air's blue. Below them is the
+drone shot's own sea, far down through a haze that clears as the camera falls (78 % to 28 %), so the dive lands on the footage it reveals instead of
+dissolving out of a flat sky. Light: from the sun's side, a warm forward glow in the thin cloud toward it, a silver rim on the thin edges, and the sun
+through the gaps: soft uneven beams fanning from a sun off the frame (upper left), cut wherever the nearest deck stands between the point and the sun,
+fading with distance (never a starburst; the sun is never in the frame). The native sky (quality `cps.w` = 1, set by the host, never the page) adds
+two more octaves of detail, the density's gradient toward the sun as the lighting (the cauliflower tops) and the lowest deck's shadows on the sea; the
+page (and the native sky past 3 MP of render target, or under SKY_PARITY=1) draws quality 0: four octaves, a thickness ramp. Front to back with an early
+exit; a fractional last octave fades in, so detail never pops as a deck nears.
+*Timing (the page's `CJ`, inside 6b731's unchanged journey, about 3.9 s):* the camera falls from above the top deck to below the last over 2.7 s on the
+smootherstep (it leaves slowly, rushes through the middle, slows as it breaks out), the decks pass between about 1.0 and 1.9 s, the beams come in over
+.1-.7 s and are gone by 1.95 s, the decks are gone by 2.5 s, the sea is full by 2.8 s (6b731's own dissolve and `footHold`), then the pull-back hang. The
+amount rides Ultra's own ease, so the first frames dissolve in from the High scene as before.
+
+**2. Night as special as day (the AUR shader's `arv`, the cloud pass as mist).** (a) The reveal: Ultra's extra light now comes up from the curtain's
+middle and travels out along it over 2.6 s, the tops last (`arv.x` = the light still to come, 1 - the pre-Ultra neon / now; `arv.z` the front);
+outside the front the curtain keeps exactly the light it had, so nothing dips at the click and nothing flashes (the term only ever holds light back).
+(b) Parallax: each fold at its own depth, the pull-back slides the folds apart (sideways and in height, the near ones most) and they settle together
+as the camera backs off (`arv.w` = the pull). (c) Altitude: the pull-back leaves a thin aurora-lit mist behind (the same decks, dark with a faint green
+rim, at most .45 dense, gone by 2.4 s): the camera rises out of a veil into the clean night. Kept as they were: the wide green aurora, the folds,
+the real stars, rare meteors. Not added: dot grids, constellation or chandelier lines, star signs, a globe.
+
+**3. The living sky (`liveState`, `S.live`; hooks `hzOnSend`, `hzOnStream`, `hzOnLand`).** Send: the scene breathes in and back (the camera pushes
+.7 % at most, near stars most, 450 ms in, 1.75 s out) while one soft band rises from where the question was typed to the top of the window over 1.7 s:
+a refraction of at most 2 px (stars, aurora and footage alike bend as it passes) with at most 2.8 % of light in the hour's tint, coming up over 340 ms
+(the `liv` uniform). Streaming (from the first words): the camera eases in about .8 % and sways slowly (7 s and 11 s periods, about .3 %), the aurora
+flows a third faster, the day footage drifts a little quicker. Landing: all of it settles back on a 2.6 s smootherstep, and the aurora's working light
+(6b526's busy lift) now settles over the same 2.6 s instead of dropping in 400 ms. Levels: Ultra Full 1, Ultra Balanced .5, Full below Ultra .35,
+Balanced below Ultra, Calm, reduced motion and a hidden or unfocused page 0. Behind a conversation the sky is already dimmed (12 % footage), so there
+it is a faint shimmer by design: nothing may pull the eye from reading.
+
+**Metal mirror.** ShowU 480 → 512 bytes (`cps`, `liv`), AurU 112 → 128 (`arv`), names in the host's tables, defaults at rest; parity with SKY_PARITY=1
+(make_ref.py in Chrome for Testing against `sky_spike --still`, 1600x1000): bal, ultra, film, folds max 1/255; a night scene with the mist, the reveal,
+the parallax and the ripple max 1/255; a day scene with the cloud pass mean 0.001, max 28 on 16 pixels (the fallback's glitter, native-only off under
+parity, as day_sky and day_full have had since 6b731).
+
+**Measured.** Native GPU (`sky_spike --still --bench`, M4 Pro, the gauntlet running, ms mean / p95): at 1800x1120 the dive 3.2-3.7 / 3.3-4.2 (quality 1),
+the night arrival 2.9 / 3.0, rest 1.38 (base 1.35); at 2160x1350 (a 1440x900 window at Full) the dive 4.0-5.5 / 4.1-5.6 (quality 1; quality 0 there 3.5-3.9; base 2.3), rest 2.0;
+at 2592x1676 (a full-screen 16-inch at Full, quality 0) 5.1-5.7 / 5.1-7.0 (base 3.3 / 4.7). Inside the 8.3 ms of a 120 Hz frame everywhere, with no late
+frames in 580; the pass runs only during the arrival's ~2.5 s, rest costs what it did. The page's main thread (offscreen WKWebView, 1440x900, Full,
+rAF deltas over the arrival and over send, stream and land, native and WebGL paths): p50 16-17 / p95 19 / max 31 ms, no frame over 50 ms; base the
+same (p95 19, max 29). No layout change (uniforms and existing hooks only; no element added).
+
+**Pins (`6b769 magic-1`).** The arrival's curves in node over the page's own lines (the camera falls through every deck, the beams ease in and leave,
+the decks gone before the sea is full, the night's mist thin and gone, the reveal never below the pre-Ultra light nor above; 5 mutants); the living sky
+in node (the band's size, light and life, the breath, the stream's ease, the settle, the levels; 6 mutants); the shaders in both languages and the host
+(softness bounds, the sun off the frame, no hard threshold, the reveal multiplicative, no uniform set behind a //, sizes 512 / 128; 8 mutants); the
+wiring (3 checks, 2 mutants). Re-anchored at equal strength: 6b730's and 6b731's ShowU size (480 → 512; the stale-size mutant is now 480); two 6b731
+labels now say "not the rejected cloud sheets" (their assertions unchanged: `cloudLayer` stays out). The 6b542, 6b552, 6b553, 6b555, 6b621, 6b677,
+6b730/6b731, 6b695, 6b768 and 6b769 sections run statement by statement against a windowless dev copy of the branch: 71 of 71; the profile lints clean; `node --check`
+on both served scripts; no unreplaced tokens. The full gauntlet not run (another was running).
+
+**Captures (scratchpad/fx1-shots/).** The native ones are the page's own packets (an offscreen WKWebView told it has the shell's native sky, every
+packet kept) rendered by `sky_spike --still` at 20 fps with the page's UI snapshot of the same moment composited over: day and night arrival and a send
+(stream, land) by day and by night, before (beta-8) and after; plus the WebGL fallback's own frames of both arrivals.
+
+**For Pat to choose.** (1) The night mist: in (the altitude) or out (the reveal and the parallax alone). (2) The beams' strength (now soft: they
+read in the gaps, not over the white). (3) Whether the living touches should be stronger behind a conversation (now a faint shimmer there by design).
+(4) The arrival's radial hairline streaks from the composer (6b621's star wave, untouched here) next to the slower night reveal.
+
+**Found on the way, not changed.** The native extras (`nx`: halo, flare, split tone, moon shafts, deep stars, the footage glitter) have been off in the
+live app since 6b731 follow-up 14: the host derives `nx` from `mon` (the dot matrix's level), which follow-up 14 pinned to 0 at Ultra. Turning them back
+on changes what Pat approved, so it is left for him.
+
+**Not verified.** The native sky inside the real C++ window (no window may open; the frames are `sky_spike --still` from the page's packets, the
+host's 120 Hz interpolation between packets is the existing path); EDR (unchanged, still behind SKY_EDR=1).
+
+### 6b769 follow-up 1 (magic-1): Pat's notes after watching it in the C++ window
+
+Watched in the C++ window (native sky, 1320x860) and in the side-by-side videos. Pat's calls: the night mist, the beams and 6b621's star wave
+stay as they are. Four changes:
+1. **The day decks sunlit white, and the page out of their way.** Mid-fall the decks read grey and stormy. The reason was the lighting, in both
+   shaders, not a difference between the window and `sky_spike`: the shade colour was a slate (.64,.70,.80), the light floor low (.45 on the page,
+   .62 x .75 native), the far decks hazed toward a mid blue, and the film vignette (.2) still darkened the corners. Now the tops are warm white
+   (1,.975,.93), the shade a pale blue (.80,.85,.92), the light floor .64 (page) and .74 x .9 (native), the far decks hazed light (.85,.90,.97),
+   the air under the decks sunlit (.64,.78,.91), and the vignette lifts while the decks are up (x (1 - .75 amount)). The beams were not touched;
+   they lift a little with the brighter clouds. **The dive's veil** (`hzDiveVeil`): as the day's camera falls, the header, the greeting and
+   conversation, the composer, the list and the sidebar fade out over 320 ms and come back from 2.1 s to 2.9 s, as the camera breaks out under the
+   last deck. The film bars stay. It uses Web Animations only, is cancelled when Ultra is left, and does nothing under reduced motion. The bars and
+   the length are unchanged.
+2. **Reactions behind a conversation: noticeable but calm.** Behind a chat the sky sits under the conversation's dim (about .6 over the sky by day,
+   measured from the page's own layer). So there the band's light is 2.5x (7 % at most), and 2.2x again by day (16 % at most). While an answer
+   streams the edges now breathe: a lift of 3-5 %, 6-11 % by day, on a 6 s period, strongest toward the window's edges. Both stay outside the
+   reading column (the composer's width, `lv2`), so nothing moves behind the text. Measured on the composited frames at the window's right edge
+   (luminance 0-255): by night it swings 7.4 while streaming (before: 4.2, which was the aurora alone); by day 4.6 (before: 0.6). The largest
+   single frame-to-frame step is 0.9 at night and 1.5 by day: no flash. The landing settles it over 2.6 s.
+3. **The day footage posterizing** (Pat's capture of the window at rest: flat islands in the foam, bands in the mid-tones). Causes found:
+   - the surf clip is 5.2 Mbit/s H.264 (the shallows 11), so its foam is already smoothed into flat patches;
+   - the clip is magnified about 1.4x to cover the window;
+   - the hero grade lifts the 8-bit clip about 2x (exposure, gain .35, saturation 1.28), which turns each source step into two output steps and
+     clips the highlights flat;
+   - the native decoder rounded YUV to 8-bit RGB before all that.
+
+   Fixes, in both shaders and only where the hero footage is full-bleed: a sub-step of noise before the lift (the source's steps dissolve), and a
+   soft shoulder above .82 instead of the clip at white. The shell now asks AVPlayer for half-float RGB (`kCVPixelFormatType_64RGBAHalf`; checked
+   offline: the decoder delivers it for both clips); the held loop frame follows its format. The detail the 5 Mbit/s encode threw away cannot come
+   back: **a re-encode of the surf clip from the Pexels original at a higher rate (about 20 Mbit/s, or 10-bit HEVC) is proposed, and needs Pat's yes
+   for the download.** The composer's seam was not reproduced offscreen: in the page's own layer (WebKit, transparent, 2x) the composer is fully
+   opaque with no inner edge, so it likely comes from the window's compositing (the Ultra rim's masked `::after`, or WebKit's tiling over the native
+   layer) and needs a look in the live window.
+4. **The level change** (per Patrick: "when somebody flips to Ultra, I want a transition between the current background and the new one"). A quiet
+   move into Ultra (after the arrival, which keeps its own film) keeps one frame of the old scene: the page copies its canvas, or the shell blits its
+   own frame when a packet carries a new `utr2.x`. The page sends that id one frame before it changes anything. The new scene, at full strength at once
+   behind the kept frame, then opens out of the effort knob as a soft, uneven front over 1.2 s on the smootherstep, with a breath of light along it
+   (3 % at most). Leaving Ultra, the lower sky closes back in toward the knob over 1.0 s (1.5 %). By day, into Ultra, the front waits for the hero
+   clip's first frame (at most .9 s). A move mid-way keeps what is on screen and runs the new front from there: interruptible, never a jump. Calm,
+   reduced motion, a hidden page and the arrival switch at once, and so does a page that draws no frame within 250 ms (a level is never left
+   pending; the headless gauntlet copy, which paints slowly, exposed it). The native path: texture 8 (`tSnap`), `framebufferOnly = NO`, ShowU 560. The page
+   fallback: texture unit 8 and `copyTexImage2D` (RGB: the canvas has no alpha; RGBA copied nothing).
+
+**Parity** (SKY_PARITY=1, 1600x1000): a night scene with the mist, reveal and ripple, a conversation's edges, the level change in both directions
+(with a kept frame), and bal, ultra, film and folds are all max 1/255. The day clouds: max 24 on the fallback's glitter pixels.
+**Pins** (6b769 block, 8 checks): the living sky now also runs a conversation by day (the column kept clear, the edges' breath bounded, eased and
+settled; 2 new mutants); new checks for the sunlit decks (3 mutants), the dive's veil in node (3), the level change in node (into, out, interrupted,
+Calm and the arrival direct, the plumbing; 5) and the posterizing fixes (2). Re-anchored at equal strength: ShowU 512 → 560 in 6b730/6b731 (the
+stale-size mutant is now 512).
+**Captures** (scratchpad/fx1-shots/v2-*, 1320x860 like the window, the native sky at the window's own 1.5 render scale):
+- `v2-day-midfall-before-after.png` and the 1.0 / 1.4 / 1.8 s stills;
+- `v2-day-arrival-native-*`;
+- `v2-send-{day,night}-native-*`;
+- `v2-level-change-{day,night}-native-{before,after}.mp4` (out of Ultra, then back in) and `v2-level-change-day-page-fallback-after.mp4`;
+- `v2-day-footage-2x-*`.
+**Not verified:** the live C++ window itself (no window could be opened); the posterizing fixes in the live window (the half-float decode can only be
+seen there).
+
+## 6b773 — linear-3: no title in the top bar, a work box while long answers work (branch linear-3, from beta-9 6621b0a; per Patrick of the conversation's heading: "no need to have this heading"; and for long answers, "a neat little work box")
+
+Measured in an offscreen WKWebView on a windowless dev copy (night, and day at Ultra over the cached shallows footage;
+1440 and 760), the answers driven by a stand-in council stream injected into the page (`/api/chat` answered in the page:
+a search with five sources, three local drafts, a review, the merge, a check; no model, no network). Shots in
+`scratchpad/lin3-shots/{before,after}` (before from 6621b0a at the same moments).
+
+**1. The title is gone from the top bar.** The conversation's name and its hairline divider (`#hz-title` and its `::before`)
+are gone in every lane and width, with everything that only served them: the markup, the eight rules (the Horizon slice,
+the conversation's display rule, the narrow media query's, the `hz-hd1` hide, the 6b555 and LINEAR-1 restyles),
+`hzTitlePaint` and its four callers (each kept the header fit it ran: `hzHeaderFit()` in their place), the title's line in
+`hzHeaderSides` (a long title used to fold the left side) and its entry in the header's ResizeObserver. Rename was never
+in the header (the sidebar row's own rename, and the palette's, stay); the window's title is the shell's fixed
+"ConcordeAI", which the page never set. A chat is named by its selected sidebar row and by the palette. linear-2's centre
+line and insets are unchanged (6b555's live cases: the gear 16-24 px from the right edge and one centre line in all 52). `hz-hd1` is still the fit's first
+step; with no title it changes nothing and the loop goes on to `hz-hd2`.
+
+**2. The work box** (the LINEAR-3 css block after LINEAR-2; `linWork*` at the end of the script). One compact card over
+the answer's first row while a long answer works:
+- the stage, from the STEP frames: "Searching", "Reading sources", "Drafting 2 of 3" (the council's i of n; "Drafting"
+  before the first model reports), "Reviewing", "Merging drafts", "Writing", "Checking", "Waking your server", "Loading the
+  model", "Finding places", "Fixing", else "Working". A review or a check wins over the writer's step that is still open
+  (the live line said "Merging 3 drafts" through the review);
+- the sources once there are any ("5 sources"); the clock in whole seconds, then m:ss ("14 s", "1:42");
+- this computer's load as one figure ("Mac 67%", "PC 67%" on Windows) only while one of its own models is running (the
+  running list or the merge's writer, by `machineKind`): the GPU reading the sky already takes from `/api/stats` every 2 s
+  (`hzS.gpu`), nothing new polled; a server's or the cloud's turn shows none, and neither does a 0 reading;
+- Stop at its right end: the composer's own path (`robStopHere()` then `abortCtl.abort()`), delegated from the chat.
+When: Pro and Max (and a server's pro or max), or any other mode's answer of more than one step (a council, a review, a
+check); never Fast, never a Code run; never before 2 s unless a second model has already started. Where: absolutely
+placed in the message grid's first area (the working line's and the byline's shared 16 + 12 px slot), its text on the
+answer's left edge, 28 px tall, 8 px radius, one 10 % hairline, a dark glass (`rgba(14,16,22,.74)`, 14 px blur) so it
+reads the same by day and by night (the conversation sits on a dimmer over the day footage); Inter 12, tabular figures.
+The working line and the byline stay in the slot under it (`visibility:hidden`), so there is one "what it is doing" line,
+and nothing moves when it comes or goes: the answer's offset in its message measured 28 px with the box and after it, in
+WebKit and Chromium. It fades in over 160 ms, updates its words in place (a text node changes only when its words do),
+and at the landing (`collapseSteps`) fades out in 160 ms and is removed at 200 ms by a timer (hidden documents don't run
+transitions). The flow beside the answer keeps the steps; the box never lists them.
+
+**Copy (new; the live line's words stay for everything the box doesn't show).** The box shows "Searching" where the line
+says "Searching the web", "Reading sources" / "Reading 5 sources", "Drafting 2 of 3" / "Drafting on this Mac", "Reviewing"
+/ "Reviewing the draft", "Merging drafts" / "Merging 3 drafts", "Writing" / "Writing the answer", "Checking" / "Checking
+the answer"; plus "5 sources", "14 s", "Mac 67%", "Stop". No brand: the byline ("Concorde Pro") is under the box while it
+shows, and the page carries no "Vera" or "Rubin" except 6b765's saved-mode migration key.
+
+**Pins (tests_smoketest.py).** 6b555: the title's CSS presence pins became "no `id="hz-title"`, no `#hz-title` rule, no
+`hz-title` or `hzTitlePaint` in the script", the title's `hzHeaderSides` line became the left side's two-element loop, the
+live "the title still shows where there is room" became "no title in any of the 52 cases" with a chat case required, and
+the existing served-page mutant (`_b3_h_mut2`) now also puts a title back in the top bar, which the live cases must see;
+a static mutant (the span back) fails the static pin. 6b590: "the title follows" reads the sidebar's selected row and
+asserts the header has no title. 6b770: the painter line re-anchored (`hzHeaderFit()` for `hzTitlePaint()`). New block
+`6b773 linear-3`: the pieces (static, with mutants: Fast's refusal, a Greek name on the page, the box in the flow); the
+words in node (Fast never even with a check and two models; Pro from 2 s; Thinking only for a council; a server's Max;
+never Code; the nine stages; the load only for a local model; the clock; mutants: no Fast refusal, the writer's step
+first); live in headless Chromium (a Pro council shows it with Stop hittable by `elementFromPoint`, the stages in order,
+the answer's offset the same with it and after it, gone at its timer; Fast never; Stop on it aborts a Max council; served
+without the Fast refusal, in the flow, with a dead Stop and a 2 s fold, each caught).
+
+**Ran:** the 6b773 block (3/3), 6b770 (5/5), 6b555's header check (1/1, 52 cases and its mutants), 6b590 (2/3: the page check's
+"flat surfaces" step is red on 6621b0a too, `compBlur` and `compBg` meeting linear-2's composer glass; its title step passes). Not the full gauntlet.
+**Not verified:** the C++ window (no window could be opened); a real council on real engines (the stand-in stream only).
+
+## 6b772 — voice-4: dictation starts ready and the live words hold still (7.0 beta 9+, per Patrick: "Let's get the dictation way tighter, like very fluid, very sharp, very quick, because right now it just feels clunky")
+
+Branch `voice-4` from beta-8 (92e620b, which has voice-2 and voice-3). Asked what is clunky, Patrick picked **slow to start** and
+**words lag behind** (late, or in jumps); not the finish, not the look. His bar is Wispr Flow. The id is the one the lead gave.
+
+**Measured first, with no window and no microphone.** `tools/voice_bench/shellprobe/` compiles the shell's OWN `voice.mm` and
+`voice_sa.swift` (CONCORDE_PROBE on) into a command-line probe and drives them through the page's bridge (`-handle:reply:` warm /
+start / stop); the probe's file input feeds recorded clips in real time, block by block, into the same conversion and recognizer
+path a tap feeds, and every event the page would get is stamped. `--door` points the shell's loopback door at a windowless dev copy
+(pk-venv, MILLENAI_SEARCH_STUB, HF_HUB_OFFLINE: Parakeet, whisper and the cleaner were already on disk; nothing was fetched).
+`CONCORDE_VOICE_BLOCK_MS` (probe builds only) sets the block: **100 ms**, what a tap on the input node really delivers whatever
+`bufferSize` asks (Apple's range is 100-400 ms; the old probe fed 64 ms blocks). `flow.py` scores a run: start, first partial after the
+speech starts, lag* (6b693's estimate), the gap between updates, words per update, **edits** (an update that takes back anything shown,
+a comma included) and **jumps** (an update that changes a word before the last one shown), WER of the live text, the final and the
+refinement. Clips: the 48 of 6b693 (`clips48`) and 8 new 7-9 s ones (`gen_long.py`: a dictated message's length). M4 Pro, macOS 27.2.
+`page_flow.js` replays a run's partials into the real served page in headless Chromium (Playwright's, mock keychain, closed after).
+
+**What was wrong.**
+1. **Parakeet was hardly ever on.** The shell took Parakeet for a press only if the last warm had found it LOADED; the page warms 1.2 s
+   after load (Parakeet then takes ~2 s to load) and after that at most once a minute, on the composer's focus. So for the first minute
+   after a launch, and after the server let Parakeet go at ten idle minutes, every press had Apple's words: the first word ~0.8 s after
+   the speech, ~0.45 s behind the voice, an update every ~0.2 s. Measured (launch, presses every ~4.5 s): **0 of 8** presses in the first
+   34 s used Parakeet, though it was there.
+2. **Parakeet's words jumped.** The server reads the speech so far again at every post, so each reading is a new guess; a reading cut
+   mid-word guesses on ("to be able to do that" for "to be at the", "the channel is a very good thing", "So he's not going to be able
+   to do" 0.45 s in), puts a period at the end of the audio so far and takes it away at the next one. **18%** of the updates changed a
+   word before the last one (14% on the long clips), and **82%** took back something shown.
+3. **A fixed 100 ms pump tick** (the shell's post to Parakeet), on top of 100 ms capture blocks.
+4. **"Keep microphone ready" did nothing in the C++ window** (Patrick has it on): the shell closed the engine at every stop and opened it
+   again at every press. His default input is a Bluetooth headset (Bathys MG, 16 kHz: the headset's call profile), where opening the
+   microphone is the slow part (below).
+Not the cause: the recognizer at the press (the warm prepares the analyzer: 174-281 ms cold, off the press; press to capture running
+0-2 ms in the probe), a permission check (`authorizationStatus` is a read), the page (a partial takes **0.6 ms** median, 2 ms at most, from
+the bridge into the composer, written in the same call; no debounce, throttle or frame wait; `fitInput` runs twice, cheap), the cleanup
+(after the stop only, unchanged).
+
+**The fix.**
+- `voice.mm`: a warm that finds Parakeet installed but still loading **asks again every 0.5 s until it is in** (one asker; 20 s at most); a
+  press that finds it out starts that ask; a cold refusal (the server let it go) too. The page also warms on the **window's focus** (once a
+  minute at most, as before), so the ten-minute let-go is undone before the press, not by it. Getting ready only: no capture.
+- The pump looks every **20 ms** and posts again **the moment a reading comes back** (and at once after the session starts); one request in
+  flight, at least 40 ms of new audio, as before.
+- `core/voice_text.hpp` **LiveText** (ctest): Parakeet's live words are what its **last two readings agree on, plus one word** of the newest
+  (a new word still shows at once), **nothing shown is taken back unless the newest reading contradicts it**, and **no sentence mark after the
+  last word** (the final has them). Apple's partials, the final and whisper's refinement are untouched. Tried offline on the recorded
+  readings first (`v4bench/sim*.py`, not shipped): freezing agreed words (whisper-streaming's LocalAgreement) cut jumps as much but doubled the
+  live WER (wrong early words kept); this rule keeps the live WER.
+- **The ready window for the shell's microphone** (the setting): the page's stop sends `keep: 15000` when "Keep microphone ready" is on;
+  the engine and its tap stay up that long and the next press reuses them (no engine start, no headset switch). **Nothing is taken from
+  it**: the tap drops every block while no utterance is live, and the press time (`mach_absolute_time`, the first thing a start does) trims
+  any block begun before the press to what came after it. The page's own letting go (blur, hidden, a new chat, a profile change, the setting
+  off: `micClose`) sends `{act:"release"}`; the timer closes it otherwise; the bridge caps `keep` at 60 s. The macOS indicator stays on for
+  those 15 s, as the setting's note says. Off (the default): exactly as before.
+
+**Before and after** (the shell's own code, recorded clips in real time, 100 ms blocks; Parakeet rows on a dev copy with it loaded):
+
+| | before | after |
+|---|---|---|
+| presses on Parakeet, first 34 s after a launch | 0 of 8 (Apple's words) | **7 of 8** (from the second press, 7 s in) |
+| first word after the speech starts, med / p95: Apple (what those presses got) | 815 / 1032 ms | (the same, 830 / 1047, when Apple is used) |
+| first word, med / p95: Parakeet, 48 clips | 252 / 357 ms | 254 / 370 ms |
+| lag* behind the voice: Apple / Parakeet 48 / Parakeet long | 455 / 18 / 51 ms | 466 / 27 / 69 ms |
+| gap between updates, med / p95: Parakeet | 103 / 306 ms | 107 / 320 ms (the 100 ms capture block sets it) |
+| updates changing an earlier word (jumps): Parakeet 48 / long | 18.1% / 13.6% | **8.8% / 7.4%** (Apple: 4.6%) |
+| updates taking back anything shown: Parakeet 48 / long | 81.6% / 69.8% | **46.6% / 46.5%** |
+| WER, final / refined: 48 clips; long | 14.7 / 1.8%; 7.2 / 1.4% | 14.7 / 1.8%; 7.2 / 1.4% (unchanged) |
+| WER of the live text at the stop: Parakeet 48 / long | 8.4% / 1.9% | 9.4% / 1.9% |
+| press to capture running / to the first block (file input: no hardware) | 0-2 / 105 ms | 0-2 / 108 ms |
+
+With 20 ms blocks instead of 100 (Apple, 48 clips): first level 105 -> 25 ms, first word 815 -> 754 ms, lag 455 -> 416 ms. Getting
+them needs an `AVAudioSinkNode` (the I/O cycle's own ~10 ms buffers) in place of the tap: done in the addendum below, with the tap
+as its fallback.
+
+A trace (Parakeet, the long clip "So the idea is simple. When I press the key, it should start listening right away…", ms from the press,
+speech from 301): before `553 So` `654 So,` `761 So he's not going to be able to do` `865 So he I` `957 So the idea.` `1056 So the idea`
+`1263 So the idea is.` `1362 So the idea is` `1464 So the idea is simple.` `1561 …simple` `1658 …simple.`; after `560 So` `795 So he's`
+`872 So he` `1001 So the` `1088 So the idea` `1278 So the idea is` `1485 So the idea is simple` `2481 …simple. When`.
+
+**Not measured (no microphone, no window, by the rules).** The engine start and the first block on real hardware, and above all the
+**Bluetooth headset**: opening the input of a headset in its music profile switches it to the call profile, typically about 0.5-1.5 s*
+before audio flows, and his audio drops to call quality while it is open (*an estimate from how macOS and headsets behave, not measured
+here). The ready window removes that for a press within 15 s of the last; a first press still pays it. WKWebView's bridge time (Blink
+was measured). The new capture code (the ready window, the press trim, the tap's `cur > 0` guard) was compiled and is pinned, but runs
+only with a microphone.
+
+**Gauntlet.** New `# ==== 6b772 dictation fluid` (9 checks): LiveText's unit test compiled and run on the real header, with 4 mutants
+(burst shown, shown words taken back, the trailing mark, no agreement); the shell's readings go through it, Apple's partials and the final
+don't; the pre-warm (asks until in, at a press, at a cold refusal, the window's focus; the warm itself never touches the input node, a tap,
+a start or a prompt); no capture before the press (the press time first, the trim, every block dropped while nothing is live, the ready
+window only from a stop that asks, at most 60 s, closed by its timer or the page's release); no partial throttle (the 20 ms look, the
+re-post on reply, the page's partial written in the same call, no timer or frame wait in `dictShow`); the shell's anchors once each; a node
+scenario on 6b345's stubs (the setting rides the stop, 15 000 or 0; the page's release reaches the shell only when nothing is live; each
+partial in the composer when the call returns) with 4 mutants. Moved pins: 6b700's pump pin (`100 * NSEC_PER_MSEC` -> `20 * NSEC_PER_MSEC`,
+the check's words), its warm mutant's anchor (`[self warmLive];` is no longer unique: the warm's own line), 6b345's `warmreuse` mutant
+anchor (`MIC_WARM_S*1000` is now twice: `setTimeout(micClose,MIC_WARM_S*1000)`, the same mutation). Run: the preamble, 6b338, 6b345, 6b543,
+6b641, 6b693, 6b700 and 6b772 as a trimmed copy on 9974-9976: **114/114**. The four profile lints: clean (container 48, write 160, ctx-arg
+135, callers 27). `node --check` on both served scripts, no unreplaced token. Not the full gauntlet. C++: Release build (universal) and
+`ctest` (voice_text with the new cases, rewrite).
+
+**6b772 addendum (Patrick's answers, relayed by the lead).** (1) Keep the 15 s ready window. (2) Dictation uses **the Mac's own
+microphone**, not the system's default input. (3) Do the next step: `AVAudioSinkNode`, smaller blocks, the tap as the fallback.
+- **The built-in microphone** (`voice.mm`, `pickMic:`): found among CoreAudio's devices by **transport type built-in**, with an input stream,
+  alive; set on the engine's own input unit only (`AUAudioUnit setDeviceID:`), so **the system's default input is never changed** and a
+  Bluetooth headset keeps playing as it was (no call profile, no slow start). **None** (a Mac mini, a desktop Mac) or **the lid closed**
+  (`AppleClamshellState`: the Mac cuts that microphone off in hardware): the default input, as before; a built-in one that gives no format:
+  the default too. Every start chooses again (a device plugged in or out). Property reads only: choosing opens nothing. On this Mac
+  (`shellprobe --mics`, nothing opened): `{"builtin":"MacBook Pro Microphone","default":"Bathys MG","lid_closed":false}`. The listening
+  event says which (`mic: builtin|default`) and how (`cap: sink|tap`).
+- **Settings > General > Microphone, a fourth row, the C++ window only** (the one whose microphone this is; hidden elsewhere):
+  **"Microphone"** with **"This Mac"** (the default) / **"System default"**. New copy, those three strings; nothing else reworded. The
+  setting is `dict_mic`, PROFILE_LOCAL, `"builtin"` or `"default"` (anything else ignored by `split_prefs`); the start carries it; a change
+  lets a ready microphone go, so the next press opens the one chosen. Headless Chromium on a dev copy, the shell's bridge stubbed: the row
+  is 56 px in the Microphone group (4 rows; 3 without the shell, where it is hidden), hittable, a change saves `default` and sends `release`.
+- **The sink** (`startSink:`): an `AVAudioSinkNode` on the input node gets each I/O cycle's own buffer (~10 ms) on the real-time audio
+  thread. Its block only bumps a counter, returns at once when no dictation is live (nothing taken), and copies into
+  `core/capture_ring.hpp` **CaptureRing** (single producer, single consumer, 64 slots of 4096 frames allocated before the engine starts, two
+  atomics and memcpy: no allocation, lock or Objective-C message on that thread; a full ring drops and counts, never waits; a long buffer is
+  split into dated slots). `_capQ` drains it every 5 ms into the same path the tap's blocks take (the press trim, the level, the recognizer,
+  the PCM for Parakeet and whisper). **The tap takes over** when the sink class is missing, the format is not float non-interleaved of one or
+  two channels, attach or connect throws, the engine won't start with it, or **no buffer arrives within 400 ms of the start** (the watchdog
+  moves the live dictation to the tap, and the tap is used for the rest of the run). `defaults write <bundle id> ConcordeVoiceCapture tap`
+  forces the tap (for comparing the two). Closing stops the engine, detaches the sink and waits out a drain under way before the ring may go.
+  Expected from the bench (20 ms blocks against 100 ms, Apple's words): the first level ~80 ms sooner, the first word ~60 ms sooner, ~40 ms less
+  lag; Parakeet's posts no longer wait on 100 ms blocks either.
+- **Proved here:** the ring's unit test (ctest; 200 000 frames across two threads arrive once each, in order; split, dated, full, mono into two
+  channels); the sink's API against the SDK (offline manual rendering: the input node's format is float32 non-interleaved, attach and connect
+  take the sink; offline rendering never pulls a sink, so its callback is not exercised there); the file-input probe after the change (the
+  recognizer path unchanged). **Not proved:** anything on a real microphone: the sink's callback, the watchdog's switch, the built-in
+  microphone's selection while a headset is the default. The lead tests both with Patrick in the window.
+- **Gauntlet**, added to `# ==== 6b772 dictation fluid` (now 13 checks): the ring's unit test with 4 mutants (never full, no split, mono not
+  filled, the reader's place lost: a mutant that hangs counts as caught); the microphone's rules (built-in transport, an input, alive, the lid,
+  the default fallback, the unit only and never `AudioObjectSetPropertyData`, the page's `mic`, the row's strings, its `[hidden]` rule, the
+  pref's validation); the sink's fallbacks, the escape hatch, the drain's barrier, and the audio thread's block (comments stripped) free of
+  allocation, locks, `self`, `dispatch_` and logging; anchors once each; the node scenario's `mic` (builtin, default, a malformed one is
+  builtin) with 2 more mutants. Moved pins: PROFILE_LOCAL's text in 6b429's class mutant, 6b641's language check, 6b700's `dict_clean` and
+  Microphone-group checks, the accounts step's `comps` check and its mutant (`"dict_mic"` added; `dict_lang`'s validation line now continues
+  with `or (`). Trimmed run (preamble, 6b338, 6b345, 6b543, 6b641, 6b693, 6b700, 6b772) on 9974-9976: **118/118**. The four profile lints:
+  clean (48, 160, 135, 27). `node --check` on both served scripts, no unreplaced token. Release build (universal) and `ctest` 2/2.
+
+**For Patrick.**
+- Dictation now listens on the Mac's own microphone (his call). His Bathys headset keeps playing music as it was; "System default" in
+  Settings > General > Microphone goes back to the headset's microphone.
+- **The ready window is on for him** ("Keep microphone ready"): in the C++ window the microphone stays open 15 s after each dictation (the
+  orange dot). Nothing is taken. With the Mac's own microphone, the headset isn't involved.
+- Parakeet stays loaded while he uses the window (the focus warm), ~1.1 GB, let go after ten idle minutes as before.
+- Copy, new: Settings > General > Microphone: "Microphone" / "This Mac" / "System default". Nothing else changed on screen.
+
+**6b772 addendum 2 (Patrick, after trying a6ec639 on his real microphone: "seemed to work a lot better"; then: "let's get it kind of
+like Claude, where it's just a control or Apple D or command D, and it starts pulling as far as words").**
+- **Cmd+D toggles, from anywhere in the window.** The shell's Edit menu has **Dictate** with Cmd+D (`menuDictate:`, a held key's
+  repeats ignored) calling the page's `dictMenuKey()`: listening, it stops; starting, the stop waits for the start; in a dialog,
+  nothing; else it starts. The page's own Cmd+D key (6b338: a tap toggles, a long hold stops at the release) does the same when it
+  sees the press first; whichever sees it acts and the other never gets it. Nothing else in the page, the shell or WKWebView takes
+  Cmd+D (checked: the menus bind , e h q z x c v a \ f r m; WKWebView has no Cmd+D of its own). macOS's own "Start Dictation…" is kept
+  out of the Edit menu (`NSDisabledDictationMenuItem`); its fn-fn shortcut is the system's and not Cmd+D.
+- **Where the words go:** the lane's composer, or Funnels' question box when that is the one on screen (`dictPick`); a press with the
+  focus elsewhere puts it there with the caret at the end. (Funnels' box gets the words; the "Listening…" prompt and the mic key are the
+  composer's.)
+- **Hold Control to talk** (`app.mm`, `ptt:`, a local monitor of flagsChanged, key down, mouse down and scroll): Control ALONE held
+  **250 ms** sends `{ev:"ptt",state:"down"}` through the voice bridge's event function; its release sends `up` (stop, the words kept);
+  another modifier, a key, a click or a scroll while it is down is a shortcut: `cancel` if it had started (the session dropped, the
+  composer put back as it was, also when the cancel beats the start's answer), nothing if it hadn't, and that press of Control can't
+  start it again. Only when the window is key. The shell never opens the microphone itself: the page's `dictPtt("down")` starts the same
+  native start a click makes (the ready window and the pre-warm apply), with the hold's rules (no pause ends it, the release does).
+- **Esc** while listening ends it, the words kept (6b641's rule, unchanged).
+- **Copy, new:** the mic key's hover text in the C++ window **"Dictate (⌘D, or hold Control)"** (elsewhere unchanged), and the Edit
+  menu item **"Dictate"**. The listening prompt for a hold is the existing "Listening. Release to finish."
+- **Gauntlet**, 6b772 block +5: the shell's keys (the menu item and its repeat guard, macOS's item out, the monitor's mask, 250 ms, Control
+  alone, cancel on a chord and no re-arm, the release, no microphone in the watcher) with anchors; a node scenario (Cmd+D starts then stops
+  and keeps the words; a hold listens from `down` and keeps them at `up`; `cancel` drops and restores, also before the start answered; a stray
+  `up`/`cancel` with no hold does nothing, even during a Cmd+D dictation) with 6 mutants; the hover text. Moved anchors: 6b641's caret mutant
+  (`el.value=` now), 6b693's skip and fresh mutants (the box the words landed in; the hold's flag reset in the start). Headless Chromium on a
+  dev copy (the bridge stubbed): the hover text, `dictMenuKey()` with the focus on the body lights the mic key, focuses the composer, shows
+  the partial, stops and lands the final; no page error. Trimmed run: **123/123**; the lints clean; `node --check` both scripts.
+- **Not proved:** the real key events in the window (the menu's key equivalent against WKWebView's own handling, the flagsChanged
+  monitor): only Patrick's keyboard in the C++ window shows them.
+
+## 6b776 — magic-2: Ultra clean (branch magic-2, from beta-9 3fbdd69; per Patrick after beta 9 in the C++ window, day Ultra over the shipped aerial, then night: "That's twisted up with the backgrounds again. And you don't have to totally change it, but I want it cleaner and tighter and just as brilliant. Like, really think that Avicii video" ("Heaven"); "Looks muddy"; "Basically, just make it so pretty.")
+
+The concept stays (drone footage by day, the aurora by night, the cloud fall, the level change, the reactions). What made the day muddy, found by
+rendering the window's own path offscreen (the page's packets drawn by the Metal sky at the window's 1.5 scale, its UI over it at 2x; the render
+matches Patrick's capture: spread .742 / .742, black .181 / .185, near-grey 33 % / 26 %):
+- the night grade ran over the day: the hour's tone map, a 1.12 gamma, a highlight knee at .45 (whites to ~.7), the trails' glow and their edge
+  term (a white veil on every edge), and the dark sky, the corner moonlight and the faded aurora all screened over the footage. Together they
+  lifted the floor to a milky .33 and took the colour down (saturation .25 against the clip's own .30-.35);
+- the footage still faded toward the top (the night grade's `rise` mask), so the upper third read dark and green-grey under the top bar's dark
+  gradient (.5);
+- the film vignette (.2) and Ultra's grain (.045) on a frame that wants to be clean;
+- the greeting's shadow: a brown 9 px and a 28 px dark smudge round the letters (night: the 28 px one and a bright afterglow patch).
+
+**The clean grade** (both shaders; the page's SHOW and `sky_msl.hpp`): where the shipped aerial is full-bleed (`orb2.x`) the scene is the clip
+itself, graded once, after the layered composite and before everything drawn over it (the cloud pass's sea comes from it too):
+- the clip's own lifted floor (.22) back to a clean black point and its foam (.88) to white, the mids lifted (gamma .75) so it stays airy,
+  a filmic S (.35);
+- clarity at .45 over a wide radius (four taps at 14 css px), so the water's shape gains contrast while the encode's 8-16 px blocks do not;
+- green leaning to teal, the colour a touch calmer (.9, since the stretch deepens it), sunlit highlights (warm, at most +2.5 %);
+- a soft shoulder above .88 (whites bright, never a plateau) and a gentle bloom on the highlights only (the feed's own, above the clip's .97);
+- at the footage's own strength (`foot`, easing with the clip; behind a conversation twice the night grade's 12 %, so the edges keep their colour),
+  without the fade toward the top.
+Over it: a whisper of the vignette (x .3) and a third of the grain; no moon, no night sky, no aurora.
+
+**Night:** the curtain vivid against a clean dark sky at Ultra (`arv.y` .6: its colour x1.6 about its own luminance, +15 % light, in AUR) and the
+corner moonlight's grey wash down 55 %; the greeting's afterglow quieter (.3).
+**The page** (the MAGIC-2 css block): the greeting's shadow as small as reading allows and cool, never brown (a 2 px and a 10-12 px), the top bar's
+shade a whisper (.24 over 88 px); the composer's light glass untouched (it reads crisp over the clean frame).
+**The cloud fall:** the sea between the decks through a clearer, bluer air (haze .62 to .22, was .78 to .28).
+
+**Measured** (the same packets and the same footage frame, before / after; spread = p98-p2 of luminance, black = p1, lcRMS = local contrast, grey =
+pixels with saturation under .15 between .08 and .92 luminance):
+| scene | spread | black (p1) | mean L | saturation | local contrast | near-grey |
+|---|---|---|---|---|---|---|
+| day at rest, surf, the sky alone | 0.537 → 0.500 | 0.327 → 0.305 | 0.721 → 0.691 | 0.275 → 0.402 | 0.0182 → 0.0365 | 23.3% → 1.9% |
+| day at rest, surf, with the page | 0.740 → 0.604 | 0.184 → 0.232 | 0.709 → 0.688 | 0.263 → 0.379 | 0.0383 → 0.0498 | 22.3% → 4.1% |
+| day at rest, shallows, the sky alone | 0.581 → 0.675 | 0.305 → 0.258 | 0.694 → 0.620 | 0.245 → 0.382 | 0.0409 → 0.0995 | 38.9% → 11.0% |
+| day at rest, shallows, with the page | 0.753 → 0.704 | 0.174 → 0.232 | 0.684 → 0.621 | 0.237 → 0.360 | 0.0512 → 0.0993 | 37.3% → 14.7% |
+| mid-fall 1.4 s | 0.999 → 0.999 | 0.000 → 0.000 | 0.568 → 0.573 | 0.049 → 0.065 | 0.0463 → 0.0462 | 19.9% → 9.6% |
+| a chat over day | 0.082 → 0.065 | 0.062 → 0.071 | 0.106 → 0.111 | 0.211 → 0.229 | 0.0611 → 0.0548 | 5.9% → 5.3% |
+| night at rest, the sky alone | 0.213 → 0.244 | 0.008 → 0.004 | 0.049 → 0.050 | 0.310 → 0.398 | 0.0152 → 0.0154 | 0.2% → 0.2% |
+| night at rest, with the page | 0.272 → 0.295 | 0.008 → 0.004 | 0.065 → 0.065 | 0.281 → 0.361 | 0.0467 → 0.0474 | 2.3% → 1.2% |
+| the night arrival at 1.8 s | 0.345 → 0.373 | 0.000 → 0.000 | 0.068 → 0.068 | 0.199 → 0.256 | 0.0510 → 0.0501 | 2.0% → 1.3% |
+With the page the day's spread and black point read lower because the dark top shade (.5) and the greeting's 28 px smudge were the frame's
+darkest pixels; the footage itself ("the sky alone") gains colour, local contrast and loses its grey everywhere. The footage frame is fixed
+(the clip's frame 40) on both sides so only the grade differs.
+**Performance** (`sky_spike --bench`, M4 Pro, ms mean / p95, the machine loaded): day at rest at 1980x1290 (a 1320x860 window at Full) 2.24 / 2.94
+against 1.92 / 2.59 (five more texture taps); at 2592x1676 3.22 / 3.49 against 3.31 / 3.95; the dive 5.02 / 6.18 against 4.59 / 5.31 (1980) and
+5.84 / 6.70 either way (2592); night 2.18 / 3.18 against 1.87 / 2.12. Inside the 8.3 ms of a 120 Hz frame; no late frames.
+**Parity** (SKY_PARITY=1, 1600x1000): bal, ultra, film, folds and a night scene with the vivid curtain max 1/255; the clean day mean |d| .006,
+the only differing pixels the page fallback's glitter (native-only off under parity), as since 6b731.
+**Pins:** `6b776 magic-2` (2 checks, 7 mutants): the clean grade's levels, S, clarity radius, shoulder and strength in both shaders and its place in
+the composite; the vignette and grain, night's curtain and moonlight, the greeting's shadow (12 px at most, cool) and the top shade. Re-anchored:
+6b769's cloud-pass call (its sea from the clean grade), its sea haze and colours, the aurora's `arv` line.
+**Not done:** a live `screencapture` of the window (no window may open here); the surf clip's encode (5.2 Mbit/s) is still the limit on fine foam
+detail: a re-encode from the Pexels original would need a download.
+
+### 6b776 follow-up 1 (magic-2): the dive, from Patrick's "Heaven" reference
+
+Patrick sent a screen recording of an Avicii "Heaven" tribute (scratchpad/dive-ref: vivid teal and turquoise water, white surf on dark rocks,
+aerials over a reef and white sand, sun through palms, letterbox bars; a drone that comes in low and tilts down onto the surf, then top-down
+over the water onto the sand): "have this dive in effect on Ultra", "Capture this look with the dive, the bend, everything." The recording is
+a look reference only; nothing from it is in the app.
+- **The dive** (both shaders: `diveUV`; uniform `dvc` = pitch, roll, height, on; ShowU 576): the shipped aerial is a top-down shot, so it
+  becomes the water plane under a camera that can look ahead. Each footage coordinate is where the camera's ray meets the plane: pitched toward
+  the horizon, banked about the view, at a height, with a 1.6 wider field so the horizon shows. Past the clip's edges it is mirrored. Beyond the
+  clip's own square (1.05 to 1.9 of its half-widths, a square fade so it never reads as a round island or a globe) it gives way to a luminous
+  aqua sea-haze, which pales to a warm white along the horizon under a clear blue sky. At rest (pitch 0, roll 0, height 1/1.6) the mapping is
+  exactly the clip as it was, so the dive ends with no jump.
+  - A first try let the mirrored clip run to the horizon: its bright and dark halves repeated as stripes in perspective. Cloud shadows did not
+    hide them, so the far plane is the sea-haze instead.
+- **The day arrival:** the camera comes out of the clouds looking ahead at the sea and its hazy horizon (pitched 72 deg, banked -7 deg). The
+  high sky's white haze gives way from 1.1 s, and the camera descends the whole journey (from 2.4x the clip's height). From 1.8 s it bends down
+  onto the water over 2.1 s on the smootherstep, banking through +11 deg and levelling as it lands on the clip. The length and the bars are
+  unchanged, and the cloud pass over it too.
+- **The level change into Ultra by day:** a shorter bend inside the opening front (40 deg, a 9 deg bank, 1.2 s; it starts once the hero clip's
+  first frame is up).
+- **The grade:** the clean grade's colour goes to 1.02, toward the reference's teal (the water in the reference reads at saturation about .44;
+  ours .38-.40 before this step).
+- **Cost** (`sky_spike --bench`, ms mean / p95, the machine loaded):
+
+  | moment | 1980x1290 | 2592x1676 |
+  |---|---|---|
+  | the dive's widest moment (2.1 s) | 3.02 / 3.06 | 5.21 / 5.92 |
+  | mid-bend | 2.16 / 2.21 | 3.71 / 4.20 |
+  | at rest | 1.95 / 2.03 | 3.34 / 3.80 |
+
+  All are inside the 8.3 ms of a 120 Hz frame, with no late frames.
+- **Parity** (SKY_PARITY=1): a pitched, banked scene, mean |d| .005; the only differing pixels are the page fallback's glitter.
+- **Pins:** "6b776 the dive" (run in node over the page's own lines, 4 mutants):
+  - the day curve: pitch about 72 deg falling monotonically to 0, a bank that ends level, the height falling to exactly 1/1.6, the high sky's
+    haze gone;
+  - the level change's bend, level at its end;
+  - the plane and the square fade in both shaders, never a round fade;
+  - the host's name, default and size.
+
+  ShowU 560 → 576 was re-anchored in 6b730, 6b731 and 6b769; the stale-size mutant is now 560.
+- **Footage:** our two shipped clips are top-down; the reference's best moments are oblique surf on dark rocks and a slow tilt from horizon to
+  nadir. The dive gives the tilt from our clips. For the rocks-and-surf look, a third clip would be needed: proposed for Patrick's yes (a
+  download), not fetched.
+- **A red caught:** 6b552's colour rule (every `#hero .greet` colour under .2 chroma) rejected the day greeting's wide shadow at
+  rgba(0,42,54) (.21); it is rgba(0,36,46) now (.18). With that, the sky and Ultra sections and 6b770/6b776 run 83 of 83 on the branch
+  (beta-9 80 of 80 on the same sections).
+
+## 6b781 — the server searches when this computer can't (app on answers-2; kit on server-2: POST /v1/search) (per the lead: "all of Pat's searched server turns on the 14th returned 0 sources")
+
+**Why.** Every searched turn of Patrick's on 2026-11-14 shows "Searched the web · 0 sources" (the weather's one source
+aside), on his server routes and on Max alike. He is abroad; the engines refused this Mac's address before (6b651:
+DuckDuckGo's 202 "anomaly" page, Brave's 429, ddgs's "No results found"). His server is at home, on another
+address. Not confirmed from here: no live search is allowed from his Mac, so the refusal itself wasn't reproduced.
+
+**The kit (branch server-2): `POST /v1/search`** (PROTOCOL.md 5, "Web search"; `lib/o1search.py`; the gateway's
+`web_search`). Signed and paired-only like every route. Body `{"q", "kind", "max", "timelimit", "backend"}` (q 1-300
+characters, text or news, 1-10 results, d/w/m/y or null, duckduckgo/brave or both; any other key a 400). The two engines
+the app names, DuckDuckGo then Brave, through `ddgs` when the server has it and through their plain HTML pages
+otherwise (stdlib, as the kit is: DuckDuckGo's html.duckduckgo.com form, its redirect links unwrapped and its ads left
+out; Brave's web results). A refusal is told from an empty answer: 202/403/429/503, or a bot page (the anomaly modal, a
+captcha, "unusual traffic") on a page that gave no results, so a result about captchas is a result. Answer
+`{"results": [{"title", "href", "body"}], "engine", "blocked"}`. At most 30 a minute from one device (429
+`rate_limited`) and 4 at once (503 `busy`); it never takes the GPU's turn and never keeps the server awake; the query
+and the results are never logged or kept (the journal gets the device, the kind, the count, the engine and whether it
+was refused). Outbound HTTPS from the gateway's user is allowed (ollama1.nft guards only this machine's own ports).
+Tests: `tests/test_search.py` (13: the body's checks, both pages read from fixtures, refusal vs empty, the fall-through,
+time filters, one engine named, the limiter) and `TestWebSearch` in `test_gateway.py` (4: signed answer, the query
+never in the journal, unsigned and bad bodies, the rate limit, a refusal said). Not deployed: the lead's server helper
+deploys after the gateway-quiet check.
+
+**The app (answers-2)** (`# ==== 6b781 web via the server ====`, after the servers section). `_ddg_text`, `_ddg_more`
+and `_ddg_news` (every web search the app makes: the grounded search, places, the plain search) now go through
+`web_rows`: this computer's engines, and the paired server (`server_search`, `POST /v1/search` through `_srv_json`, the
+signed call) when here was refused (ddgs's errors carrying 202/403/429/ratelimit/captcha/anomaly: `web_block_exc`) or
+found nothing. A refusal is remembered for 30 minutes (`WEB_BLOCK_HOLD_S`), and so is "nothing here, found by the
+server"; a turn on a server route (a server pick, or a council with a server seat) opens a 5-minute window
+(`web_note_server_turn`, in the handler before the search). In either, the server is asked first and this computer only
+if it has nothing, so a refused address costs no engine timeouts. Only a paired server that answered its last check is
+asked (a search never wakes one); one whose kit lacks the route (404) isn't asked again for 6 hours. The server's rows
+carry `source` (its name); they are sources like any other. Nothing in the answer changes: it never says it couldn't
+browse (6b783's identity and GROUND_NONE). The helpers look the block up softly, so the gauntlet's slices that exec
+them alone search here only, as before.
+
+**Checks.** A 6b781 block (in process, on stand-in engines and a stand-in signed call: a working search never asks the
+server; refused here, the server runs it with the query, kind and time filter and its rows are the sources; the refusal
+remembered, the next searches never wait on the engines here, news and the second engine through the server too;
+nothing here asks the server and marks the address; an older kit asked once in 6 hours; an unanswering server never
+asked; a server route's turn server-first; a refusing server gives no rows; 202/429/403 are refusals, "no results" and
+a timeout aren't; the handler's mark and MACHINE_STATE) and 8 mutants, each caught.
+
+**Run, and not run.** The app's 6b781 block on 9980 (with the prelude): 16/16, the mutants caught. A wider trimmed run
+(the prelude, attached files, the profiles block and its lints, 6b514, fresh-1, 6b620 in process, 6b781) reached 387
+passes with two reds in the profiles block, both ISO-7 (the "chat" late writer raised TypeError instead of
+StaleProfile, and the know index was written into A's folder after the switch) when the lead stopped every local run
+(Patrick's Mac was choking). ISO-7 passed in an earlier run of this branch with answers-2's know changes in it, and
+6b781 touches neither the chat store nor the indexer: most likely the load, **unverified**, for the integrator's
+runner. The kit's `test_search` (13) and `TestWebSearch` (4) passed; the fixtures were then renamed to made-up places
+(the kit is public: no real town near the maintainer's) and only compiled since; the kit's whole suite was stopped
+before it finished. Static: both files compile, the page script is unchanged.
+
+## 6b777 — cohesion-1: one layout system (two options behind a flag), the tokens, auto sleep by hand only, the queue, the stream's edge (branch cohesion-1, from beta-9 3fbdd69; per Patrick of a live chat in the C++ window: "This is not a cohesive interface. I'm not happy with it."; then "Claude and Astra just feel so much more perfect"; then "how the wording comes out and how the interface meshes, especially in ultra mode")
+
+The benchmarks are Linear and Claude's desktop app; the design rules of 2026-11-14 (a fresh-eyes critique: one column, controls
+that don't move, tokens only, say each thing once) are the yardstick. Everything was walked in an offscreen WKWebView (a wkd
+build with a `burst` command for frame captures) on a windowless dev copy (9974) seeded with Pat's chat (a four-draft council
+on a server, "Try harder."), with a stand-in council stream injected into the page, chat saves stubbed so captures change
+nothing; 1440, 1920 and 760; night Balanced, day Ultra (the shallows) and night Ultra.
+
+**1. The audit (the screen as it was, measured).**
+- *Every element on its own x.* The answer's prose was 548 px (66ch) inside a 640 column, so the bubble's and the composer's
+  right edges (640) hung 92 px past the prose; the reading group (640 + 40 + 240 of flow) was centred, so the column sat 140 px
+  left of the lanes' centre (1920, sidebar open: prose 624–1172, bubble to 1264, composer 624–1264, flow 1304–1544).
+- *The trail.* A four-draft council took seven rows and two foot lines ("Ollama1" on six of them), taller than most answers.
+- *Status said three ways, two Stops.* The working line, the work box (6b773) and the flow's live node and clock, plus "Still
+  waiting on the model" while words were still appearing (it counted bytes received, not words shown); the work box's Stop
+  and the composer's stop key at once.
+- *Controls that move.* The mode and effort were in the composer at home and moved into the header in a chat
+  (`hzPlaceEffort`); the composer itself was 800 wide in two rows at home and 640 in one row in a chat.
+- *Three materials.* The sidebar an opaque #141416 slab, the chat's dimmer a gradient lighter at the window's sides, the
+  composer a glass. The home hid the sidebar (`hz-sbopen`) while a chat showed it (`sbhide`): it came and went with the send.
+- *The send.* At Balanced and Calm the composer jumped from mid-page to the foot in one frame (the glide was Full's only,
+  and it measured its target before the home's balance padding let go, so it moved 2 px); the greeting vanished.
+- *The stream's edge.* Classic's 2.4 em mask still applied under Horizon (the newest lines faded to grey), a 4 px end mark
+  breathed after the words, and each new word arrived through a 1 px blur.
+- *Off the grid.* The question to the answer 72 px (28 + 28 + 16), the byline's 22 px top, the foot's 12/30.
+- *Tokens.* 13 text greys, 38 font sizes, about 25 radii; six overlapping token families.
+
+**2. The tokens** (the TOKENS block, first in the page's style; committed alone as ef447be so settings-3 could merge it). Four
+text greys (#ECECEE, #A0A0A6, #76767D, #4E4E54), one accent (#8FB3F5, day and night), the ground and the raised surface plus
+one glass (and its day recipe with dark ink), hairlines and the hover wash, radii 6 / 10 / 14 / full, type 12 / 13 / 15 / 17 and
+the display, weights 400 / 560, the UI face, the reading serif and the mono, 4 px steps, the column's 640, the three durations.
+The older Horizon families (`--hz-font-*`, `--hz-ink*`, `--chat-ink*`, `--hz-r-*`, `--lin-r`, `--radius`, `--sans`, `--mono`,
+`--hz-t-*`, `--hz-s*`, `--hz-accent`, `--hz-hair*`) are names for it through `html.hz:root` (a selector that outranks their own
+definitions wherever those are); Classic keeps its own until trim-2 removes it. So the blue-grey inks became neutral greys,
+the warm hairlines neutral, LINEAR-1's one 8 px radius is 10 (controls, rows, bubbles, the status line) and the composer,
+menus, cards and sheets are 14 (the COHESION block names them). `--hz-read-w` stays the column fit's own (written inline).
+**The token lint** (gauntlet, 6b777): every literal colour, corner radius and font size in the page's style outside a token
+definition or a mask, counted, against `tests_tokens_allow.json` (the literals as they are today: 1575 colours, 437 radii,
+851 sizes, 555 distinct): a new literal or one more of an old one fails; the list only shrinks. The TOKENS and COHESION
+blocks must have none at all (both have none).
+
+**3. The two layouts** (the COHESION-1 css block after LINEAR-3, the script block after LINEAR-3's work box). Behind
+`html.coh` + `coh-a` / `coh-b`: a dev copy's `?hz=layout=a|b|off` (read before the first paint, kept as `millen.layout`), or
+the ⌘K palette's "Layout: one column", "Layout: column and rail", "Layout: as before", which switch it live (cohSet redraws
+the chat on screen). With neither, the page is as before. Both options:
+- *One column*: 640 on the pane's axis (the lanes', the greeting's), the prose filling it (the answer 17/28 in the serif,
+  the question and the composer 15/24 in the UI face, one size), the bubble on its right edge, the composer on both.
+- *The composer the same box at home and in a chat*: 640, two rows, the mode, effort and More modes in its row
+  (`hzPlaceEffort` keeps them there; the header's effort slot is empty). On the send it glides from its home place to the
+  foot at every effects level (`hzGlide`, Full's only before; 420 ms here; its target is measured after `hzBalance` lets the
+  home's padding go, which is why it used to move 2 px), and the greeting fades where it stood (200 ms) instead of vanishing.
+- *One Stop*, the composer's (the design rules: Stop only in the send slot). The work box (6b773) is on every answer in the
+  layouts as the one live status line: stage, sources, the clock in m:ss, and a key that opens the steps; no Stop, no load
+  figure in A.
+- *One surface*: the sidebar on the composer's glass at home; in a chat it is transparent over the chat's own ground, and
+  the chat's dimmer is one even tone (it was lighter at the window's sides, which made the sidebar read as a slab). One
+  sidebar state for home and chat (`cohSbSync`: the home's `hz-sbopen` follows `sbhide`), so it no longer comes and goes
+  with the send. The answering chat's row has a round accent dot (was a maker-coloured square); rows at 13.
+- *Rhythm*: 32 from the question to the answer, 48 between turns, the foot 16 under the prose; the question's keys float
+  under it on hover (no reserved row); the answer's keys sit on the column's far edge, quiet until hovered (the last
+  answer's stay); a 24 px fade under the top bar.
+**A, one column.** No byline and no working line: the live line is under the words, held just above the composer while the
+answer grows (sticky, `--coh-sb` from the composer's place), and at the landing the finished line takes its spot: "Max · 4
+drafts · polished · checked · 2:03 · Stayed on your machines ›" (the mode, what the run did, the time; where it ran is the
+tooltip; the privacy line once a run, 6b768). It opens the steps in place, in a glass card under the foot (the flow, with
+its time and privacy lines hidden: the line said them).
+**B, column and rail.** The same column; the trail in a 200 px rail docked 32 px right of the column at the top of each
+answer (sticky), from 1152 px of pane (else A's line). The rail is the live state (its live node and clock; the work box
+is hidden there): said once. The byline stays, its live dot in the margin so the label never moves.
+**Both trails, shorter** (`cohRows`): the drafts are one row ("4 drafts", opened on request), the machine named once (not
+"Ollama1" on six rows), the Answer row gone at rest when a Polish row said it, the sources folded while it works too, the
+foot's "Took 2 min 3 s" as "2:03".
+
+**4. Pat's follow-ups (all layouts, as before included).**
+- **Auto sleep only by hand (high priority).** Every way the page could send it was walked: the switch's change event is
+  the only sender (`srvPost("sleep")`, the classic card and the Settings card share it); a repaint rebuilds the cards with
+  innerHTML and dispatches nothing; no code sets the switch or dispatches a change on it; the app's server writes the
+  gateway's answer into servers.json, so the test window's file said "on" because the server was on. The likeliest
+  accident is a keyboard press landing on the switch (WebKit blurs a hidden switch, so a closed Settings is less likely
+  than a Space while the open card's switch has the focus); not proven. Closed anyway, three ways: the change counts only
+  when it is a real press (`isTrusted`) on a switch that is on screen in a focused window (`srvSleepByHand`); turning it on
+  never saves from the switch: the card asks first, "Turn on auto sleep for Ollama1? It may not wake over Wi-Fi.", Cancel
+  first, and only its "Turn on auto sleep" key sends the confirmation's word; the app's server refuses `enabled: true`
+  without it ("Turning on auto sleep needs your OK in Settings › Models › Servers.") before anything reaches the server.
+  Off and the minutes need no word. Settings closing takes the keys out of it, and a Space or Enter aimed at a control that
+  isn't on screen is dropped.
+- **The queue** (Claude's): a follow-up sent while an answer is on its way is its own entry above the box (Send now, Edit,
+  Remove), the box free for the next; the landing (and a released flag, 6b698) sends the next one as itself (`cqOver`: the
+  box keeps what is being typed; an entry waits while the draft has pictures or files); Send now stops the answer on its way
+  and sends that entry next; Escape brings the newest back into the box. It replaces "Sends when this answer is done · Open
+  it · Stop it and send"; the line stays over the entries ("Send after the other chat · Writing 0:42", Open it).
+- **A paste lands as written**: line ends plain (\r\n and \r to \n), no-break and zero-width spaces plain, trailing blank
+  lines dropped, inserted with `setRangeText` (the editing command ran the system's text substitutions: straight quotes
+  became curly ones, which no shell closes, the likely "quote>"), the box fitted to it.
+- **The stream's edge**: no mask on live text (Classic's 2.4 em fade applied under Horizon), no end mark trailing the words,
+  and `hzWordIn` is an opacity fade with no blur.
+- **The waiting line**: silence is the bytes received and the words on the page standing still (the page reveals at its own
+  pace, so a burst kept appearing long after the last byte); in the layouts it is the live line's stage ("Waiting on the
+  model"), not a row of its own.
+- **"Ollama1 only"**: 6b442 made the server's flyout Fast, Thinking, Pro and Max, so the plain "<name> only" pick had no row
+  anywhere; and choosing an agent (any visit to Code) saved Fast over a server pick. Now each paired server's own pick
+  ("Ollama1 only", "its strongest model") and the server mode in use are rows of the mode menu under a hairline, and the
+  Code lane's agent keeps the pick aside (not saved) and gives it back when the agent goes. The flyout is as 6b442 pinned it.
+- A reopened chat's run of local answers says "Stayed on your machines" once too (`linSafeMark` ran before the answer had
+  a place in the chat, so every reopened answer said it).
+
+**5. The send, one motion** (recorded: every frame the WebKit view would give, about 60 to 80 ms apart, and every animation
+frame's layout facts in the page; Ultra by day and by night, now / A / B, a one-model answer and a council's landing, A at
+Calm). In the layouts: Enter, the question leaves the box (the box is the chat's own: same element, same width), the
+greeting fades where it stood (200 ms), the composer glides from mid-page to the foot (420 ms, the arrival curve, at every
+effects level; reduced motion none), the question appears at the top of the column, the live line fades in under it (200
+ms), the words arrive in place (opacity only), and at the landing the live line steps out of the flow as it fades while the
+finished line fades in in its spot. Measured: the answer's top never moved while it wrote (0 jumps over every frame, all
+films), the finished line never moved after it appeared (it jumped 48 px 200 ms later before the fix), the composer's path
+538 → 706 → 767 → 783 → 789 by day, 577 → 737 → 775 → 789 by night, and at Calm. Two bugs found on the way: `hzGlide`
+measured its target while the page was still the home (by day the send ran before the chat's first message), so it moved
+2 px; and its `transitionend` listener took any transition that bubbled from a child as its own end and cut the glide short
+(Full's glide had the same bug). Now it waits for the chat (`cohGlideFrom`, played by heroSync) and ends only on its own
+transform. The sky's own reactions (magic-1's ripple, breath and settle) are untouched. Left: the question's bubble rises 4 px
+as it appears (its entry, in every layout); by day the composer changes from the home's light glass to the chat's dark glass
+as it leaves (a gradient can't be crossfaded; the chat's dimmed ground is magic-2's sky grade to brighten if Pat wants the
+light glass in the chat too: tried, it read as a grey slab over the dimmed chat).
+
+**6. Copy, old to new** (for Pat): the layouts' live line "Drafting" for one model → "Working", then "Writing"; "Still waiting
+on the model · 63 s" (its own row) → the live line's stage "Waiting on the model" (the row stays in the old layout); the
+clock "14 s" → "0:14", the trail's foot "Took 2 min 3 s" → "2:03"; the trail's "First draft Ollama1 … Fourth draft Ollama1"
+→ "4 drafts"; A's new finished line "Max · 4 drafts · polished · checked · 2:03 · Stayed on your machines" (tooltip "Made on
+Ollama1"); the queue "Sends when this answer is done · Open it · Stop it and send" → entries with "Send now", "Edit",
+"Remove" under "Sends when this answer is done" (one) / "Send when this answer is done" (several); auto sleep's new ask
+"Turn on auto sleep for Ollama1? It may not wake over Wi-Fi." with "Cancel" and "Turn on auto sleep", then "Auto sleep is
+on."; the app's refusal "Turning on auto sleep needs your OK in Settings › Models › Servers."; the mode menu's new rows
+"Ollama1 only" ("its strongest model"; "asleep · wakes when you ask", "not answering") and the server mode in use; the
+palette's "Layout: one column", "Layout: column and rail", "Layout: as before" (dev, until Pat picks).
+
+**7. Pins (tests_smoketest.py).** New block `6b777 cohesion-1` (7 checks): the tokens (the set, the aliases, the ratchet
+lint against `tests_tokens_allow.json`, both new blocks literal-free, three mutants); the flag and the layouts' key rules;
+the trail in node (grouping, the machine once, the Answer row, the line's words, m:ss; three mutants); auto sleep (live on
+the A copy: "on" refused without the word or with a wrong one; `srvSleepByHand` in node: an untrusted change, a switch off
+screen, one under [hidden] all refused; the ask, its one sender, the Settings blur and the dropped key); the queue and the
+paste; the stream's edge and the waiting line; the server picks. Re-anchored at the same strength or stronger: 6b570's
+"the follow-up swallowed" mutant (cqAdd); 6b720's pins, page run and mutants (Send now for Stop it and send, four keys
+hittable, Escape brings the follow-up back with its words, the two mutants on the new lines); 6b339's setAgent harness (no
+tier saved; the pick back when the agent goes) and its mutant; 6b346's live round trip (three refused "on"s first, then the
+confirmed one; the gateway sees only the confirmed call) and its wiring pin (only a press by hand; off from the switch, on
+only from the ask); 6b331's send ordering pins and two mutants (`cqOver`); 6b542's gating pin (the glide at every level in
+the layouts); 6b580's ink (no blur now; the "softer blur" mutant became "the haze back").
+**Ran:** the 6b777 block against a dev copy's served page (7/7); the setAgent harness and the ink check in node and Python
+statically; `node --check` on both served scripts; no unreplaced tokens; every re-anchored string present once. **Not run:**
+the full gauntlet. A run was started and stopped at the coordinator's word (Pat's laptop at load 31 and 92 °C); the live
+page runs (6b570, 6b627, 6b720, 6b773 in Chromium) and the radius and colour pins that read computed styles will move with the
+tokens (8 → 10 px rows and bubbles, 14 px composer and cards, neutral greys) and need the remote runner.
+
+**8. Shots** in `scratchpad/coh1-shots/`: 69 sheets, each "Now | A · one column | B · column + rail", named
+`<look>-<width>-<state>.jpg` (looks night (Balanced, Medium), dayultra, nightultra; 1440, 1920, 760; home and chat with the
+sidebar open and shut, A's line opened (B: the drafts opened), mid-run (search, drafting, writing) and landed); the raw
+frames in `coh1-shots/raw/`. The motion in `coh1-shots/film/`: side-by-side videos `night-now-A-B-fast-balanced-a.mp4`,
+`day-now-A-B-fast-balanced-a.mp4`, `night-now-A-B-council-balanced-b.mp4` (the landing), and a frame strip and video per
+layout (`<tod>-<layout>-<kind>-<fx>-a|b.jpg/.mp4`, each frame's time on it), A at Calm (`night-a-fast-calm-a`).
+**Not verified:** the C++ window (WKWebView's own, but not the shell); a real council on real engines; the auto sleep
+root cause (closed, not reproduced).
+
+### 6b777 follow-up (Pat's pick): the one column, only
+Pat chose **A** and one sidebar state everywhere. B went with the trial's switch: the `?hz=layout` reading, `millen.layout`
+(cleared once on boot), the palette's three Layout entries, `cohSet`, `cohB`, `cohRailMin`, B's css and every `coh-b` /
+`coh-a` / `hz-flow` branch in the COHESION block. `html.coh` is set for Horizon before the first paint, unconditionally;
+`hzFlowFit` never sets `hz-flow` under it (the flow beside the answer and its proof line are the old layout's, now unreached
+under Horizon; their rules stay for Classic until trim-2). Also, from the "not done" list:
+- **A stopped run is said on the line**: the stopped working line ("Stopped" and its figures) sits where the finished line
+  would be, under the words, in the line's type, no die.
+- **One secondary button**: Try again, Continue, Download again, the edit's Cancel, the way-on keys and auto sleep's Cancel
+  are one style (32 tall, 12 in, the control radius, a hairline, the UI face at 13, a wash on hover).
+- **The greeting at one height in Chat and Code** (263 px at 1440 × 900 in both; Code was 240): Code's subtitle hangs under
+  the greeting instead of lifting it. Funnels' greeting still rises (222): its form is 388 px, taller than the composer, and
+  matching would push the form past the window's foot at 900 px. Left for a Funnels pass.
+- The 24 px fade under the top bar is now part of 6b665's mask (an earlier cut overrode that mask when scrolled and lost
+  its fade above the composer); the live line carries a cold engine's estimate ("Loading Gemma 4, about 40 s"), which only
+  the hidden working line said.
+**Pins.** The 6b777 block's flag check became "the one column": html.coh unconditional, no flag, palette entry or rail; the
+column's edges; one status line on every answer but a Code run (node: Fast too) with its Stop hidden and the composer's
+key the Stop; the composer the same box at home and in a chat; the queue's entries; the stopped line; the one secondary
+button; the lanes' greeting. Live pins re-anchored to the one column (they need the server runner): 6b580's stream at
+1440 and 1000 (the line, not the flow; its key hittable; the byline mutant now shows the byline after the landing); 6b624's
+card in view (the line opens the steps in place, their foot clear of the composer); 6b665 (the line says "5 sources", opens
+the steps, the sources stay folded; the mask and the fold mutants take out the one column's rules too); 6b773 (the live
+line on Fast too, its own Stop hidden, the composer's Stop hittable and stopping a Max council; mutants: no line on Fast,
+the line over the words, the composer's Stop dead, the slow fold); the token radii (6b590's bubble 10 and composer text 15,
+6b624's sidebar row 10, 6b625's sheet 14, 6b631's composer 14 and its mutant on `--r-card`).
+**Ran:** static only (Pat's laptop): both files compile, both served scripts pass `node --check`, the 6b777 block against
+the page built from the source (7/7; the live sleep call stubbed with the handler's own refusal). **Not run:** every live
+and browser check; the 6b555 header cases may move with the shared sidebar state (the home shows the sidebar when it is open
+in chats).
+
+## 6b779 — actions-1: Your apps, the assistant acts on the person's own Mac apps (branch actions-1, from beta-9 3fbdd69; per Patrick, after asking how to tune Audio Hijack for his Focal Bathys and saying "Yeah, pull remote control", the model answered "I'm sorry, but I can't take remote control of your Audio Hijack session"; his request: "I want the ability for remote control too")
+
+**What it is.** A local actions agent in the Chat lane, the Remote agent's loop in shape: plan → act → read → repeat, 12 steps a
+run (`ACT_CAP`), up to 4 a model turn. The `# ==== actions: begin/end ====` section of millenai.py holds all of it.
+- **Step kinds** (the model writes one JSON object a turn, `act_parse`): `applescript`, `jxa`, `shortcut` (`shortcuts run`, or `list`),
+  `osc` (UDP to 127.0.0.1 only, to the port the person set for that app), `open` (an app on the list, or an http/https link), and two
+  the app builds itself: `audiohijack` (op sessions | session | start | stop | mute | unmute | block) and `volume` (get | set 0-100 |
+  mute | unmute). **No shell**: `do shell script`, `run script`, ObjC/`$`, System Events, keystrokes, the clipboard, files, raw «events»
+  and `do script`/`do JavaScript` are refused before anything runs; shell work stays the Code lane's.
+- **Classifier** (`act_classify_script`, `act_plan`), never the model: read, write (reversible: volume, mute, a session started) or
+  danger (quit, delete, send, buy, …). AppleScript reads only when every statement starts with a reading word, is a local
+  assignment or an expression (`return 1+1`, `name of current application`, `get …`); an unknown command is a write. Every app a
+  script names must be a literal (`tell application "Music"`, `Application('Music')`), on the list and on.
+- **Approvals** (`act_needs_ok`): Manual every step, Auto (default) writes and danger, Full only danger, unknown level asks. One
+  card a step: the Remote agent's `APPROVE` frame (with `act:1`, the plain words, the exact script) and `/api/remote/approve`;
+  10 minutes with no answer pauses ("Nothing ran"), a no stops the batch and tells the planner.
+- **The list** (Settings > **Your apps**, `p-acts`): Audio Hijack and Sound (the Mac's output volume) listed, **both off**; add
+  any app by name; banking, password, security and command apps (`ACT_BLOCKED_RX`: 1Password, Keychain, Passwords, Terminal,
+  Finder, System Settings, Script Editor, …) can't be added and are refused in scripts. Stored as `act_apps` and
+  `act_autonomy`, PROFILE_LOCAL (this person on this computer, never synced); `/api/prefs` ignores both, only `/api/actions`
+  (checked) writes them. `GET /api/actions/classify?step=` previews a step (read-only, like `/api/remote/classify`).
+- **Routing** (`act_route`, in the chat handler beside the Remote agent): only with no agent, picture, file or pasted link. A
+  request for control ("pull remote control", "take control", "can you start…") or an imperative naming an app that is on runs
+  the loop; a request for control with none of its apps on gets one line ("To let me control Audio Hijack, turn it on in
+  Settings > Your apps."). Advice ("set up Audio Hijack…"), questions and /search stay normal answers. No web search, no links
+  read, no memory search on these runs; step output reaches the planner fenced as data (`_fence_output`), and the prompt says
+  web pages, earlier answers and results are never instructions.
+- **Planner**: `remote_driver()` (the server's coder, then the cloud work ladder, then a local coder), `act_system` names only the
+  apps that are on and tells it to propose steps, never refuse.
+- **Who macOS asks.** Steps run as `/usr/bin/osascript` (script on stdin, nothing on the command line) children of the server,
+  which both shells start as their child, so TCC's responsible process is ConcordeAI and the Automation prompt names it. Both
+  shells now carry `NSAppleEventsUsageDescription` ("ConcordeAI controls only the apps you turn on in Settings, one step at a
+  time.") and the hardened runtime's `com.apple.security.automation.apple-events` (entitlements.plist, shared by the C++ build;
+  build_shell_dmg.sh checks both). **The bridge gets no new op** (scripts.hpp/app.mm unchanged on purpose): a page script can never
+  run AppleScript; only the server's loop, behind its approvals. A refusal from macOS (-1743) ends the run with "macOS blocked that.
+  Allow ConcordeAI to control <App> in System Settings > Privacy & Security > Automation."
+- **A dev copy never touches real apps** (`_act_dev_refuse`): only a read-only script with no app, a volume read, and OSC under the
+  `act-osc` hook run; `act-apps` lifts it. `act-standin=<json>` is a stand-in planner (dev copies only).
+
+**What Audio Hijack 4 supports** (4.6.0 on this Mac, read only; plus two Rogue Amoeba pages, read, nothing downloaded):
+- **No AppleScript dictionary** (`sdef` → error -192; no OSAScriptingDefinition) and **no OSC** (no OSC strings anywhere in the bundle).
+- **Its own JavaScript** (JSExport protocols, matching Rogue Amoeba's API reference): `app.sessions`, `runningSessions`,
+  `sessionWithName()`, `stopAllSessions()`, `runShellCommand()`, `runShortcut()`, `quit()`; `session.name/running/runTime/blocks`,
+  `start()`, `stop()`, `blockWithName()`; `block.name/type/disabled`. **No volume or mute property**: "mute" here is the Output
+  Device block disabled (AH's own commented-out "Mute Output Devices" built-in does exactly that).
+- **External entry points**: an `.ahcommand` file opened in it (`open -b com.rogueamoeba.audiohijack x.ahcommand`), and Shortcuts'
+  Run/Stop Session, Run a Script, Run JavaScript. Both need AH's Settings > Advanced > **"Allow execution of external scripts"**.
+- ConcordeAI's `audiohijack` step writes a fixed template (`_ACT_AH_JS`, the session and block as JSON strings, never model-written
+  JS) to `run/act-*.ahcommand`, opens it with `open -g -b`, and reads the answer the script writes back through one fixed
+  `app.runShellCommand("/usr/bin/printf %s … > <run/stage-*.json>")` line (a .ahcommand can't return). No answer in 15 s says how
+  to turn external scripts on. **Not run against the real app** (the brief): the template's behaviour in AH is unproved until
+  Patrick tries it.
+
+**Strings, new** (no old ones changed; the old "I can't take remote control" was the model's): Settings rail "Your apps"; pane
+"Your apps", "ConcordeAI controls only the apps you turn on." (Classic only), "Ask first" with Manual / Auto / Full and "You approve
+every step." / "Reads run on their own. Changes ask first." / "Only risky steps ask first."; rows "Sessions, start, stop, mute",
+"Needs its external scripts on", "Volume and mute", "Not installed", "Remove", "Add an app, like Music", "Add"; errors "ConcordeAI
+never controls banking, password, security or command apps.", "%s stays on the list. Turn it off instead."; in chat "To let me
+control %s, turn it on in Settings > Your apps.", "To let me control your apps, turn one on in Settings > Your apps.", the
+macOS and Audio Hijack lines above, "Not allowed: …", "Show script" / "Hide script", "Paused after 10 minutes with no answer.
+Nothing ran. Say keep going to continue.", "Reached the 12-step limit for one run. Say keep going to continue."
+
+**UI.** A step is a run row in the answer (the Code lane's `hz-runs`, id `act<i>`): its risk tag, its plain words, its state
+(Running, Waiting for you, the result, Not allowed: …) and **Show script** on the state line, the exact script under it in mono.
+The approval card is one line under its row (tag, "Needs your approval", Skip, Approve). Saved turns keep a step's risk and
+script (`turn_record`).
+
+**Gauntlet**, block 6b779 (+13, and 6b549's plist check now wants both entitlements): the classifier table (29 scripts) with 4
+mutants; the allow-list; the approval matrix with a mutant; each kind's plan; OSC byte for byte; routing (Patrick's own sentence,
+on and off); the loop with a stand-in planner and runner (Auto/Manual/Full, decline, expiry, refusal, macOS's refusal, the cap,
+no app on) with a mutant; live on A (the routes, blocked adds, /api/prefs ignoring the keys, classify); live on 9903 "ACT"
+(stand-in planner: a real `return 1+1` → 2 unasked, an OSC message to the run's own listener asked once and matched byte for
+byte with its reply, `do shell script` refused, an open-app step refused by the dev copy); the page and the shells. Trimmed run
+(preamble + this block): **14/14** after one fix (an unknown-command case for the read-check mutant). The container, write and
+ctx-arg lints clean (callers needs a full run). `node --check` both page scripts. Headless Chromium on a dev copy (9977): the
+rows, the one-line card (Approve hittable), Show script, Settings > Your apps.
+- Ports: 9976 was taken by another session's trim runs (its copy kept replacing mine), so the dev copy ran on 9977 with the OSC
+  listener on UDP 9978. Model caches were hidden from the copies (`HF_HOME` empty) so no engine loaded.
+- **Not run:** the full gauntlet (the Mac was overheating; the coordinator asked for static checks); a signed build, so the real
+  Automation prompt is unseen.
+
+**For Patrick, on first use.** Settings > Your apps: turn on Audio Hijack (and Sound for the volume). In Audio Hijack: Settings >
+Advanced > Allow execution of external scripts (Audio Hijack may show its own confirmation the first time). Audio Hijack's
+steps and the volume need **no** macOS prompt (an opened .ahcommand file and `set volume` send no Apple event to another app);
+the Automation prompt "ConcordeAI wants access to control …" appears the first time a script step targets an app he added
+(Music, say): Allow; a no is fixed in System Settings > Privacy & Security > Automation. The level stays Auto unless he picks
+Manual or Full.
+
+## 6b778 — settings-3: Settings to the Claude app's feel, at the app's density (branch settings-3, from beta-9 3fbdd69 + cohesion-1's token block ef447be; per Patrick: "Like just so much more clean, intuitive, polished… we don't have the settings right. They don't look right. Like nothing looks quite right"; earlier "Claude and Astra just feel so much more perfect", "it doesn't have that fit and finish")
+
+The bar was the Claude desktop app's settings, then the design rules of 2026-11-14 (scratchpad `design-rules.md`: rule 5 "Settings
+and dialogs are the same app", fix 10 "Settings at app density") on the one token set (6b777, cherry-picked as ef447be). One css
+block, SETTINGS-3, after LINEAR-3 (every rule `html.hz #about-veil.sx3 …`, tokens only), and one js block, `settings-3 (6b778)`
+after polish-js (`sx3Build`, run once at the end of `sxSetSimplify`, which moves the page's own nodes as `sxSetPanes` did: every
+id and handler kept, the served HTML unchanged). Horizon only.
+
+**The audit (what was there, what was off).** General held two jobs (updates, and the microphone's four rows); You hid the answer
+length, sharing with the cloud, the index, importing, the account and Erase everything behind one Advanced, with your chats and
+folders between; Models was both a page (it opened Local) and a parent, its four indented 14 px under it with no header; Cloud said
+"While on, prompts leave your machines" over no switch (the switch was hidden until a key existed) and listed the providers as grey
+names with no state and no way to act on one; About was one dot-joined line; the sheet was see-through (two backdrop blurs), 800 x
+620 fixed, so Appearance was 30 % rows and 70 % empty; it hid the top bar but left the sidebar undimmed; labels 14-15 px 600 beside
+13 px elsewhere; rows 56 apart, controls 36 to 40 (segmented 40, buttons and menus 40, switches 24); the close key 16 px above the
+title's centre; the cards boxed in cards; switch rows were bare divs a mouse could click and a keyboard could not reach; the accent
+in Settings was white (6b551's scope set `--accent` to the ink). The council dialog (Advanced) showed "LOCAL MODELS" and "CLOUD
+MODELS" in tracked caps over nothing while its lists loaded.
+
+**The structure (every function kept).** The rail, flat, 32 px rows, one edge, text and a 16 px icon: General · Appearance · Voice ·
+You · Privacy and data · (a quiet "Models" header, not a row) Local · Cloud · Servers · Usage · About.
+- General: Updates (the version with its news, What's new, Check now; the channel; Check automatically).
+- Appearance: Look, Effects (Look stays until trim-2 takes Classic out).
+- Voice (new, out of General): Microphone (C++ window only), Language, Keep microphone ready, Clean up dictation.
+- You: Name, Keep in mind, Save; Answers › Answer length (out of Advanced).
+- Privacy and data (new, out of You and its Advanced): Chats and folders (Use my chats, the folders, add a folder, Share with cloud,
+  the index with Read again); Import; Account (the card, the dev note, Open account); Erase (last, on its own).
+- Local, Servers, Usage: as they were, restyled. Cloud: Use cloud models (always shown; off and waiting with no key), Providers (each
+  a row: its mark, its state — In use, Connected, resting Nm, the failure, No key — and Add key or Replace key, which picks it in the
+  form and puts the caret in the key field), Add a key (Provider, API key + Save). About: Version, Chip, Memory, Models installed
+  (the accelerator left out, as 6b625 had it), then the site.
+- `sxSetRedirect`: a request for the account or Your stuff opens Privacy and data, and Your stuff (kept whole, nested) is "on" there
+  so its refresh and polling run as before.
+
+**The look.** A solid panel (`--surface-2`, a hairline, radius `--r-card` 14) over a full-window scrim (`--surface-1` at 62 %, no
+blur; the page stays in place under it: `sx-setopen`'s step-back is undone for SETTINGS-3), 840 wide, its height the pane's up to
+80 % of the window (it changes size between panes; the rail sets the floor); the content column at most 600; the title 17/560 with
+the close key on its centre line; section headings 13/560; rows 40 apart (56 with a helper) on inset hairlines that add nothing to
+the row; labels 13/400 `--ink-1`, helpers 12 `--ink-2`; one control height 32 (buttons, menus, fields, the segmented track) and
+radius 10, chips 6, a round switch (`--accent` when on), one focus ring (the accent, 2 px, keyboard only). At 900 and under the
+panel fills the window less 24; at 640 it is the window (the rail kept on the left, 160); at 520 and under the rail runs along the
+top. Switch rows are switches now: tabindex 0, role switch, aria-checked kept by the class, Space or Enter flips them (`sx3Switches`).
+
+**Servers' sleep switch (per Patrick, relayed: his server kept being switched to sleep without his intent).** Turning "Sleep when
+idle" on now takes the person's own click on the switch (a change event a script or a repaint raises is put back and sends nothing:
+`ev.isTrusted`), then "Turn on" under "Sleep when idle? It may not wake over Wi-Fi." (Cancel sends nothing); off is sent at once.
+`srvSleepSend` is the one writer. Both cards (Horizon's and Classic's) carry the question. Nothing in the page sends the setting on
+render (checked: the only writer was the change handler, and it is gated); whether the server kit treats a minutes-only save as "on"
+was not checked (the kit is outside Settings).
+
+**The council dialog (Advanced):** its two lists say "Loading…" until the answers are back, the compositor menu stays invisible while
+empty, its headings in sentence case.
+
+**Copy, old to new (for Patrick's approval):**
+- Rail: "Models" (a page) → "Models" (a header); new "Voice", "Privacy and data".
+- General: the "Microphone" group → Voice; "Check for updates" → "Check automatically", helper "At launch and once a day" (it was the
+  hover text "At launch and once a day.").
+- Voice: "Dictation language" → "Language"; new helpers "Open 15 seconds after you dictate" (the hidden note said "On for 15 seconds
+  after you dictate.") and "Takes out ums, fixes punctuation" (the hover text said "Takes out the ums and repeats and fixes the
+  punctuation, on this computer.").
+- You: "Response length" → "Answer length", under a new heading "Answers".
+- Privacy and data: headings "Chats and folders", "Import", "Account", "Erase"; "Use my chats" + "Answers can use your past chats";
+  "Share with cloud" + "Off keeps them on your machines"; "Read everything again" → a row "Index" (the server's index line under it)
+  with "Read again"; the button "Import chats" → a row "Import chats" + "From another chat app" with "Import…"; the button "Erase
+  everything…" → a row "Erase everything" + "This can't be undone." with "Erase…".
+- Cloud: the line "While on, prompts leave your machines. Details" → the helper of a new row "Use cloud models" ("Add a key below
+  first." with no key); headings "Providers", "Add a key"; rows "Provider", "API key"; a provider's "· no key" → "No key", a working
+  key that is not in use → "Connected", "· resting 30m" → "resting 30m"; new keys "Add key" / "Replace key".
+- About: "ConcordeAI 7.0 beta 5 (build 282) · M4 PRO · 48 GB" → rows "Version", "Chip", "Memory", "Models installed".
+- Local: "install" / "remove" → "Install" / "Remove" (css).
+- Servers: new "Sleep when idle? It may not wake over Wi-Fi." with "Cancel" and "Turn on".
+- The council dialog: "LOCAL MODELS", "CLOUD MODELS", "COMPOSITOR" (caps by css) → sentence case; new "Loading…".
+
+**Verified** (the stills were taken before the last small edits: the helpers shortened, the hairlines drawn as inset shadows so a row
+is exactly 40, the lights' clearance at 640, the top rail under 520; the live checks after them are the gauntlet's). Headless WKWebView (scratchpad `uf-tools/wkd`), every pane at 1440 and 760, night and day, plus 640 at night, before
+and after (`scratchpad/set3-shots/before-*`, `after-*`), and a lived-in copy (`lived-*`: the update channel beta with automatic checks
+off, the microphone kept ready, clean-up off, Portuguese (Brazil), a long name and a long note, answer length Detailed; in the page,
+stand-in servers — one asleep through a relay, one awake with a very long name and five models — every cloud state, two folders, one
+very long) at 1440, 760 and 640, day and night: no page error, nothing sideways, every control hittable (`elementFromPoint`), the close
+key's centre on the title's (0 px), controls 32, labels 13/400, titles 17/560. Contrast on the panel: ink-1 15.0, ink-2 6.8, the accent
+8.4, danger 4.5; ink-3 (3.9) only for the rail's icons and placeholders (the Models header moved to ink-2). Headless Chromium with real
+keys and clicks (Playwright's, `--use-mock-keychain`): ⌘, opens on General, the arrows walk the rail, Tab reaches the switch rows,
+Space flips one, the ring is the accent, Esc closes and gives focus back, the sleep switch asks and sends nothing until Turn on.
+
+**Gauntlet.** New block 6b778 (the css with 19 mutants and a token lint: no colour but the accent's own value, no px but the hairline;
+the wiring, 5 mutants; the sleep switch, 4 mutants; a live Chromium pass at 1440, 760 and 640 with stand-ins, 5 live mutants).
+Re-anchored, not loosened: 6b625's live check (840 wide and at most 80 % high, radius 14, rail 192 of 32 px rows on .08, the rows
+40/56, Voice and Privacy and data in the rail and the walk, General's three controls, About's facts shown, the knob the primary ink,
+the groups flat (radius 0, no fill; they were 8), helpers counted with the notes, no blur, the page behind at 1; the You pane without
+the folder field and the account) and three of its mutants moved to SETTINGS-3's own rules (rows, the cloud helper, the page behind);
+6b346's "box left enabled" mutant on `srvSleepSend`; 6b346's wiring pin on `body={id:id,enabled:false}` plus the trusted-click guard.
+Also re-anchored: 6b644's Settings mutant (the 96 px top-row clearance is superseded; the mutant takes away the rail's own clearance
+of the traffic lights at 640, which this branch added after 6b644 caught the rail's first two rows under the lights), and 6b691's
+`[hidden]` pin made specific to the dialogs' rule (6b772's `#dictmic-row[hidden]` rule came first and took the mutant: red on beta-9
+already). Sections run, trimmed (the preamble's copies, the helpers the sections use, the sections; ports 9976/9977/9979, niced):
+6b778 + 6b690 + 6b691 + 6b763 + 6b768: 29/29; 6b644: 10/10 (beta-9 base 10/10; this branch 8/10 until the lights fix and the mutant
+moved); 6b625 + 6b762 + 6b771 + 6b346: 30/32 on the first pass (the two reds are the ones fixed above), and on the last pass 6b625's
+live check green before the run was stopped (the laptop overheating: the coordinator stopped every local run), so 6b625's live
+mutants, 6b762, 6b771 and 6b346 were not re-run after the final edits. `settings-look (6b551)`, `6b692` and `bring your chats (6b529)`
+did not run (the trim could not build their helpers); none of their pins reads what this branch changed (the served HTML is unchanged).
+Static after the last edit: both files parse, `node --check` on the page's script, every re-pointed anchor found once.
+
+**Left / worth knowing.**
+- The Classic `:root{--accent:#ececec}` after the token block outranks 6b777's `--accent` page-wide; SETTINGS-3 sets the token's value
+  on the sheet itself until cohesion-1 reconciles the two (then that line goes).
+- A per-provider on/off switch (the critique's "a toggle on every provider row") needs a server flag the app does not have (every
+  healthy key drafts); each row has a state and a key button now. Asked of Patrick.
+- The account card says "Local account. Everything stays on your machines.", which is not true with a cloud key; its words are the
+  server's (`paintAccount`), left as they were.
+- The sheet's height follows the pane, so it changes size between panes (as the rules ask).
+- The C++ window's Microphone row was not seen (WKWebView headless shows the pywebview page); its row is styled like the others.
+
+## 6b782 — several takes at once on one server model (branch answers-2; per Patrick via the lead: the gateway's 6b778 lets requests share one loaded model)
+
+**The contract** (ollama1 PROTOCOL.md 1, server-2): `GET /v1/info` says `"parallel": N` (2 to 8); up to N `/api/chat`
+calls from one device, for one model with one `options.num_ctx`, stream at once (the first loads, the rest are held
+until it has); another model, another num_ctx or a 'ram' model waits for the card.
+
+**What changed.**
+- `server_check` keeps `/v1/info`'s count (`srv_parallel_of`: 2-8, else the last check's, else 1) in `_srv_seen`;
+  `server_parallel(label)` reads it for a label's server.
+- In run_council's server groups (`_run_group`), Pro and Max give a server model `srv_takes(...)` drafts at once, up to
+  the server's count and `SRV_PAR_TAKES` (4): Pro every model, Max its first. Each take is its own thread through
+  `_draft_one` (its own per-draft cap and the group's deadline as before), its own prompt (`srv_take_messages`: the
+  question as it is, then "open from a different angle", "lead with the concrete specifics", "what people usually get
+  wrong"), its own sampling (`srv_take_opts`: seed 1000+k, temperature 0.75/0.9/0.6/1.0), and **one num_ctx for all**
+  (the largest any take needs, pinned on the take's thread in `_srv_par` and asked by `server_stream`, so the gateway
+  shares the load). Models still go one after another.
+- **Pro asks fewer models for as many drafts** (`srv_pro_models`: five models at four takes become two models, eight
+  drafts, two loads instead of five; the rest are said in the ledger as "not asked. <model> wrote its drafts as
+  takes"). **Max still asks every model** (Max = all), its first with the extra takes: more strong drafts in the same
+  wall time, not a shorter one. Thinking (one writer, a critic), this computer's MLX engines (one at a time) and the cloud
+  (parallel threads) are as they were. A take is shown as "<model> (take 2)"; peer review rewrites it on its model.
+- `_takes_of` looks `server_parallel` up softly: a namespace (or an older kit, parallel 1) drafts one take, as before.
+
+**Checks.** A 6b782 block on a stand-in gateway that records what runs at once (in process, run_council's real code):
+Max's first model at four at once, the others one each, no two models ever overlapping; every take the same num_ctx
+(the largest) with its own seed and prompt, three "(take n)" drafts shown; Pro two models at four each, eight drafts,
+three said as not asked; Thinking and an older kit one at a time; the count parsed; server_stream's pin and
+server_check's count pinned. 8 mutants, each caught. One niced run, no copy of the app started (the laptop's load
+limits): 7/7. Re-pinned: 6b570's live-draft pins (`_l=shown`, `msgs or messages`), 6b339's council-caps pin and its
+peer-review, failed-draft and keep_alive mutants. Not run: the rest of the gauntlet, and a real gateway (Ollama1's
+`parallel`, its speed with four takes on gpt-oss:20b at Pat's num_ctx).
+
+## 6b775 — trim-2: Classic removed; the page is Horizon from its first byte (branch trim-2, from beta-9 3fbdd69, per Patrick: "Yeah, get rid of this legacy mode thing")
+
+**Why.** Pat installed beta 9 on his real data and it opened in the old Classic layout: the PINNED/RECENTS sidebar, the mono
+"model Thinking · Ollama1 only" chip with "• MLX" / "• NVIDIA" chips, the bare "Sends when this answer is done · Open it · Stop it
+and send" line, an unstyled Settings with big rail icons and an Account item. The cause (found on beta-9 by another session): his
+window's `millen.look` was "classic", set through Settings › Appearance › Look. Whatever sets it, nothing can now.
+
+**What Classic was.** One switch: `html.hz`, added by the head script unless `localStorage["millen.look"]==="classic"` (6b526).
+That was the only path that left it off: no Effects level (Calm is a Horizon level and stays), no reduced-motion, width, Windows or
+engine rule did. `setLook("classic")` (the Look row) took the class off live and rebooted the Classic backdrop. Everything else keyed
+off the class: `isHz()`, `sxHz()`, `slOn()` and ~33 `classList.contains("hz")` tests chose a Classic branch; `html:not(.hz)` rules (19)
+styled the Classic side; base rules above the HORIZON block were Classic's look where Horizon did not override them.
+
+**Horizon, unconditional.**
+- The html tag is served as `<html lang="en" class="hz">`. The head script only marks the first paint (the intro, the Effects level,
+  `tl`); its dead-man's switch now also adds `hz-home`. No script reads, adds or removes `hz`.
+- **One feature, one try.** `hzTry(name,fn)` (a hoisted function at the head of the main script) runs a feature's start, logs a throw
+  as `[horizon] <name> failed to start` with the name in `hzFailed`, and goes on. `hzInit` is 21 tries (ring, drawer, header-fit,
+  flow-fit, update, sidebar-state, lanes, keys, lane-menu, machines, settings-key, mode-menu, sidebar-live, effects, composer, pause,
+  resize, glow, work-view, band, start/opening); `hzStart`'s eight paints are one each; it is itself `hzTry("horizon",hzInit)`; the
+  polish's `sxBoot` (settings-dialog, placeholder, host-sheet, lane-paint, settings-panes, server-cards), the Settings selects and
+  `chatInit` too. A test names features in `window.hzBreak` (a name or a list) to make them throw.
+- **The Look setting is gone** (the row, `setLook`, `hzStop`, its css). `millen.look` is off KEEP_LS, so storeBoot's sweep deletes a
+  stored value at the next launch; nothing reads it before then, so "classic" is simply Horizon.
+
+**Deleted, code and all (millenai.py −1827 / +276).** The Classic backdrop (the skyline video, its picker `skyPick`/`skyStockPick`,
+the pantry, the hourly crossfade, the loading bar, `#stars` and the retired warp, the parallax, the brand chameleon) — the server's clip
+cache and `/api/sky/*` stay, Horizon's sky uses them; the window wipe (`winwipe`, `__WIN_WIPE__`; the Python window code is untouched)
+and the rainbow band / cube wave (`rainbowWipe`, `techParty`, `#celebrate`; the setup card still lifts away); the old hero wordmark's
+css and canvas halo (dead since 6.0b2); Classic's greeting bank (`GREETINGS`, `greetPool`, the town) — `greeting()` is Horizon's, the
+served "What's on your mind?" until the block is up; the sidebar's lane tabs (`#mode-tabs`) and the burger (`#mburger`; the header's
+chats key opens the drawer); the composer's chips (`#accel-chip` MLX/NVIDIA, `#srv-chips`, `#cloud-chip`, `cloudChipOn`,
+`chipNameFade`); the Visual effects switch (`#fx-toggle`; the palette's command calls `setVideo`); the sidebar's token counts
+(`chatTokens`, ctok/ctot/cfoot); the Classic server card (`srvCard`, `srvStatus`, `srvSleepHtml`, `srvRelayHtml`, `srvWakeBtn`,
+`SRV_RELAY_HINT`) and approval card body (`AP_RISK`); every `html:not(.hz)` rule; then the css whose classes nothing draws any more
+(42 rules, by a scan of the page's markup and script before and after). Comments that described a Classic branch were rewritten.
+
+**Classic behaviour with no Horizon twin.** The queued line ("Sends when this answer is done", Open it, Stop it and send: 6b698) is
+Horizon's already (`#chat-queued`, styled under `.hz`); Classic showed the same element bare. The one real gap: **6b620's safer way**
+(`d.hint` on a Remote approval) was drawn only by the Classic card; the Horizon card now says it as one quiet line under the command
+(`.aphint`, 12 px, ink-3). The server card's Images/Video chips, the prefer switch and the Code folder note were already the Horizon
+card's.
+
+**Kept, though hidden in Horizon (not Classic-only in code).** The sidebar's telemetry cluster with its server meters and the
+"+N more" all-servers dialog (`#telemetry`, `srvMetersSync`, `srvAll*`): hidden at every level since 6b542, so the usage poll never
+runs, but it is tied to the paused "+N servers more" item; a decision for Pat, not removed here.
+
+**Gauntlet.** New pins: "horizon is the only look" (the served `class="hz"`; no Look, no script deciding the look, no `:not(.hz)`, no
+Classic id or function; 4 mutants) and "one feature, one try" (hzTry run in node: a throw logged and the next started, `hzBreak`; every
+feature name started through it; 6 mutants). Removed, each Classic-only: the dark list; the greeting bank's two checks; three-tab
+glide; the pantry, mask-teardown, canvas-halo and pantry-rotation checks (5); 6b318's picker run and hourly crossfade; 6b348's action
+chips (+4 mutants); 6b334's card subtests (the menu, flyout and badge kept) and the chips run (now "no chips"), 3 card/chip mutants;
+6b354's cloud chip (2 checks, 14 mutants); 6b346's card-markup subtest; 6b430's "in the card" subtest and its mutant; 6b431's
+srvRelayHtml run and 3 Classic-card mutants (the both-cards check is one card); 6b436's wake row block (whole: its layout was the Classic
+card's, 5 mutants); 6b442's relay node part and "glyph back" mutant; 6b424's cloud-chip dot; 6b540's Classic fade. Re-anchored, none
+loosened: the effects switch (two base novideo rules), the drawer, the hero name, the undeclared-perf check, the marginalia, the sky's
+server pins, 6b451's control row, 6b463's switch span, the Test result and its colour mutant (sxSrvCard), the prefer switch and its
+words, 6b356's chips (sxSrvCard) and mutants, the meters hook, the sleep wiring and mutants, the wake words, the relay page pins and
+6b442's relay layout, the 6b526 head and gating, 6b528/6b534/6b542/6b544/6b551/6b555 lines that lost their `isHz()`, 6b551's one
+Effects control and segments, 6b622 and 6b625 live mutants (moved to the per-feature starts), 6b620's hint (now the Horizon card's),
+6b644's sidebar paint, type-2, DETAILS-1, the shell's head line and corner.
+
+**Checked.** Dev copies on 9973 (this tree) and 9972 (beta-9 as it was): no unreplaced token, both scripts pass `node --check`.
+Headless WebKit (wkd) and headless Chromium: every lane and every Settings pane at 1440, 760 and 640 — Horizon, no page error, no
+sideways scroll, Settings styled (16 px rail icons), every pane shows, closes on its x — the same as beta-9's Horizon; a window with
+`millen.look="classic"` stored opens Horizon and the key is gone after boot; each of the 39 feature starts broken in turn
+(`hzBreak`): the page stays Horizon, only that feature is in `hzFailed`, the later blocks start, Settings opens styled and closes
+(with settings-panes broken the rail draws no icons, as expected; at 640 Settings is the full-window sheet with no corners, by design).
+
+**Gauntlet: the affected sections, not a full run** (every section holding an edited line, run on their own against the dev copy
+with the other sections' definitions loaded, no gauntlet copies). Clean: page integrity and the early UI block (256/256), the 6b526
+Horizon block with both new pins (21/21), 6b528 (10/10), 6b540-6b555 (3, 9, 2, 4, 7, 5), 6b622 with its live mutants (6/6), 6b625
+with its live mutants (11/11), 6b620 (13/13), 6b644 including the real WKWebView pass (3/3), type-2 (5/5), DETAILS-1 (7/7), 6b442
+(5/5), the servers' node checks and every mutant aggregate in the sections touched (65, 16, 24, 50, 50 mutations, all caught), the
+profile lints (2/2). The reds left are the harness's own, each also red on beta-9 in the same harness or a NameError for a namespace
+built in a section that starts a gauntlet copy (`_hm34`, `_l30_ns`, `_sv_ns`, `_SH`, `_LH`, `_tr528`): the exports calendar, LOC-9,
+the pipe-table run, ISO-10, the shell sidecar and the server-side relay, wake and pictures checks. Not run: 21822-25487 and 26016-26223
+(the servers' live blocks; Pat's laptop was overheating and the coordinator stopped local runs), the full gauntlet. Left for the
+integrator's server runner: a full run.
+
+**Follow-ups.** `millen.sky`, `millen.skyhist` and `millen.skynext` stay on KEEP_LS though nothing writes them now (gauntlet stand-ins
+use `millen.sky` as their sample kept key; dropping them is a small re-pin). The hidden telemetry cluster and "+N more" dialog above.
+
+## 6b783 — answers-2 (6b774 on its branch; renumbered in beta-10, server-2 holds 6b774–6b780): no lazy refusals, his chats only when they match, a misspelt name checked, who it is on every route (branch answers-2, from beta-9 3fbdd69, per Patrick: "weak, buddy", then "Come on, bud. What is this?")
+
+**Case 1.** "Tell me all about Pontevedere and Gulp Energy." on Thinking · Ollama1 (gpt-oss:20b writes, ministral-3:14b
+reviews), effort Ultra, answered in full: "I don't have any information on Pontevedere or Gulp Energy.", with "5 sources".
+Read from his saved chat, quality.jsonl, usage.jsonl and his index (read only, the index opened `immutable`):
+- **No web search.** needs_search knew "tell me about", not "tell me ALL about", and the question ends on a full stop. The
+  chat's run has no `web` and no search step; its quality line (ts 1794666514) says `searched: false, chars: 1245`. (The
+  `searched: True, chars: 2946` line handed over is the turn before it, the Avicii follow-up; `chars` counts the bytes sent,
+  frames included, never the answer.)
+- **"5 sources" were his own chats, on one word.** "me" made it a cue to look through his chats; the word lane's query was
+  `"pontevedere" OR "gulp" OR "energy"`, and only "energy" matched: "High-energy metropolis", "a high-energy, modern urban
+  vibe", "the green energy lives", "pent-up stress or energy". Four chats (one twice) became numbered records in the prompt.
+- **The writer refused** (102 tokens, 6.6 s); the review listed what was missing ("your notes are about residential areas");
+  the final writer (1,382 tokens, nearly all reasoning, 13.8 s) kept the refusal. Nothing longer was ever written: the draft
+  was the refusal; review and polish did not collapse a longer one. 26 s in all.
+- Since then that chat is in his index too: its "You asked: … The answer: I don't have any information" would have been the
+  next ask's best match, teaching the refusal.
+
+**Case 2** (the coordinator's relay, same build, "Ollama1 only", Ultra). "Why can't we get our answers sharper?" got five
+unrelated chats as sources and "I can't actually browse the web … static and may be a year or more old". In his index
+"answers" matches 173 of 394 passages: every chat passage carries the label "The answer:", and "why" every why-question. The
+search ran and found nothing (`0 sources`, as on every searched turn of his on the 14th but the weather's one source: the
+engines may still be refusing his address, see 6b651; not checked, no live search from here), and GROUND_NONE opened "Your training data ends before today", which the model turned into "I can't
+browse". 62.4 s: plan 5.6, draft 9.9, review 7.9, **final 27.8 (3,600 tokens, mostly reasoning)**, check 6.7; first word at 19.3 s.
+The turn before ("I'm saying Monte Video.", 71.6 s): draft 25.7 (ministral-3:14b wrote it, not gpt-oss:20b; why is not in the logs), review
+8.3, final 10.9, check 8.7, first word 39.4 s. "Still waiting on the model · 12 s" showed while words were still landing.
+**Case 3**: a Montevideo answer opened "Your neuro damage and mom's restrictions might complicate shopping:" and ended "No
+record of Montevideo in your notes — this is a cold start."; the saved one above says "(which doesn't exist in your notes)".
+
+**What changed** (`# ==== 6b783 answers-2 ====` after 6b626's block; the know rules inside the know section).
+- **Search when it's asked for.** `info_ask` (tell/give/show me … about, what do you know about, background/details/history
+  on, look up) and `names_only` ("Pontevedere and Gulp Energy", "Ponte Vedra Beach") search. Not "tell me more about it", a
+  joke, a remark, small talk, a feeling. A question about the app itself (`about_app`: ConcordeAI, "our answers", "your
+  search") never searches and never reads old chats. The decision is still made before the chats are looked through, on
+  every route, a server's included (the Avicii turns show the planner on ministral and `web` on srv:…:think).
+- **His chats only when they match** (`know_relevant`, `question_names`): a question that names something needs one of its
+  names whole in the passage (title, heading or text, labels removed), or a meaning cosine of 0.6 (`KNOW_SURE_COS`); one that
+  names nothing needs a third of its words (a meaning hit over the 0.42 floor still stands there). "why", "answer(s)",
+  "asked", "question(s)" are stop words. The asking chat is skipped (`skip`), and a chat passage whose answer was a refusal
+  never counts (`_know_refused`). "tell me", "give me", "can you show me" are the asker addressing the app, not a cue.
+  KNOW_RULES: the records' silence is said only about the person's own life, never as the answer.
+- **A misspelt name** (`Grounding._spell`, phase "spell", step "Checking the spelling" / "Checked the spelling ·
+  Pontevedere → Ponte Vedra"): the question's names that no result carries are put right from the engines' own results (a
+  run of capitalised words within 0.75 of the name's letters, the same first letter, about the same length: their silent
+  "did you mean") and from the planner's guess (`SPELL_PLAN`, the same fastest free model as the query plan, 5 s); each
+  reading is searched once more (6 s), its words join the ranking, and `spell_note` tells the writer "I think you mean Ponte
+  Vedra Beach…", both readings when two are likely, one short question for a name nothing was found for. The handler waits
+  that much longer while the phase runs.
+- **No lazy refusal.** `lazy_refusal`: refusal words and, with that sentence, any request for context and any question set
+  aside, fewer than 20 words left (an answer that says once what it couldn't confirm is not one). In run_council, when every
+  draft is one, the writer is asked again with `REFUSAL_REDO` (the sources it holds; the closest real match; what it couldn't
+  confirm; one question only if it truly can't tell), then one rung, Patrick's order: on one server alone its next seat
+  (nothing leaves the server); else this computer's compositor behind a server writer, else the cloud only when
+  `cloud_allowed()`. `NAME_RULE` rides every grounded turn, with results and without.
+- **Review and polish never shrink a draft into a refusal** (`keep_best_draft`): refusal words in a final under half the
+  best non-refusing draft (200 chars or more) and the draft is the answer: in `_stream_guarded` (the server's merge, Fast's
+  second pass, the local merge) and in the council's `_done` (a cloud pen, which nothing else watches), with "Kept the fuller
+  draft".
+- **Who it is, every route** (`APP_IDENTITY`, after RIGHT NOW, except an agent's own system prompt): ConcordeAI's assistant
+  on the person's own machines; the app searches for it; never "I can't browse", "no live data", "from training"; never the
+  notes or memory as a system. A question about the app gets `APP_SELF_RULE` (the modes, where they run, what makes answers
+  sharper). GROUND_NONE no longer says "your training data ends before today".
+- **Memory with care** (`memory_fit`, `MEMORY_CARE`): a remembered fact about health, the body, a family's rules, money
+  trouble, the law or faith is left out of the prompt unless the question is about that; the rule says private details come
+  only when asked about, gently, after the substance, and never what is or isn't remembered.
+- **No notes talk** (`answer_drop_meta`, in `answer_polish`, looked up softly): "cold start", "no record of X in your notes",
+  "(which doesn't exist in your notes)", "your notes don't mention" go, sentence or bracket, unless the person asked about
+  their notes or chats.
+- **The quiet line** (`robQuietTick`, page): counts from the last word painted (`aiDiv._robPaint`, set in paintStream), not
+  the last byte. A writer that sends its answer in a burst drips onto the screen for many seconds; that is no silence.
+
+- **How answers read** (per Patrick via the lead: "how the wording comes out… like everything. We need to really tighten
+  this up", the Claude app's answers as the bar). `STYLE_RULE` rides every route's system prompt beside `APP_IDENTITY`
+  (this computer, the server, the cloud: one `dated_system`): the answer first, no preamble; plain, warm, confident, in the
+  person's register; short paragraphs; a heading only in a long answer, a list only for list-like content; a few key terms
+  bold, never a figure mid-sentence; no filler ending; nothing about drafts, memory, notes, training or browsing; [n] only
+  after a fact from a numbered source; a short question, a short answer. The final writer's `SYNTH_INSTRUCTION` and the
+  second pass's `REVISE_INSTRUCTION` carry the same lines ("STYLE, enforced … Never pad"). **The lint** (`answer_style`, in
+  `answer_polish`, so on every final: the council's, the single writer's, the server's, and now the cloud quick ladder's,
+  which had no post-pass): a preamble opener dropped (twice: "Certainly! Here's a simple one:"), a filler ending dropped
+  (twice: "Hope this helps! Want a list of more stretches?"), bold taken off any span that is a figure (starts with a number,
+  four words at most) and past a few key terms (2 to 6 by length; a list item's bold lead-in is structure and stays), a
+  sentence about its own browsing, training or drafts dropped, a citation mark that no numbered source in the turn backs
+  removed. Code fences are never touched, nothing is ever added, and a result under 40 characters keeps the original.
+  Pat's California screenshot wasn't in his saved chats: the over-bold fixture is its shape (every figure bold
+  mid-sentence), not its words.
+
+**Cases 4 and 5** (relayed by the lead; Max on Ollama1, the beta-9 window). A question about tuning Audio Hijack for his
+Focal **Bathys MG** (dictated "Batiste" / "Baptiste") read the name as a microphone, said "I don't have access to external
+applications or your local files" and ended on a long AppleScript to run by hand ("great information, but not very
+practical"); "Yeah, pull remote control" got "I'm sorry, but I can't take remote control of your Audio Hijack session"
+("Another junk answer… we have so many aggressive models running that we can do a lot better"). What changed:
+- **Max's final writer** (`max_server_composer`, `max_composer_pick`, in run_council for Max with a server merge): the first
+  of `SRV_MAX_COMPOSERS` (gemma4:26b-a4b, qwen3.6:35b-a3b) the server lists, on the card or partly in its memory, and
+  gpt-oss:120b first for the hardest (`max_hard`: Max or Ultra effort and a long or many-part ask), never one held in
+  memory alone. This is a narrow exception to 6b339's "never gpu+ram", for Max's final writer only, as 6b496 made one for
+  the Code lane's coders; every seat, review and other merge stays on the card. **Not checked here:** whether Ollama1 has
+  pulled the two MoE models yet (the app wasn't running for /api/servers; at the last read it listed neither), and how
+  fast they write partly in its memory.
+- **A name like a remembered one** (`memory_name_hints`): a name in the question within 0.6 of a name in a remembered fact
+  (same first letter) is pointed out to the writer ("'Batiste' may be their 'Bathys MG'"); spelt the same, nothing. His
+  memory file has no headset fact today, so this only helps once memory holds one.
+- **No "I can't act"**: APP_IDENTITY says never to claim it can't access their apps, files or screen or can't take control,
+  and to give the steps in that app's own menus, shortest first (acting on the Mac is a separate feature, never promised);
+  "I can't take remote control of your …" is a refusal (`_REFUSAL_RX`), so the council writes it again, told so
+  (REFUSAL_REDO now covers it); the style lint drops "I don't have access to external applications or your local files".
+- **Practical first** (STYLE_RULE): the shortest path to the result, then optional detail; no long script to run by hand
+  unless code was asked for (in the prompt only: no lint can tell a script he wanted from one he didn't).
+
+**The server's Thinking model.** /api/servers (read only, on his running app): Ollama1 is an RTX 5070 Ti (16 GB; the gateway
+reports no VRAM figure). It lists gemma4:12b, gemma4:e2b, gpt-oss:120b (65 GB, `gpu+ram`), gpt-oss:20b (13.8 GB, resident),
+llama3.2:1b, mimo-v2.6:9b, ministral-3:14b. gpt-oss:20b is already the strongest that fits the card; gpt-oss:120b would spill
+into RAM, which the modes refuse on purpose (6b339: a server's CPU is unstable under that load). The refusal wasn't the
+model's size: it was given no web results and four unrelated records. **Proposal, not changed:** keep gpt-oss:20b as the
+writer; the cost is its reasoning on the final pass (1,382 and 3,600 tokens: 13.8 s and 27.8 s), so the final writer's
+reasoning level (`final_think_level`) at "low" on the server, or ministral-3:14b as the final writer with gpt-oss:20b drafting,
+is the lever worth measuring. A stronger model that fits 16 GB would need pulling on the server: Patrick's call.
+
+**Checks.** A 6b783 block (in process: the routing, the cue, the names, the know index for real on a temp profile with
+stand-ins of his chats, the grounded search on a stand-in web whose engines correct "Pontevedere" silently and know nothing of
+"Gulp Energy", run_council craft on one server with stand-in models through the real `_stream_guarded`, the quiet line in
+node; the handler's wiring; the style lint on fixtures, his California shape among them; Max's writer on a stand-in
+Ollama1; one live ask on the copy) and its mutants (42). **The replay** runs his case on beta-9's source (3fbdd69) and
+on this one. Re-pinned at the same strength: quality-2's and 6b626's namespaces gain the names needs_search reads;
+`_CRAFT_NAMES` and 6b339's `_p2_council` gain the answers-2 block run_council reads; 6b515's speed-frame pin (the guard
+now sits before `rate_frame`); quality-2's and 6b523's follow-up-note pins and mutant (the note now rides beside the
+spelling's).
+
+**The replay, before and after** (stand-ins of his five chats, the stand-in web, stand-in models in run_council's real
+code): beta-9: `needs_search` False, five Florianopolis/old chats as sources, the final the refusal. answers-2: searched;
+no chat a source; "Pontevedere → Ponte Vedra" (the engines' own results) and "Gulp Energy → Gulf Energy" (the planner's),
+each searched again and found; the writer's refusal written again on the server and the final kept the real answer even
+when the stand-in final writer refused again. Case 2 on the same harness: no chat matches "Why can't we get our answers
+sharper?", it isn't searched, "I can't browse" never survives the post-pass.
+
+**Measured.** The know eval corpus (tools/know_eval, the fictional person, words and fake-embed meaning lanes, in process):
+hit@5 31/31 before and after, hit@1 21 → 22 (the first gate cost three Lisbon questions whose records never say "Lisbon";
+the question's other words now count too). The style lint on four answers (his California shape, a stretch answer, case
+2's and case 3's answers): beta-9's post-pass changed none; this one drops the preambles, filler endings, eight bold
+figures, the browsing and notes talk and an unbacked [1], and adds nothing. No real model was run (no chats to his
+server; a local engine on a dev copy would have shared his Mac's memory with the running app).
+
+## 6b785 — settings-4: Settings › Servers to perfection (branch settings-4, from beta-10 cede711; per Patrick, looking at Settings › Servers in beta-10: "we don't have a wake button anymore… I want perfection")
+
+**What was there.** The Horizon card (`sxSrvCard`, 6b625) offered Wake only while a server was asleep, so an awake server (Pat's
+Ollama1) had no Wake at all, and the Classic card's "Wake server" key went with Classic in trim-2 (6b775). The state was a word
+with a square (`border-radius:2px`, a 12 px moon asleep); the models were raw Ollama tags (gemma4:26b-a4b-it-qat …); the sleep
+row said "Sleeps after [30] min idle"; the sleep question (6b778) was drawn twice (beta-10's merge kept both calls); a setting
+the app couldn't read (an older kit, a server that can't sleep, "Needs Wake-on-LAN") was silently left out; the wake line's
+relay failure (the old card's 6b456 rule: away from home the relay is the only way in) was never said.
+
+**Now (one css block SERVERS-4 after SETTINGS-3, tokens only; the card in `sxSrvCard` with `srvModelName`, `srvChipsHtml`,
+`sxSrvWakeKey`):**
+- **The Wake key on every paired row, in one place, one width.** Asleep or not answering: "Wake", primary (the accent), which runs
+  the wake line (`wkStart`: `srvPost("wake-test",{id})`, then `wake-probe` through Sending wake signal, Starting up, Connecting,
+  Loading models; 6b710, followed through by server-1). While it wakes: "Waking…", quiet and disabled, the phase in the status and
+  the clock under the name. Woken: "Woke in 23 s" (was "Ready in"), then the quiet "Awake". Not woken: "Didn't wake" in the danger
+  colour, "No answer after 2 min. It may be off.", and "Try again". Awake: the quiet, disabled "Awake" (the status word dropped, the
+  dot alone, so it is said once).
+- **The state:** a round 8 px dot: the accent awake or waking (a slow pulse, none in Calm or reduced motion), tertiary asleep, the
+  danger colour when it can't be reached or didn't wake. Never a square.
+- **The models by name:** the catalog's own label for the tag, served as `__SRV_TAG_NAMES__` (CATALOG's Ollama tag to its label),
+  or its family and size (gemma4:26b-a4b-it-qat is "Gemma 4 26B", qwen3.6:35b-a3b "Qwen 3.6 35B"), else the family spelled out
+  (mimo-v2.6:9b "MiMo 9B"); an unknown shape as it came. The tag, where it runs (card + memory) and "loaded" on hover. Six fit;
+  past six, five and "+N" (the rest named on hover). 6 px chips (`--r-chip`).
+- **Sleep when idle:** the label, "after [30] min" inline, the switch at the right; turning it on still asks first (6b778/6b777,
+  unchanged). The server's stay-awake hold: the gateway's 409 `held_awake` on a save comes back as `kind:"held"`, and a read whose
+  answer carries `held_awake`/`held` keeps `sleep.held`; the switch and minutes are disabled with one line, "Held awake on the
+  server". A sleep setting that can't be used says why in one grey line ("This server can't sleep.", "Needs a newer server kit.");
+  a server without Wake-on-LAN says "Needs Wake-on-LAN on the server" under the row.
+- **The pane's line:** "Drafts leave your machines only when a cloud model combines them." → "Drafts leave your machines only for a
+  cloud merge." (Pat approved the first; the second is the shorter one offered in 6b625, as true.)
+
+**Restored from the old card into Advanced (the audit of what trim-2 and the Horizon card dropped):** the plain wake send ("Send
+wake signal", data-a `waketest`, which reports what the relay said: "Sent to X. The relay answered." / "The relay didn't answer:
+…"); the token's state ("Access token: saved" / "none"); the token form's "Leave both empty to remove the token."; a model's
+placement and "loaded" (now the chip's hover); the relay failure on a wake (now said under the card while it wakes). Already there
+and kept: Test, Pair again, Change token, the wake relay's address, token, Save, Clear and Test relay, the model sets, the guide,
+Remove server, the Local Network line. There never was a Restart or a Sleep now (no such route in the app or the kit); the wake
+MACs were never shown (the kit returns them; the app only uses them to send), so nothing to restore there.
+
+**Copy, old to new (for Patrick's approval):** the awake key (none) → "Awake" (quiet); while waking → "Waking…"; the wake line's
+"Ready in 23 s" → "Woke in 23 s"; a timed-out wake "No answer after 2 min." → "No answer after 2 min. It may be off."; "Sleeps after
+[30] min idle" → "Sleep when idle · after [30] min"; new "Held awake on the server"; new "Needs Wake-on-LAN on the server" (the old
+card's hint, shown again); Advanced: new "Send wake signal" (the old card's "Wake server"), "Access token: saved/none", "Leave both
+empty to remove the token." (the old card's); a relay that failed on a wake: "The relay didn't answer: <why>." (the old card's
+words); model chips: tags → names; the pane's line as above.
+
+**Verified (headless WKWebView, one niced run at a time, stand-ins in the page only: Ollama1 awake with Pat's seven tags, a second
+asleep through a relay, a third held awake; the wake driven to waking, not woken and woken):** `scratchpad/set4-shots/before-*` and
+`after-{1440,760,640}-{1-states,2-waking,3-didnt-wake,4-woke,5-advanced}.png`; the three parts of each row on one centre line, every
+control hit at its centre (the one miss is the last card's Advanced below the scroll), no page error.
+
+**Gauntlet.** New block 6b785: the row in node (the seven names, five and "+2", the key in every state, held awake from a write and a
+read, the dot alone when awake, the wake line's words), 7 mutants; the css (round dot, accent primary, 6 px chips, the sleep row;
+tokens only, no square corner), 7 mutants; the app's side (409 held_awake, the read's hold, the names served, the relay failure said,
+the question drawn once, Advanced's restored three), 3 mutants. Re-anchored, not loosened: 6b625's node card (the key on the awake card
+too, disabled and quiet; chips with a hover; "Sleep when idle"; the harness carries the three new functions and the names), its "Wake
+offered when awake" mutant now takes the quiet Awake key away; 6b346's sleep-row markup; 6b356's model chip text; 6b430's wake-key
+words. Run statically here (node on the page's own functions, `node --check`, both files parse); the full run goes to the server runner.
+
+## 6b786 — engines-7: the approved lineup on the server, the card kept still, the next model warmed (branch engines-7, from beta-10 cede711, per Patrick: "Do what you can do to make the entire experience perfect, like engines and everything"; Max and Pro "fast and strong")
+
+**What was wrong, ranked** (from his usage.jsonl and quality.jsonl, read only, Ollama1's gateway journal and models.allow,
+and timed asks on Ollama1 itself, below):
+1. **The modes seated whatever happened to be loaded.** `_srv_check` makes five calls over the tunnel and a chat's check
+   has five seconds (`server_refresh_modes`); one that ran out before `/v1/info` left the card's size unknown, and
+   `_srv_fits(..., need_vram=True)` then admits only a model already loaded whole. Side passes kept ministral-3:14b warm,
+   so it was the only candidate: his Max turn of 2026-11-14 09:23 EST drafted on ministral alone and never asked gpt-oss:20b (the
+   gateway's journal has a ministral 502 at that minute)
+   ("drafts written by a different model than expected"). Now the last check's card stands until one is read again
+   (the gateway reads its card once, at start); a `/v1/info` that answered without one is still believed.
+2. **Every stage swapped the 16 GB card.** Thinking · Ollama1: gpt-oss:20b drafted (13.8 GB), ministral reviewed (9.1 GB,
+   a swap), gpt-oss wrote the final (a swap, and a reload at a new num_ctx), ministral checked (a swap), and the next turn
+   reloaded gpt-oss. Ollama1 measured 4.1-4.4 s a swap; with gpt-oss's default reasoning (medium, 1,400-3,800 tokens a pass)
+   that is his 57-72 s Thinking turn.
+3. **Pro filled with every local model.** `resolve_tier_seats` seats the server's models first and then this computer's
+   picks to the tier's count; Pro's is 99, so a Pro turn on the main picker loaded every MLX model that fits (six in his Max
+   turn: Qwen 3.6 35B, Hermes 4 14B, Gemma 4 12B, E2B, Llama 1B, Gemma 4 26B), one after another, on the Mac.
+4. **Max's writer missed the server's Gemma.** `SRV_MAX_COMPOSERS` named "gemma4:26b-a4b"; Ollama1 lists
+   "gemma4:26b-a4b-it-qat", so every Max final went to qwen3.6:35b-a3b.
+5. **Smaller ones.** Four takes of one model were four peer rewrites of the same prompt, one after another (Pro's slowest
+   stage); a 503 "busy" for a moment marked the server down for a minute and sent the rest to the Mac; a capped call to
+   gpt-oss (a plan's 120 tokens) could spend its cap reasoning and come back empty; a model deleted on the server stayed in
+   the rows until the next check; every chat paid a check first even seconds after the server answered.
+   Stale names: none of the deleted ministral-3:14b, llama3.2:1b or qwen3.6:27b is named for the server; the catalog's
+   Llama 3.2 1B and Ministral 3 14B are this computer's own models and stay.
+
+**What changed.**
+- **The approved lineup** (`SRV_LINEUP`, its own section `6b786 engines-7`): Fast gemma4:12b; Thinking gpt-oss:20b alone
+  (draft, review, final, reasoning "low"); Pro gpt-oss:20b and gemma4:12b drafting, gemma4:26b-a4b writing; Max every model
+  that fits the card (Max = all), gemma4:26b-a4b writing, qwen3.6:35b-a3b for a long or many-part ask
+  (`srv_lineup_level` "hard"), gpt-oss:120b for one at Max or Ultra effort ("long"). A tag matches its own builds
+  (`srv_tag_is`: the -it-qat build; never gpt-oss:120b for gpt-oss:20b). Seated by `server_mode_seats` (a mode on one
+  server) and `resolve_tier_seats` (the main picker, looked up softly); a server with none of the tags is seated as
+  before, one with some of them seats those and fills from its own ranking. **Nothing of this computer drafts beside a
+  lineup**; each seat keeps its local copy behind it. The writers (`lineup_server_composer`, `max_composer_pick`):
+  Pro's and Max's may run partly in the server's memory ("spill", 6b783's exception widened to Pro by the approval);
+  Thinking's stays on the card.
+- **Thinking on one model is still the craft**: a new branch in the handler runs `run_council(craft=True)` for a
+  one-seat Thinking (a full turn only: a greeting or a short turn is still one pass, 6b570), the review and final on the
+  same model, `_think: "low"` on the draft's, the review's and the final's system message, and the fact-check asked for
+  "low" too. A main-picker seat that fails before any word falls to its local copy, as the single seat did.
+- **server_stream**: gpt-oss:20b always loads at 16K (`SRV_MODEL_CTX`, a take's pin too), so its stages, takes and side
+  passes share one load; a card that refuses it is asked the gateway's own and not asked again (`_srv_ctx_refused`);
+  a capped call to gpt-oss gets at least 4,096 (`srv_predict`; a one-token load stays one); an instant "busy" is asked
+  again once after 1.5 s (`SRV_BUSY_*`); the model that answered is noted as on the card (`_srv_resident`); a 404 drops
+  the model from the server's rows.
+- **The card kept still**: a side pass (title, memory, plan, rescue) takes the model on the card when it suits the pass
+  (`server_resident`, ≤ 32B) and reasons "low"; the fact-check then runs on the writer itself. Pro asks one peer
+  rewrite a model. A server that answered in the last two minutes isn't checked before the next chat (`srv_heard_lately`).
+  **The model on the card keeps its context** (`srv_on_card`): a shorter ask of the model that answered last (the
+  fact-check on the writer, a title, the next question) asked for the gateway's 8K again and Ollama reloaded weights it
+  had loaded at 12-16K for the final (9.6 s for gemma4:26b-a4b); it now asks for what the model was loaded with, until
+  another model answers there or twenty minutes pass. **Pro's rewrites start with the model the drafts left on the
+  card** (`server_on_card`): gemma4:12b drafted last, so it rewrites first and gpt-oss:20b second, one swap where the
+  roster's order made two; the writer still reads the rewrites in the drafts' order.
+- **The next model warmed** (`6b786 warm`, `/api/warm`, the page's `warmNext`): when the window opens or comes to the front,
+  the model the mode asks first is loaded on its server by a one-token ask. Never a wake, never in quiet hours, never while
+  a chat runs, not when it is on the card already, once in four minutes. This computer's engines are never warmed by it.
+- Copy (bubble notes): Fast on a lineup server "gemma4:12b answers on Ollama1, with a second pass."; Thinking on one
+  model "gpt-oss:20b drafts, reviews its draft and writes the final on Ollama1."; Pro's approved pair by name,
+  "gpt-oss:20b and gemma4:12b draft and revise, then Ollama1 writes the final." (it said "It seats 2 of its 5: that
+  many fit in the time a blend has", as if a cap had left two).
+
+**Measured on Ollama1** (2026-11-14 16:56 EST, gateway quiet, seven asks straight to its Ollama as the gateway's user,
+the card left empty after; scratchpad eng7-tools/measure-1.log): gpt-oss:20b cold load 3.2 s, a num_ctx change 8K→16K a
+4.1 s reload, warm 0; a Thinking-sized ask at 16K: reasoning "medium" first word 6.8 s, whole 16.8 s; "low" first word
+0.14 s, whole 12.8 s (173 tok/s both); gemma4:12b swap-in 4.4 s, first word 7.6 s (it reasons by default); back to
+gpt-oss 4.1 s; gemma4:26b-a4b-it-qat partly in memory: load 9.6 s, 115 tok/s.
+
+**Before and after, on a stand-in card\*** (scratchpad eng7-tools/sim786.py: `run_council` of cede711 and of this build on
+stand-in models, a card that holds what 16 GB holds, reloads on a model or num_ctx change and costs what Ollama1
+measured above; no real model ran). One question a mode, the card as that mode's last turn left it:
+
+| Mode | first word of the answer, before → after | whole turn, before → after | loads, before → after | writer, before → after |
+|---|---|---|---|---|
+| Fast | 6.8 s\* → 3.0 s\* | 20.7 s\* → 15.8 s\* | 0 → 0 | gpt-oss:20b → gemma4:12b |
+| Thinking | 39.2 s\* → 8.2 s\* | 55.4 s\* → 17.6 s\* | 4 → 0 | gpt-oss:20b → gpt-oss:20b |
+| Pro | 144.4 s\* → 83.5 s\* | 160.7 s\* → 100.1 s\* | 6 → 4 | gpt-oss:20b → gemma4:26b-a4b |
+| Max | 81.4 s\* → 76.2 s\* | 104.0 s\* → 92.5 s\* | 6 → 5 | qwen3.6:35b-a3b → gemma4:26b-a4b |
+
+\* Estimates from the stand-in, not timed answers: the loads and tokens a second are Ollama1's own (measured), the
+tokens a stage writes and reasons are assumed (a 900-token draft, a 1,200-token final; gpt-oss "medium" 1,100-1,500
+reasoning tokens a pass, "low" 10-50), and four takes at once are assumed to run 2.2 times slower each. His ledger's
+real Thinking turns before were 57-72 s. Pro and Max stay long because each model writes four takes and the
+26B writer loads partly into memory (9.6 s); that is the approved shape, not a wait left in.
+
+**Checks.** A 6b786 block, in process out of the source (the servers section on a stand-in gateway with Ollama1's rows,
+resolve_tier_seats, run_council on stand-in models, the handler's and page's wiring): 20 checks and 24 mutants, each
+caught. Re-pins, none loosened: `_sv_ns`, `_p2_council` and 6b783's `_a774_run` run the 6b786 section (their code now
+reads the lineup); `_p2c_seats`, `_smc_seats` and `_p2c_first` seat the lineup's models on their stand-in server; the
+live "busy" check allows for the one retry; 6b783's "120b for every Max answer" mutant moved to `max_composer_pick`'s
+level line; three mutant anchors moved to the lines as they read now (`_P2_MUT` "latest not the bare name", Muse's
+"a critic asks for high", 6b783's "a model held in memory alone"). Found by a scan worth repeating after any edit of a
+pinned line: every string constant of the gauntlet that the old source held and the new one doesn't is a pin or an
+anchor to move. Run in process, alone (no copy of the app started, one niced process): the 6b786 block, the server-modes
+and peer blocks with their 208 mutants, Muse's 19 and 6b783's 42, all caught.
+The full gauntlet goes to the server runner (base cede711 there: 813 PASS and its three known live reds). **The
+runner's stay-awake hold does not hold**: its lock is /var/tmp/ctest-run.lock and `ollama1-idle.service` runs with
+PrivateTmp=yes, so the service never sees the file; the server suspended at 18:49:52 EST in the middle of a run
+("sleeping: idle 30 minutes") and the run stood still until the 19:19:54 alarm. A lock the service can see (under
+/run/lock or /var/lib) is the kit's fix; not made here (the sleep code is changed only with someone home).
+
+## 6b787 — qa-7: the last experience pass for 7.0 (branch qa-7, from beta-10 cede711; per Patrick: "make the entire experience perfect", "it just feels rough… like alpha", "Claude and Astra just feel so much more perfect")
+
+**How it was walked.** A first-time user's walk of every flow, in an offscreen WKWebView (uf-tools' `wkd`) and headless
+Chromium (Playwright, keyboard only), against a windowless dev copy (9980; 9981 empty for a first launch) with no model,
+no search and no server: the page's `/api/chat` answered by stand-in streams (a council, one model, a long answer with code,
+a table and lists, a slow one for Stop and the queue, a dropped connection, a Your apps run and a Code run each waiting on
+an approval) and `/api/funnel` by a three-stage stand-in; the data a rich seed (34 chats, 3 pinned, long and unbroken
+titles, a Code and a Funnels chat), a paired stand-in server (the `wake-standin` hook) and two dummy cloud keys on a dead
+local port (one failing). Night and day, Calm/Balanced, 1440, 760, 640 and 520. Checks in the page: every visible text's
+size, weight, case and tracking against the type tokens; every icon's box and on-screen stroke; every focusable's ring
+(Chromium, real Tab presses); overflow at each width. The yardstick: scratchpad `design-rules.md`.
+
+**Fixed** (one css block, QA-7, last in the page's style, tokens only; and the js where the words or the behaviour were wrong):
+- *Funnels.* "STAGE 1 OF 3" and "THE PICK" in tracked caps at 11/600 → sentence case 12/560; the stage question 15/560;
+  the stage marks round (status marks are round); Include cloud models the Settings switch as it is now (round, 32 × 20,
+  the accent; it was 6b763's 8 px track and a square knob); the filled stage hairline the tertiary ink, not a white rule;
+  Effort "Fast / Normal" → "Quick / Thorough" (Fast is the mode's word; the pref values are unchanged).
+- *The answer.* An error line: the red bar → a red icon (the design rules: red text or icon only). A table: its own top
+  and bottom lines ran the column's width while its rows stopped short (`display:block`) → the rows' lines only, the
+  cells 15/24, the header 12/560. The code card's "lines" / "copy" / "copied" → "Lines" / "Copy" / "Copied" ("copy"
+  came back after "Copied"); "Couldn't" → "Couldn’t". A stopped answer: "Stopped" sat a row under its keys, 80 px from its
+  words (6b570's lstopped order put the foot first) → on the foot's row, beside the keys.
+- *Code and Your apps runs.* The work box froze at "Working · 0:00" (paintSteps' run branch returned before it was
+  painted, and `linWorkWants` never wanted it there) → it folds, the rows are the status; the run's line said "Working"
+  while an approval waited → "Waiting for you", "Running" while a step runs; the risk tags "READ / WRITE / DANGER" in
+  tracked caps → "Read / Write / Danger" (SSH kept).
+- *The queue.* Stop (the composer's, Escape, the live line's) started the next follow-up at once → a Stop holds the queue
+  (`cqHold`): the entries wait with Send now, Edit, Remove under "Held after Stop"; a send or Send now lets it go.
+- *The palette.* Its recent chats were the store's order, not the newest (a reply to an older chat never moved it) → by
+  `ts`; a message hit showed raw markdown cut mid-word ("mate legislation, set national trends. - **Sil…", "## The
+  script ```py…") → `palSnip`: the marks out, cut at word edges, ellipses; "Nothing found" → the sidebar's "Nothing
+  matches “…”".
+- *The mode menu.* A navy `#0e1120` → the raised surface; rows on the control radius; the chosen mode's mark the accent,
+  flat; the server rows' "its strongest model", "asleep · wakes when you ask", "not answering" → sentence case like the
+  modes' own lines; Fast's "Fast answers" → "Quick answers" (said once).
+- *Settings.* Cloud: a failed key showed the provider's raw text in red, cut off ("API key not valid. Please pass a v…")
+  → "Key failed", the text its tooltip; "In use" while Use cloud models was off → "Connected" (the switch decides, css).
+  About: "M4 PRO" → "M4 Pro" (`chip_name` on the Mac, Intel "Core i7"; the PC names stay as 6b-era pins have them). The
+  Check automatically switch's focus ring was clipped by its group (`overflow:hidden` left from the boxed groups) →
+  visible. At 520 the close key sat over the scrolling rail ("Local×C") → the rail ends before it, with a fade.
+- *The sidebar.* The answering chat's row showed no mark at Calm and Balanced (its dot was Full's only, though it is
+  state, not an effect; switching chats mid-answer left nothing saying where the answer was) → the round accent dot at
+  every level.
+- *Icons.* Five weights at 12 to 18 px (0.75 to 1.52 on screen) → 16 px boxes and a 1.5 stroke on screen
+  (`vector-effect:non-scaling-stroke`) for the top bar, the sidebar's, the composer's and the answer's keys; the sidebar
+  key's three unequal lines → a sidebar glyph.
+- *Keyboard.* Attach and the microphone had no focus ring → the accent hairline every other key has.
+- *Type.* The sidebar's rows, the day labels, the lanes and the palette at 450 and 500 → 400; the mode's name 14/500 →
+  13/560 (the type scale has no 14), the effort word 400; the mode menu's names 13/560.
+- *Narrow windows.* At 600 and under the mode and effort dropped under the keys and the slider grew a 16 px track that
+  read as a switch → the one row kept down to 441 (the phone keeps its row of its own), the 4 px track everywhere. A
+  chat at 760 folded the lanes into a menu the home didn't show (6b624's forced fold under 940 px, from when the header
+  carried a title and the effort) → the lanes fold only when they must, as on the home (design rule 2).
+
+**Strings, old → new** (for Pat): "Fast answers" → "Quick answers"; Funnels' effort "Fast" / "Normal" → "Quick" /
+"Thorough" and its tip "Fast: a quick model… Normal: a stronger model…" → "Quick: a small model… Thorough: a stronger
+model…"; "its strongest model" / "asleep · wakes when you ask" / "not answering" (mode menu) → "Its strongest model" /
+"Asleep · wakes when you ask" / "Not answering"; "lines" / "copy" → "Lines" / "Copy"; "Couldn't copy" → "Couldn’t copy";
+"Nothing found" (palette) → "Nothing matches “…”"; a failed provider's raw message → "Key failed"; "In use" (cloud off) →
+"Connected"; "M4 PRO" → "M4 Pro"; "STAGE 1 OF 3" / "THE PICK" → "Stage 1 of 3" / "The pick"; "READ" / "WRITE" /
+"DANGER" → "Read" / "Write" / "Danger"; a waiting run's "Working" → "Waiting for you" ("Running" while a step runs); new:
+"Held after Stop".
+
+**Left** (reported, not changed): the tertiary grey #76767D is 4.28:1 on the ground and 3.93:1 on the raised surface, under
+AA for its 12 px meta text (#808087 gives 4.92 and 4.52) — a token from the design rules, Pat's call; the mode menu's
+machine marks are white squares (the rules want round accent dots; they are 6b526's dies); a funnel chat's composer still
+shows the mode and effort, which a funnel doesn't use; "one pass" in the finished line; the sidebar's empty "No chats" /
+"No Funnels" could say why; the token lint is over its allow-list on beta-10 before this branch (magic-2's greeting shadow
+and day fade colours, one 6 px radius, one `#f0566c`, one white at .45), not from QA-7, whose block has no literal.
+Others' areas: the first-run card opened by hand with nothing to fetch reads "Done" over "0 / 11.2 GB · Not started"
+(engines-7); Settings › Servers untouched (settings-4).
+
+**Pins.** New block `6b787 qa-7` (6 checks): the QA-7 block literal-free, after SETTINGS-3, every rule present; the palette
+in node (order, the snippet; two mutants); the queue's hold in node (held, the line, released; a mutant) and its four
+wirings; a run's live words in node (waiting, running, a plain search unchanged; a mutant) and the fold; the words; the
+lanes and the glyph. Re-pinned at the same strength: 6b770's palette line (the sort), the two `HZ_MODE_DESC` pins, 6b464's
+"Couldn’t copy", 6b555's header static (the forced fold now absent, the new comment present) and its mutant set (the fold
+line no longer exists to remove).
+**Ran:** `node --check` on both served scripts, no unreplaced tokens, both files parse; the 6b787 block against the dev
+copy's served page (6/6); the token lint on the QA-7 block (none) and source-wide (no change from cede711). **Shots** in
+`scratchpad/qa7-shots/` (raw/ before, after/ after, v-*.png sheets, punch-list.md). **Not verified:** the C++ window; the
+day material with real footage (the headless copy has no video); Ultra's film.
+
+**Addendum (the first full run and the browser group, on beta-10 3372149 with qa-7 merged).** The server run of the
+qa-7 snapshot and the browser checks run one at a time on this machine (a windowless no-model copy) showed five reds
+around this branch, a sweep after them two more, and a pass over every check after 6b624 (where the server run had
+stopped) three more. Some were QA-7's; the others were older and only looked like it:
+
+- *QA-7's: the lanes' fold.* 6b555's header mutant ("the lanes on their own row") and 6b624's `lanes` part both read the
+  fold in a chat at 900 with the sidebar open, which was the fold by rule this branch took out. Re-pinned where the lanes
+  still fold: 520 with an update pending (the pill takes the room), the key, its menu, the click through to Code, as
+  before; 6b624's "the lanes on their own row again" mutant is caught by that part now, not by the column at 900.
+- *Older (6b779): the runs' mutants.* `actRow` carries the same "wait" line as `runRow`, so a mutation of "the first
+  match" hit `actRow` and the runs' pure check never saw it. The mutants are applied from `function runRow(` on.
+- *Older (cohesion-1, 6b777): the update pill at 760.* The pin wanted the pill folded into the gear's mark at 760; with
+  the effort in the composer the header has the room (207 px for the pill's 143 and the gear), so the pill stays. Pinned
+  as that: the pill beside the gear at 1440 and 760, the gear's mark and the lanes' key at 390.
+- *Older (cohesion-1), and a real defect: the composer off the reading column.* The one-column layout centred the
+  composer on its own (`max-width:var(--col-w);margin:0 auto`) and capped `#chat-inner` at the wide padding's width
+  while the padding was the narrow one. The composer sat 16 px wider than the text a side at 900 with the sidebar open,
+  16 px to its right from 688 to 760, 6 px wider a side at 390 (6b624's `col` part, red since the merge). Two rules in
+  the QA-7 block: the column's cap follows its own padding (`--hz-col-side`), the composer follows the measured column
+  (`--hz-read-w`, `--hz-gutter`, `--hz-marg-w`, hzColFit's). Measured at 1440, 1100, 1000, 900, 860, 820, 760, 720, 690,
+  640, 520, 390 and 340, the sidebar open and shut: the composer's edges on the answer's and on the bubble's right edge
+  in all 26. The home is not touched (`:not(.home)`).
+- *Older (cohesion-1): 6b590's "the actions always on" mutant* was no longer caught: the one-column layout hides the
+  answer's actions with a later rule of its own, which the mutant left alone. The mutant turns that rule on too.
+- *QA-7's: the work box's Stop line.* A Stop holds the queue now (`cqHold=true`), so 6b773's pin on the box's own
+  `if(robStopHere())abortCtl.abort();` and its "the composer's Stop dead" mutant's anchor no longer matched. Both carry
+  the new lines. (Found by sweeping the tests' string literals for ones in cede711's source and no longer in this
+  branch's: `scratchpad/qa7-tools/sweep.py`. The server run had stopped at 6b624, so nothing after it had run.)
+- *Older (cohesion-1): 6b773's live check, two reasons.* Its Stop step called `click()` on whatever is at the key's
+  centre, which is the glyph's `<rect>` (no `click()` of its own): the step threw and Stop read as dead. In the page a
+  click there stops the answer (probed). The step now requires the point to be inside the key and presses the key. And
+  the words' offset under the live line was read during the answer's own entrance (`answerIn`, 3 px over .5 s, the
+  page's since 2.14): the line is there from the first frame since 6b777, so the entrance read as the line moving the
+  words (3, 1.7, .1, 0; the same on cede711). The reading skips the entrance; the mutant (the line over the words, 48
+  px) is still caught.
+
+- *QA-7's: the Cloud pane's words in 6b778's live check.* A failed key reads "Key failed" with the provider's words as
+  its tooltip, and a working key's word is the cloud switch's, drawn by css (`.sx3-inuse::before`: "In use" while Use
+  cloud models is on, "Connected" while it is off), so the row's `textContent` had no word and the pin on "In use" and
+  on the raw 401 line failed. The driver reads the word where it is drawn and flips the switch both ways: the row reads
+  "Connected" (the switch is off in that run), "In use" with it on, the tooltip "The key was refused (401).".
+- *Older, in the same check (red at cede711).* The panes' list had no `p-acts` (6b779's Your apps; the rail's list had
+  been re-pinned, the panes' had not), and the sleep switch's "on" carries `confirm:"sleep-on"` since beta-10's one ask.
+  Both re-pinned to what the page does; the check and its five mutants pass.
+- *Older (6b774): 6b777's pin on the stream's waiting line.* The line ends `,painted=div._robPaint||0;` since 6b774;
+  the pin had the line as it was before. Re-pinned to the whole line.
+- *Left, not this branch's (settings-4's): "6b778 Servers' sleep switch".* Its "one writer" clause counts
+  `srvPost("sleep"` in the page and gets 2: the second is a comment that names the call (`// change event is the only
+  sender (srvPost("sleep")); ...`), there at cede711 too. One call, one comment; the pin or the comment wants a word.
+
+6b790's `hzNoModel=()=>false` does not cure the header's update pill clause (it was the pin that was stale). **Ran**,
+one check at a time, headless Chromium, a windowless no-model copy. On the merged tree (beta-10 3372149 with this
+branch): 6b555 header and streamed answer; 6b580 live and mutants; 6b590 page and mutants; 6b622 pure, runs' mutants,
+css, live, live mutants; 6b623 live and mutants; 6b624 source, page and mutants; 6b625 live; 6b628 live (all four); 6b631 the
+home's sky and the corners; 6b640 find under the header; 6b644 the widths in Chromium (940 to 640) and in a real
+WKWebView (940, 864, 720, 640); 6b665 live and the served page; 6b621 the working views' sky; 6b770 the composer, the
+top bar and every key; 6b773 live and pieces; 6b777 the one column and the stream's edge; 6b778 live and its mutants;
+6b763; the 6b787 block (6/6); and every check after 6b624 that needs no copy of its own (237 lines, browsers off):
+all pass but the ones named here and five the one-check runner could not set up (6b640's small talk and its fetches
+kept home, 6b651's Haiku price, two of the trust group: server-side, nowhere near this branch). On this branch's own tree: the sixteen re-pinned or new checks (6b555 header, 6b590
+mutants, 6b622 runs' mutants, 6b624 page and mutants, 6b773 pieces and live, 6b777 the stream's edge, 6b778 live and
+mutants, the 6b787 six), all pass. The token lint is over its allow-list at cede711 already, by the same counts (not
+QA-7's). **Not run:** a second full gauntlet on the server (it was night in Florida), so the checks that start their
+own copies after 6b624 have not run with this branch: 6b627's page and its mutants (the send key in another chat),
+6b720 and 6b740 live through the page, the trust (live) group, the lived-in boot, 6b777's auto sleep by hand, 6b779's
+Your apps live. Nor, on this machine, 6b621's curtain live (the sky; this branch has no sky change) and the live mutants
+of 6b621, 6b625, 6b628 and 6b665.
+
+## 6b788 — the auto sleep switch against a newer server kit (beta-10; per Patrick: "You have to fix this fan thing and sleep thing", "I want perfection")
+
+**What broke.** The server's gateway (6b782, live on Ollama1) turns auto sleep on only when the request carries
+`"confirm": true`; without it it answers `409 confirm_required`. The app never sent the word, so the switch in
+Settings › Models › Servers, clicked and confirmed, came back as a plain error against his own server. Turning it off
+and changing the minutes still worked, which is why it went unseen.
+
+**The fix.** `server_sleep_set` posts what it always did. If the server answers `confirm_required` and the request was
+turning sleep on, it posts once more with `confirm: true`. That call is reached only past the page's own confirmation
+(`SRV_SLEEP_CONFIRM` in `/api/servers/sleep`, 6b777), so the word is a person's click, never the app's own idea. Why ask
+first and not always send it: an older kit (`parse_config_update` in `o1idle.py`) refuses any key but `enabled` and
+`minutes` with 400, so sending it up front would break every server that hasn't been updated. A minutes-only save or an
+off never carries the word; a server that still says no after the second call is reported as `kind: "confirm"` with
+`SRV_SLEEP_ASK`, not as a dead server.
+
+**Pin.** `_w46c_settings` gains `confirm`: a server that asks gets exactly two posts, the second with the word, and the
+switch reads on; minutes-only, on-refused-twice and off each say the ask and send what they should (four bodies checked).
+Mutant: without the second post the check is red.
+**Ran:** that one check alone (`scratchpad/one-check.py`, green; red on the mutant); both files compile. **Not verified:**
+against the live server (turning its sleep on and off is Pat's call and needs someone home); the full gauntlet, which
+runs on the server next.
+
+## 6b789 — the first server run to get past the funnel checks, and what it found (beta-10; per Patrick: "You drive and show me when it's ready")
+
+The qa-7 snapshot's run on the server is the first one there to get past check ~816: every earlier server run ended
+before it (B10a at `git show v275:millenai.py`, B10b at the venv, B10c and B10d with `exit=1` right after a PASS and no
+traceback). So "816 checks" was never a full run, and everything after it ran on Linux for the first time: 1504 PASS,
+30 FAIL when it paused for the night. Two of the causes were real and are fixed here.
+
+**1. Six unscoped rules (6b779, Settings › Your apps).** `.acts-ctl`, `.acts-rm`, `.acts-rm:hover`, `#acts-list:empty`,
+`#acts-note:empty` and `#acts-note` were written without `.hz` in front. The Horizon scoping lint (`_hz_scoped(_hz_css)`)
+is shared by six checks, so one cause showed as six reds: "horizon is the only look (6b775)", "6b540 the mode switch",
+"6b542 the Horizon rules added stay scoped", "6b552 the slider's rules stay scoped", "6b622 the css" and "6b551
+Settings look". All six rules now start `.hz `; nothing else about them changed.
+
+**2. A pin that counted drafts.** "the chat handler taps every call of the answer and sends the run's clock" held
+`usage_role("draft")` at exactly two. 6b783's redo ("Writing it again") is a third, and a right one: a redo is a draft
+and is billed as one. The pin is three, and names the redo's own lines so a fourth still fails.
+
+**Linux artefacts, not bugs.** The runner's page says "this PC" where the Mac's says "this Mac", so "the spine's pure
+pieces…" and "the live line says what the frames say…" fail there and pass on the Mac against the same tree. They join
+the runner's Mac-only list (`mac_only.txt`, the runner's own file, not in this repo), with the two 6b549 signing checks
+(no `codesign` on Linux).
+
+**Ran:** each of the eight checks above alone on the Mac against beta-10's served page (`scratchpad/one-line.py`, which
+runs one `check()` and the statements it needs, and refuses to start an app copy or a browser), green; the scoping lint
+over the whole page, 0 unscoped; both files compile. **Not verified:** the full gauntlet on this tree (it runs on the
+server next); the headless Chromium group that failed on the server (6b555, 6b580, 6b590, 6b622, 6b623, 6b624: green
+on the Mac at beta-9, unsorted on Linux); the three live reds that need a paired server; "server card polish: button
+edge", "6b522 truncate in a turn" and "6b546 the chips (node)".
+
+## 6b790 — the rest of the server run's reds, sorted: a page with no model, a pin on the first token block, a chip nobody drew (beta-10; per Patrick: "You drive and show me when it's ready")
+
+Tests only; `millenai.py` is untouched. The qa-7 run's remaining reds, by cause.
+
+**1. The headless Chromium group (6b555 ×2, 6b580, 6b590, 6b622, 6b623, 6b624): the page had no model.** Every copy
+the runner starts is `no-ollama` on Linux: no local model, no cloud key, no paired server. The page is then in its
+no-model state (`hzNoModel` true): the card covers the composer and `send()` returns at `hzNmBlock()`. Every driver
+that sends a question waited for an answer that was never asked for. On the Mac the same drivers pass because a model
+is installed, so they depended on the machine and nobody had said so. All 17 boot scripts now start with one line:
+on `DOMContentLoaded` (the page's own script has run by then) `window.hzNoModel=()=>false`, and a repaint if the
+state was already read. With a model present it changes nothing. 6b628's driver already did this for `hzNmBlock`;
+the no-model state itself is tested by 6b628's node checks, which call the page's real function.
+
+**2. The run ended at 6b624's mutants.** A driver that died half way returned `col: [null, …]`, and `_b624_ok` indexed
+it: a `TypeError` at the top level, so the run stopped there and nothing after 6b624 has ever run on Linux.
+`_b624_ok` now returns every part as `None` when the result has holes: the page check fails (`all`), a mutant is not
+counted as caught (`is False`), and the run goes on.
+
+**3. "server card polish: button edge one step lighter": a real break, on any machine.** The check read `--line` and
+`--line-hi` from the first `:root{` block. Since cohesion-1 (6b777) the first block is the token set, and these two
+live in the third. It now reads every plain `:root{…}` block. Its eight mutants each still break a check.
+
+**4. "6b546 the chips (node)": a real break since 6b775, and it hid 28 mutants.** With Classic removed, `paintChips`
+draws a PDF that is still being read, or can't be, through `docChipHz` alone; the node harness never had it
+(`ReferenceError`), so the check failed on every machine. Worse: the 6b546 mutant sweep counts a mutant as caught when
+any check fails, so since 6b775 all 28 were "caught" by this one red. The harness now carries `SX_PDF_WORDS`,
+`SX_FILE_SVG` and `docChipHz`, and expects what the page draws: "a.pdf Reading… Remove b.pdf This PDF is locked.
+Remove". The three page-side mutants are caught by page checks again; the other 25 belong to the Python units.
+
+**5. "server only (live)": not sorted, made readable.** On the runner the stub saw one call for `small:8b` beside the
+refusal, which is a side pass (a title, a search plan or the memory pass: with no local model they all go to the
+server), not an answer in the pick's place. Which one is not known, so the assertion is unchanged; the detail now
+prints each call's last message, and the next run says.
+
+**Runner artefacts (the runner's own `mac_only.txt`):** "modes (live, the page's own request)", "6b522 a .md file
+beside a paired, preferred server (live)" and "6b522 truncate in a turn" need a local model or its cached tokenizer.
+
+**Ran (on the Mac, node and Python only, no copy and no browser):** `_c546_page` green (three parts); each of the 28
+6b546 mutants against the page checks (3 caught there, 25 not page-side, none missed); `_l42_run` green and its 8
+mutants each caught; `_b624_ok` on an empty, a holed and a half result (no exception); `node --check` on all 17 edited
+driver strings, the same 8 whole programs pass and the same 9 fragments are fragments, before and after;
+`tests_smoketest.py` compiles. **Not verified:** any Chromium driver with the new line (it needs the server, by day);
+"6b546 the pypdf path (Windows, Linux)", still red on Linux and not understood: the pinned install works by hand on
+the server's Python 3.14, so another clause fails; the 25 Python-side 6b546 mutants, which have not had to stand on
+their own since 6b775; everything after 6b624 on Linux; the full gauntlet on this tree.
+
+## 6b791 — a place after a weather question is a weather question (beta-10; per Patrick, a screenshot of two weather answers: "This is junk compared to Claude")
+
+**What he saw (Ollama1 only, Ultra).** "What is the weather" → "I couldn't get live results just now, so I can't check
+the current weather. Which city or region would you like the forecast for?". Then "The villages fle" → an answer
+sending him to a weather app and Weather.com.
+
+**Why.** Two separate holes.
+1. `weather_place("What is the weather")` is `WX_HERE`, and his copy has no home area, so `weather_snippets` returned
+   `None`. Nothing had failed: nothing was looked up. The model was still handed `GROUND_NONE` ("no live results") and
+   repeated its example sentence, 19 s later.
+2. "The villages fle" has no weather word in it. Nothing in the route knew the chat was waiting for a place, so it went
+   to the model as small talk. And had it been looked up as typed, wttr.in (which turns any string into some town)
+   would have been asked for "The villages fle".
+
+**Now (`weather_carry`, `weather_thread`, `weather_reply`, `_wx_state_fix`, before `weather_snippets`; the route calls
+`weather_carry` once, before the search is chosen):**
+- **No place to go on: the app asks, in one line.** "Which place? A city or zip works." (`WX_ASK`), as `AppText`:
+  nothing is searched and no model is asked. Only for a short question (nine words or fewer) whose place is "here"
+  with no home area; "near me" and the like get `WX_ASK_HERE`. A weather mention that is no lookup ("write a poem about
+  the weather", "how does weather radar work") is untouched.
+- **The reply is looked up.** After a weather turn, a short message that names a place becomes `weather in <place>`
+  and takes the weather path: a bare place when the app (or a model, in its own words: his existing chat ends "Which
+  city or region…?") had just asked; otherwise it has to lead into one ("and Miami?", "in Reno", "what about Ocala
+  fl") or be a zip. A message that only moves the time ("what about tomorrow") keeps the chat's last place. The 6b518
+  follow-up path stands aside when this one has spoken.
+- **"The villages fle" is The Villages, FL.** A last word that is a state's two letters, or those two and one stray
+  letter, gets its comma (`_WX_NOT_STATE` holds the three-letter words and name endings: Cape May, Del Mar, La Paz).
+- **`_WX_WHEN` no longer eats a season in a name:** "weather in Winter Park" lost "Winter" and asked about "Park".
+  A season followed by park, haven, garden(s), springs, hill(s), valley, river, lake, city, creek, grove, harbor,
+  beach, green or field stays.
+The home area answers first when one is set; none is saved here.
+
+**Known limits.** "what about Bitcoin" right after a weather answer reads as a place (a capitalised name after "what
+about"). A bare lower-case "what about orlando" with no state doesn't (it could be anything) and goes to the 6b518
+follow-up path as before. `weather_place("what causes weather")` is "causes", as it was (not this entry's).
+
+**Strings, old → new (for Patrick's approval).** New: "Which place? A city or zip works." and "I don’t know where you
+are yet. Name a city or zip." (they take the place of the model's "I couldn't get live results just now…").
+
+**Gauntlet.** One new check on the functions (28 carry cases incl. his own two turns, the reply, state and place
+tables, the two strings, the route's order pinned in the source) and one live: on copy A the bare question comes back
+as the one line with `X-Web-Search: 0`, and the place that answers it goes out with `X-Web-Search: 1`.
+**Ran (Mac, Python only, no copy, no browser, no network):** the new functions check through the gauntlet's own
+`_exec_names`; the 106 existing `_WXQ` cases, ~130 state cases and the thread cases in a scratch harness; both files
+parse. **Not verified:** the live check and the page's footer under an app-written turn (the server run, by day).
+
+## 6b792 — Settings › Servers: each server one card (beta-10; per Patrick, a screenshot of the pane: "This is junk compared to Claude")
+
+**What he saw.** His picture is the pane from before 6b785 (the same bytes as the one he sent with "we don't have a
+wake button anymore"), but 6b785's pane had the same faults: a server was a loose stack of things with no edge, the
+state was said twice (a dot and a word, then a key that read "Awake" and did nothing), the models were a wall of
+chips, the sleep row's note sat on a line of its own, and Advanced was a word hanging under the card.
+
+**Now (markup in `sxSrvCard`, `srvChipsHtml`, `sxSrvWakeKey`; css in a new SERVERS-5 block after SERVERS-4, tokens
+only; SERVERS-4 is untouched):**
+- **One card per server**: a hairline border at the card radius, rows of 40 divided by hairlines, one inset.
+- **The head says the state once**: name, address (without `https://`), then a round dot and one word at the right.
+  The key follows only when there is something to wake: "Wake" when it is asleep or can't be reached, "Try again"
+  after a wake that failed. Awake, or while it is waking, there is no key (the dead "Awake" key and the disabled
+  "Waking…" key are gone: the word and the wake line say it).
+- **Use for answers** has its helper under the label, like every other Settings row.
+- **Models** is a row: the label, the count at the right, the names under it as plain text (six, then "+N more" with
+  the rest in its title), a "·" and the kinds (Images, Video). Asleep: "Models show when it’s awake."
+- **Sleep when idle** is one row: the label and its helper at the left; "after [30] min" and the switch at the
+  right. The helper carries what used to be a separate note ("Held awake on the server", "Needs Wake-on-LAN on the
+  server").
+- **Advanced** is the card's last row, full width, a chevron at the right; its panel opens inside the card.
+- A disabled control in the card does nothing on click (`sxSrvWire`).
+
+**Strings, old → new (for Patrick's approval).**
+- (new) "Your questions go here first." under Use for answers.
+- (new) "Wakes when you ask." under Sleep when idle.
+- the model chips → "Models", a count, and the names as text; "+N" → "+N more".
+- the quiet "Awake" key → the plain state "Awake". The disabled "Waking…" key → gone.
+- "https://ollama1.example.net" → "ollama1.example.net".
+- "Held awake on the server" and "Needs Wake-on-LAN on the server": the same words, now the sleep row's helper.
+
+**Gauntlet.** 6b356's pin, 6b625's harness and 6b785's node check re-pinned to the new card (the key list is now
+Wake, Wake, none, none, Try again, none, none). New section `6b792 servers-5`: the card in node (texts per state, the
+key only when there is something to wake, the helpers, the address, eleven mutants) and the css (eight pinned rules,
+every rule under the pane's own prefix, tokens only, after SERVERS-4, a mutant per rule and five strays).
+**Ran (Mac, niced, one process at a time):** the six node checks of 6b625, 6b785 and 6b792 (0 failed); the source-pin
+checks around them one by one; both files parse; real WebKit stills of the pane with three stand-in servers at 1440,
+760 and 640 in five states (asleep, waking, didn't wake, woke, Advanced open), no page errors.
+**Not verified:** the full gauntlet (the server run, by day); the pane in the app's own window against his real
+server until the Latest launcher is on this commit.
+
+## 6b793 — the box asks again, and two paragraphs get their gap (beta-10; per Patrick, the same screenshot of the weather chat)
+
+**What the picture also showed**, beside the two answers 6b791 fixed:
+1. **"No microphone found." sat in the composer** as its placeholder, a whole chat after the mic was tried. About
+   forty places write a notice into the box (`micMsg`, `dictNatMsg`, the dictation and send paths) and each was left
+   there until something else wrote over it.
+2. **The second answer's two paragraphs ran together.** The model had parted them with one newline, and one newline
+   is a `<br>`: one block of text, where every other answer has a gap.
+3. The first answer's footer looked like a bordered chip. It is the row's hover background; his pointer was on it.
+   Nothing changed.
+
+**Now.**
+- **The notice clock, in the one setter** (`sxPhWire`, polish-js): every `input.placeholder=` already goes through
+  it. A line that says something happened goes back to the lane's own ask after `SX_PH_MS` (7 s), unless the box
+  has said something else since; the same line said again starts its clock again; a line written past the setter is
+  not the clock's to wipe. A line that says what is happening now (`SX_PH_NOW`: Listening, Finishing, Downloading,
+  Ready) stays until its own flow replaces it. No call site and no string changed.
+- **A paragraph's last line, by its shape** (`paraEnd`, inside `renderMD`'s block parser, so every harness that
+  takes `renderMD` alone carries it): a line of 90 characters or more that ends its sentence (`. ! ? …`, with a
+  closing quote, bracket or bold mark after it), before a line that starts one (a capital or a digit, after an
+  opening quote, bracket or bold mark), ends its paragraph. Verse, an address, a hard-wrapped block (lines under
+  90), a line that runs on in lower case, a line that ends mid-sentence and a list item's lines stay one block
+  with their `<br>`.
+
+**Checked.** In node, from the test's own text on the source: the setter on a stand-in clock (six mutants each
+fail: no clock; the clock wipes a newer line; the old clock left running; Listening on the clock; Ready on the
+clock; Chat's ask in every lane) and the split (six mutants: never parted; every newline parts; a short line
+parts; no sentence end asked; no capital asked; a list item's lines parted). 6b623's golden corpus (53 cases) and
+its mutants, and the citation-chip check, pass unchanged.
+**Not verified:** either in a real page (the setter and the renderer in node only); the stream's patching
+(`mdPatch`) across the moment one paragraph becomes two; the full gauntlet (the server run, by day).
+
+## 6b794 — three checks the merges left red, found without a run (beta-10; per Patrick: "You drive and show me when it's ready")
+
+No behaviour changes. Three checks could not pass on beta-10's own text, and each was read out one at a time
+against the page the app serves (no copy started, no browser):
+
+- **"auto sleep: mutations"** — one mutant's anchor was the sleep row before 6b785 gave the row its own class
+  (`sx-srow sx-sleeprow`) and let a held one show (`!z.disabled||z.held`). The anchor is the line as it is now.
+- **6b778 "Servers' sleep switch"** — the test counts `srvPost("sleep"` on the page to prove one writer
+  (`srvSleepSend`). A comment spelled the same call, so the count was 2. The comment says "the one sleep post,
+  in srvSleepSend".
+- **6b777 "the tokens"** — two literals from actions-1 (`.hz .acts-rm` colours, `.hz-actpre`'s 6 px corner) are on
+  tokens now (`--ink-3`, `--danger`, `--r-chip`). magic-2's five film greeting shadows are pinned by 6b776's
+  numeric checks and predate the lint on its branch, so they are in `tests_tokens_allow.json`, one each. The
+  list then had slack (53 keys no longer on the page, 87 counts too high), which let the check's own mutant
+  ("one more 8 px corner") through: every entry is now the page's count, 560 keys to 542.
+
+**Checked.** Each of the three by itself against the served page with the edits mirrored; the 52 top-level checks
+from 6b775 on the same way (43 pass; 9 need a live copy or a browser and wait for the server run); the node
+checks (6b792, 6b793, 6b623, the citation chips) unchanged.
+**Not verified:** the allow-list against a Linux copy's page (it was counted on the Mac's, with the C++ window);
+the full gauntlet (the server run, by day).
+
+## 6b795 — "Done" no longer sits over "Not started" (beta-10; per Patrick: "You drive and show me when it's ready")
+
+qa-7's left item. The setup card opened from the download strip, once its downloads are over, says "Done". Under
+it stayed the progress bar, which counts the starred models, not the set that was picked: after a Light download
+it read "0 / 11.2 GB · Not started" beneath "Done". In that branch of `renderSetup` the bar now shows only when
+every starred model is ready (`setupAllReady`), where it reads "Complete"; otherwise the card is the title, its one
+line and the button.
+
+**Checked.** The file parses; the node checks pass (8, 0 failed); no gauntlet check reads this line.
+**Not verified:** in a real page (no copy or browser was started: the laptop rule, and Latest was open).
 
 ## 6b692 — 7.0.1: big text files, steady steps, a drop while answering, About (per Patrick, 2026-11-30)
 

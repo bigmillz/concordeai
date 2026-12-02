@@ -1,0 +1,23 @@
+ConcordeAI
+Concorde
+Ollama
+Qwen
+Qwen 3
+Gemma
+Gemma 4
+GPT-OSS
+Funnels
+Ultra
+Llama
+Mistral
+DeepSeek
+Kimi
+Claude
+Gemini
+Groq
+MLX
+Whisper
+Haiku
+Opus
+Sonnet
+Fable

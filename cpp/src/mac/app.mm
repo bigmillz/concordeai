@@ -34,6 +34,7 @@
 #include "scripts.hpp"
 #import "engine_panel.h"
 #import "voice.h"
+#import "sky.h"
 
 namespace concorde {
 extern std::string g_resource_dir;
@@ -178,11 +179,16 @@ static void allow_full_frame_rate(WKPreferences* prefs) {
 @property(strong) CCContainer* container;
 @property(strong) NSEvent* lastDown;
 @property(strong) id downMonitor;
+// HOLD CONTROL TO TALK (6b772): the bare Control key, watched here because the web view never sees a modifier alone
+@property(strong) id pttMonitor;
+@property BOOL pttArmed, pttOn, pttDirty;
+@property NSInteger pttGen;
 @property BOOL pageLoadedMarked;
 @property BOOL paintMarked;
 @property BOOL quitting;
 @property(strong) CCEnginePanel* enginePanel;
 @property(strong) CCVoice* voice;  // dictation, native (6b642)
+@property(strong) CCSky* sky;      // the native sky under the transparent page (6b695); nil unless CONCORDE_NATIVE_SKY=1
 @end
 
 @implementation CCApp {
@@ -281,6 +287,12 @@ static NSString* focus_name() {
   [edit addItem:item(@"Copy", @selector(copy:), @"c", nil)];
   [edit addItem:item(@"Paste", @selector(paste:), @"v", nil)];
   [edit addItem:item(@"Select All", @selector(selectAll:), @"a", nil)];
+  // DICTATE, CMD+D (6b772, per Patrick: "kind of like Claude... command D, and it starts"): a press starts
+  // the page's dictation, the next stops it. The page also takes Cmd+D as a key (its own hold and tap
+  // rules, 6b338); whichever sees the press first acts, the other never sees it. A held key's repeats are
+  // ignored. macOS's own "Start Dictation…" item is kept out of this menu (NSDisabledDictationMenuItem)
+  [edit addItem:NSMenuItem.separatorItem];
+  [edit addItem:item(@"Dictate", @selector(menuDictate:), @"d", self)];
   NSMenuItem* editItem = [NSMenuItem new];
   editItem.submenu = edit;
   [bar addItem:editItem];
@@ -313,6 +325,56 @@ static NSString* focus_name() {
 - (void)menuAbout:(id)s {   // About opens on the About pane (7.0, per Patrick)
   [self eval:@"typeof openAbout==='function'&&openAbout('p-about')"];
 }
+- (void)menuDictate:(id)s {
+  if (NSApp.currentEvent.type == NSEventTypeKeyDown && NSApp.currentEvent.isARepeat) return;  // a held key: one press
+  [self eval:@"typeof dictMenuKey==='function'&&dictMenuKey()"];
+}
+
+// The hold (6b772): Control ALONE held kPttHoldMs starts dictation, its release stops it and keeps
+// the words. Anything else while it is down (another modifier, a key, a click, a scroll: Ctrl+C,
+// Ctrl+Opt+1, a Ctrl-click) makes it a shortcut: dictation never starts, or is cancelled with nothing
+// kept, and that press of Control can't start it again. Only the page starts the microphone, when it
+// gets "down"; nothing here opens it.
+static const int64_t kPttHoldMs = 250;
+- (void)pttSend:(NSString*)st {
+  [self eval:[NSString stringWithFormat:@"window.__concordeVoice&&window.__concordeVoice({ev:'ptt',state:'%@'})", st]];
+}
+- (void)ptt:(NSEvent*)e {
+  const NSEventModifierFlags mods = NSEventModifierFlagControl | NSEventModifierFlagCommand | NSEventModifierFlagOption |
+                                    NSEventModifierFlagShift | NSEventModifierFlagFunction;
+  NSEventModifierFlags f = e.modifierFlags & mods;
+  if (e.type == NSEventTypeFlagsChanged && !(f & NSEventModifierFlagControl)) {  // Control let go
+    BOOL was = self.pttOn;
+    self.pttArmed = self.pttOn = self.pttDirty = NO;
+    ++self.pttGen;
+    if (was) [self pttSend:@"up"];
+    return;
+  }
+  if (e.type == NSEventTypeFlagsChanged && f == NSEventModifierFlagControl) {  // Control alone
+    if (self.pttArmed || self.pttOn || self.pttDirty) return;
+    self.pttArmed = YES;
+    NSInteger gen = ++self.pttGen;
+    __weak CCApp* me = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kPttHoldMs * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+      CCApp* s = me;
+      if (!s || s.pttGen != gen || !s.pttArmed || ([NSEvent modifierFlags] & mods) != NSEventModifierFlagControl ||
+          !s.window.isKeyWindow)
+        return;
+      s.pttArmed = NO;
+      s.pttOn = YES;
+      [s pttSend:@"down"];
+    });
+    return;
+  }
+  // Control with something else: a shortcut
+  if (!(self.pttArmed || self.pttOn)) return;
+  BOOL was = self.pttOn;
+  self.pttArmed = self.pttOn = NO;
+  self.pttDirty = YES;
+  ++self.pttGen;
+  if (was) [self pttSend:@"cancel"];
+}
+
 - (void)menuSettings:(id)s {
   [self eval:@"typeof openAbout==='function'&&openAbout()"];
 }
@@ -337,6 +399,8 @@ static NSString* focus_name() {
 // -------------------------------------------------------------- launch
 
 - (void)applicationWillFinishLaunching:(NSNotification*)n {
+  // macOS adds its own "Start Dictation…" to an Edit menu; ours is the app's dictation (6b772)
+  [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSDisabledDictationMenuItem" : @YES}];
   NSApp.mainMenu = [self buildMenu];
 }
 
@@ -506,6 +570,26 @@ static NSString* focus_name() {
   if (@available(macOS 13.3, *)) web.inspectable = YES;
 #endif
   [box addSubview:web];
+  // THE NATIVE SKY (6b695): a Metal layer under the transparent web view, at the screen's own rate. OFF unless
+  // CONCORDE_NATIVE_SKY=1 until it is proven to match the page's WebGL sky (stills, footage, Ultra); on a failure
+  // the page is never told (window.__skyNative stays unset) and draws its own, as everywhere else.
+  if (env("CONCORDE_NATIVE_SKY")) {
+    NSString* serr = nil;
+    CCSky* sky = [[CCSky alloc] initInView:box below:web error:&serr];
+    if (sky) {
+      sky.scene = @"sky";
+      __weak CCApp* ws = self;
+      sky.onReady = ^{ dispatch_async(dispatch_get_main_queue(), ^{ [ws.web evaluateJavaScript:@"window.__skyReady&&window.__skyReady()" completionHandler:nil]; }); };
+      [sky start];
+      self.sky = sky;
+      [ucc addUserScript:[[WKUserScript alloc] initWithSource:@"window.__skyNative=true;"
+                                                injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                             forMainFrameOnly:YES]];
+      mark("native sky on");
+    } else {
+      fprintf(stderr, "[sky] native sky off: %s\n", serr.UTF8String);
+    }
+  }
   w.contentView = box;
   self.window = w;
   self.web = web;
@@ -528,6 +612,13 @@ static NSString* focus_name() {
                                                              weakSelf.lastDown = e;
                                                              return e;
                                                            }];
+  self.pttMonitor = [NSEvent
+      addLocalMonitorForEventsMatchingMask:(NSEventMaskFlagsChanged | NSEventMaskKeyDown | NSEventMaskLeftMouseDown |
+                                            NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown | NSEventMaskScrollWheel)
+                                   handler:^NSEvent*(NSEvent* e) {
+                                     [weakSelf ptt:e];
+                                     return e;
+                                   }];
   [self noteWindow];
 }
 
@@ -668,8 +759,39 @@ static NSString* focus_name() {
     reply(t.empty() ? nil : S(t), nil);
     return;
   }
+  if ([op isEqualToString:@"sky"]) {   // one frame of the page's sky state (6b695)
+    if (self.sky) [self.sky applyPacket:msg.body[@"p"]];
+    reply(nil, nil);
+    return;
+  }
+  if ([op isEqualToString:@"skyclip"]) {   // the page's footage choice: play /static/sky/<i>.mov from the loopback server
+    NSNumber* i = msg.body[@"i"];
+    NSNumber* rate = msg.body[@"rate"];
+    if (self.sky && [i isKindOfClass:NSNumber.class] && i.intValue >= 0 && i.intValue < 100000) {
+      int port = _host->public_port();
+      std::string key = _host->key();
+      NSURL* url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/static/sky/%d.mov", port, i.intValue]];
+      NSHTTPCookie* ck = [NSHTTPCookie cookieWithProperties:@{NSHTTPCookieName : [NSString stringWithFormat:@"millen_key_%d", port],
+                                                              NSHTTPCookieValue : S(key), NSHTTPCookieDomain : @"127.0.0.1",
+                                                              NSHTTPCookiePath : @"/"}];
+      float r = [rate isKindOfClass:NSNumber.class] ? rate.floatValue : 1.f;
+      if (!(r > .1f && r < 4.f)) r = 1.f;
+      [self.sky playClip:url cookies:ck ? @[ ck ] : nil rate:r];
+    }
+    reply(nil, nil);
+    return;
+  }
   if ([op isEqualToString:@"voice"]) {  // dictation in the shell (voice.mm, 6b642)
-    if (!self.voice) self.voice = [[CCVoice alloc] initWithWeb:self.web];
+    if (!self.voice) {
+      self.voice = [[CCVoice alloc] initWithWeb:self.web];
+      Host* host = _host;   // the refinement posts to the server's own loopback door (6b693)
+      self.voice.refineAuth = ^NSDictionary* {
+        std::string k = host->key(), t = host->token();
+        int p = host->private_port();
+        if (k.empty() || t.empty() || p <= 0) return nil;
+        return @{@"port" : @(p), @"key" : S(k), @"token" : S(t)};
+      };
+    }
     [self.voice handle:msg.body
                  reply:^(id o) {
                    reply(o, nil);
