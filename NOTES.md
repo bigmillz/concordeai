@@ -9,6 +9,28 @@ Current: repo `bigmillz/concordeai` — version and build live in
 
 ---
 
+## 6b694 — the web terminal shows its login prompt every time (kit, per the owner)
+
+The owner: "I have to refresh it probably 20 times before I get the prompt to enter a username"; "I can't get the
+terminal like ever." 6b498 (more ttyd places, TMOUT) had not fixed it.
+
+- **Found on the server's logs.** Each try: the page, `/term/token`, the websocket, "started process" (login) in
+  0.2 s, then nothing until "process exited with code 0" exactly 60 s later: login's own timeout. The connection and
+  login were fine; the prompt never reached the page.
+- **Cause.** util-linux login (2.41, `login.c`) closes stdin/stdout/stderr and calls `vhangup()` before it asks for
+  a name, then reopens the terminal. While nobody has the terminal open, a read on ttyd's side fails with EIO, and
+  ttyd 1.7.7 (`pty.c` `read_cb`) stops reading and hands on "end of output"; with login still running
+  (`protocol.c` `process_read_cb`) nothing ever starts the reading again. Only a login whose hangup came before ttyd
+  started reading showed its prompt. Measured on the server with a second ttyd on a private socket and real login:
+  7 of 20 prompts. `script -c login` (util-linux) as a wrapper: 0 of 20 (it stops on the same EIO).
+- **Fix.** `bin/ollama1-termlogin` (Python, no new package): ttyd runs it instead of login. It opens a pty of its
+  own, starts `env TMOUT=3600 /bin/login -p` on it, keeps the slave open, reads again after an EIO while login is
+  alive, and passes bytes, window size (SIGWINCH) and ttyd's SIGHUP through; its exit code is login's. The outer
+  terminal is set raw, so the inner one does echo and line editing. Same test on the server: 20 of 20 prompts, a
+  typed name echoed once and answered with "Password:", a resize seen by `stty size` inside, no process left over.
+- Tests: `test_termlogin` (4: output and exit code, one echo, a hangup ends it, the unit uses it). The vhangup itself
+  needs root, so it is only in the server check above.
+
 ## 6b693 — the admin panel's fans: an unplugged header goes, the NVIDIA card's fans come in, green (kit, per the owner)
 
 The owner, on a screenshot of the Fans card: swap out the fan that just sits at 0 because it isn't connected to
