@@ -55004,7 +55004,7 @@ function cohOn(){return document.documentElement.classList.contains("coh");}   /
 /* the older families are names for the one set now (Horizon; Classic keeps its own until it goes). A selector of higher
    specificity than theirs, so their own later definitions resolve here. */
 html.hz:root{
-  --hz-font-ui:var(--font-ui); --hz-font-chat:var(--font-ui); --hz-font-read:var(--font-read); --hz-font-mono:var(--font-mono);
+  --hz-font-ui:var(--font-ui); --hz-font-chat:var(--font-ui); --hz-font-read:var(--font-ui); --hz-font-mono:var(--font-mono);   /* answers in Inter again, not the serif (7.1 beta 2, per Patrick) */
   --sans:var(--font-ui); --mono:var(--font-mono);
   --hz-ink:var(--ink-1); --hz-ink-read:var(--ink-1); --hz-ink-2:var(--ink-2); --hz-ink-3:var(--ink-3);
   --chat-ink:var(--ink-1); --chat-ink-2:var(--ink-2); --chat-ink-3:var(--ink-3); --chat-ink-4:var(--ink-3);
@@ -58459,7 +58459,7 @@ body.gen #chip-model{color:var(--accent)}
   --hz-t-fast:120ms; --hz-t-mid:200ms; --hz-t-slow:320ms;
   --hz-shadow:0 1px 2px rgba(0,0,0,.18),0 12px 32px -8px rgba(0,0,0,.34),0 40px 96px -32px rgba(0,0,0,.55);
   --hz-font-ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;          /* Inter (6b580, per Patrick: "super sharp, super clean") */
-  --hz-font-display:var(--hz-font-read);   /* TYPE-1 (6b692): the greeting is in the answer's serif, as Claude's is; nothing else uses it */
+  --hz-font-display:'Space Grotesk',system-ui,sans-serif;   /* the greeting is Space Grotesk again (7.1 beta 2, per Patrick: "font changes that shouldn't have happened") */
   --hz-font-read:'Source Serif 4','Charter','Iowan Old Style',Georgia,serif;   /* the answer (6b690); everything around it stays Inter */
   --hz-font-mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Cascadia Mono',monospace;   /* the system's mono (SF Mono on a Mac, Consolas / Cascadia on Windows); no web font (6b692) */
   --hz-ink-read:#e8ebf5; --hz-limb:rgba(255,214,160,.92); --hz-aurora:168,198,255; --hz-aurora-fringe:186,176,255;
@@ -61771,8 +61771,8 @@ html.hz.lin-jump #hero #sx-lanehome,html.hz.lin-jump #about-veil.sx-out,html.hz.
 /* the wordmark is the way home: a key, its own hover; set in the UI face at the UI's size, not 12.5 px of wide-tracked caps */
 html.hz :is(#hz-mark,#brand-row .vghost){cursor:pointer;opacity:1;outline:0;border-radius:2px;transition:background-color 80ms linear,box-shadow 80ms linear}
 html.hz :is(#hz-mark,#brand-row .vghost):hover{background:var(--lin-hover);box-shadow:0 0 0 6px var(--lin-hover)}   /* the wash past the box by a spread, so the header's fit never counts it */
-html.hz :is(#hz-mark,#brand-row .vghost) b{font:600 14px/16px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;color:var(--hz-ink)}
-html.hz :is(#hz-mark,#brand-row .vghost) b b{font:inherit;color:inherit}
+html.hz :is(#hz-mark,#brand-row .vghost) b{font-family:'Michroma','Helvetica Neue',sans-serif;font-weight:400;font-size:12.5px;line-height:16px;letter-spacing:.18em;text-transform:none;color:var(--hz-ink);-webkit-text-stroke:.02em currentColor}   /* the wide logo face again (7.1 beta 2, per Patrick) */
+html.hz :is(#hz-mark,#brand-row .vghost) b b{font:inherit;color:inherit;font-size:.865em;-webkit-text-stroke:.14em currentColor}
 html.hz.hz-kb :is(#hz-mark,#brand-row .vghost):focus-visible{box-shadow:0 0 0 5px #0b0c10,0 0 0 6px rgba(159,192,255,.8)}
 /* icon keys: no box, no ring, one hover; Send is the one key with a face, lit while there is something to send */
 html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);transition:background-color 80ms linear,color 80ms linear}
@@ -62601,7 +62601,7 @@ html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer:not(#_){max-
 /* ==== SETTINGS AS THE VPN'S (per Patrick: "more closely mimic the VPN settings ... much more refined and detailed"):
    ConcordeVPN's Settings, measured off its window: Space Grotesk for the words, IBM Plex Mono capitals spaced .2em for
    the headings and the facts, hairline rows 60 high, white switches, squared keys, a still starfield; no globe. ==== */
-html.hz #about-veil.sx3.sxv:not(#_):not(#_){--v-ui:'Space Grotesk','Inter',system-ui,sans-serif;--v-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+html.hz #about-veil.sx3.sxv:not(#_):not(#_){--v-ui:'Inter',-apple-system,system-ui,sans-serif;--v-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
   --v-line:rgba(255,255,255,.085);--v-dim:#8e9099;--v-ink:#f1f1f4;--v-ink2:#c3c4cb}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{font-family:var(--v-ui);border:1px solid rgba(255,255,255,.1);border-radius:16px;background-color:#121217;
   background-image:radial-gradient(1.4px 1.4px at 8% 12%,rgba(255,255,255,.7),transparent),radial-gradient(1.4px 1.4px at 19% 71%,rgba(255,255,255,.45),transparent),
