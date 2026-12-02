@@ -24867,7 +24867,8 @@ def _ddg_text(query: str, limit: int = 5, timelimit=None) -> list:
     `timelimit` ('d', 'w', 'm', 'y'): the engine's own date filter (6b520)."""
     proxy = _search_proxy() if IS_WIN else None
 
-    key = _backup_search_key()
+    # (the search backup is looked up softly: a slice of the source without it searches the engines only)
+    key = globals().get("_backup_search_key", lambda: "")()
 
     def _here():
         nonlocal key
@@ -24886,7 +24887,8 @@ def _ddg_text(query: str, limit: int = 5, timelimit=None) -> list:
                 rows = (DDGS(proxy=proxy) if proxy else DDGS()).text(
                     query, max_results=limit, backend=backend, timelimit=timelimit)
                 if rows:
-                    _search_down["until"] = 0.0
+                    if globals().get("_search_down"):
+                        _search_down["until"] = 0.0
                     return rows, False
             except Exception as exc:
                 refused += 1 if globals().get("web_block_exc", lambda e: False)(exc) else 0
