@@ -1035,6 +1035,8 @@ button[aria-busy=true]::after{content:"";width:12px;height:12px;border-radius:50
 .fan svg{width:34px;height:34px;flex:none;color:var(--cyan)}
 .fan .blades{transform-origin:50% 50%;transform-box:fill-box;animation:spin linear infinite;animation-play-state:paused}
 .fan.on .blades{animation-play-state:running}
+.fan.nv svg{color:#76b900}
+.fan.nv{border-color:rgba(118,185,0,.28)}
 .fan .fl{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fan .fr{font-size:16px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fan .fp{font-size:11px;color:var(--ink2)}
@@ -1531,12 +1533,24 @@ const PHASE={deepen:['Idle',''],deep:['Deep idle',''],working:['Working','info']
 function fanIcon(){const s=sv('svg',{viewBox:'0 0 32 32','aria-hidden':'true'});const g=sv('g',{class:'blades',fill:'currentColor'});
  for(let i=0;i<4;i++)g.append(sv('path',{d:'M16 16 C14 10 15 5 19 4 C22 4 21 10 16 16Z',transform:'rotate('+i*90+' 16 16)',opacity:.85}));
  s.append(sv('circle',{cx:16,cy:16,r:14.5,fill:'none',stroke:'currentColor','stroke-opacity':.25,'stroke-width':1.5}),g,sv('circle',{cx:16,cy:16,r:2.6,fill:'#0b1220',stroke:'currentColor','stroke-width':1.2}));return s;}
-function renderFans(f){const box=$('fans');box.replaceChildren();
+// an NVIDIA card's fans (it reports one speed for all of them, a percent, no rpm): the fan in a card outline, NVIDIA green
+function gpuFanIcon(){const s=sv('svg',{viewBox:'0 0 32 32','aria-hidden':'true'});const g=sv('g',{class:'blades',fill:'currentColor'});
+ for(let i=0;i<4;i++)g.append(sv('path',{d:'M16 16 C14 10 15 5 19 4 C22 4 21 10 16 16Z',transform:'rotate('+i*90+' 16 16)',opacity:.85}));
+ const w=sv('g',{transform:'translate(16 14.5) scale(.72) translate(-16 -16)'});w.append(g,sv('circle',{cx:16,cy:16,r:2.6,fill:'#0b1220',stroke:'currentColor','stroke-width':1.2}));
+ s.append(sv('rect',{x:2,y:3.5,width:28,height:22,rx:4,fill:'none',stroke:'currentColor','stroke-opacity':.35,'stroke-width':1.5}),
+  sv('path',{d:'M8 25.5v3M11.5 25.5v3M15 25.5v3M18.5 25.5v3',stroke:'currentColor','stroke-opacity':.5,'stroke-width':1.5,'stroke-linecap':'round'}),w);return s;}
+function gpuFanTile(g){const pct=g.fan_pct,t=el('div',undefined,'fan nv'+(pct>0?' on':'')),ic=gpuFanIcon();
+ if(pct>0)ic.querySelector('.blades').style.animationDuration=clamp(20/pct,0.18,3).toFixed(2)+'s';
+ const c=(g.temps||{}).edge,d=el('div');
+ d.append(el('div','GPU fans','fl'),el('div',pct+'%','fr'),el('div',pct>0?(isNum(c)?'card '+Math.round(c)+' °C':'fan speed'):'stopped, cool','fp'));
+ t.title='NVIDIA card: one speed for all its fans, as a percent (it reports no rpm)'+(isNum(c)?', card at '+Math.round(c)+' °C':'')+'. Its fans stop when it is cool: that is normal.';t.append(ic,d);return t;}
+function renderFans(f,g){const box=$('fans');box.replaceChildren();
  if(!f){chip('fanphase','Not reporting','');$('fanpct').textContent='-';$('fanwhy').textContent='The fan service isn\'t reporting: the fans are under the board\'s own control (or the kit doesn\'t manage them here).';$('fanhold').hidden=true;$('fantemps').textContent='';return;}
  const p=PHASE[f.phase]||[f.phase||'?',''];chip('fanphase',p[0]+(f.phase==='hold100'?' · '+f.pct+'%':f.phase==='ramp'?' · '+f.pct+'%':''),p[1]);
  const pc=$('fanpct');pc.replaceChildren(document.createTextNode(isNum(f.pct)?String(Math.round(f.pct)):'-'));pc.append(el('small','%'));
  const hold=f.phase==='hold100'||f.phase==='ramp';$('fanwhy').textContent=hold?(f.phase==='hold100'?'100% for '+(f.hold_left||0)+' s more, then down to 20% over 90 s':'ramping down: '+f.pct+'%, 20% in '+(f.hold_left||0)+' s'):(f.why||(f.phase==='idle20'?'idle: 20%':''));
  const hb=$('fanhold');hb.hidden=!hold;if(hold){const span=Math.max(f.hold_left||0,hb._max&&hb._phase===f.phase?hb._max:0);hb._max=span;hb._phase=f.phase;hb.firstChild.style.width=(span?100*(f.hold_left||0)/span:0)+'%';}
+ if(g&&g.vendor==='nvidia'&&isNum(g.fan_pct))box.append(gpuFanTile(g));
  (f.outputs||[]).filter(o=>!(o.label==='Pump'&&f.aio)).forEach(o=>{const t=el('div',undefined,'fan'+(isNum(o.rpm)&&o.rpm>0?' on':''));const ic=fanIcon();
   if(isNum(o.rpm)&&o.rpm>0)ic.querySelector('.blades').style.animationDuration=clamp(600/o.rpm,0.18,3).toFixed(2)+'s';
   const d=el('div');d.append(el('div',o.label||'fan','fl'),el('div',isNum(o.rpm)?Math.round(o.rpm)+' rpm':'no rpm','fr'),el('div',isNum(o.pwm)?Math.round(o.pwm/2.55)+'% duty':(o.note||''),'fp'));
@@ -1665,7 +1679,7 @@ async function refreshFast(){let s;try{s=await api('/api/state');}catch(e){setLi
  fetchedAt=Date.now()/1000;if(isNum(s.time))skew=s.time-fetchedAt;lastState=s;if(JOBS[0].t)setLive('','Live');
  $('asof').textContent='Updated '+new Date().toLocaleTimeString();
  pushLive(s);
- const parts=[['hero',()=>renderHero(s)],['gauges',()=>renderGauges(s)],['cpu',()=>renderCpu(s.cpu,s)],['fans',()=>renderFans(s.fan_status)],['cal',()=>renderCal(s.fancal,s.fan_status)],['leds',()=>renderLeds(s.leds_status)],
+ const parts=[['hero',()=>renderHero(s)],['gauges',()=>renderGauges(s)],['cpu',()=>renderCpu(s.cpu,s)],['fans',()=>renderFans(s.fan_status,s.gpu)],['cal',()=>renderCal(s.fancal,s.fan_status)],['leds',()=>renderLeds(s.leds_status)],
   ['storage',()=>renderStorage(s)],['net',()=>renderNet(s)],['tune',()=>renderTune(s.gpu_tune,s.gpu)],['svc',()=>renderSvc(s)],['loaded',()=>renderLoaded(s)],['charts',draw]];
  for(const [,f] of parts){try{f();}catch(e){}}
  const fl=$('fanline');if(fl){fl.hidden=!s.fan;fl.textContent=s.fan||'';}

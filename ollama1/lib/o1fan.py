@@ -116,6 +116,7 @@ DEEP_PCT = o1work.FAN_DEEP_PCT   # the deep-idle level (an output's own floor wi
 STEP_PCT = 10                    # a stalled output is raised by this much
 SETTLE_S = 6                     # a level is judged by rpm only after this long
 PUMP_RATIO = 0.6                 # at 20% still this share of its 100% rpm: a pump or a fixed header
+EMPTY_S = 60                     # no rpm at 100% this long: an earlier reading is forgotten, the header counts as empty
 HYST_C = 10                      # a temperature override ends this far under its limit
 STATUS_STALE_S = 15              # a status file older than this: the service isn't running
 LIMIT_CPU_C, LIMIT_GPU_C, LIMIT_NVME_C = 80, 90, 70
@@ -420,6 +421,7 @@ class Fan:
         self.level = {}                # key -> the percent it was last set to
         self.since = {}                # key -> when that level was set
         self.checked = {}              # key -> the level whose rpm was judged
+        self.zero_since = {}           # lkey -> since when it has read no rpm at 100% (a fan was unplugged)
         self.phase, self.pct, self.why, self.left = "idle20", LOW_PCT, "idle", 0
         self.exact, self.status_level = None, LOW_PCT   # the unrounded level (6b466) and the one the status shows
         self.seen = None               # what it last said it controls
@@ -609,9 +611,21 @@ class Fan:
                 self.judge(o, tp)
 
     def measure(self, o):
-        """The rpm at 100%: the first reading is remembered (even none), later ones only when it moved a lot."""
+        """The rpm at 100%: the first reading is remembered (even none), later ones only when it moved a lot. A
+        header that read a fan once and has read nothing at 100% for EMPTY_S since is learned again as empty: the
+        fan was unplugged (or the first reading was a stray one), and it stops showing as a fan at 0 rpm."""
         rpm = rpm_of(o, self.io)
         L = self.learned.get(o.lkey)
+        if rpm == 0 and L is not None and L["rpm100"] and o.kind == "case":
+            since = self.zero_since.setdefault(o.lkey, self.clock())
+            if self.clock() - since >= EMPTY_S:
+                self.learned[o.lkey] = {"rpm100": 0, "min_pct": LOW_PCT, "always100": False, "pump_checked": False}
+                self.zero_since.pop(o.lkey, None)
+                self.log("%s: no rpm at 100%% for %d s (it read %d before): nothing connected now"
+                         % (o.label, EMPTY_S, L["rpm100"]))
+                self._persist()
+            return
+        self.zero_since.pop(o.lkey, None)
         if L is None:
             self.learned[o.lkey] = {"rpm100": rpm, "min_pct": LOW_PCT, "always100": False, "pump_checked": False}
             if rpm:

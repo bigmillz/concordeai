@@ -1217,6 +1217,38 @@ class TestPumpAndUnconnected(DeepCase):
         self.assertIn("case/CPU fan 4", [r["label"] for r in st["outputs"]])
         self.assertEqual(st["unconnected"], [])
 
+    def test_a_header_whose_fan_was_unplugged_is_hidden_after_a_minute_of_no_rpm_at_100(self):
+        f = self.up()                                                 # fan 4 measured spinning at the start
+        self.assertTrue(self.learned()["nct6797/pwm4"]["rpm100"])
+        self.tree.fn[(self.tree.nct, 4)] = lambda pwm: 0               # then unplugged
+        self.busy(f)                                                  # at 100% while working
+        self.run_for(f, 30)
+        self.assertIn("case/CPU fan 4", [r["label"] for r in o1fan.read_status(now=1_800_000_000)["outputs"]])
+        self.run_for(f, 40)                                           # over EMPTY_S of nothing at 100%
+        st = o1fan.read_status(now=1_800_000_000)
+        self.assertNotIn("case/CPU fan 4", [r["label"] for r in st["outputs"]])
+        self.assertEqual([u["label"] for u in st["unconnected"]], ["case/CPU fan 4"])
+        self.assertEqual(self.learned()["nct6797/pwm4"]["rpm100"], 0)
+        self.assertTrue(any("case/CPU fan 4: no rpm at 100% for 60 s" in l for l in self.lines))
+        self.tree.fn.pop((self.tree.nct, 4))                           # plugged back in: shows again
+        self.busy(f)
+        self.run_for(f, 10)
+        self.assertIn("case/CPU fan 4", [r["label"] for r in o1fan.read_status(now=1_800_000_000)["outputs"]])
+
+    def test_a_short_dropout_at_100_forgets_nothing(self):
+        f = self.up()
+        was = self.learned()["nct6797/pwm2"]["rpm100"]
+        self.busy(f)
+        self.run_for(f, 10)
+        self.tree.fn[(self.tree.nct, 2)] = lambda pwm: 0
+        self.run_for(f, 40)                                           # under EMPTY_S
+        self.tree.fn.pop((self.tree.nct, 2))
+        self.run_for(f, 4)
+        self.tree.fn[(self.tree.nct, 2)] = lambda pwm: 0               # the count starts over after a reading
+        self.run_for(f, 40)
+        self.assertEqual(self.learned()["nct6797/pwm2"]["rpm100"], was)
+        self.assertIn("case/CPU fan 2", [r["label"] for r in o1fan.read_status(now=1_800_000_000)["outputs"]])
+
     def test_the_card_fan_is_never_hidden(self):
         self.tree.fn[(self.tree.gpu, 1)] = lambda pwm: 0
         f = self.fan()

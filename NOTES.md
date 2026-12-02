@@ -9,6 +9,28 @@ Current: repo `bigmillz/concordeai` — version and build live in
 
 ---
 
+## 6b693 — the admin panel's fans: an unplugged header goes, the NVIDIA card's fans come in, green (kit, per the owner)
+
+The owner, on a screenshot of the Fans card: swap out the fan that just sits at 0 because it isn't connected to
+anything for the GPU fans, and make the icon a little different, green for NVIDIA. "CPU Fan 4: nothing is connected
+to that header."
+
+- **Why fan 4 still showed.** `unconnected()` hides a case header only while what was learned says it read no rpm at
+  100%. `measure()` kept the first reading and only ever replaced it with a later non-zero one, so a header that read
+  a fan once (unplugged since, or a stray first reading) stayed "a fan" for good, at 0 rpm; its stalls then raised it
+  to always-100%, which is the 100% duty on the screenshot. Now a case header that reads 0 rpm at 100% for `EMPTY_S`
+  (60 s) straight is learned again as empty (`rpm100: 0`, its stall levels dropped) and logged, so it moves to
+  `unconnected` and off the card. A reading in between starts the count over, and one that reads a fan again shows
+  again as before. The card's own fan is never touched by this.
+- **The NVIDIA card's fans.** `find_outputs` only knows amdgpu, so an NVIDIA card had no fan tile. The panel already
+  gets `s.gpu` from the fan service's shared nvidia-smi reading (6b500), with `fan_pct` and the chip temperature.
+  `renderFans(f, g)` now adds a "GPU fans" tile first when `g.vendor === 'nvidia'`: the percent (NVIDIA reports one
+  speed for all its fans and no rpm), "card N °C", or "stopped, cool" at 0% (normal: its fans stop when cool). Its
+  icon is the fan inside a card outline with connector pins, NVIDIA green (`#76b900`), with a faint green border.
+- Tests: `test_fan` +2 (an unplugged header goes after 60 s at 100% and comes back when it reads again; a short
+  dropout forgets nothing). Checked in `tests/admin_demo.py` with an NVIDIA reading put into the page: no console
+  errors. Not checked on the live server.
+
 ## 6b459 — the time-left line counts down instead of climbing (per Patrick)
 
 Patrick: "when running a query … make the estimated time remaining a little
