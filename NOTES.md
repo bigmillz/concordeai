@@ -26667,3 +26667,13 @@ backup (Tavily, key in cloud.json under "search"): a VPN's datacenter address dr
 from Brave, so every search came back empty. Cut after parse, stand-in search checks and screenshots only; the full
 gauntlet was not run (Patrick's call), and older style pins are expected to disagree with the new Settings.
 
+## 7.1 beta 1 (build 286) — beta-10 merged with 7.0.2, and Settings as ConcordeVPN's (per Patrick)
+
+`beta-10` (betas 6-10's line, 145 commits that never reached main: Your apps, the native sky, engines-7, SETTINGS-3,
+the server fallback for search) is merged with main at 7.0.2. Conflicts went beta-10's way (Classic removed, 6b775;
+its header and Settings), keeping 7.0.1-7.0.2: big files, steady steps, Models in view, and the Tavily backup inside
+beta-10's `_here()` fallback. Then Settings dressed as ConcordeVPN's on SETTINGS-3's nodes (`sxVpn`, the "SETTINGS AS
+THE VPN'S" block; `:not(#_)` twice to outrank SETTINGS-3's one): the lockup and facts in the rail, About first with the
+version large, the updates, the website and licences; General takes Appearance and Voice. Space Grotesk and IBM Plex
+Mono come from ConcordeVPN's fonts/ (OFL). Cut as a beta at Patrick's word while the full test run on the merge was
+still going: expect pin reds from the merged Settings.
