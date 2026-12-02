@@ -9,6 +9,16 @@ Current: repo `bigmillz/concordeai` — version and build live in
 
 ---
 
+## 6b695 — the panel asks for attention from 90 °C on the CPU, not 80 (kit, per the owner)
+
+The owner, on a screenshot of the ring saying "Attention · CPU at 82 °C": raise it to 90; under load with the
+graphics card at full tilt it will be hot, and the ring hides the other figures while it asks for attention.
+
+- `o1cpu.TEMP_WARN_C` 80 → 90 and `TEMP_HOT_C` 90 → 95 (the stability test's abort point), sent to the page as
+  `cpu.thresholds`; the page's fallbacks (`th.warn_c||90`, `th.hot_c||95`) follow. They drive the ring, the CPU
+  gauge's colour and the CPU card. The fan service's own CPU limit (80, its "hot" level) is unchanged.
+- Test: `test_cpu` TestThresholds.
+
 ## 6b694 — the web terminal shows its login prompt every time (kit, per the owner)
 
 The owner: "I have to refresh it probably 20 times before I get the prompt to enter a username"; "I can't get the

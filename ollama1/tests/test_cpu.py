@@ -522,5 +522,16 @@ class TestAdminPanel(unittest.TestCase):
         self.assertIn(b"@media (max-width:600px){.strips,.sparks{grid-template-columns:1fr}}", page)
 
 
+
+class TestThresholds(unittest.TestCase):
+    def test_attention_from_90_red_from_95_and_the_page_falls_back_to_the_same(self):
+        """6b695, per the owner: 82 C with the card at full load is normal; the panel's ring asked for attention."""
+        self.assertEqual((o1cpu.TEMP_WARN_C, o1cpu.TEMP_HOT_C), (90.0, 95.0))
+        page = open(os.path.join(U.BIN, "ollama1-admin")).read()
+        self.assertNotIn("warn_c||80", page)
+        self.assertNotIn("hot_c||90", page)
+        self.assertIn("th.warn_c||90", page)
+        self.assertIn("th.hot_c||95", page)
+
 if __name__ == "__main__":
     unittest.main()

@@ -1430,7 +1430,7 @@ function assess(s){const bad=[],warn=[],info=[];const gw=s.gateway||{},tun=s.tun
  if((up.ollama||{}).result==='failed')bad.push('The last Ollama update failed');
  if(((up.sleep||{}).resume_check||{}).ok===false)bad.push('The check after waking failed');
  const gt=gpuTemp(s.gpu);if(gt!=null&&gt>=100)bad.push('GPU at '+Math.round(gt)+' °C');else if(gt!=null&&gt>=90)warn.push('GPU at '+Math.round(gt)+' °C');
- const t=c.temp,th=c.thresholds||{};if(t&&isNum(t.c)){if(t.c>=(th.hot_c||90))bad.push('CPU at '+Math.round(t.c)+' °C');else if(t.c>=(th.warn_c||80))warn.push('CPU at '+Math.round(t.c)+' °C');}
+ const t=c.temp,th=c.thresholds||{};if(t&&isNum(t.c)){if(t.c>=(th.hot_c||95))bad.push('CPU at '+Math.round(t.c)+' °C');else if(t.c>=(th.warn_c||90))warn.push('CPU at '+Math.round(t.c)+' °C');}
  if(c.throttle)warn.push('CPU: '+c.throttle);
  if(up.reboot_required)warn.push('A reboot is needed for updates');
  if(s.pairing_open)warn.push('The pairing window is open');
@@ -1474,7 +1474,7 @@ const GA=[
  {id:'cpu',label:'CPU',grad:'green',glow:'rgba(52,211,153,.13)',f:s=>{const c=s.cpu||{},u=isNum(c.util_pct)?c.util_pct:s.cpu_pct;return {v:u,max:100,t:isNum(u)?String(Math.round(u)):null,u:'%',sub:(s.load||[]).length?'load '+s.load.map(x=>x.toFixed(2)).join(' '):''};}},
  {id:'clk',label:'CPU clock',grad:'blue',glow:'rgba(111,143,255,.15)',f:s=>{const f=((s.cpu||{}).freq)||{},top=f.rated_mhz||f.max_mhz;return {v:f.avg_mhz,max:top||5000,t:isNum(f.avg_mhz)?(f.avg_mhz/1000).toFixed(2):null,u:'GHz',sub:top?'of '+(top/1000).toFixed(2)+' GHz':''};}},
  {id:'ctemp',label:'CPU temp',grad:'amber',glow:'rgba(251,146,60,.13)',f:s=>{const c=s.cpu||{},t=c.temp,th=c.thresholds||{},v=t&&isNum(t.c)?t.c:null;
-  return {v,max:Math.max(100,(th.hot_c||90)+10),t:v!=null?String(Math.round(v)):null,u:'°C',sub:t?(t.label||'')+(isNum(t.peak_c)?'  ·  peak '+Math.round(t.peak_c)+'°':''):'',lvl:v>=(th.hot_c||90)?'bad':v>=(th.warn_c||80)?'warn':''};}},
+  return {v,max:Math.max(100,(th.hot_c||95)+10),t:v!=null?String(Math.round(v)):null,u:'°C',sub:t?(t.label||'')+(isNum(t.peak_c)?'  ·  peak '+Math.round(t.peak_c)+'°':''):'',lvl:v>=(th.hot_c||95)?'bad':v>=(th.warn_c||90)?'warn':''};}},
  {id:'net',label:'Network',grad:'cyan',glow:'rgba(45,212,239,.13)',f:s=>{const n=s.net||{},w=s.network||{},inn=mbps(n.rx_bps),out=mbps(n.tx_bps);
   const link=w.speed_mbps||((w.ports||[]).map(p=>p.speed_mbps).filter(isNum).sort((a,b)=>b-a)[0])||1000;
   if(inn==null||out==null)return {t:null};const tot=inn+out;
@@ -1507,7 +1507,7 @@ function spark(id,boxId,ix,live,scale,minSpan){const svg=$(id),box=$(boxId);svg.
  let d='';pts.forEach((p,i)=>{d+=(i?'L':'M')+((p[0]-(now-300))/300*200).toFixed(1)+' '+(42-(p[1]-lo)/(hi-lo)*38).toFixed(1);});
  svg.append(sv('path',{d:d+'L200 46L0 46Z',fill:'url(#fa-cyan)',stroke:'none'}));
  svg.append(sv('path',{d,fill:'none',stroke:'#2dd4ef','stroke-width':2,'stroke-linejoin':'round','vector-effect':'non-scaling-stroke'}));}
-function renderCpu(c,s){c=c||{};const f=c.freq||{},t=c.temp,th=c.thresholds||{},warn=th.warn_c||80,hot=th.hot_c||90;
+function renderCpu(c,s){c=c||{};const f=c.freq||{},t=c.temp,th=c.thresholds||{},warn=th.warn_c||90,hot=th.hot_c||95;
  $('cpumodel').textContent=c.model||'';
  const lim=f.max_mhz&&f.rated_mhz&&f.max_mhz<f.rated_mhz*0.98;
  $('cpuline').textContent=[c.cores?c.cores+' cores':null,c.threads?c.threads+' threads':null,c.driver,c.governor?'governor '+c.governor:null,
