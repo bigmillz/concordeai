@@ -55907,8 +55907,8 @@ _S778_NAV = ["About", "General", "You", "Privacy and data", "Your apps", "Models
 def _s778_pane_ok(m, narrow=0):
     # 7.1 (the VPN twin): rows 56 or more apart (hairline rows, 64 and up), controls 32 to 40, labels 16/500, the title the
     # mono caps heading (12.5/500), the close key within 32 px of its line, the panel 920 x 720 (712 at 760, the window at 640)
-    return (m.get("hs") == 0 and not m.get("miss") and min(m.get("rows") or [64]) >= 56
-            and all(32 <= c_ <= 40 for c_ in m.get("ctl") or [32]) and set(m.get("labs") or ["16px/500"]) == {"16px/500"} and m.get("title") == "12.5px/500"
+    return (m.get("hs") == 0 and not m.get("miss") and min(m.get("rows") or [48]) >= 44
+            and all(28 <= c_ <= 36 for c_ in m.get("ctl") or [30]) and set(m.get("labs") or ["14px/500"]) == {"14px/500"} and m.get("title") == "12.5px/500"
             and abs(m.get("xoff") if m.get("xoff") is not None else 99) <= 32 and m.get("behind") == "1" and m.get("rail") != "row"
             and m.get("radius") == ("0px" if narrow == 640 else "16px") and m.get("bg") == "rgb(18, 18, 23)"
             and (m.get("w") == (640 if narrow == 640 else 712 if narrow == 760 else 920))
@@ -55923,7 +55923,7 @@ def _s778_ok(r):
             and r.get("s3", {}).get("posts") == "[]" and r.get("s3", {}).get("ask") == ""
             and r.get("s4", {}).get("posts") == '[{"id":"s-awake","enabled":true,"confirm":"sleep-on"}]' and r.get("s4", {}).get("on") is True
             and r.get("s5", {}).get("posts") == '[{"id":"s-awake","enabled":true,"confirm":"sleep-on"},{"id":"s-awake","enabled":false}]' and r.get("s5", {}).get("on") is False)
-    return (not r.get("err") and not r.get("errs") and nav_ == _S778_NAV and len(lefts_) == 1 and hs_ == {"34"} and r.get("first") == "About"
+    return (not r.get("err") and not r.get("errs") and nav_ == _S778_NAV and len(lefts_) == 1 and hs_ == {"30"} and r.get("first") == "About"
             and sorted(ps_) == sorted(["sx-p-general", "p-persona", "sx-p-privacy", "p-acts", "p-models", "p-cloud", "p-servers", "p-usage", "p-about"])   # 7.1: Appearance and Voice are General's
             and all(_s778_pane_ok(m_) for m_ in ps_.values())
             and r.get("has") == {"micwarm": "sx-p-general", "dictlang": "sx-p-general", "upchan": "p-about", "len": "p-persona", "share": "sx-p-privacy", "chats": "sx-p-privacy",
@@ -55940,7 +55940,7 @@ _s778_r = _s778_run()
 check("6b778 live (headless Chromium, real keys and clicks, stand-in servers, clouds and folders): the rail flat (General, Appearance, Voice, You, Privacy and data, the Models header, Local, Cloud, Servers, Usage, About; 32 px rows on one edge; focus on General), every pane with rows 40 apart, controls 32, labels 13/400, the title 17/560 with the close key on its line, nothing sideways, every control hittable, the page behind in place under the scrim, the panel 840 and no taller than 80 % of the window (Appearance shorter than Privacy and data); the microphone in Voice, the answer length in You, your stuff, importing, the account and erasing in Privacy and data; every provider a state and a key button that picks it, the cloud switch shown; the arrows move panes, Space flips a switch row with the accent ring; the sleep switch asks first and sends nothing until Turn on; Esc closes; at 760 a 712 panel, at 640 the window",
       _s778_ok(_s778_r), json.dumps(_s778_r)[:3000])
 _s778_lm = [("not built", [['  sxNight(v,g);\n  if(typeof sx3Build==="function")sx3Build(v,g);', "  sxNight(v,g);"]]),
-            ("rows packed (the VPN twin's 64 px hairline rows gone)", [["min-height:64px;padding-top:12px;padding-bottom:12px;align-items:center}", "min-height:32px;padding-top:0;padding-bottom:0;align-items:center}"]]),
+            ("rows packed (the VPN twin's 48 px hairline rows gone)", [["min-height:48px;padding-top:7px;padding-bottom:7px;align-items:center}", "min-height:28px;padding-top:0;padding-bottom:0;align-items:center}"]]),
             ("the close key off the title's line", [["#sx-x:not(#_){position:absolute;top:var(--sp-5);", "#sx-x:not(#_){position:absolute;top:var(--sp-2);"]]),
             ("the sleep switch on at one click", [['if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();', 'if(c.dataset.a==="sleepon"&&c.checked){srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},c);return;']]),
             ("the page behind hidden again", [["html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}", ""]])]

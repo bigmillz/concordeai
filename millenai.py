@@ -43990,6 +43990,26 @@ def act_app_installed(a: dict) -> bool:
                          "/System/Applications/Utilities", os.path.expanduser("~/Applications")))
 
 
+def act_resolve_app(name: str) -> str:
+    """The installed app a typed name means, as macOS spells it ("music" -> "Music"): the same name in any case,
+    else the one app whose name starts with it; "" when none is found."""
+    q = str(name or "").strip().lower()
+    if not q:
+        return ""
+    found = []
+    for d in ("/Applications", "/System/Applications", "/Applications/Utilities",
+              "/System/Applications/Utilities", os.path.expanduser("~/Applications")):
+        try:
+            found += [f[:-4] for f in os.listdir(d) if f.endswith(".app")]
+        except OSError:
+            pass
+    exact = [f for f in found if f.lower() == q]
+    if exact:
+        return exact[0]
+    pre = sorted({f for f in found if f.lower().startswith(q)})
+    return pre[0] if len(pre) == 1 else ""
+
+
 def act_view(ctx) -> dict:
     """GET /api/actions: the list, each app's installed state, the level."""
     s = act_settings(ctx)
@@ -44003,9 +44023,13 @@ def act_update(ctx, d: dict) -> dict:
     op = str(d.get("op") or "")
     name = str(d.get("name") or "").strip()
     err = [""]
+    note = [""]
 
     def fn(view):
+        nonlocal name
         apps = act_apps_norm(view.get("act_apps"))
+        if op == "add" and IS_MAC:
+            name = act_resolve_app(name) or name        # "music" is the Music app, as macOS spells it
         hit = next((a for a in apps if a["name"].lower() == name.lower()), None)
         if op == "level":
             v = d.get("v")
@@ -44024,7 +44048,10 @@ def act_update(ctx, d: dict) -> dict:
             elif len(apps) >= ACT_APPS_MAX:
                 err[0] = "The list is full."
             else:
-                apps.append({"name": name, "on": False})
+                found = IS_MAC and act_app_installed({"name": name})
+                apps.append({"name": name, "on": bool(found)})   # an app that is here is on: adding it is the asking
+                note[0] = ("%s is on. Ask in a chat to use it; macOS asks you once to allow it." % name if found else
+                           "%s isn’t on this Mac, so it can’t be used until it is installed." % name)
         elif not hit:
             err[0] = "That app isn’t on the list."
         elif op == "set":
@@ -44052,6 +44079,8 @@ def act_update(ctx, d: dict) -> dict:
     out = act_view(ctx)
     if err[0]:
         out["err"] = err[0]
+    elif note[0]:
+        out["note"] = note[0]
     return out
 
 
@@ -55813,7 +55842,7 @@ mark.find-hit.cur{background:#ffd60a;color:#101013}
   cursor:pointer;text-align:left;text-decoration:underline;text-decoration-style:dotted;
   text-underline-offset:3px}
 #telemetry .srv-more:hover{color:var(--text)}
-#telemetry .srv-more:focus-visible{outline:1px solid var(--dim);outline-offset:3px;border-radius:3px}
+#telemetry .srv-more:focus-visible{outline:1px solid var(--dim);outline-offset:3px}
 .meter-row:last-child{margin-bottom:0}
 /* one look for all four labels (6b348, per Patrick: "make all the font sizes here the
    same and the spacing"): the chip's, the memory's and each server's share size,
@@ -62618,7 +62647,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card :is(button,input,select,
 @media (min-width:641px){
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{width:min(920px,calc(100vw - 32px));height:min(720px,calc(100vh - 40px));grid-template-columns:260px minmax(0,1fr)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-rail{padding:30px 16px 16px;background:rgba(0,0,0,.24);border-right:1px solid var(--v-line)}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-body{padding:30px 36px 36px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-body{padding:26px 32px 28px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 0 22px;margin:0}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand #set-wing{width:58px;height:auto}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand b{font-family:'Michroma',var(--v-ui);font-size:14px;letter-spacing:.12em}
@@ -62631,7 +62660,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sx-set-title{display:none}
 /* the rail: words only, a white bar on the one you're in */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav{gap:2px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .sx-ico{display:none}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{height:38px;padding:0 18px;gap:0;border-radius:0 9px 9px 0;border-left:3px solid transparent;background:none;font:500 15.5px/1 var(--v-ui);letter-spacing:0;color:#b6b8bf}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{height:38px;padding:0 18px;gap:0;border-radius:0 var(--r-chip) var(--r-chip) 0;border-left:3px solid transparent;background:none;font:500 14px/1 var(--v-ui);letter-spacing:0;color:#b6b8bf}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav:hover{color:#fff;background:rgba(255,255,255,.04)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav.on{background:rgba(255,255,255,.075);border-left-color:#fff;color:#fff}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav-kid{padding-left:18px}
@@ -62645,26 +62674,26 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .spane.on{background:none}
 /* rows on hairlines; the title 15.5, its line 13 under it */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group>*{margin:0;padding-left:0;padding-right:0;border:0;border-bottom:1px solid var(--v-line);background:none;background-image:none;border-radius:0}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-row,.sx3-row,.toggle-row,.sx-line,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,#len-row){min-height:64px;padding-top:12px;padding-bottom:12px;align-items:center}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-rowt>b,.toggle-row>span,.sx-line>span,#beta-row>span,#fx-level-row>span,#dictlang-row>span,#dictmic-row>span,.ckm b,.ros-row .rn,.sx-srv-id b,.sx-srow){font:500 16px/21px var(--v-ui);letter-spacing:0;color:var(--v-ink)}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx3-help,.sx-rowt>span,.sx-rowt>div,.ros-row .rd,.ros-row .rg,#up-reldate,.sx-grey,.tdesc,.sx-sub2,.kn-note,#know-line,#know-nums,#know-engine){font:400 13.5px/19px var(--v-ui);letter-spacing:0;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-row,.sx3-row,.toggle-row,.sx-line,#beta-row,#fx-level-row,#dictlang-row,#dictmic-row,#len-row){min-height:48px;padding-top:7px;padding-bottom:7px;align-items:center}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx-rowt>b,.toggle-row>span,.sx-line>span,#beta-row>span,#fx-level-row>span,#dictlang-row>span,#dictmic-row>span,.ckm b,.ros-row .rn,.sx-srv-id b,.sx-srow){font:500 14px/20px var(--v-ui);letter-spacing:0;color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.sx3-help,.sx-rowt>span,.sx-rowt>div,.ros-row .rd,.ros-row .rg,#up-reldate,.sx-grey,.tdesc,.sx-sub2,.kn-note,#know-line,#know-nums,#know-engine){font:400 var(--fs-13)/17px var(--v-ui);letter-spacing:0;color:var(--v-dim)}
 /* switches: white when on, a round knob */
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.switch,input[type=checkbox].sx-sw){width:48px;height:28px;border-radius:14px;background:#2a2b31;box-shadow:none;border:0}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.switch,input[type=checkbox].sx-sw)::after{top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#8f9098;box-shadow:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.switch,input[type=checkbox].sx-sw){width:38px;height:22px;border-radius:11px;background:#2a2b31;box-shadow:none;border:0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.switch,input[type=checkbox].sx-sw)::after{top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#8f9098;box-shadow:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked){background:#eeeef0}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked)::after{left:3px;transform:translateX(20px);background:#141419}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.toggle-row.on .switch,input[type=checkbox].sx-sw:checked)::after{left:3px;transform:translateX(16px);background:#141419}
 /* keys: squared, a quiet edge */
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.about-btn,.bm-btn,.ros-row .rrm,.ros-row .rin){height:40px;padding:0 18px;border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#1b1c22;font:600 15px/1 var(--v-ui);letter-spacing:0;color:var(--v-ink);box-shadow:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.about-btn,.bm-btn,.ros-row .rrm,.ros-row .rin){height:30px;padding:0 13px;border-radius:var(--r-chip);border:1px solid rgba(255,255,255,.1);background:#1b1c22;font:500 var(--fs-13)/1 var(--v-ui);letter-spacing:0;color:var(--v-ink);box-shadow:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.about-btn,.bm-btn,.ros-row .rrm,.ros-row .rin):hover:not(:disabled){background:#25262d;border-color:rgba(255,255,255,.2)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .about-btn.danger{border-color:rgba(232,65,90,.45);color:#ff8c9c}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-link{font:500 14px/1 var(--v-ui);color:var(--v-ink2);text-decoration:underline;text-underline-offset:3px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-link{font:500 var(--fs-13)/1 var(--v-ui);color:var(--v-ink2);text-decoration:underline;text-underline-offset:3px}
 /* the segmented picks, the menus, the fields */
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg{height:38px;padding:3px;border-radius:11px;background:#0d0d11;border:1px solid var(--v-line)}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button{height:30px;border-radius:8px;font:500 14px/1 var(--v-ui);color:var(--v-ink2)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg{height:30px;padding:3px;border-radius:var(--r-chip);background:#0d0d11;border:1px solid var(--v-line)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button{height:22px;border-radius:var(--r-chip);font:500 var(--fs-13)/1 var(--v-ui);color:var(--v-ink2)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button[aria-pressed=true],html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button.on{color:#141419}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-hi{top:3px;bottom:3px;left:3px;border-radius:8px;background:#eeeef0}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-menu{height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#1b1c22;font:500 14.5px/1 var(--v-ui)}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(input[type=text],input[type=password],input[type=search],input[type=number],input:not([type]),textarea){border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#0d0d11;font:400 15px/1.3 var(--v-ui)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-hi{top:3px;bottom:3px;left:3px;border-radius:var(--r-chip);background:#eeeef0}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-menu{height:30px;border-radius:var(--r-chip);border:1px solid rgba(255,255,255,.1);background:#1b1c22;font:500 var(--fs-13)/1 var(--v-ui)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(input[type=text],input[type=password],input[type=search],input[type=number],input:not([type]),textarea){border-radius:var(--r-chip);border:1px solid rgba(255,255,255,.1);background:#0d0d11;font:400 var(--fs-13)/1.3 var(--v-ui)}
 /* About: the version large in the wide face, one line under it, as the VPN's */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 22px;padding:12px 0 4px;background:none;border-radius:0}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{text-align:center}
@@ -62674,11 +62703,11 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock b{font-family:
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock b b{font-weight:700}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abtag{font:400 var(--fs-12)/16px 'Michroma',var(--v-ui);letter-spacing:.16em;text-transform:uppercase;color:var(--v-dim);margin:-2px 0 6px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abver{font:400 52px/1.1 'Michroma',var(--v-ui);letter-spacing:.02em;color:#fafafc;text-shadow:none}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-absub{margin:0;font:400 15px/20px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-absub{margin:0;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-about #sx-g-updates>:first-child{border-top:1px solid var(--v-line)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sxv-lic{padding:6px 0 14px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sxv-lic[hidden]{display:none}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-licrow{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border:0;font:400 14px/19px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-licrow{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border:0;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-licrow b{font-weight:500;color:var(--v-ink)}
 /* Local, Cloud, Servers, Usage: the same rows; only what you press keeps an edge */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.ros-row,#p-models .ros-row){padding-left:0;padding-right:0;border:0;border-radius:0;border-bottom:1px solid var(--v-line);background:none;background-image:none}
@@ -62690,11 +62719,11 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button[aria-checked="true"],
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-seg button:not([aria-checked="true"]):not(.on):hover{color:#fff;background:none}
 @media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{grid-template-columns:280px minmax(0,1fr)}}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec :is(dt,dd){letter-spacing:.05em}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{height:34px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-nav .snav{height:30px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx3-navh{margin:14px 0 2px 21px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-brand{padding-bottom:18px}
 @media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-rail{width:270px;min-width:270px;flex:0 0 270px;box-sizing:border-box}}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm{min-height:64px;padding:10px 0;gap:12px;font:500 16px/21px var(--v-ui);color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm{min-height:48px;padding:7px 0;gap:12px;font:500 14px/20px var(--v-ui);color:var(--v-ink)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models .ckm .sx3-ckst{font:400 12px/16px var(--v-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec>div.sxv-orig{display:none!important}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-title{font:500 11.5px/18px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
@@ -62703,7 +62732,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-head svg{display:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sx-abhero .sx-abver{font-family:'Michroma','Space Grotesk',sans-serif!important;font-size:40px;letter-spacing:.03em}
 /* the x has a strip of its own: nothing scrolls under it */
 @media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-main{padding-top:54px;box-sizing:border-box}html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-body{padding-top:0}}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-lede{margin:0 0 14px;font:400 14px/20px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-lede{margin:0 0 10px;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes{display:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes.sxv-open{display:block;box-sizing:border-box;width:auto;margin:14px 0 6px;padding:16px 18px;border:1px solid var(--v-line);border-radius:12px;background:rgba(255,255,255,.03);max-height:300px;overflow:auto;font:400 14px/21px var(--v-ui);color:var(--v-ink2)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #up-notes.sxv-open :is(ul,ol){margin:8px 0;padding-left:20px}
@@ -62717,16 +62746,22 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #plan-row .set-card{paddin
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;height:auto;min-height:0;padding:16px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>*{flex:1 1 100%;margin:0}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead{flex:1 1 0;display:flex;align-items:center;gap:10px;min-width:0}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead b{font:500 16px/21px var(--v-ui);color:var(--v-ink)}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead em{font:400 13.5px/19px var(--v-ui);font-style:normal;color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead b{font:500 14px/20px var(--v-ui);color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead em{font:400 var(--fs-13)/17px var(--v-ui);font-style:normal;color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.sthead .stgear{margin-left:auto;position:static}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio>.stacts{flex:0 0 auto;margin-left:auto;display:flex;gap:8px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #studio-row .studio:not(:has(>.sthead+.stacts))>.sthead{flex-basis:100%}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row{row-gap:2px;min-height:68px;padding-top:10px;padding-bottom:10px;align-items:center}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row{row-gap:2px;min-height:52px;padding-top:7px;padding-bottom:7px;align-items:center}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row .rn{align-self:end}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models .ros-row .rd{align-self:start}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(.ros-row .rrm,.ros-row .rin,.ros-row .rgo){display:inline-flex;align-items:center;justify-content:center;text-transform:capitalize;cursor:pointer}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #autoclean-bar{gap:14px;padding:6px 0}
+/* the website and the licences: one quiet line at the foot of About */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-about.on{display:flex;flex-direction:column;min-height:100%;box-sizing:border-box}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-foot{margin:auto 0 0;padding-top:22px;text-align:center;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-flink{all:unset;cursor:pointer;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-ink2);text-decoration:underline;text-underline-offset:3px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-flink:hover{color:var(--v-ink)}
+html.hz.hz-kb #about-veil.sx3.sxv:not(#_):not(#_) .sxv-flink:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 /* Cloud: the names start at the edge when no row has a mark */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models:not(:has(.ckt,.ckx,.ckz)) .ckn{display:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models:not(:has(.ckt,.ckx,.ckz)) .ckm{grid-template-columns:minmax(0,1fr) auto auto}
@@ -74069,7 +74104,7 @@ function actsSub(a){
   if(!a.installed)return "Not installed";
   if(a.name==="Sound")return "Volume and mute";
   if(a.name==="Audio Hijack")return a.on?"Needs its external scripts on":"Sessions, start, stop, mute";
-  return a.osc?"OSC on port "+a.osc:"";
+  return a.osc?"OSC on port "+a.osc:(a.on?"On":"Off");
 }
 function actsPaint(){
   const v=actsView,box=$("#acts-list"),lv=$("#acts-level"),nt=$("#acts-level-note");if(!v||!box)return;
@@ -74085,7 +74120,7 @@ function actsLoad(){api("/api/actions").then(r=>r.json()).then(v=>{if(v&&v.apps)
 function actsPost(o){
   const nt=$("#acts-note");
   return api("/api/actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)})
-    .then(r=>r.json()).then(v=>{if(v&&v.apps){actsView=v;actsPaint();}if(nt)nt.textContent=(v&&v.err)||"";return v;})
+    .then(r=>r.json()).then(v=>{if(v&&v.apps){actsView=v;actsPaint();}if(nt)nt.textContent=(v&&(v.err||v.note))||"";return v;})
     .catch(()=>{if(nt)nt.textContent="Couldn\u2019t save that.";});
 }
 (function(){
@@ -80644,10 +80679,12 @@ function sxVpn(v,g){
     const site=g("#about-site"),key=(txt,f)=>{const k=document.createElement("button");k.type="button";k.className="about-btn slim";k.textContent=txt;k.addEventListener("click",f);return k;};
     const lic=document.createElement("div");lic.id="sxv-lic";lic.hidden=true;
     SXV_LIC.forEach(([n,l])=>{const r=document.createElement("div");r.className="sxv-licrow";const a=document.createElement("b");a.textContent=n;const c=document.createElement("span");c.textContent=l;r.append(a,c);lic.appendChild(r);});
-    const lk=key("View",()=>{lic.hidden=!lic.hidden;lk.textContent=lic.hidden?"View":"Hide";lk.setAttribute("aria-expanded",lic.hidden?"false":"true");});
-    const web=sx3Row("Website","flyconcordefly.com",key("Open",()=>{if(site)site.click();}),"sxv-web");
-    const lr=sx3Row("Licences","The app and its typefaces",lk,"sxv-licr");
-    const gl=document.createElement("div");gl.className="sx-group";gl.id="sxv-g-links";gl.append(web,lr,lic);(notes||up||hero).after(gl);
+    const lk=key("Licences",()=>{});
+    const ft=document.createElement("div");ft.id="sxv-g-links";ft.className="sxv-foot";
+    const wl=key("flyconcordefly.com",()=>{if(site)site.click();});wl.id="sxv-web";wl.className="sxv-flink";
+    lk.textContent="Licences";lk.className="sxv-flink";lk.id="sxv-licr";
+    lk.onclick=null;lk.addEventListener("click",()=>{lic.hidden=!lic.hidden;lk.setAttribute("aria-expanded",lic.hidden?"false":"true");});
+    ft.append(wl,document.createTextNode(" · "),lk);ab.append(lic,ft);
     const s3=g("#p-about .sx3-site");if(s3)s3.classList.add("sx-gone");
     const sh=g("#p-about>.set-h");if(sh)sh.textContent="About";}
   // General: Appearance, then Voice (their own sections go)
@@ -80664,7 +80701,7 @@ function sxVpn(v,g){
      setTimeout(()=>{if(!mn.textContent)mn.textContent="Working\u2026";},0);},true);}
   // Your apps says what it is
   {const h=g("#p-acts>.set-h");if(h&&!g("#sxv-acts-sub")){const t=document.createElement("p");t.id="sxv-acts-sub";t.className="sxv-lede";
-    t.textContent="ConcordeAI can work in apps on this Mac when you ask it to. Each app is off until you turn it on.";h.after(t);}}
+    t.textContent="ConcordeAI can work in apps on this Mac when you ask it to. Type an app’s name below, like Music, and add it; switch it off any time.";h.after(t);}}
   // the rail's order: About first
   const ra=nav&&nav.querySelector('.snav[data-pane="p-about"]');if(ra)nav.insertBefore(ra,nav.firstElementChild);
   const body=g("#about-body");if(body&&ab)body.insertBefore(ab,body.firstElementChild);
