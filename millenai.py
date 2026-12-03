@@ -31674,7 +31674,8 @@ def server_mode_seats(e, mode: str, speeds=None) -> tuple:
         return [], "", 0
     ranked = srv_rank(server_only_cands(e), role, "normal", speeds)
     # the approved lineup first (6b786): Fast gemma4:12b, Thinking gpt-oss:20b, Pro gpt-oss:20b and gemma4:12b
-    lineup = srv_lineup_seats(ranked, mode, ranked)
+    _lu = globals().get("srv_lineup_seats")      # looked up softly: a source slice without the lineup seats as before
+    lineup = _lu(ranked, mode, ranked) if _lu is not None else []
     if lineup:
         return [m["label"] for m in lineup], "fits", len(ranked)
     if ranked:
@@ -62600,7 +62601,7 @@ html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #chat-inner:not(#_){ma
 html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer:not(#_){max-width:var(--hz-read-w);margin:0 auto 0 calc(50% - (var(--hz-read-w) + var(--hz-gutter) + var(--hz-marg-w))/2)}
 /* ==== QA-7 (6b787): end ==== */
 /* ==== SETTINGS AS THE VPN'S (per Patrick: "more closely mimic the VPN settings ... much more refined and detailed"):
-   ConcordeVPN's Settings, measured off its window: Space Grotesk for the words, IBM Plex Mono capitals spaced .2em for
+   the VPN app's Settings, measured off its window: Space Grotesk for the words, IBM Plex Mono capitals spaced .2em for
    the headings and the facts, hairline rows 60 high, white switches, squared keys, a still starfield; no globe. ==== */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_){--v-ui:'Inter',-apple-system,system-ui,sans-serif;--v-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
   --v-line:rgba(255,255,255,.085);--v-dim:#8e9099;--v-ink:#f1f1f4;--v-ink2:#c3c4cb}
@@ -62734,7 +62735,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card:hover{border-c
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card.current{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.08)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow .set-card .cur{position:absolute;top:-10px;right:12px;margin:0}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-sets .srv-hint{margin:12px 0 0;font:400 13.5px/19px var(--v-ui);color:var(--v-dim)}
-@media (max-width:760px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow{grid-template-columns:1fr}}
+@media (max-width:759.98px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) .srv-setrow{grid-template-columns:1fr}}
 /* Usage: the benchmark's controls each on a line with room */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm{margin-top:30px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .bm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
@@ -62750,6 +62751,9 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-group>:is(#ck-note,#turbo-note,.
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #manage-note.sxv-pnote{display:block;margin:10px 0 0;min-height:20px;padding:0;font:500 14px/20px var(--v-ui);letter-spacing:0;color:var(--v-ink2)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #manage-note.sxv-pnote:empty{display:block}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #plan-row .set-card:active{transform:scale(.99)}
+/* the keyboard's ring on a switch survives the squared look (the white switch's own box-shadow:none outranked it), and a window under 640 is the whole screen with no corners */
+html.hz.hz-kb #about-veil.sx3.sxv:not(#_):not(#_) .toggle-row:focus-visible .switch{box-shadow:0 0 0 2px #121217,0 0 0 4px var(--accent,#8fb3f5)}
+@media (max-width:640px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{border-radius:0;border:0}}
 /* ==== SETTINGS AS THE VPN'S: end ==== */
 </style>
 </head>
@@ -80140,7 +80144,7 @@ function sxSetSimplify(){
     p.appendChild(b);td.before(p);td.classList.add("sx-cfull");}
   sxNight(v,g);
   if(typeof sx3Build==="function")sx3Build(v,g);   // SETTINGS-3 (6b778): seven sections, a flat rail, the app's density
-  if(typeof sxVpn==="function")sxVpn(v,g);         // and dressed as ConcordeVPN's (per Patrick)
+  if(typeof sxVpn==="function")sxVpn(v,g);         // and dressed as the VPN app's (per Patrick)
 }
 // FIVE PANES (6b625, per Patrick): General is the updates and the microphone (the version with What's new and Check
 // now on one row, the channel, automatic checks, keeping the microphone ready); Appearance is Look and Effects; About is
@@ -80600,7 +80604,7 @@ function sx3Build(v,g){
 // SETTINGS AS THE VPN'S (per Patrick, after 7.0.2: "I want the AI settings to more closely mimic the VPN settings. The AI
 // ones just look kind of dry and like very new software, versus the VPN app where they look much more refined and
 // detailed"; and before: "the About page looks kind of bland, so we may have to pull some features out of General or
-// merge them together. Obviously, don't put V23 super speed in the corner"). ConcordeVPN's Settings, on SETTINGS-3's
+// merge them together. Obviously, don't put V23 super speed in the corner"). the VPN app's Settings, on SETTINGS-3's
 // nodes: the lockup and the machine's facts head the rail; About first, the version large, then the updates, the
 // website and the licences; General holds Appearance and Voice; spaced mono capitals over hairline rows, white
 // switches, squared keys, a still field of stars. The page's own nodes move, so their ids and handlers stay.

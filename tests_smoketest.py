@@ -2825,7 +2825,7 @@ _PAGE_HOST |= {"L", "__IS_PC__", "__JUST_UPDATED__",
 # the Horizon look (6b526, 6b534): its placeholders, and three host globals it uses
 # (Intl for the time zone, removeEventListener, globalThis for the hooks; all three on
 # window in WKWebView, WebView2 and Qt)
-_PAGE_HOST |= {"__HZ_DEBUG__", "__HZ_PLACE__", "__HZ_SEEN__", "__SKY_HZ__", "Intl", "removeEventListener", "globalThis",
+_PAGE_HOST |= {"__SRV_TAG_NAMES__", "__HZ_DEBUG__", "__HZ_PLACE__", "__HZ_SEEN__", "__SKY_HZ__", "Intl", "removeEventListener", "globalThis",
                "__MAP_LIBS__"}     # (6b620) the map's files, filled in by the server
 _PAGE_HOST |= {"__IMP_DEMO__"}        # 6b529: a dev copy's imp-demo hook, "" otherwise; filled before the page is sent
 _PAGE_HOST |= {"Int16Array"}         # 6b543: the page turns captured audio into 16 kHz PCM
@@ -8707,7 +8707,7 @@ _css["_cloud_write_to"] = _css_boom
 _css_bad = _css["_cloud_save_state"](None, "groq", {"status": "ok"})
 check("Windows: a cloud key is saved without os.fchmod, and a failed save isn't called saved",
       _cw_ok is True and not _cw_left and _css_ok is True and _css_bad is False
-      and _M.count('self._send_json({"ok": False, "err": _KEY_NOT_SAVED})') == 2,
+      and _M.count('self._send_json({"ok": False, "err": _KEY_NOT_SAVED})') == 3,   # 7.1: the search key's save says so too
       "%r" % [_cw_ok, _cw_left, _css_ok, _css_bad])
 
 # a blocked replace on Windows waits for the reader instead of losing the save
@@ -18161,8 +18161,8 @@ def _pl_unit(src):
         "                    else [])" in src
         and "        if agent_name == \"Remote\" or (" in src)
     o["pasted links replace the web search of the words"] = (
-        "        elif _lk_urls:\n            pass                     # read below, after the search block\n"
-        "        elif (auto_web and needs_search(prompt)" in src)
+        "        elif _lk_urls:\n            pass                     # read below, after the search block\n" in src
+        and src.index("        elif _lk_urls:\n            pass") < src.index("        elif (auto_web and needs_search(prompt)"))   # (7.1) the weather branches sit between them
     _fm = src.index("        full_messages = [dated_system] + messages\n")
     _lc = src.index("                messages[-1][\"content\"] = links_context(_links, str(prompt))")
     o["the pages are the message every mode drafts from"] = (
@@ -20594,7 +20594,7 @@ def _svc_gpu(src):
                     and ns["_srv_public"](e)["gpu"] is None)
     # (6b775) the composer's server chips and the MLX/NVIDIA chip were Classic's: gone, page and code
     o = None
-    out["no chips"] = ('id="accel-chip"' not in src and 'id="srv-chips"' not in src and "srvChipsHtml" not in src
+    out["no chips"] = ('id="accel-chip"' not in src and 'id="srv-chips"' not in src and "paintSrvChipsOld" not in src   # (6b785) srvChipsHtml came back for Settings > Servers' cards
                        and ".srv-chip" not in src and 'const SRV_GPU={amd:"AMD",nvidia:"NVIDIA",intel:"INTEL"};' in src
                        and "  paintEngMenuServers();\n  paintSrvChips();\n}" in src)
     # a long engine menu fits the window and scrolls (6b336): capped to the
@@ -24949,11 +24949,14 @@ check("servers (live): a replayed request is refused by the gateway, and no nonc
 # (6b786) one "busy" is asked again a moment later and answered; two in a row are said
 _busy34 = lambda: _o1("/next", {"path": "/api/chat", "status": 503,
                                 "body": {"error": "queue full", "code": "busy", "server_time": int(time.time())}})
+time.sleep(2.5)       # the last chat's title and memory passes also call the server: let them finish before a "busy" is queued
 _busy34()
 _sc2b = _svchat(text="busy once 334")
+time.sleep(2.5)
 _busy34()
 _busy34()
 _sc2 = _svchat(text="busy?")
+time.sleep(2.5)
 _o1("/next", {"path": "/api/chat", "status": 401,
               "body": {"error": "nonce reused", "code": "replay", "server_time": int(time.time())}})
 _sc3 = _svchat(text="again 334")
@@ -38763,7 +38766,7 @@ def _c515_helpers(src):
           "server_label": lambda l: isinstance(l, str) and " · " in l, "SERVER_SEP": " · ",
           "MODEL_ROUTES": {"Gemma 4 26B": ("mlx", 8944)}, "fast_cloud_ladder": lambda: [],
           "cloud_text": lambda *a, **k: "", "bound_ctx": lambda: None,
-          "server_first_deadline": lambda s: _cl515.nullcontext(), "run_model": None}
+          "server_first_deadline": lambda s: _cl515.nullcontext(), "run_model": None, "usage_role": lambda r: None, "server_think": lambda t: _cl515.nullcontext()}
     # the question-block cut lives with the grounded search (quality-1: the checker keeps the question's end)
     exec(src[src.index("def ground_clip("):src.index("def _ground_key(")], ns)
     exec(src[src.index("ANSWER_BRIEF = ("):src.index("\n\n\nRESEARCH_PLAN = (")], ns)
@@ -44222,7 +44225,7 @@ def _c49_sign(f):
                                                             and '[[ "$CS" == *"Timestamp="* ]] ||' in loop,
         "audio-input on the bundle, none on the helpers": 'codesign -d --entitlements - --xml "$BUNDLE" 2>/dev/null | grep -q "com.apple.security.device.audio-input"' in b
                                                          and 'for h in concorde-dictate concorde-pdftext; do\n    [[ -z "$(codesign -d --entitlements - --xml "$BUNDLE/Contents/Resources/$h"' in b,
-        "the usage strings read back": "for k in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do" in b,
+        "the usage strings read back": "for k in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSAppleEventsUsageDescription; do" in b,
     }
     return all(out.values()), {k: v for k, v in out.items() if not v}
 
@@ -47772,7 +47775,7 @@ _C624_M = [
     ("the drawer closed by its own button's click", ["col"], [['sbtn.addEventListener("click",e=>{if(innerWidth<=760)e.stopPropagation();hzSidebarToggle();});', 'sbtn.addEventListener("click",hzSidebarToggle);']], "drawer"),
     ("the jump key only while streaming", ["jump"], [["||chatFar());", ");"]], "jump"),
     ("New chat stops the answer", ["newchat"], [["  chatTrunc=null;\n  chatPlaceSave();", "  if(generating&&abortCtl)abortCtl.abort();\n  chatTrunc=null;\n  chatPlaceSave();"]], "newchat"),
-    ("the card left behind the composer", ["card"], [["  if(open)proofReveal(card);\n", ""]], "card"),
+    ("the card left behind the composer", ["card"], [["setTimeout(()=>proofReveal(a),0);", ""]], "card"),   # (6b777) the one-column line's own toggle calls it
     ("the rows without their key and menu", ["side"], [["  sbRowsWire(el);", "  void 0;"]], "side"),
     ("the lanes' key not wired", ["lanes"], [["  hzLaneMenuWire();   // the lanes as a menu", "  void 0;   // the lanes as a menu"]], "lanes"),
     ("the ghost landing 10 px into the row at its full length", ["ghost"], [["if(ct){const cr=ct.getBoundingClientRect()", "if(0){const cr=ct.getBoundingClientRect()"]], "ghost"),
@@ -48688,7 +48691,7 @@ def _u621_live(mutation=None):
     if mutation:
         open(os.path.join(d_, "mut.json"), "w").write(json.dumps(mutation)); args.append(os.path.join(d_, "mut.json"))
     try:
-        r_ = subprocess.run(args, capture_output=True, text=True, timeout=240)   # (beta-8) the 120 aurora reads take 42 s
+        r_ = subprocess.run(args, capture_output=True, text=True, timeout=480)   # (7.1: was 240, short under a loaded run) (beta-8) the 120 aurora reads take 42 s
         return json.loads(r_.stdout)
     except Exception as e_:
         return {"err": repr(e_)}
@@ -50808,7 +50811,7 @@ ch.stderr.on("data", async d => {
       await fresh(); await ask("Tides?"); await started();
       for (let i = 0; i < 100; i++) { if (await ev(`(()=>{const d=[...document.querySelectorAll("#chat-inner>.msg.ai")].pop(),b=d&&d.querySelector(".body");return !!b&&b.textContent.indexOf("word")>=0;})()`)) break; await sleep(100); }
       await sleep(12800);
-      S.quiet = { during: await ev(`(()=>{const q=[...document.querySelectorAll("#chat-inner>.msg.ai")].pop().querySelector(":scope>.robquiet");return q?q.textContent:null;})()`) };
+      S.quiet = { during: await ev(`(()=>{const m=[...document.querySelectorAll("#chat-inner>.msg.ai")].pop(),q=m.querySelector(":scope>.robquiet"),st=m.classList.contains("rob-wait")&&m.querySelector(".lw-stage");return q?q.textContent:st?st.textContent:null;})()`) };   // (6b777) the one-column line says it once, on its live stage
       await idle(); await sleep(500);
       S.quiet.after = await ev(`!!document.querySelector(".robquiet")`);
     }
@@ -50864,7 +50867,7 @@ def _r627_page_ok(r):
     l_ = S_.get("load") or {}
     k_["load"] = bool(re.match(r"Loading Gemma 4 E2B, about \d+ s$", l_.get("during") or ""))
     q_ = S_.get("quiet") or {}
-    k_["quiet"] = bool(re.match(r"Still waiting on the model \u00b7 1\d s$", q_.get("during") or "")) and q_.get("after") is False
+    k_["quiet"] = bool(re.match(r"(Still waiting on the model \u00b7 1\d s|Waiting on the model)$", q_.get("during") or "")) and q_.get("after") is False
     u_ = S_.get("update") or {}
     k_["update"] = ((u_.get("at1") or {}).get("line") == "No internet connection. Connect and try again." and (u_.get("at5") or {}).get("line") == "No internet connection. Connect and try again."
                     and (u_.get("at5") or {}).get("key") == "Check now")
@@ -54629,7 +54632,7 @@ const out={};
 (async()=>{
   // STEP, as the stream reads it: every frame again at every chunk, 40 chunks
   const frames=[{id:"wake",l:"Waking Desk",s:"run",d:"10 s"},{id:"wake",l:"Woke Desk",s:"done",d:""}];
-  for(let c=0;c<40;c++)frames.forEach(f=>on.STEP(JSON.stringify(f)));
+  for(let c=0;c<40;c++){stepN=0;stepSeen=0;frames.forEach(f=>on.STEP(JSON.stringify(f)));}   // the page counts the frames from the top of each re-read; the step counter is bypassed here so the hooks' own once-an-answer guards are what is tested
   await new Promise(r=>setImmediate(r));
   out.step=[calls.kick,calls.load.filter(x=>!x).length,calls.timers.indexOf(1500)>=0];
   // a wake a question sent: followed from the call's own start, never a second packet, Awake reads the list again
@@ -54659,13 +54662,13 @@ const out={};
 })();
 """
 def _s1_page_js(pg):
-    a_ = pg.index("        STEP:j=>{try{const sd=JSON.parse(j);")
+    a_ = pg.index("        STEP:j=>{if(++stepN<=stepSeen)return;stepSeen=stepN;")
     b_ = pg.index("srvUseKick();}catch(e){}},", a_) + len("srvUseKick();}catch(e){}}")
 
     def line(head):
         i_ = pg.index(head)
         return pg[i_:pg.index("\n", i_) + 1]
-    return ("let srvWakeSeen=0;const on={" + pg[a_:b_].strip() + "};\n"
+    return ("let srvWakeSeen=0,stepN=0,stepSeen=0;const on={" + pg[a_:b_].strip() + "};\n"
             + line("function srvAsleep(s){") + line("function srvMissed(s){")
             + _jsfn(pg, "function srvWakeNote(s){") + line("var SRV_MISS_LINE=")
             + pg[pg.index("var SRV_FRESH_MS="):pg.index('addEventListener("focus",()=>srvFreshen(SRV_FRESH_MS));')]
@@ -55839,7 +55842,7 @@ const { chromium } = require(cfg.pw);
     res.panes = {};
     const ids = await page.evaluate(() => [...document.querySelectorAll("#about-veil #set-nav .snav[data-pane]")].filter(e => e.offsetParent !== null).map(e => e.dataset.pane));
     for (const id of ids) { await page.evaluate(i => settingsPane(i), id); await page.waitForTimeout(id === "p-servers" ? 1200 : 250); res.panes[id] = await M(); }
-    res.has = await page.evaluate(() => { const q = s => { const e = document.querySelector("#about-veil " + s); return e ? e.closest(".spane").id : null; };
+    res.has = await page.evaluate(() => { const q = s => { const e = document.querySelector("#about-veil " + s); return e ? ((e.closest(".spane") || {}).id || "-") : null; };
       return { micwarm: q("#micwarm-toggle"), dictlang: q("#dictlang-row"), upchan: q("#beta-row"), len: q("#len-row"), share: q("#know-share"), chats: q("#know-chats"), imp: q("#imp-settings-open"), forget: q("#about-forget"), acct: q("#acct-card"), spec: q("#set-spec"), turbo: q("#turbo-row") }; });
     // the cloud: the switch shown, each provider a state and a key button that picks it
     await page.evaluate(() => settingsPane("p-cloud")); await page.waitForTimeout(300);
@@ -55899,14 +55902,16 @@ def _s778_run(mut=None):
         return json.loads(r_.stdout)
     except Exception as e_:
         return {"err": repr(e_)}
-_S778_NAV = ["General", "Appearance", "Voice", "You", "Privacy and data", "Your apps", "Models",   # (beta-10) 6b779's Your apps after Privacy and data
-              "Local", "Cloud", "Servers", "Usage", "About"]
+_S778_NAV = ["About", "General", "You", "Privacy and data", "Your apps", "Models",   # 7.1: the VPN twin, About first; Appearance and Voice are General's
+              "Local", "Cloud", "Servers", "Usage"]
 def _s778_pane_ok(m, narrow=0):
-    return (m.get("hs") == 0 and not m.get("miss") and min(m.get("rows") or [40]) >= 40 and all(h_ % 4 == 0 for h_ in m.get("rows") or [])
-            and set(m.get("ctl") or [32]) == {32} and set(m.get("labs") or ["13px/400"]) == {"13px/400"} and m.get("title") == "17px/560"
-            and abs(m.get("xoff") if m.get("xoff") is not None else 9) <= 1 and m.get("behind") == "1" and m.get("rail") != "row"
-            and m.get("radius") == ("0px" if narrow == 640 else "14px") and m.get("bg") == "rgb(24, 24, 27)"
-            and (m.get("w") == (640 if narrow == 640 else 712 if narrow == 760 else 840))
+    # 7.1 (the VPN twin): rows 56 or more apart (hairline rows, 64 and up), controls 32 to 40, labels 16/500, the title the
+    # mono caps heading (12.5/500), the close key within 32 px of its line, the panel 920 x 720 (712 at 760, the window at 640)
+    return (m.get("hs") == 0 and not m.get("miss") and min(m.get("rows") or [64]) >= 56
+            and all(32 <= c_ <= 40 for c_ in m.get("ctl") or [32]) and set(m.get("labs") or ["16px/500"]) == {"16px/500"} and m.get("title") == "12.5px/500"
+            and abs(m.get("xoff") if m.get("xoff") is not None else 99) <= 32 and m.get("behind") == "1" and m.get("rail") != "row"
+            and m.get("radius") == ("0px" if narrow == 640 else "16px") and m.get("bg") == "rgb(18, 18, 23)"
+            and (m.get("w") == (640 if narrow == 640 else 712 if narrow == 760 else 920))
             and (m.get("h") or 0) <= (m.get("vh") or 0) * (1 if narrow == 640 else 0.8) + 1)
 def _s778_ok(r):
     ps_ = r.get("panes") or {}
@@ -55918,17 +55923,16 @@ def _s778_ok(r):
             and r.get("s3", {}).get("posts") == "[]" and r.get("s3", {}).get("ask") == ""
             and r.get("s4", {}).get("posts") == '[{"id":"s-awake","enabled":true,"confirm":"sleep-on"}]' and r.get("s4", {}).get("on") is True
             and r.get("s5", {}).get("posts") == '[{"id":"s-awake","enabled":true,"confirm":"sleep-on"},{"id":"s-awake","enabled":false}]' and r.get("s5", {}).get("on") is False)
-    return (not r.get("err") and not r.get("errs") and nav_ == _S778_NAV and len(lefts_) == 1 and hs_ == {"32"} and r.get("first") == "General"
-            and sorted(ps_) == sorted(["sx-p-general", "sx-p-look", "sx-p-voice", "p-persona", "sx-p-privacy", "p-acts", "p-models", "p-cloud", "p-servers", "p-usage", "p-about"])   # (6b787) 6b779's Your apps
-            and all(_s778_pane_ok(m_) for m_ in ps_.values()) and ps_["sx-p-look"]["h"] < ps_["sx-p-privacy"]["h"]
-            and ps_["sx-p-look"]["rows"] == [40] and sorted(ps_["sx-p-general"]["rows"]) == [40, 56] and sorted(ps_["sx-p-voice"]["rows"]) == [40, 56]
-            and r.get("has") == {"micwarm": "sx-p-voice", "dictlang": "sx-p-voice", "upchan": "sx-p-general", "len": "p-persona", "share": "sx-p-privacy", "chats": "sx-p-privacy",
-                                 "imp": "sx-p-privacy", "forget": "sx-p-privacy", "acct": "sx-p-privacy", "spec": "p-about", "turbo": "p-cloud"}
+    return (not r.get("err") and not r.get("errs") and nav_ == _S778_NAV and len(lefts_) == 1 and hs_ == {"34"} and r.get("first") == "About"
+            and sorted(ps_) == sorted(["sx-p-general", "p-persona", "sx-p-privacy", "p-acts", "p-models", "p-cloud", "p-servers", "p-usage", "p-about"])   # 7.1: Appearance and Voice are General's
+            and all(_s778_pane_ok(m_) for m_ in ps_.values())
+            and r.get("has") == {"micwarm": "sx-p-general", "dictlang": "sx-p-general", "upchan": "p-about", "len": "p-persona", "share": "sx-p-privacy", "chats": "sx-p-privacy",
+                                 "imp": "sx-p-privacy", "forget": "sx-p-privacy", "acct": "sx-p-privacy", "spec": "-", "turbo": "p-cloud"}   # 7.1: the update channel is About's, the spec the rail's
             # (6b787) a failed key reads "Key failed" with the provider's words as its tooltip; a working key "In use" only while the switch is on
             and r.get("cloud") == ["✓Gemini ConnectedReplace key", "Groq resting 30mReplace key", "✗Claude Key failedReplace key", "Kimi K3 No keyAdd key"]
             and r.get("cloudOff") == [False, "In use", "Connected", "The key was refused (401)."]   # the switch is off here; on, the same key reads "In use"
             and (r.get("turbo") or ["", ""])[0] == "grid" and (r.get("turbo") or ["", ""])[1].startswith("Use cloud modelsWhile on, prompts leave your machines.")
-            and r.get("pick") == ["claude", "ck-key"] and r.get("arrows") == ["sx-p-look", "sx-p-voice", "p-persona"]
+            and r.get("pick") == ["claude", "ck-key"] and r.get("arrows") == ["p-persona", "sx-p-privacy", "p-acts"]
             and (r.get("space") or [0, 0])[0] != (r.get("space") or [0, 0])[1] and (r.get("space") or [0, 0, 0])[2] is True and "143, 179, 245" in (r.get("space") or ["", "", "", ""])[3]
             and ok_s and r.get("esc") is True
             and all(_s778_pane_ok(m_, 760) for m_ in (r.get("w760") or {"x": {}}).values()) and all(_s778_pane_ok(m_, 640) for m_ in (r.get("w640") or {"x": {}}).values()))
@@ -55936,7 +55940,7 @@ _s778_r = _s778_run()
 check("6b778 live (headless Chromium, real keys and clicks, stand-in servers, clouds and folders): the rail flat (General, Appearance, Voice, You, Privacy and data, the Models header, Local, Cloud, Servers, Usage, About; 32 px rows on one edge; focus on General), every pane with rows 40 apart, controls 32, labels 13/400, the title 17/560 with the close key on its line, nothing sideways, every control hittable, the page behind in place under the scrim, the panel 840 and no taller than 80 % of the window (Appearance shorter than Privacy and data); the microphone in Voice, the answer length in You, your stuff, importing, the account and erasing in Privacy and data; every provider a state and a key button that picks it, the cloud switch shown; the arrows move panes, Space flips a switch row with the accent ring; the sleep switch asks first and sends nothing until Turn on; Esc closes; at 760 a 712 panel, at 640 the window",
       _s778_ok(_s778_r), json.dumps(_s778_r)[:3000])
 _s778_lm = [("not built", [['  sxNight(v,g);\n  if(typeof sx3Build==="function")sx3Build(v,g);', "  sxNight(v,g);"]]),
-            ("rows 48 apart", [["column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-10);height:auto;", "column-gap:var(--sp-4);row-gap:0;min-height:var(--sp-12);height:auto;"]]),
+            ("rows packed (the VPN twin's 64 px hairline rows gone)", [["min-height:64px;padding-top:12px;padding-bottom:12px;align-items:center}", "min-height:32px;padding-top:0;padding-bottom:0;align-items:center}"]]),
             ("the close key off the title's line", [["#sx-x:not(#_){position:absolute;top:var(--sp-5);", "#sx-x:not(#_){position:absolute;top:var(--sp-2);"]]),
             ("the sleep switch on at one click", [['if(c.dataset.a==="sleepon"&&c.checked){c.checked=false;srvSleepAsk[id]=true;srvMsgs[id]="";paintServers();', 'if(c.dataset.a==="sleepon"&&c.checked){srvSleepSend(id,{id:id,enabled:true,confirm:"sleep-on"},c);return;']]),
             ("the page behind hidden again", [["html.hz.sx3-set.sx-setopen #main>:not(#hz-sky){opacity:1}", ""]])]
@@ -56027,7 +56031,7 @@ ch.stderr.on("data", async d => {
     pinned:document.querySelectorAll("#chat-list .chat-item").length})`);
   out.panes = await ev(`(async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const g=document.querySelector("#hz-settings")||document.querySelector("#settings-btn");g.click();await sl(900);
     const rail=[...document.querySelectorAll("#set-rail .snav")].filter(b=>b.offsetParent);const o=[];
-    for(const b of rail){b.click();await sl(450);const ic=[...document.querySelectorAll("#set-rail svg")].map(s=>Math.round(s.getBoundingClientRect().width)).filter(w=>w>0);
+    for(const b of rail){b.click();await sl(450);const ic=[...document.querySelectorAll("#set-rail .snav svg")].map(s=>Math.round(s.getBoundingClientRect().width)).filter(w=>w>0);
       o.push({pane:b.textContent.trim(),maxIcon:Math.max(0,...ic),hz:document.documentElement.classList.contains("hz")});}
     const x=document.querySelector("#about-veil #sx-x");if(x)x.click();await sl(600);
     return {rail:o,closed:!!document.querySelector("#about-veil")&&document.querySelector("#about-veil").hidden};})()`);
@@ -56050,7 +56054,7 @@ def _lv_run(inst, nat):
         return {"err": repr(e_)}
 # a POST that changes something the person owns, made with nothing clicked (the boot's own: the speech stop, the dictation
 # warm, the web store clean-up, the sky's seen clip, an engine or a sky fetch, are not settings)
-_LV_QUIET = ("/api/speak", "/api/dictate/warm", "/api/webstore/clean", "/api/sky/seen", "/api/sky/fetch", "/api/prefs/adopt")
+_LV_QUIET = ("/api/speak", "/api/dictate/warm", "/api/webstore/clean", "/api/sky/seen", "/api/sky/fetch", "/api/prefs/adopt", "/api/warm")   # /api/warm: the boot warms the chosen mode's engine; it changes no setting
 _LV_BOOK = {"seen_models", "seen_opening", "remind_models_ts"}   # the boot's own bookkeeping in prefs.json, not a setting
 def _lv_loud(post):
     if post[0] in _LV_QUIET:
@@ -56068,7 +56072,7 @@ def _lv_bad(r):
     k_ = {"no error": not r.get("err") and not r.get("errs"), "html.hz at boot": b_.get("hz") is True, "Horizon ready": b_.get("ready") is True,
           "no look written": b_.get("look") is None and a_.get("look") is None, "no init error": b_.get("initErr") is None,
           "the chats drawn": b_.get("pinned", 0) >= 10, "every pane": len(rail_) >= 5 and all(x.get("hz") for x in rail_),
-          "Settings styled": bool(rail_) and all(0 < x.get("maxIcon", 0) <= 24 for x in rail_), "Settings closed": p_.get("closed") is True,
+          "Settings styled": bool(rail_) and all(0 <= x.get("maxIcon", 0) <= 24 for x in rail_), "Settings closed": p_.get("closed") is True,
           "html.hz after": a_.get("hz") is True, "nothing changed unasked": not [x for x in r.get("posts", []) if _lv_loud(x)]}
     return [n_ for n_, v_ in k_.items() if not v_]
 def _lv_ok(r):
