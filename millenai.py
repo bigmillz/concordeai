@@ -62667,7 +62667,12 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sl-menu{height:40px;border-radius:1
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) :is(input[type=text],input[type=password],input[type=search],input[type=number],input:not([type]),textarea){border-radius:11px;border:1px solid rgba(255,255,255,.1);background:#0d0d11;font:400 15px/1.3 var(--v-ui)}
 /* About: the version large in the wide face, one line under it, as the VPN's */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 22px;padding:12px 0 4px;background:none;border-radius:0}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock{display:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{text-align:center}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock{display:inline-flex;margin:0 0 10px}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock svg{filter:none}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock b{font-family:'Michroma',var(--v-ui);font-weight:400;letter-spacing:.04em;text-transform:none;color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock b b{font-weight:700}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abtag{font:400 var(--fs-12)/16px 'Michroma',var(--v-ui);letter-spacing:.16em;text-transform:uppercase;color:var(--v-dim);margin:-2px 0 6px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abver{font:400 52px/1.1 'Michroma',var(--v-ui);letter-spacing:.02em;color:#fafafc;text-shadow:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-absub{margin:0;font:400 15px/20px var(--v-ui);color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-about #sx-g-updates>:first-child{border-top:1px solid var(--v-line)}
@@ -62695,7 +62700,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-spec>div.sxv-orig{display:none!
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-title{font:500 11.5px/18px var(--v-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--v-dim)}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #bm .us-head svg{display:none}
 /* TIDIED (7.1 beta 2, per Patrick: "things that are misaligned, things without boxes around them, things that are stuffed together") */
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sx-abhero .sx-abver{font-family:'Michroma','Space Grotesk',sans-serif!important;font-size:40px;letter-spacing:.03em;text-transform:uppercase}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #sx-abhero .sx-abver{font-family:'Michroma','Space Grotesk',sans-serif!important;font-size:40px;letter-spacing:.03em}
 /* the x has a strip of its own: nothing scrolls under it */
 @media (min-width:641px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #set-main{padding-top:54px;box-sizing:border-box}html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-body{padding-top:0}}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-lede{margin:0 0 14px;font:400 14px/20px var(--v-ui);color:var(--v-dim)}
@@ -80200,7 +80205,10 @@ function sxSetPanes(v,g){
   // the lockup, the version large under them in the Ultra ice, then the facts line and the site as before
   const hero=document.createElement("div");hero.id="sx-abhero";hero.className="sx-abhero";
   hero.innerHTML='<span class="vghost sx-ablock"><svg viewBox="2 2.3 19.6 16.4" aria-hidden="true"><defs><linearGradient id="sx-ab-vmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#787e89"/><stop offset=".55" stop-color="#b7bcc6"/><stop offset="1" stop-color="#f4f5f8"/></linearGradient></defs><g stroke="url(#sx-ab-vmg)" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>Concorde<b>AI</b></b></span><div class="sx-abver"></div>';
-  hero.querySelector(".sx-abver").textContent=ver||"";line.before(hero);
+  {const vm=/^(\d+(?:\.\d+)*)\s*(.*)$/.exec(ver||""),vb=hero.querySelector(".sx-abver");
+    vb.textContent=vm?vm[1]:(ver||"");   // the number large; "nightly b690ba6" or "beta 2" small under it
+    if(vm&&vm[2]){const tg=document.createElement("div");tg.className="sx-abtag";tg.textContent=vm[2].charAt(0).toUpperCase()+vm[2].slice(1);vb.after(tg);}}
+  line.before(hero);
   if(site){site.classList.add("sx-site");ab.appendChild(site);}
   sxAboutLine(v);if(sp&&window.MutationObserver)new MutationObserver(()=>sxAboutLine(v)).observe(sp,{childList:true,characterData:true,subtree:true});
   body.insertBefore(gen,ab);body.insertBefore(look,ab);
