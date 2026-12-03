@@ -62762,6 +62762,11 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-foot{margin:auto 0 0;padding-to
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-flink{all:unset;cursor:pointer;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-ink2);text-decoration:underline;text-underline-offset:3px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-flink:hover{color:var(--v-ink)}
 html.hz.hz-kb #about-veil.sx3.sxv:not(#_):not(#_) .sxv-flink:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* a lower preset offers to remove the models it doesn't use */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #plan-trim{margin:14px 0 0;padding:14px 16px;border:1px solid var(--v-line);border-radius:var(--r-ctl)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #plan-trim .pt-t{font:500 var(--fs-13)/20px var(--v-ui);color:var(--v-ink)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #plan-trim .pt-l{margin:6px 0 0;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #plan-trim .pt-a{display:flex;gap:8px;margin:12px 0 0}
 /* Cloud: the names start at the edge when no row has a mark */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models:not(:has(.ckt,.ckx,.ckz)) .ckn{display:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #ck-models:not(:has(.ckt,.ckx,.ckz)) .ckm{grid-template-columns:minmax(0,1fr) auto auto}
@@ -75642,18 +75647,58 @@ $("#plan-row").addEventListener("click",async e=>{
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify({plan:c.dataset.set})})).json();}
   catch(e2){$("#manage-note").textContent="Couldn\u2019t start. Try again.";return;}
-  plansRefresh();
+  await plansRefresh();
   if(!(r.started||[]).length){
     $("#manage-note").textContent=r.n
       ?"Already installed"
       :"Nothing to install";
+    trimOffer(c.dataset.set);
     return;
   }
   $("#manage-note").textContent="downloading "+r.started.length+" model"
     +(r.started.length>1?"s":"")+" \u00b7 "+r.gb+" GB"
     +(r.already?" ("+r.already+" already here)":"")+" \u2014 starting\u2026";
+  trimOffer(c.dataset.set);
   manageTick();
 });
+// A LOWER SET OFFERS TO CLEAN UP (7.1, per Patrick: "if someone selects a lower preset, they should be given the option
+// to clean out the models they don't need"). Picking a set still removes nothing by itself; under the cards it names
+// the installed models that set doesn't use and the room they take, and one button removes them (the starter stays).
+const TRIM_KEEP=new Set(["Llama 3.2 1B"]);
+function trimExtras(key){
+  const s=lastSetup||{},set=(s.sets||{})[key];if(!set)return [];
+  const want=new Set(set.labels||[]);
+  return (s.models||[]).filter(m=>!ROS_SKIP.has(m.label)&&m.status==="ready"&&!want.has(m.label)&&!TRIM_KEEP.has(m.label));
+}
+function trimClose(){const b=$("#plan-trim");if(b)b.remove();}
+function trimOffer(key){
+  trimClose();
+  const ex=trimExtras(key),nm=$("#manage-note");if(!ex.length||!nm)return;
+  const gb=ex.reduce((a,m)=>a+(+m.est_gb||0),0),n=ex.length;
+  const box=document.createElement("div");box.id="plan-trim";box.setAttribute("role","group");box.setAttribute("aria-label","Remove models");
+  const t=document.createElement("div");t.className="pt-t";
+  t.textContent=(SET_NAMES[key]||"This set")+" doesn\u2019t use "+(n===1?"1 model":n+" models")+" you have installed. Remove "+(n===1?"it":"them")+" to free "+muGB(gb)+"?";
+  const l=document.createElement("div");l.className="pt-l";l.textContent=ex.map(m=>m.label).join(", ");
+  const a=document.createElement("div");a.className="pt-a";
+  const rm=document.createElement("button");rm.type="button";rm.className="about-btn slim";rm.id="plan-trim-go";rm.textContent="Remove "+(n===1?"it":n+" models");
+  const kp=document.createElement("button");kp.type="button";kp.className="about-btn slim ghost";kp.id="plan-trim-keep";kp.textContent="Keep them";
+  kp.addEventListener("click",trimClose);
+  rm.addEventListener("click",async()=>{
+    rm.disabled=kp.disabled=true;rm.textContent="Removing\u2026";
+    let gone=0,freed=0,bad=0;
+    try{
+      for(let i=0;i<ex.length;i+=20){
+        const r=await(await api("/api/model/remove",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({labels:ex.slice(i,i+20).map(m=>m.label)})})).json();
+        gone+=(r.removed||[]).length;freed+=+r.freed_gb||0;bad+=(r.errors||[]).length;
+      }
+    }catch(e2){bad=n-gone;}
+    trimClose();
+    nm.textContent=(gone?"Removed "+(gone===1?"1 model":gone+" models")+" \u00b7 "+muGB(freed)+" freed":"Nothing was removed")+(bad?" \u00b7 "+bad+" couldn\u2019t be removed":"");
+    await plansRefresh();paintRoster(lastSetup,lastCloud);
+  });
+  a.append(rm,kp);box.append(t,l,a);nm.after(box);
+}
 $("#roster").addEventListener("click",async e=>{
   const i=e.target.closest(".rin");if(!i)return;
   // a giant asks once more, naming the size (6b314): one stray click

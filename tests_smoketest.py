@@ -57520,6 +57520,23 @@ try:
                       headers={"Content-Type": "application/json"})
 except Exception as _e779:
     _a779_buf += "\n<<%r>>" % _e779
+
+# 7.1 (per Patrick: "if someone selects a lower preset, they should be given the option to clean out the models they don't
+# need"): a set still removes nothing by itself; the offer names what the set doesn't use (never the starter, a studio or a
+# model still downloading) and one button sends them to /api/model/remove
+_t_fn = _jsfn(page, "function trimExtras(key){")
+_t_js = ("const ROS_SKIP=new Set(['Ollama engine','Image generation','Video generation']);const TRIM_KEEP=new Set(['Llama 3.2 1B']);"
+         "let lastSetup={sets:{light:{labels:['Llama 3.2 1B','Gemma 4 12B']},everything:{labels:['A','B','C']}},"
+         "models:[{label:'Llama 3.2 1B',status:'ready',est_gb:1},{label:'Gemma 4 12B',status:'ready',est_gb:8},{label:'Gemma 4 26B',status:'ready',est_gb:16},"
+         "{label:'GPT-OSS 20B',status:'downloading',est_gb:12},{label:'Image generation',status:'ready',est_gb:6},{label:'Qwen 3 8B',status:'ready',est_gb:5}]};"
+         + _t_fn + "console.log(JSON.stringify({light:trimExtras('light').map(m=>m.label),every:trimExtras('everything').map(m=>m.label),none:trimExtras('nope')}));")
+_t_r = _node_json(_t_js, "t_trim.js")
+check("7.1 a lower set offers to remove the models it doesn't use: the installed ones outside it (not the starter, a studio or a download in progress), "
+      "a bigger set has nothing to remove, and the button sends them to /api/model/remove",
+      _t_r["light"] == ["Gemma 4 26B", "Qwen 3 8B"] and _t_r["every"] == ["Gemma 4 12B", "Gemma 4 26B", "Qwen 3 8B"] and _t_r["none"] == []
+      and "trimOffer(c.dataset.set);" in page and 'api("/api/model/remove"' in _jsfn(page, "function trimOffer(key){") and "await plansRefresh();" in page,
+      "%r" % _t_r)
+
 _a779_run[0] = False
 _ACT.stop()
 _a779_st = {}
