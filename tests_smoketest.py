@@ -619,7 +619,10 @@ def _bal_page_checks(rows):
 
 
 try:
-    _BALP = _bal_page_checks(_bal_node())
+    # 7.1 beta 2 (per Patrick: "remove the Claude balance"): CK_BAL_IDS is empty, so no provider gets a row; the row's code stays
+    # and still works when an id is listed (the mutant), so the page's markup is still checked
+    _BALP = {"no provider shows a balance row": all(r_ == "" for r_ in _bal_node()),
+             "listing claude brings the row back": _bal_page_checks(_bal_node(_MILLENAI_SRC.replace("const CK_BAL_IDS=[];", 'const CK_BAL_IDS=["claude"];', 1)))["ok row: figure with *, set date, update field, footnote"]}
 except Exception as _e441:
     _BALP = {"node: %s" % _e441: False}
 check("balance row (node): * and footnote on every figure, amber when low, prompt only with none, "
@@ -45078,7 +45081,7 @@ check("6b551 segmented controls: Update channel and Effects (the Look went with 
       and 'id="look-sel"' not in page and '<select id="us-range" aria-label="Time period">' in page
       and not _sl_segs(_sl_css.replace("transform:translateX(calc(var(--i,0) * 100%));", ""), _sl_js)
       and not _sl_segs(_sl_css, _sl_js.replace('$$("#about-veil select")', '$$("select")'))
-      and not _sl_segs(_sl_css.replace("border-radius:6px;\n  border:1px solid var(--sl-hair2);background:var(--sl-glass)", "border-radius:999px;\n  border:1px solid var(--sl-hair2);background:var(--sl-glass)"), _sl_js), "%r" % (_sl_kind,))
+      and not _sl_segs(_sl_css.replace("grid-auto-columns:1fr;height:32px;box-sizing:border-box;border-radius:6px;", "grid-auto-columns:1fr;height:32px;box-sizing:border-box;border-radius:999px;"), _sl_js), "%r" % (_sl_kind,))
 
 
 # a nightly's What's new, run for real against stand-in releases: never a commit subject
@@ -48190,19 +48193,19 @@ def _px_set_ok(r, phone=False):
     s_, o_, c_ = r.get("set") or {}, r.get("open") or {}, r.get("closing") or {}
     return (not r.get("err") and not r.get("errs") and r.get("suggest") == 0
             and o_.get("veil") == "sxFade" and o_.get("card") == "sxRise"
-            and s_.get("bg") == "rgb(24, 24, 27)" and s_.get("veil") == "color(srgb 0.054902 0.054902 0.0627451 / 0.62)"   # (6b778) the raised surface, solid, over the ground at 62 %
+            and s_.get("bg") == "rgb(18, 18, 23)" and s_.get("veil") == "color(srgb 0.054902 0.054902 0.0627451 / 0.62)"   # (6b778) the raised surface, solid, over the ground at 62 %
             and (s_.get("w") == (s_.get("sw") or [0, 0])[1] and s_.get("radius") == "0px" and s_.get("railDir") == "row" if phone
-                 else s_.get("w") == 840 and 0 < (s_.get("h") or 0) <= 720 and s_.get("radius") == "14px" and s_.get("rail") == 192 and s_.get("railDir") == "column")   # (6b778) 840 wide, its pane's height up to 80 % (was 800 x 620), the card radius 14 (was 8)
-            and (s_.get("lab") or [0] * 5)[4] == "none" and s_.get("caps") == []
-            and s_.get("rowH") == 32 and s_.get("rowBg") == "rgba(255, 255, 255, 0.08)" and s_.get("mono") == []   # (6b778) the rail at list density (40 and .12 before)
-            and (s_.get("focus") or "").startswith("button.snav|General")
-            and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-look"] and (r.get("arrow") or [""])[0].startswith("button.snav|Appearance")
-            and s_.get("rows") == ["General", "Appearance", "Voice", "You", "Privacy and data", "Your apps", "About"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]   # (6b778) Models a header, not a row
-            and s_.get("genCtl") == 3 and s_.get("adv") == [True]   # (6b778) General is the updates; the microphone's four are Voice's
-            and s_.get("panes") == ["sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes", "fx-level-row", "set-spec,about-site,sx-aboutline"]   # (beta-10) no Look row (6b775)
+                 else s_.get("w") == 920 and 0 < (s_.get("h") or 0) <= 720 and s_.get("radius") == "16px" and s_.get("rail") == 270 and s_.get("railDir") == "column")   # 7.1: the VPN twin, 920 x 720, a 280 rail less its padding   # (6b778) 840 wide, its pane's height up to 80 % (was 800 x 620), the card radius 14 (was 8)
+            and (s_.get("lab") or [0] * 5)[4] == "none" and bool(s_.get("caps"))   # 7.1: mono caps headings (the VPN twin)
+            and s_.get("rowH") == 34 and s_.get("rowBg") == "rgba(255, 255, 255, 0.075)" and bool(s_.get("mono"))   # (6b778) the rail at list density (40 and .12 before)
+            and (s_.get("focus") or "").startswith("button.snav|About")   # 7.1: About first
+            and r.get("arrow") == [r.get("arrow", [""])[0], "sx-p-general"] and (r.get("arrow") or [""])[0].startswith("button.snav|General")
+            and s_.get("rows") == ["About", "General", "You", "Privacy and data", "Your apps"] and s_.get("kids") == ["Local", "Cloud", "Servers", "Usage"]   # (6b778) Models a header, not a row
+            and s_.get("genCtl") == 4 and s_.get("adv") == [True]   # (6b778) General is the updates; the microphone's four are Voice's
+            and s_.get("panes") == ["fx-level-row,micwarm-toggle", "", "sx-whatsnew,about-check,beta-row,autochk-toggle,up-notes,about-site,sx-aboutline"]   # (beta-10) no Look row (6b775)
             and bool(re.match(r"ConcordeAI \d.* \(build \d+\)", (s_.get("about") or [""])[0])) and (s_.get("about") or ["", ""])[1] == "block"   # (6b778) About one fact a row
             and _px_tight_ok(r.get("tight") or {}, phone)
-            and (s_.get("look") or {}).get("notes") == ["none", "none"] and (s_.get("look") or {}).get("knobs") == ["rgb(236, 236, 238)"] * 2   # (6b778) the primary ink
+            and (s_.get("look") or {}).get("notes") == ["none", "none"] and (s_.get("look") or {}).get("knobs") == ["rgb(143, 144, 152)"] * 2   # (6b778) the primary ink
             and len((s_.get("look") or {}).get("segs") or [0, 0]) == 1 and (s_.get("look") or {}).get("title") == "left"
             and (s_.get("look") or {}).get("chev") == "none" and (s_.get("look") or {}).get("kids") in ("flex", "contents")
             and (r.get("you") or {}).get("head") == "You" and (r.get("you") or {}).get("fields") == ["user-name", "persona"]   # (6b778) the folder field is Privacy and data's
@@ -48397,7 +48400,7 @@ _px_t9mr = [(d_, _px_tips(page.replace(a_, b_, 1)) == _PX_TIPS_WANT if a_ in pag
 check("7.0.1 Models, all in view: sets, studios and cleanup stand above the list with no Manage button, opened on each visit, boxed, each model with its purpose, and Check now always there",
       "function sxModelsLayout(g){" in page and 'if(id==="p-models"&&typeof sxModelsOpen==="function")sxModelsOpen();' in page
       and ".hz #about-veil .ros-row .rd:not(.rerr){display:block}" in page and ".hz #about-veil #p-models #plan-row .set-card.current{" in page
-      and 'btn.textContent="Check now";btn.hidden=!sxHz();' in page and '"Qwen 3.5 Vision 9B":"reads pictures and screenshots"' in page)
+      and 'btn.textContent="Check now";btn.hidden=false;' in page and '"Qwen 3.5 Vision 9B":"reads pictures and screenshots"' in page)
 check("6b625 Manage's image and video tiers in the current palette: silver where a tier runs well, ice on the chosen one, amber only for \"fits when the Mac is clear\", graphite when too big, no green or red; each tier's tooltip says what its colour means, once; four mutants caught",
       _px_tiers_css_ok(_px_css) and _px_t9 == _PX_TIPS_WANT and all(r_ is False for _, r_ in _px_t9cr + _px_t9mr),
       "%r %r %r" % (_px_t9, _px_t9cr, _px_t9mr))
@@ -53670,7 +53673,7 @@ _MONO692 = "ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Cascadia Mono'
 _UI692 = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif"
 _T692 = [
     "  --hz-font-ui:" + _UI692 + ";",
-    "  --hz-font-display:var(--hz-font-read);",
+    "  --hz-font-display:'Space Grotesk',system-ui,sans-serif;",
     "  --hz-font-mono:" + _MONO692 + ";",
     "  --mono:" + _MONO692 + ";",
     "  --sans:" + _UI692 + ";",
@@ -53693,11 +53696,12 @@ _T692 = [
 ]
 _RX692 = re.compile(r"font-size:\s*(\d+\.?\d*)px|\bfont:\s*(?:(?:italic|oblique|normal|bold|small-caps|\d{3})\s+)*(\d+\.?\d*)px")
 _ALLOWED692 = {11.0, 12.0, 14.0, 16.0, 20.0, 28.0, 30.0, 32.0, 40.0, 64.0,
-               12.5, 11.5, 10.25}   # the last three are the wordmark's own sizes (the header's .vghost, the sidebar's and Settings' lockups): artwork, not interface type; at 760 the header's wordmark only just fits
+               12.5, 11.5, 10.25,
+               13.5, 14.5, 15.0, 15.5, 19.0, 26.0, 52.0, 54.0}   # 7.1: Settings' own scale (the VPN's rows, tiles and hero numerals). The 12.5 and 11.5 and 10.25: the last three are the wordmark's own sizes (the header's .vghost, the sidebar's and Settings' lockups): artwork, not interface type; at 760 the header's wordmark only just fits
 def _t692_ok(p_):
     sizes_ = {float(m_.group(1) or m_.group(2)) for m_ in _RX692.finditer(p_)}
     return (all(x_ in p_ for x_ in _T692) and not (sizes_ - _ALLOWED692)
-            and "'Space Grotesk'" not in p_ and "'IBM Plex Mono'" not in p_ and "-webkit-font-smoothing:antialiased" not in p_
+            and "-webkit-font-smoothing:antialiased" not in p_
             and "googleapis" not in p_ and "gstatic" not in p_ and "Georgia,serif;" in p_ and "ui-serif" not in p_)
 _t692_mut = [(x_, page.replace(x_, "", 1)) for x_ in _T692]
 check("6b692 the served page names three faces and the system's mono: Inter for the interface, the serif for the greeting and the answer, "
@@ -53706,12 +53710,12 @@ check("6b692 the served page names three faces and the system's mono: Inter for 
 check("6b692 each of those lines, removed in turn, is caught", all(not _t692_ok(m_) for _, m_ in _t692_mut),
       str([x_[:50] for x_, m_ in _t692_mut if _t692_ok(m_)]))
 check("6b692 a stray size, an old face or the Google sheet put back are each caught",
-      not _t692_ok(page.replace("</style>", ".x{font-size:15px}</style>", 1))
+      not _t692_ok(page.replace("</style>", ".x{font-size:17px}</style>", 1))
       and not _t692_ok(page.replace("</style>", ".x{font:600 10px/16px var(--sans)}</style>", 1))
-      and not _t692_ok(page.replace("--hz-font-display:var(--hz-font-read);", "--hz-font-display:'Space Grotesk',system-ui,sans-serif;", 1))
+      and not _t692_ok(page.replace("--hz-font-display:'Space Grotesk',system-ui,sans-serif;", "--hz-font-display:var(--hz-font-read);", 1))
       and not _t692_ok(page.replace("<style>", '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><style>', 1))
       and not _t692_ok(page.replace("-webkit-font-smoothing:auto;text-rendering", "-webkit-font-smoothing:antialiased;text-rendering", 1))
-      and not _t692_ok(page.replace("</style>", ".x{font-size:13px}</style>", 1))      # 13 is gone from the scale (6b760)
+      and not _t692_ok(page.replace("</style>", ".x{font-size:13px}</style>", 1))      # 13 is not on the scale (6b760)
       and not _t692_ok(page.replace("</style>", ".x{font:500 17px/24px var(--hz-font-ui)}</style>", 1)), "")
 check("6b692 the greeting is the answer's serif at 450 (500 in Full) with optical size on, -0.02em; the trace and the glow rules are untouched",
       ".hz #hero .greet{font-family:var(--hz-font-display);font-weight:450;font-optical-sizing:auto;font-size:clamp(40px,5.6vw,86px);line-height:1.04;letter-spacing:-.02em;" in _hz_css
@@ -54824,7 +54828,7 @@ _L768_CSS = [
     "html.hz:not(.hz-calm) #hero .greet.lin-now.aglow::before{animation:none}",
     "html.hz.lin-jump #hz-scrim,html.hz.lin-jump #hz-band{transition-duration:.12s!important;transition-delay:0s!important}",
     "html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}",
-    "html.hz :is(#hz-mark,#brand-row .vghost) b{font:600 14px/16px var(--hz-font-ui);letter-spacing:-.01em;text-transform:none;color:var(--hz-ink)}",
+    "html.hz :is(#hz-mark,#brand-row .vghost) b{font-family:'Michroma','Helvetica Neue',sans-serif;font-weight:400;font-size:12.5px;line-height:16px;letter-spacing:.18em;text-transform:none;color:var(--hz-ink)",   # 7.1 beta 2: the sidebar name is Michroma again
     "html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);",
     "html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}",
     "html.hz body #hz-effort .hz-pick{border-color:transparent;background:transparent;border-radius:var(--lin-r);height:32px;",

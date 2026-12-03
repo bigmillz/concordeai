@@ -60901,7 +60901,6 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn
 /* ==== THE POLISH (6b625): end ==== */
 /* the About hero (7.0, per Patrick: "our about window lost its prettiness"): the mark and lockup, the version large.
    Outside the polish block on purpose: this logo is Settings' one glow */
-html:not(.hz) .sx-abhero{display:none}
 .hz #about-veil .sx-abhero{display:flex;flex-direction:column;align-items:center;gap:18px;position:relative;margin:6px 0 22px;padding:34px 0 30px;
   border-radius:16px;background:radial-gradient(120% 90% at 50% 0%,rgba(143,183,255,.10),rgba(165,139,255,.04) 45%,transparent 75%);overflow:hidden}
 .hz #about-veil .sx-abhero .sx-ablock{position:relative;font-size:26px;opacity:1;overflow:visible;margin:0;display:inline-flex;align-items:center;gap:12px}
