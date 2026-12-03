@@ -58427,7 +58427,7 @@ def _e786_ok(src):
 for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
     check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
 _C786_MUT = [
-    ("no lineup on one server", "    lineup = srv_lineup_seats(ranked, mode, ranked)\n", "    lineup = []\n"),
+    ("no lineup on one server", "    lineup = _lu(ranked, mode, ranked) if _lu is not None else []\n", "    lineup = []\n"),
     ("no lineup in the main modes", "    lineup = _lu(cands, name, ranked) if _lu is not None else []\n", "    lineup = []\n"),
     ("this Mac fills beside the lineup", "    if lineup:\n        count = len(lineup)\n", "    if False:\n        count = len(lineup)\n"),
     ("a tag is only itself", "    return bool(w) and (k == w or k.startswith(w + \"-\"))", "    return bool(w) and k == w"),

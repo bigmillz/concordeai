@@ -62605,7 +62605,7 @@ html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #composer:not(#_){max-
    the headings and the facts, hairline rows 60 high, white switches, squared keys, a still starfield; no globe. ==== */
 html.hz #about-veil.sx3.sxv:not(#_):not(#_){--v-ui:'Inter',-apple-system,system-ui,sans-serif;--v-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
   --v-line:rgba(255,255,255,.085);--v-dim:#8e9099;--v-ink:#f1f1f4;--v-ink2:#c3c4cb}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{font-family:var(--v-ui);border:1px solid rgba(255,255,255,.1);border-radius:16px;background-color:#121217;
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{font-family:var(--v-ui);border:1px solid rgba(255,255,255,.1);border-radius:16px;--sx-bg:#121217;background-color:var(--sx-bg);
   background-image:radial-gradient(1.4px 1.4px at 8% 12%,rgba(255,255,255,.7),transparent),radial-gradient(1.4px 1.4px at 19% 71%,rgba(255,255,255,.45),transparent),
     radial-gradient(1.8px 1.8px at 31% 33%,rgba(220,230,255,.6),transparent),radial-gradient(1.4px 1.4px at 38% 90%,rgba(255,255,255,.5),transparent),
     radial-gradient(1.4px 1.4px at 47% 8%,rgba(255,255,255,.6),transparent),radial-gradient(1.4px 1.4px at 55% 58%,rgba(220,230,255,.4),transparent),
@@ -62752,7 +62752,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) #manage-note.sxv-pnote{display:block
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #manage-note.sxv-pnote:empty{display:block}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #p-models #plan-row .set-card:active{transform:scale(.99)}
 /* the keyboard's ring on a switch survives the squared look (the white switch's own box-shadow:none outranked it), and a window under 640 is the whole screen with no corners */
-html.hz.hz-kb #about-veil.sx3.sxv:not(#_):not(#_) .toggle-row:focus-visible .switch{box-shadow:0 0 0 2px #121217,0 0 0 4px var(--accent,#8fb3f5)}
+html.hz.hz-kb #about-veil.sx3.sxv:not(#_):not(#_) .toggle-row:focus-visible .switch{box-shadow:0 0 0 2px var(--sx-bg,currentColor),0 0 0 4px var(--accent)}
 @media (max-width:640px){html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card{border-radius:0;border:0}}
 /* ==== SETTINGS AS THE VPN'S: end ==== */
 </style>
