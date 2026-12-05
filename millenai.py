@@ -62699,7 +62699,8 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{display:flex;flex-directi
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{text-align:center}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock{display:inline-flex;margin:0 0 10px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock svg{filter:none}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card .sx-abhero .sx-ablock b{font-family:'Michroma','Helvetica Neue',sans-serif!important;font-size:inherit;line-height:1.25}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card .sx-abhero .sx-ablock>b{font-family:'Michroma','Helvetica Neue',sans-serif!important;font-size:inherit;line-height:1.25;text-transform:uppercase;letter-spacing:.12em}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card .sx-abhero .sx-ablock>b>b{font-family:'Michroma','Helvetica Neue',sans-serif!important;font-size:.865em;letter-spacing:.12em;text-transform:uppercase}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abtag{font:400 var(--fs-12)/16px 'Michroma',var(--v-ui);letter-spacing:.16em;text-transform:uppercase;color:var(--v-dim);margin:-2px 0 6px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abver{font:400 52px/1.1 'Michroma',var(--v-ui);letter-spacing:.02em;color:#fafafc;text-shadow:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-absub{margin:0;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
