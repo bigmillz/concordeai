@@ -61802,7 +61802,7 @@ html.hz.lin-jump #hero #sx-lanehome,html.hz.lin-jump #about-veil.sx-out,html.hz.
 /* the wordmark is the way home: a key, its own hover; set in the UI face at the UI's size, not 12.5 px of wide-tracked caps */
 html.hz :is(#hz-mark,#brand-row .vghost){cursor:pointer;opacity:1;outline:0;border-radius:2px;transition:background-color 80ms linear,box-shadow 80ms linear}
 html.hz :is(#hz-mark,#brand-row .vghost):hover{background:var(--lin-hover);box-shadow:0 0 0 6px var(--lin-hover)}   /* the wash past the box by a spread, so the header's fit never counts it */
-html.hz :is(#hz-mark,#brand-row .vghost,#about-card .sx-ablock) b{font-family:'Michroma','Helvetica Neue',sans-serif;font-weight:400;font-size:12.5px;line-height:16px;letter-spacing:.18em;text-transform:none;color:var(--hz-ink);-webkit-text-stroke:.02em currentColor}   /* the wide logo face again (7.1 beta 2, per Patrick) */
+html.hz :is(#hz-mark,#brand-row .vghost,#about-card .sx-ablock) b{font-family:'Michroma','Helvetica Neue',sans-serif;font-weight:400;font-size:12.5px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--hz-ink);-webkit-text-stroke:.02em currentColor}   /* the wide logo face again (7.1 beta 2, per Patrick) */
 html.hz :is(#hz-mark,#brand-row .vghost,#about-card .sx-ablock) b b{font:inherit;color:inherit;font-size:.865em;-webkit-text-stroke:.14em currentColor}
 html.hz.hz-kb :is(#hz-mark,#brand-row .vghost):focus-visible{box-shadow:0 0 0 5px #0b0c10,0 0 0 6px rgba(159,192,255,.8)}
 /* icon keys: no box, no ring, one hover; Send is the one key with a face, lit while there is something to send */

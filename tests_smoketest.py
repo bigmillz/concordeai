@@ -54831,7 +54831,7 @@ _L768_CSS = [
     "html.hz:not(.hz-calm) #hero .greet.lin-now.aglow::before{animation:none}",
     "html.hz.lin-jump #hz-scrim,html.hz.lin-jump #hz-band{transition-duration:.12s!important;transition-delay:0s!important}",
     "html.hz.lin-jump :is(#hz-top,#sidebar,#hero,#composer,#hz-lanes .hz-seg-hi,#hz-lanes button){transition-duration:.12s!important;transition-delay:0s!important}",
-    "html.hz :is(#hz-mark,#brand-row .vghost,#about-card .sx-ablock) b{font-family:'Michroma','Helvetica Neue',sans-serif;font-weight:400;font-size:12.5px;line-height:16px;letter-spacing:.18em;text-transform:none;color:var(--hz-ink)",   # 7.1 beta 2: the sidebar name is Michroma again
+    "html.hz :is(#hz-mark,#brand-row .vghost,#about-card .sx-ablock) b{font-family:'Michroma','Helvetica Neue',sans-serif;font-weight:400;font-size:12.5px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--hz-ink)",   # 7.1 beta 2: the sidebar name is Michroma again
     "html.hz body :is(#attach,#mic:not(.rec),#hz-settings,#hz-sb,#newchat){border:0;box-shadow:none;background:transparent;border-radius:var(--lin-r);",
     "html.hz body #composer{border-radius:var(--lin-r);box-shadow:none}",
     "html.hz body #hz-effort .hz-pick{border-color:transparent;background:transparent;border-radius:var(--lin-r);height:32px;",
