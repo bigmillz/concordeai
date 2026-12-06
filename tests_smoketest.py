@@ -41715,7 +41715,8 @@ def _c522_paths(src):
     ch = src[src.index('        if self.path != "/api/chat":'):]
     i0 = ch.index("self._chat_doc(req_json, messages, tier, model_name, images, _ldocs)")
     got["the chat handler: the question saved, then a document turn leaves before the tier, server, cloud or search"] = (
-        "        _ldocs = doc_request_docs(req_json)\n        if _ldocs is not None:\n"
+        "        _ldocs = doc_request_docs(req_json)\n        if _ldocs is not None and doc_server_fold(req_json, _ldocs) is not None and messages \\\n"
+        in ch and "        if _ldocs is not None:\n"
         "            self._chat_doc(req_json, messages, tier, model_name, images, _ldocs)\n            return\n" in ch
         and ch.index("chat_append_turn(") < i0 < ch.index("_cl_mode, _cl_pid = cloud_tier_parse(tier)")
         < ch.index("server_refresh_modes(") and i0 < ch.index("needs_search(prompt)") and i0 < ch.index("run_council(")
@@ -41726,9 +41727,14 @@ def _c522_paths(src):
           "profile_cache": lambda n, o, reset=None: o, "pc_words": lambda t: t}
     exec(src[src.index("# ==== doc attach (6b522): begin ===="):src.index("# ==== doc attach (6b522): end ====")]
          .split("def doc_name_attr")[0], sr)
+    sr["DOC_SERVER_CHARS"] = 60_000
+    exec(_def522(src, "doc_server_fold"), sr)
     exec(_def522(src, "server_only_request"), sr)
-    got["a document turn is never \"server only\": it takes this computer's hold, as a local answer does"] = (
-        sr["server_only_request"]({"tier": "srv:x", "docs": [{"name": "a.md", "text": "x"}]}, None) is False
+    got["a document turn is read on this Mac and takes its hold, except a server pick the file fits (7.1: it goes to that server whole)"] = (
+        sr["server_only_request"]({"tier": "srv:x", "docs": [{"name": "a.md", "text": "x"}]}, None) is True
+        and sr["server_only_request"]({"tier": "srv:x", "docs": [{"name": "a.md", "text": "x" * 70000}]}, None) is False
+        and sr["server_only_request"]({"tier": "srv:x", "images": ["i"], "docs": [{"name": "a.md", "text": "x"}]}, None) is False
+        and sr["server_only_request"]({"tier": "Fast", "docs": [{"name": "a.md", "text": "x"}]}, None) is False
         and sr["server_only_request"]({"tier": "srv:x", "docs": [{"name": "a.csv", "text": "x"}]}, None) is True
         and sr["server_only_request"]({"tier": "srv:x"}, None) is True)
     # no other path named anywhere in a document turn's code
@@ -41917,7 +41923,7 @@ _C522_MUT = [
      "            self._chat_doc(req_json, messages, tier, model_name, images, _ldocs)\n"),
     ("a memory pass on a document turn", "                if said[0]:\n                    try:\n                        usage_put(",
      "                if said[0]:\n                    _extract_memory(label, question, user_base)\n                    try:\n                        usage_put("),
-    ("a server-only pick keeps its server hold", "    if doc_request_docs(req) is not None:\n        # a .md or .txt file is read on this Mac",
+    ("a server-only pick keeps its server hold", "    if _dr is not None and doc_server_fold(req, _dr) is None:\n        # a .md or .txt file is read on this Mac",
      "    if False:\n        # a .md or .txt file is read on this Mac"),
     ("the mode's pick from a server seat", '        pick = next((l for l in _tier_ready(tier) if ok(l)), "")',
      '        pick = next((l for l in resolve_tier_seats(tier) if ok(l)), "")'),

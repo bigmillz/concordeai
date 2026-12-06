@@ -30636,9 +30636,11 @@ def server_only_request(req: dict, ctx) -> bool:
     agent; a picture goes to the same server. It never touches this
     computer's engines, so a benchmark running here doesn't turn it away
     (6b334); making a picture, a video or a file takes the hold later."""
-    if doc_request_docs(req) is not None:
-        # a .md or .txt file is read on this Mac whatever the pick (6b522):
-        # the turn takes this computer's hold like any local answer
+    _dr = doc_request_docs(req)
+    if _dr is not None and doc_server_fold(req, _dr) is None:
+        # a .md or .txt file is read on this Mac whatever the pick (6b522), but a server pick that
+        # the file fits goes to that server whole (7.1): the turn takes this computer's hold like any
+        # local answer only when it is read here
         return False
     if srv_only_tier(req.get("tier")) and not req.get("agent"):
         # "<server> Only" (6b337): one model on that server, or a line
@@ -35985,6 +35987,26 @@ def doc_message(docs, question, notes=()) -> str:
     return (head + "\n\n"
             + "\n\n".join(doc_wrap(d["name"], d["text"]) for d in docs)
             + "\n\n" + (str(question or "").strip() or DOC_ASK))
+
+
+# A FILE ON YOUR OWN SERVER (7.1, per Patrick: "Ollama1 only is pulling my laptop's GPU hard"): a file that comes with a
+# server pick ("<server> Only" and its modes) rides the question to that server's model, whole, as the same wrapped
+# message; the server's context follows the prompt (srv_ctx_for, at most 32K tokens, about 87K characters at three a
+# token), so only a file that leaves room for the question and the answer goes. A bigger one, or a picture with it, is
+# read on this Mac as before (6b522: the summaries need an engine here).
+DOC_SERVER_CHARS = 60_000
+
+
+def doc_server_fold(req, docs):
+    """The docs of a turn that may go to the person's own server instead of being read on this Mac, else None: the pick
+    is a server tier and the files fit the server's context. `docs` is doc_request_docs' answer."""
+    if not docs or not isinstance(req, dict) or not srv_only_tier(req.get("tier")):
+        return None
+    if req.get("images") or req.get("here") is True or req.get("agent"):
+        return None
+    if sum(len(d["text"]) for d in docs) > DOC_SERVER_CHARS:
+        return None
+    return docs
 
 
 def _doc_snapshot(repo) -> str:
@@ -51087,6 +51109,14 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # leaves here, after the mode's brand name is read (6b534) and before the tier, the server, the cloud or the web
         # search is looked at, and runs on one local model (_chat_doc)
         _ldocs = doc_request_docs(req_json)
+        if _ldocs is not None and doc_server_fold(req_json, _ldocs) is not None and messages \
+                and isinstance(messages[-1], dict):
+            # the file goes to the server the pick names (7.1): it is wrapped into the question here and the turn
+            # runs as any server pick does; nothing is read on this Mac
+            messages[-1] = dict(messages[-1], content=doc_message(
+                _ldocs, str(messages[-1].get("content") or "")))
+            req_json["docs"] = []
+            _ldocs = None
         if _ldocs is not None:
             self._chat_doc(req_json, messages, tier, model_name, images, _ldocs)
             return
