@@ -77375,7 +77375,7 @@ function hzSkyBoot(){
   // ULTRA's sky (6b555): on (x, y: the knob's x and the composer's top; smash: an arrival, false: back quietly within
   // 1.5 s or a page opening at Ultra) or off (the power-down: everything fades with ultraE in about 900 ms)
   S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;pbDay=FS.dm>.5&&hzS.heroCached===true;}};   // by day with a shipped clip: the journey (orbit, the dive, the clouds, the water)   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
-  {const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();if(pbDay&&pbAt)hzDiveVeil();};}   // the curtain's light before Ultra: the reveal brings the rest; by day the page steps aside for the decks (6b769)
+  {const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();};}   // the curtain's light before Ultra: the reveal brings the rest. The page no longer steps aside for the day's decks (7.1, per Patrick: "it shouldn't be a full screen animation that takes over. It should be something fluid and exciting in the background"): the dive plays behind the page, which stays put
   // THE LEVEL CHANGE (6b769, per Patrick: "when somebody flips to Ultra, I want a transition between the current background and the new one"): a quiet
   // move into Ultra (not the arrival, which keeps its own film) freezes the sky as it is (one frame, `snap`: the page's canvas copied, or the native sky's
   // own frame blitted by the shell when it sees a new id) and the new scene, at full strength at once behind it, opens out of the effort knob as a soft,

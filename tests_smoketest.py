@@ -55568,7 +55568,7 @@ def _m769_hooks(js, pg):
             and "if(!answerChars&&full.length&&globalThis.hzReady)hzOnStream();" in snd and 'function hzOnStream(){if(hzReady&&hzS.sky&&hzS.sky.live)hzS.sky.live("stream");}' in js
             and "auT+=dt*spd*br[1]*(still?0:1)*.35*LV.e*LV.k;" in sky and "kbT+=dt*.8*LV.e*LV.k;" in sky
             and "if(LV.nFrom>=0){const u=(nowT-(LV.land||nowT-2600))/2600;S.setNeon();if(u<1&&LV.nFrom>neonTo)neonTo+=(LV.nFrom-neonTo)*(1-ss5(u));else LV.nFrom=-1;}" in sky
-            and "liveState(nowT,dt,still);" in sky and "{const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();if(pbDay&&pbAt)hzDiveVeil();};}" in sky)
+            and "liveState(nowT,dt,still);" in sky and "{const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();};}" in sky)
 check("6b769 the wiring: a send tells the sky where it was typed, the first words of an answer start the slow drift, the landing settles it (before the working light drops, which then settles over 2.6 s), the aurora flows a third faster and the footage drifts a little quicker only while an answer streams, the night's reveal knows the light before Ultra; the mutants are caught",
       _m769_hooks(_hz_js, page)
       and not _m769_hooks(_hz_js.replace('  if(hzS.sky&&hzS.sky.live)hzS.sky.live("land");   // the living sky settles (6b769)\n  if(hzS.sky)hzS.sky.setBusy(false);', '  if(hzS.sky)hzS.sky.setBusy(false);\n  if(hzS.sky&&hzS.sky.live)hzS.sky.live("land");'), page)   # the light read after it dropped
@@ -55612,11 +55612,11 @@ def _m769_veil_ok(r, js):
                                        # the page steps aside; #main (the bars live there) does not
                 and 250 <= r["out"] <= 400 and 1800 <= r["back"] <= 2300 and 2600 <= r["T"] <= 3100 and r["ends"] == [1, 0, 0, 1]   # out quickly, back as the camera breaks out under the last deck
                 and r["cancelled"] and r["reducedNone"]
-                and "if(pbDay&&pbAt)hzDiveVeil();" in js and "if(!on)hzDiveVeil(0);" in js)                                     # only the day's dive; leaving Ultra brings the page back
+                and "hzDiveVeil();" not in js.replace("function hzDiveVeil(", "") and "if(!on)hzDiveVeil(0);" in js)   # (7.1, per Patrick) nothing fades the page any more: the dive plays behind it
     except Exception:
         return False
 _m769_v = _m769_veil(_hz_js)
-check("6b769 follow-up: the dive's veil (run in node): during the day's cloud dive the header, the greeting and conversation, the composer, the list and the sidebar fade out in about 320 ms and come back from 2.1 to 2.9 s; the film bars stay; leaving Ultra or reduced motion: none; the mutants are caught",
+check("7.1: nothing calls the veil any more (the dive plays behind the page, per Patrick); 6b769 follow-up: the dive's veil (run in node): during the day's cloud dive the header, the greeting and conversation, the composer, the list and the sidebar fade out in about 320 ms and come back from 2.1 to 2.9 s; the film bars stay; leaving Ultra or reduced motion: none; the mutants are caught",
       _m769_veil_ok(_m769_v, _hz_js)
       and not _m769_veil_ok(_m769_veil(_hz_js.replace('["#hz-top","#chat-scroll","#composer-wrap","#sidebar"]', '["#main"]')), _hz_js)   # the bars hidden too
       and not _m769_veil_ok(_m769_veil(_hz_js.replace("{opacity:0,offset:2100/T,", "{opacity:0,offset:700/T,")), _hz_js)                                # the page back inside the clouds
