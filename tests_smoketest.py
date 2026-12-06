@@ -58452,7 +58452,10 @@ for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
 check("7.1 the sidebar's foot shows this computer's GPU, CPU and memory pressure (not where the day's tokens ran), per Patrick; a file with a server pick goes to that server; a spilled model is asked once more at the gateway's context",
       'function sbHwPaint(gpu,cpu,mem){' in _MILLENAI_SRC and '"cpu_pct": psutil.cpu_percent(interval=None),' in _MILLENAI_SRC
       and "Some through the cloud" not in _MILLENAI_SRC and 'if (js.get("code") in ("gpu_spill", "ram_pressure") and not _spill_once[0]' in _MILLENAI_SRC
-      and "def doc_server_fold(req, docs):" in _MILLENAI_SRC)
+      and "def doc_server_fold(req, docs):" in _MILLENAI_SRC
+      # a file sent to the server is still a file's turn: Your apps, search, weather and links read the person's words only
+      and 'and not req_json.get("docs") and not req_json.get("_doc_folded")' in _MILLENAI_SRC
+      and '            prompt = str(req_json.get("_doc_q") or DOC_ASK)\n            auto_web = False\n' in _MILLENAI_SRC)
 check("7.1 the mode menu's server row slides out every model the server has and a click runs that one alone (a hand-picked council of one), per Patrick; Pro's and Max's writers match the server's plain gemma4:26b and qwen3.6:35b tags",
       'function srvPickModel(label){' in _MILLENAI_SRC and '.hz-mdl[data-lab]' in _MILLENAI_SRC
       and '"compose": ("gemma4:26b-a4b", "gemma4:26b")' in _MILLENAI_SRC and '"hard": ("qwen3.6:35b-a3b", "qwen3.6:35b")' in _MILLENAI_SRC)

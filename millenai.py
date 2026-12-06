@@ -51131,9 +51131,11 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 and isinstance(messages[-1], dict):
             # the file goes to the server the pick names (7.1): it is wrapped into the question here and the turn
             # runs as any server pick does; nothing is read on this Mac
+            req_json["_doc_q"] = str(messages[-1].get("content") or "").strip() or DOC_ASK
             messages[-1] = dict(messages[-1], content=doc_message(
                 _ldocs, str(messages[-1].get("content") or "")))
             req_json["docs"] = []
+            req_json["_doc_folded"] = True      # still a file's turn: Your apps never reads it (6b779)
             _ldocs = None
         if _ldocs is not None:
             self._chat_doc(req_json, messages, tier, model_name, images, _ldocs)
@@ -51284,6 +51286,12 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # the model.
         model_name = model_name or (council[0] if council[0:] else "")
         prompt = messages[-1]["content"] if messages else ""
+        if req_json.get("_doc_folded"):
+            # a file sent to the server (7.1): every check of the question (triage, weather, links, Your apps)
+            # reads the person's own words, never the file, and nothing is searched (6b522: a file's turn
+            # searches nothing). The model gets the whole message, file included
+            prompt = str(req_json.get("_doc_q") or DOC_ASK)
+            auto_web = False
         # TRIAGE FIRST (6b570, per Patrick: "Tests like this should be much more
         # fluent instead of hitting a breaking point"). "hi" on Thinking · Ollama1
         # alone ran the full craft: a 30 s draft, a review and a final writer, 44
@@ -51472,7 +51480,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # the Remote agent): no search, no links read, no memory search.
         ag_act, _act_enable = None, ""
         if (not agent_name and not ag_remote and not req_json.get("images")
-                and not req_json.get("docs") and str(req_json.get("lane") or "") != "code"):
+                and not req_json.get("docs") and not req_json.get("_doc_folded")
+                and str(req_json.get("lane") or "") != "code"):
             try:
                 _act_r = act_route(prompt, messages, act_settings(self.ctx)["apps"])
                 if _act_r and pasted_links(str(prompt)):
