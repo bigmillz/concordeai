@@ -36010,7 +36010,7 @@ def doc_message(docs, question, notes=()) -> str:
 # message; the server's context follows the prompt (srv_ctx_for, at most 32K tokens, about 87K characters at three a
 # token), so only a file that leaves room for the question and the answer goes. A bigger one, or a picture with it, is
 # read on this Mac as before (6b522: the summaries need an engine here).
-DOC_SERVER_CHARS = 60_000
+DOC_SERVER_CHARS = 85_000       # the server's 32K-token context at three characters a token, less room to answer
 
 
 def doc_server_fold(req, docs):
@@ -39990,6 +39990,10 @@ def run_council(labels: list, messages: list, emit, status,
     LOCAL_CAP = 120.0            # any single model
     LOCAL_BUDGET = 240.0         # the local loop end to end
     SRV_DRAFT_S = 45.0           # a server's share of its loop for each model it seats (6b422)
+    if no_limits():
+        # "No limits" lifts the clocks too (7.1, per Patrick: "remove all limits"): every model gets
+        # half an hour and the loops are as long as their models need, so a slow one is waited for
+        LOCAL_CAP, LOCAL_BUDGET, SRV_DRAFT_S = 1800.0, 1800.0 * max(1, len(labels)), 1800.0
 
     def _capped(label, fn):
         """A step of the council that isn't a draft (peer review, reflection)

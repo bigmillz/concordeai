@@ -58453,6 +58453,7 @@ check("7.1 the sidebar's foot shows this computer's GPU, CPU and memory pressure
       'function sbHwPaint(gpu,cpu,mem){' in _MILLENAI_SRC and '"cpu_pct": psutil.cpu_percent(interval=None),' in _MILLENAI_SRC
       and "Some through the cloud" not in _MILLENAI_SRC and 'if (js.get("code") in ("gpu_spill", "ram_pressure") and not _spill_once[0]' in _MILLENAI_SRC
       and "def doc_server_fold(req, docs):" in _MILLENAI_SRC
+      and "LOCAL_CAP, LOCAL_BUDGET, SRV_DRAFT_S = 1800.0, 1800.0 * max(1, len(labels)), 1800.0" in _MILLENAI_SRC   # No limits lifts the clocks
       # a file sent to the server is still a file's turn: Your apps, search, weather and links read the person's words only
       and 'and not req_json.get("docs") and not req_json.get("_doc_folded")' in _MILLENAI_SRC
       and '            prompt = str(req_json.get("_doc_q") or DOC_ASK)\n            auto_web = False\n' in _MILLENAI_SRC)
