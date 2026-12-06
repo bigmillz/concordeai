@@ -31137,6 +31137,7 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
     body = _body(_ctx)
     t0, sent, last, got_any = time.time(), [0], {}, [False]
     _busy_once = [False]
+    _spill_once = [False]
     _tick = [t0]
     # an explicit pick and "<name> Only" wait as long as a model load takes
     # (minutes); a mode's server seat or a funnel asks for a short first-token
@@ -31183,6 +31184,21 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
                 _srv_nothink_refused.add((e.get("id"), model))
                 _off_box[0] = False
                 body = _body(_ctx)
+                continue
+            if (js.get("code") in ("gpu_spill", "ram_pressure") and not _spill_once[0] and attempt < 3
+                    and not re.search(r"\(0% on GPU\)", str(js.get("error") or ""))):
+                # SPILLED ONCE IS NOT FULL (7.1, per Patrick: "Ollama1 couldn't keep gpt-oss:20b in memory"): with
+                # models that may use the server's memory beside it (gemma4:26b, qwen3.6:35b), or a context grown
+                # for a long prompt or a file, a model that fits its card alone came up partly off it. Asked once
+                # more at the gateway's own context, a moment later, so the card is the model's again
+                _spill_once[0] = True
+                if _ctx:
+                    if _floor:
+                        _srv_ctx_refused.add((e.get("id"), model))
+                    _ctx = 0
+                    _srv_ctx_seen[(e.get("id"), model)] = 0
+                    body = _body(0)
+                time.sleep(SRV_BUSY_WAIT_S)
                 continue
             if (js.get("code") == "busy" and not _busy_once[0] and time.time() - t0 < SRV_BUSY_RETRY_S
                     and attempt < 3):
@@ -48946,6 +48962,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 "mem_pct": vm.percent,
                 "mem_pressure": mem_pressure(),
                 "gpu_pct": gpu,  # None when ioreg has no accelerator stats
+                # the sidebar's foot shows it beside the GPU and memory (7.1, per Patrick)
+                "cpu_pct": psutil.cpu_percent(interval=None),
             }
         else:
             stats = {"real": False, "gpu_pct": gpu,
@@ -58440,6 +58458,12 @@ body.gen #chip-model{color:var(--accent)}
 .hz #sb-today{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .hz #sb-today .mono{font-family:var(--hz-font-mono);font-size:12px;font-variant-numeric:tabular-nums}
 .hz #sb-today:empty,.hz #sb-where:empty{display:none}
+.hz #sb-where{display:grid;grid-template-columns:auto 1fr 3.2em;align-items:center;gap:6px 10px}
+.hz #sb-where .sb-hw{display:contents}
+.hz #sb-where .sb-hw i{height:3px;border-radius:var(--r-chip);background:var(--hz-hair);overflow:hidden}
+.hz #sb-where .sb-hw b{display:block;height:100%;background:var(--hz-ink-3);transition:width .6s var(--hz-ease-out)}
+.hz #sb-where .sb-hw.hot b{background:var(--hz-ink)}
+.hz #sb-where .sb-hw .mono{font-family:var(--hz-font-mono);text-align:right;font-variant-numeric:tabular-nums}
 .hz #sb-foot{position:relative}
 .hz #sb-foot #rail-btn{position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:8px;border:0;background:transparent;
   color:var(--hz-ink-3);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
@@ -62748,7 +62772,7 @@ html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero{text-align:center}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock{display:inline-flex;margin:0 0 10px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-ablock svg{filter:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card .sx-abhero .sx-ablock>b{font-family:'Michroma','Helvetica Neue',sans-serif!important;font-size:inherit;line-height:1.25;text-transform:uppercase;letter-spacing:.12em}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card .sx-abhero .sx-ablock>b>b{font-family:'Michroma','Helvetica Neue',sans-serif!important;font-size:.865em;letter-spacing:.12em;text-transform:uppercase}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card .sx-abhero .sx-ablock>b>b{font-family:'Michroma','Helvetica Neue',sans-serif!important;letter-spacing:.12em;text-transform:uppercase}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abtag{font:400 var(--fs-12)/16px 'Michroma',var(--v-ui);letter-spacing:.16em;text-transform:uppercase;color:var(--v-dim);margin:-2px 0 6px}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sx-abhero .sx-abver{font:400 52px/1.1 'Michroma',var(--v-ui);letter-spacing:.02em;color:#fafafc;text-shadow:none}
 html.hz #about-veil.sx3.sxv:not(#_):not(#_) .sxv-absub{margin:0;font:400 var(--fs-13)/18px var(--v-ui);color:var(--v-dim)}
@@ -70855,7 +70879,19 @@ function paintMeter(el,pct){
   f.style.width=Math.max(0,Math.min(100,pct))+"%";
   f.classList.toggle("hot",pct>=80);
 }
-let simGpu=12,memPct=null,cryptoSeen=null;
+let simGpu=12,memPct=null,cryptoSeen=null,sbCpu=null;
+// THIS COMPUTER, NOW (7.1, per Patrick): the sidebar's foot names the GPU, the CPU and memory pressure, each with a
+// thin bar, from the stats poll; a reading the machine doesn't give is left out, never made up
+function sbHwPaint(gpu,cpu,mem){
+  const b=$("#sb-where");if(!b)return;
+  const rows=[["GPU",gpu],["CPU",cpu],[IS_PC?"Memory":"Memory pressure",mem]].filter(r=>typeof r[1]==="number"&&isFinite(r[1]));
+  if(!rows.length){b.textContent="";return;}
+  if(b.dataset.hw!==rows.map(r=>r[0]).join("|")){
+    b.dataset.hw=rows.map(r=>r[0]).join("|");
+    b.innerHTML=rows.map(r=>'<div class="sb-hw"><span>'+r[0]+'</span><i><b></b></i><span class="mono"></span></div>').join("");}
+  b.querySelectorAll(".sb-hw").forEach((el,i)=>{const v=Math.max(0,Math.min(100,Math.round(rows[i][1])));
+    el.querySelector("b").style.width=v+"%";el.classList.toggle("hot",v>=80);el.querySelector(".mono").textContent=v+"%";});
+}
 // PyNaCl's state moved (an install finished, 6b327): true once per move
 function cryptoMoved(st){
   const cs=st&&st.crypto&&st.crypto.state;
@@ -70869,6 +70905,7 @@ async function pollStats(){
     const st=await(await api("/api/stats")).json();
     gpu=st.gpu_pct;
     memPct=(st.mem_pressure!=null?st.mem_pressure:st.mem_pct);
+    sbCpu=typeof st.cpu_pct==="number"?st.cpu_pct:null;
     // the chat store moved (0b 5.6, 6b322): something wrote a turn this
     // page didn't, so the list is read again (never mid-answer)
     if(typeof st.data_rev==="number"&&st.data_rev!==dataRev&&chatsLoaded
@@ -70880,6 +70917,7 @@ async function pollStats(){
   // than a made-up one (6b317, from the Windows sweep)
   if($("#gpu-meter"))$("#gpu-meter").hidden=(IS_PC&&gpu==null);
   if(globalThis.hzReady)hzStats(gpu,memPct);  // Horizon: only the real reading, never the ambient one (6b526)
+  sbHwPaint(gpu,sbCpu,memPct);
   if(gpu==null){
     // ambient fallback — clearly approximate
     simGpu=Math.max(2,Math.min(97,simGpu+(Math.random()-0.5)*8+(generating?22:-16)));
@@ -74100,11 +74138,12 @@ async function sbFootPaint(){
   try{
     const d=await(await api("/api/usage?range=1d")).json();
     const t=(d&&d.totals)||{},n=(+t.input||0)+(+t.output||0);
-    if(!n){a.textContent="";b.textContent="";return;}
+    if(!n){a.textContent="";return;}
     a.innerHTML='<span>Today</span><span class="mono">'+(d.estimated?"~":"")+fmtTok(n)+' tokens</span>';
     const rows=d.models||[];
     const cloud=rows.some(r=>r.where&&r.where!=="local"&&r.where!=="server");
-    b.textContent=rows.length?(cloud?"Some through the cloud":"All on your machines"):"";
+    // the foot's second line is this computer's GPU, CPU and memory now (7.1, per Patrick: "show GPU, CPU,
+    // memory pressure, not some through the cloud"): sbHwPaint, from the 2 s stats poll
   }catch(e){}
 }
 sbFootPaint();
