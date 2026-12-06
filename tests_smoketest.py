@@ -58450,6 +58450,39 @@ def _e786_ok(src):
 
 for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
     check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
+def _f71_busy(src):
+    """(7.1) srv_card_busy_for run on stand-ins: the server's card at 14.6 of 16 GB with nothing of Ollama's loaded."""
+    def fn(name):
+        i = src.index("def %s(" % name); return src[i:src.index("\n\n\ndef ", i)]
+    G = 16 * 2 ** 30
+    rows = [{"name": "gpt-oss:20b", "size": int(13.8e9)}, {"name": "gemma4:12b", "size": int(8.0e9)}]
+    ns = {"time": time, "SERVER_SEP": " \u00b7 ", "SRV_TAKEN_S": 20, "SRV_USAGE_S": 3, "_srv_taken": {},
+          "_srv_seen": {"s1": {"auth": True, "models": rows}}, "_srv_read": lambda ctx: [{"id": "s1", "name": "Ollama1"}],
+          "_srv_find": lambda es, sid: next((e for e in es if e["id"] == sid), None), "_srv_paired": lambda e: True,
+          "srv_tier_parse": lambda t: {"srv:s1": ("s1", ""), "srv:s1:think": ("s1", "Thinking")}.get(t, ("", "")),
+          "server_mode_seats": lambda e, m: (["Ollama1 \u00b7 gpt-oss:20b"], "fits", 1),
+          "server_only_state": lambda e: {"model": "gpt-oss:20b"}, "srv_role_ok": lambda n, r: True,
+          "_srv_params": lambda n: 20.0 if "20b" in n else 12.0, "_srv_fits": lambda m, v: m["size"] * 1.05 + (5 << 28) <= v,
+          "_srv_usage_gpu": lambda js: js["gpu"]}
+    try:
+        exec(fn("srv_card_taken"), ns); exec(fn("srv_card_busy_for"), ns)
+    except (ValueError, SyntaxError):
+        return {}
+    def use(u):
+        ns["_srv_taken"].clear(); ns["_srv_json"] = lambda e, m, p, timeout=0: (200, {"gpu": {"vram_used_bytes": u, "vram_total_bytes": G}})
+    B = ns["srv_card_busy_for"]; r = {}
+    use(int(14.6 * 2 ** 30)); r["taken"] = (B(None, "srv:s1"), B(None, "srv:s1:think"), B(None, "Fast"))
+    use(int(0.04 * 2 ** 30)); r["free"] = B(None, "srv:s1")
+    use(int(14.6 * 2 ** 30)); rows[0]["loaded"] = True; r["own"] = B(None, "srv:s1"); rows[0].pop("loaded")
+    ns["_srv_seen"]["s1"]["auth"] = False; r["away"] = B(None, "srv:s1")
+    return r
+_f71 = _f71_busy(_MILLENAI_SRC)
+check("7.1 the Mac first, the server when it's free (per Patrick: \"flip on the next question\"): a server pick whose card another job holds runs here once (here: true, the X-Srv-Busy note), the next question asks the server again; a free card, Ollama's own model loaded, a server not answering or a pick that isn't a server's never flips",
+      _f71 == {"taken": ("Ollama1", "Ollama1", ""), "free": "", "own": "", "away": ""}
+      and "                self._srv_busy = srv_card_busy_for(self.ctx, tier)" in _MILLENAI_SRC
+      and _MILLENAI_SRC.count('self.send_header("X-Srv-Busy", header_text(self._srv_busy))') == 2
+      and 'busyFrom=hdrText(resp.headers.get("X-Srv-Busy"))||"";' in _MILLENAI_SRC
+      and r'"\u2019s card is busy with another job, so "' in _MILLENAI_SRC, json.dumps(_f71))
 check("7.1 a card held by something that isn't Ollama (a .venv python at 10.5 GB of 16, per Patrick): the spill is said as that (what holds how much, the model's own size), nothing is retried, and the way on offers the strongest model of the server that fits what is free (OFFER alt; the page's third key sends that model alone, once, and notes it)",
       "def srv_card_taken(e, model: str):" in _MILLENAI_SRC and 'if any(m.get("loaded") for m in rows) or used < (1 << 30):' in _MILLENAI_SRC
       and "Something else on %s is using %s GB of its %s GB card, so %s (%s GB) can’t load. " in _MILLENAI_SRC

@@ -30975,6 +30975,26 @@ def srv_card_taken(e, model: str):
         return None
 
 
+def srv_card_busy_for(ctx, tier) -> str:
+    """THE MAC FIRST, THE SERVER WHEN IT'S FREE (7.1, per Patrick: "You start on the Mac and then you flip it over to the
+    GPU when it becomes available"; "flip on the next question"): the name of the server a server pick ("<server> Only"
+    and its modes) names, when its card is held by something that isn't Ollama and the model the pick runs first
+    can't load beside it (srv_card_taken); else "". The chat then runs here once, as "Answer on this Mac" does, and
+    the next question asks the server again, so the flip back is the next question's own check."""
+    sid, mode = srv_tier_parse(tier)
+    if not sid:
+        return ""
+    e = _srv_find(_srv_read(ctx), sid)
+    if not e or not _srv_paired(e) or not (_srv_seen.get(sid) or {}).get("auth"):
+        return ""            # not answering: the wake and its offer, as before
+    if mode:
+        labels = server_mode_seats(e, mode)[0]
+        model = labels[0].split(SERVER_SEP, 1)[1] if labels and SERVER_SEP in labels[0] else ""
+    else:
+        model = str(server_only_state(e).get("model") or "")
+    return e["name"] if model and srv_card_taken(e, model) else ""
+
+
 def srv_is_nofit(sid: str, model: str, size=0) -> bool:
     """Whether server sid's card refused this model lately at this size."""
     v = _srv_nofit.get((sid, model))
@@ -49117,6 +49137,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             self._turn["searched"] = False
             self.send_header("X-Chat-Id", self._turn["id"])
         self.send_header("X-Models", header_text(label))
+        if getattr(self, "_srv_busy", ""):
+            self.send_header("X-Srv-Busy", header_text(self._srv_busy))   # (7.1) the page says why this Mac answered
         self.end_headers()
 
         # the stream's own plumbing, as the chat handler's: writes under a
@@ -51210,6 +51232,17 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # here: true. It runs on this computer's strongest model that fits
         # (Fast's own pick, resolve_tier) as a hand pick, and with no cloud
         # (cloud: [], the Advanced "none at all"): the person chose this Mac.
+        # the server's card held by another job (7.1): this question runs here, the next one asks the server again
+        self._srv_busy = ""
+        if req_json.get("here") is not True and srv_only_tier(tier):
+            try:
+                self._srv_busy = srv_card_busy_for(self.ctx, tier)
+            except (StaleProfile, BrokenPipeError, ConnectionResetError):
+                raise
+            except Exception:
+                self._srv_busy = ""
+            if self._srv_busy:
+                req_json["here"] = True
         if req_json.get("here") is True and srv_only_tier(tier):
             _here = resolve_tier("Fast")[:1]
             tier = ""
@@ -52362,6 +52395,8 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         # everything outside printable ASCII, and %, is percent-encoded;
         # the page decodes it (hdrText)
         self.send_header("X-Models", header_text(xm))
+        if getattr(self, "_srv_busy", ""):
+            self.send_header("X-Srv-Busy", header_text(self._srv_busy))   # (7.1) the page says why this Mac answered
         # the time-left plan (6b459): measured figures, worked out up front
         # Thinking's shape since 6b515: one writer and a critic draft-and-review,
         # the rest of the roster is never asked, so the plan counts two stages
@@ -68918,7 +68953,8 @@ async function send(){
   let robCut=null,robFix=null;   // the answer was cut off; a damaged model (6b627)
   let cutInfo=null,saveInfo=null;   // a cut answer; a save that failed or a low disk (6b620)
   const hereFrom=isSrvMode(tier)?hereOnce:null;hereOnce=null;   // this send runs here once (6b570)
-  const altFrom=altOnce&&altOnce.label?altOnce:null;altOnce=null;   // (7.1) this send asks the server's smaller model once
+  const altFrom=altOnce&&altOnce.label?altOnce:null;altOnce=null;
+  let busyFrom="";   // (7.1) this send asks the server's smaller model once
   inner.querySelectorAll(".offerrow").forEach(x=>x.remove());
   lastModels="";
 
@@ -69010,6 +69046,7 @@ async function send(){
     }
     searched=resp.headers.get("X-Web-Search")==="1";
     lastModels=hdrText(resp.headers.get("X-Models"));
+    busyFrom=hdrText(resp.headers.get("X-Srv-Busy"))||"";   // (7.1) the server's card was taken: this Mac answered
     curHid=resp.headers.get("X-Hurry")||"";   // Answer now (6b257)
     try{etaPlan=JSON.parse(resp.headers.get("X-Eta")||"null");}
     catch(e){etaPlan=null;}                   // time-left plan (6b459)
@@ -69362,6 +69399,9 @@ async function send(){
   if(hereFrom&&full&&!isErr&&!wasAborted)
     body.insertAdjacentHTML("beforebegin",'<div class="ghostnote here">'+esc(hereFrom.name)
       +(hereFrom.asleep?" was asleep, so ":" didn\u2019t answer, so ")+(IS_PC?"this PC":"this Mac")+" answered.</div>");
+  if(busyFrom&&!hereFrom&&full&&!isErr&&!wasAborted)
+    body.insertAdjacentHTML("beforebegin",'<div class="ghostnote here">'+esc(busyFrom)+"\u2019s card is busy with another job, so "
+      +(IS_PC?"this PC":"this Mac")+" answered. Your next question goes back to "+esc(busyFrom)+" when it\u2019s free.</div>");
   if(altFrom&&full&&!isErr&&!wasAborted)
     body.insertAdjacentHTML("beforebegin",'<div class="ghostnote here">'+esc(altFrom.name)+"\u2019s card was taken, so "
       +esc(altFrom.label.slice(altFrom.label.indexOf(SRV_SEP)+SRV_SEP.length))+" answered.</div>");
