@@ -58445,7 +58445,8 @@ for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
     check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
 check("7.1 a card named without its memory size is asked again (/v1/info), so the modes seat the server's models (Max used 3 local ones beside ten on the server, per Patrick)",
       '(gpu is None or not gpu.get("vram_bytes")) and time.monotonic() < end - 1:' in _MILLENAI_SRC
-      and '(gpu is None or not gpu.get("vram_bytes")) and not _asked:' in _MILLENAI_SRC)
+      and '(gpu is None or not gpu.get("vram_bytes")) and not _asked:' in _MILLENAI_SRC
+      and 'ms6 = _srv_json(e, "GET", "/v1/models/state", timeout=left())' in _MILLENAI_SRC)
 _C786_MUT = [
     ("no lineup on one server", "    lineup = _lu(ranked, mode, ranked) if _lu is not None else []\n", "    lineup = []\n"),
     ("no lineup in the main modes", "    lineup = _lu(cands, name, ranked) if _lu is not None else []\n", "    lineup = []\n"),

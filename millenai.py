@@ -32470,6 +32470,18 @@ def _srv_check(e, limit=None) -> dict:
                 # once, when it starts: the last check's answer stands until one is read again
                 _pg = (_srv_seen.get(e["id"]) or {}).get("gpu")
                 gpu = _pg if (_pg and (_pg.get("vram_bytes") or gpu is None)) else gpu
+            # the gateway's card may be known by name only (an Nvidia card whose size its probe can't read) while
+            # its model sheet still carries the size it was told (/v1/models/state's vram_bytes, a configured
+            # vram_total_bytes): the modes need a size, so it is read from there (7.1, per Patrick: Max seated
+            # none of ten models on the server)
+            if gpu and not gpu.get("vram_bytes") and time.monotonic() < end - 1:
+                try:
+                    st6, ms6 = _srv_json(e, "GET", "/v1/models/state", timeout=left())
+                    vb6 = ms6.get("vram_bytes") if st6 == 200 and isinstance(ms6, dict) else None
+                    if isinstance(vb6, int) and not isinstance(vb6, bool) and 0 < vb6 < 1 << 44:
+                        gpu = dict(gpu, vram_bytes=vb6)
+                except ServerError:
+                    pass
             seen["gpu"] = gpu
             # (6b782) how many requests the gateway lets share one loaded model (/v1/info's "parallel": 2-8);
             # not asked this time, the last check's; never said, one
