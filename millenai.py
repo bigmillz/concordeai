@@ -45105,6 +45105,13 @@ SKY_SOURCES = [
     # THE BREAKING SURF (6b731, per Patrick: "crashing surf"): the second shipped clip, day Ultra alternates with the shallows: "Drone Footage of a Beach" by Mikhail
     # Nilov, Pexels 8336059, Pexels License (LICENSES/PEXELS.txt), trimmed to 0.3-8.0 s (a surfer enters at 8.8 s: left out), graded, slowed, looped; vfx/breaking-surf.mp4.
     "bundled:breaking-surf",
+    # THE ULTRA DIVE (7.1, per Patrick: "bring a dive back", "much more realistic"): real footage through cloud, played once as Ultra
+    # comes on, behind the page, before the next clip (hzHeroClip); never picked as a backdrop of its own ("dive"). Both Pexels
+    # License (LICENSES/PEXELS.txt): "Flying Above The Clouds" by Sosa Films, Pexels 4070515, 0.4-5.6 s; and "Majestic Drone View
+    # Above Rolling Clouds" by Septimiu Lupea, Pexels 34659069, 15.0-22.3 s at 1.4x (the camera sinks into the bank); graded,
+    # 1920x1080 H.264, vfx/cloud-dive-1.mp4 and -2.mp4
+    "bundled:cloud-dive-1",
+    "bundled:cloud-dive-2",
 ]
 
 # Clips that read DARK (Apple's own labels: the Night city passes, the
@@ -45132,6 +45139,8 @@ SKY_HZ_TAGS = {
     "SE_A016": ("sea", "day", "Seals"),
     "bundled:turquoise-shallows": ("sea", "day", "Turquoise shallows from above"),
     "bundled:breaking-surf": ("sea", "day", "Breaking surf from above"),
+    "bundled:cloud-dive-1": ("land", "day", "Through the clouds"),
+    "bundled:cloud-dive-2": ("land", "day", "Into the cloud bank"),
     "comp_A114_C001": ("space", "day", "Southern California to Baja"),
     "comp_GL_G002": ("land", "day", "The Greenland coast"),
     "comp_GMT026": ("space", "night", "Korea and Japan at night"),
@@ -45242,6 +45251,9 @@ SKY_HZ_PICKED = {
     "comp_GMT110": ("night", .3, .62, .42, .7, "Aurora over Antarctica"),
     "bundled:turquoise-shallows": ("day", .2, 1.6, .97, 1., "Turquoise shallows from above"),
     "bundled:breaking-surf": ("day", .2, 1.6, .97, 1., "Breaking surf from above"),
+    # "dive": no hour picks them (hzClipChoose matches the hour's bucket); only Ultra's arrival plays one (7.1)
+    "bundled:cloud-dive-1": ("dive", .22, .58, .9, 1., "Through the clouds"),
+    "bundled:cloud-dive-2": ("dive", .22, .58, .9, 1., "Into the cloud bank"),
 }
 # (kind, timeOfDay) -> (when, foot, rise, hi, rate)
 SKY_HZ_BLEND = {
@@ -45278,8 +45290,9 @@ def sky_hz_clips() -> list:
             foot, rise, hi, rate = SKY_HZ_AURORA
         if k in SKY_HZ_PICKED:
             when, foot, rise, hi, rate, title = SKY_HZ_PICKED[k]
-        out.append({"i": i, "when": when, "foot": foot, "rise": rise, "hi": hi,
-                    "rate": rate, "k": kind, "t": title})
+        out.append(dict({"i": i, "when": when, "foot": foot, "rise": rise, "hi": hi,
+                         "rate": rate, "k": kind, "t": title},
+                        **({"dive": True} if str(k or "").startswith("bundled:cloud-dive") else {})))
     return out
 
 _sky_lock = threading.Lock()
@@ -77524,7 +77537,7 @@ function hzClipChoose(clips,bucket,cached,hist,rnd){
 async function hzClipPick(){
   let cached=[],hist=[];
   try{const sc=await(await api("/api/sky/cached")).json();cached=sc.cached||[];hist=sc.hist||[];}catch(e){}
-  return hzClipChoose(HZ_CLIPS.filter(c=>c.i<SKY_N),hzBucket(hzHourNow()),cached,hist,Math.random);
+  return hzClipChoose(HZ_CLIPS.filter(c=>c.i<SKY_N&&!c.dive),hzBucket(hzHourNow()),cached,hist,Math.random);
 }
 function hzMediaOK(){return !(typeof noVideo!=="undefined"&&noVideo);}
 async function hzVideoBoot(){
@@ -77564,18 +77577,27 @@ async function hzHeroProbe(){
   try{const sc=await(await api("/api/sky/cached")).json();hzS.heroCached=HZ_CLIPS.some(x=>(x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above")&&(sc.cached||[]).indexOf(x.i)>=0);}catch(e){hzS.heroCached=false;}
   hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
 }
+const HZ_DIVE_MS=4700;   // the dive's length on screen before the next clip (7.1)
 async function hzHeroClip(){
   // ULTRA CHANGES THE FOOTAGE (7.1, per Patrick: "I like how you switch to the other background, but don't always use the
   // water. Just use a different one."): any clip that is on disk, other than the one playing, the hour's own first; at
-  // any hour, not only by day
+  // any hour, not only by day. THE DIVE (7.1, "bring a dive back", "much more realistic"): real footage through cloud plays
+  // first, behind the page, while the letterbox opens, then the new clip comes in with the usual ease
   if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK())return;
   let cached=[];try{cached=(await(await api("/api/sky/cached")).json()).cached||[];}catch(e){return;}
   const b=hzBucket(hzHourNow()),cur=hzS.clip?hzS.clip.i:-1;
-  const pool=HZ_CLIPS.filter(x=>x.i<SKY_N&&x.i!==cur&&cached.indexOf(x.i)>=0);
+  const pool=HZ_CLIPS.filter(x=>x.i<SKY_N&&!x.dive&&x.i!==cur&&cached.indexOf(x.i)>=0);
   const fit=pool.filter(x=>String(x.when||"").split(" ").indexOf(b)>=0),from=fit.length?fit:pool;
   if(!from.length)return;
   const c=from[Math.floor(Math.random()*from.length)];
-  if(hzS.effI===4)hzClipLoad(c);
+  if(hzS.effI!==4)return;
+  const dives=HZ_CLIPS.filter(x=>x.dive&&x.i<SKY_N&&cached.indexOf(x.i)>=0&&x.i!==hzS.lastDive);
+  clearTimeout(hzS.diveT);
+  if(!dives.length){hzClipLoad(c);return;}
+  const d=dives[Math.floor(Math.random()*dives.length)];hzS.lastDive=d.i;
+  hzClipLoad(d);
+  // the dive is about 5 s: the next clip is asked for as it ends (whatever the level by then, so a dive never loops)
+  hzS.diveT=setTimeout(()=>{if(hzS.clip&&hzS.clip.i===d.i)hzClipLoad(c);},HZ_DIVE_MS);
 }
 function hzClipLoad(c){
   const v=$("#hz-vid");if(!v)return;
