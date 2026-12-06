@@ -77106,7 +77106,7 @@ function hzSkyBoot(){
   // better"): switching to Ultra the camera plunges into the footage it has (an accelerating push, the near stars most, a
   // slight bank, the haze rising), the next clip is swapped at the deepest point (hzHeroClip) and the camera eases back out
   // of it over 2.6 s; no clip of its own, so it is never the same twice. Calm and reduced motion: none
-  let dvAt=0;const DV={IN:620,OUT:2600,Z:[1.5,1.05,.6,.95,.7],ROLL:.05,HAZE:.85};
+  let dvAt=0;const DV={IN:680,OUT:3000,Z:[3.4,2.3,1.3,2.1,1.5],ROLL:.1,HAZE:1};
   const dayK=h=>{const u=Math.max(0,Math.min(1,h<12.25?(h-6)/2.5:(19-h)/2.5));return u*u*(3-2*u);};
   const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-ss5((ms-FILM.IN-FILM.HOLD)/FILM.OUT):0;
   const hazeAt=ms=>ms<=0?0:Math.max(0,Math.min(ss5(Math.min(1,ms/520)),1-ss5(Math.min(1,(ms-520)/3000))));
@@ -77697,7 +77697,7 @@ async function hzHeroProbe(){
   try{const sc=await(await api("/api/sky/cached")).json();hzS.heroCached=HZ_CLIPS.some(x=>(x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above")&&(sc.cached||[]).indexOf(x.i)>=0);}catch(e){hzS.heroCached=false;}
   hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
 }
-const HZ_DIVE_MS=560;    // the clip is swapped this long into the camera's dive, at its deepest (7.1)
+const HZ_DIVE_MS=620;    // the clip is swapped this long into the camera's dive, at its deepest (7.1)
 const HZ_UBLEED=3;       // at Ultra the footage reaches the top of the window (the shader's rise; a clip's own is .5 to 1.6)
 async function hzHeroClip(){
   // ULTRA CHANGES THE FOOTAGE (7.1, per Patrick: "I like how you switch to the other background, but don't always use the

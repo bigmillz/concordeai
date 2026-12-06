@@ -58494,8 +58494,8 @@ check("7.1 a model that spills on an empty card in the stream's first line, with
       'if (obj.get("code") in ("gpu_spill", "ram_pressure") and not sent[0]' in _MILLENAI_SRC
       and '_ctx = 0 if getattr(_srv_spill_retry, "on", False) else srv_ctx_for(messages, max_tokens)' in _MILLENAI_SRC
       and 'if _think and not getattr(_srv_spill_retry, "on", False):' in _MILLENAI_SRC)
-check("7.1 Ultra's dive is the camera's (no transition clip, per Patrick): a push into the footage (the near stars most, a bank, the haze), the next clip swapped at its deepest, 2.6 s back out; at Ultra the footage reaches the top of the window; none in Calm or reduced motion; the sidebar a thinner glass",
-      "let dvAt=0;const DV={IN:620,OUT:2600,Z:[1.5,1.05,.6,.95,.7],ROLL:.05,HAZE:.85};" in _MILLENAI_SRC
+check("7.1 Ultra's dive is the camera's (no transition clip, per Patrick): a push into the footage (the near stars most, a bank, the haze), the next clip swapped at its deepest, 3 s back out; at Ultra the footage reaches the top of the window; none in Calm or reduced motion; the sidebar a thinner glass",
+      "let dvAt=0;const DV={IN:680,OUT:3000,Z:[3.4,2.3,1.3,2.1,1.5],ROLL:.1,HAZE:1};" in _MILLENAI_SRC
       and 'S.dive=function(){if(!hzS.reduced&&skyMode!=="calm"){dvAt=performance.now();' in _MILLENAI_SRC
       and "const q=md<DV.IN?Math.pow(md/DV.IN,3):1-ss5((md-DV.IN)/DV.OUT);" in _MILLENAI_SRC
       and "hzS.diveT=setTimeout(()=>{if(hzS.effI===4)hzClipLoad(c);},HZ_DIVE_MS);" in _MILLENAI_SRC
