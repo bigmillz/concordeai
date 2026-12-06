@@ -32450,21 +32450,26 @@ def _srv_check(e, limit=None) -> dict:
             gpu = _srv_gpu(ver if st4 == 200 else {}) or _srv_gpu(js)
             _info = None
             _asked = False
-            if gpu is None and time.monotonic() < end - 1:
+            # a card named WITHOUT its memory size (the answer carried `gpu` with vram_bytes null) is asked
+            # about again too: the modes need the size (_srv_fits), and with none they seated no model of
+            # the server at all (Max used the 3 local ones beside ten on the server, per Patrick)
+            if (gpu is None or not gpu.get("vram_bytes")) and time.monotonic() < end - 1:
                 try:
                     st5, info = _srv_json(e, "GET", "/v1/info", timeout=left())
-                    gpu = _srv_gpu(info) if st5 == 200 else None
+                    _g5 = _srv_gpu(info) if st5 == 200 else None
+                    gpu = _g5 if (_g5 and (_g5.get("vram_bytes") or gpu is None)) else gpu
                     _info = info if st5 == 200 else None
                     _asked = True
                 except ServerError:
-                    gpu = None
-            if gpu is None and not _asked:
+                    pass
+            if (gpu is None or not gpu.get("vram_bytes")) and not _asked:
                 # THE CARD'S SIZE OUTLIVES A SHORT CHECK (6b786): a chat's check has five seconds for five calls
                 # over the tunnel, and one that ran out before /v1/info left the card's size unknown, so the modes
                 # (which need it, _srv_fits) seated only the models that happened to be loaded: ministral-3:14b,
                 # kept warm by the side passes, drafted where gpt-oss:20b was meant to. The gateway reads its card
                 # once, when it starts: the last check's answer stands until one is read again
-                gpu = (_srv_seen.get(e["id"]) or {}).get("gpu")
+                _pg = (_srv_seen.get(e["id"]) or {}).get("gpu")
+                gpu = _pg if (_pg and (_pg.get("vram_bytes") or gpu is None)) else gpu
             seen["gpu"] = gpu
             # (6b782) how many requests the gateway lets share one loaded model (/v1/info's "parallel": 2-8);
             # not asked this time, the last check's; never said, one
