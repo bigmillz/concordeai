@@ -45201,13 +45201,6 @@ SKY_SOURCES = [
     # THE BREAKING SURF (6b731, per Patrick: "crashing surf"): the second shipped clip, day Ultra alternates with the shallows: "Drone Footage of a Beach" by Mikhail
     # Nilov, Pexels 8336059, Pexels License (LICENSES/PEXELS.txt), trimmed to 0.3-8.0 s (a surfer enters at 8.8 s: left out), graded, slowed, looped; vfx/breaking-surf.mp4.
     "bundled:breaking-surf",
-    # THE ULTRA DIVE (7.1, per Patrick: "bring a dive back", "much more realistic"): real footage through cloud, played once as Ultra
-    # comes on, behind the page, before the next clip (hzHeroClip); never picked as a backdrop of its own ("dive"). Both Pexels
-    # License (LICENSES/PEXELS.txt): "Flying Above The Clouds" by Sosa Films, Pexels 4070515, 0.4-5.6 s; and "Majestic Drone View
-    # Above Rolling Clouds" by Septimiu Lupea, Pexels 34659069, 15.0-22.3 s at 1.4x (the camera sinks into the bank); graded,
-    # 1920x1080 H.264, vfx/cloud-dive-1.mp4 and -2.mp4
-    "bundled:cloud-dive-1",
-    "bundled:cloud-dive-2",
 ]
 
 # Clips that read DARK (Apple's own labels: the Night city passes, the
@@ -45235,8 +45228,6 @@ SKY_HZ_TAGS = {
     "SE_A016": ("sea", "day", "Seals"),
     "bundled:turquoise-shallows": ("sea", "day", "Turquoise shallows from above"),
     "bundled:breaking-surf": ("sea", "day", "Breaking surf from above"),
-    "bundled:cloud-dive-1": ("land", "day", "Through the clouds"),
-    "bundled:cloud-dive-2": ("land", "day", "Into the cloud bank"),
     "comp_A114_C001": ("space", "day", "Southern California to Baja"),
     "comp_GL_G002": ("land", "day", "The Greenland coast"),
     "comp_GMT026": ("space", "night", "Korea and Japan at night"),
@@ -45347,9 +45338,6 @@ SKY_HZ_PICKED = {
     "comp_GMT110": ("night", .3, .62, .42, .7, "Aurora over Antarctica"),
     "bundled:turquoise-shallows": ("day", .2, 1.6, .97, 1., "Turquoise shallows from above"),
     "bundled:breaking-surf": ("day", .2, 1.6, .97, 1., "Breaking surf from above"),
-    # "dive": no hour picks them (hzClipChoose matches the hour's bucket); only Ultra's arrival plays one (7.1)
-    "bundled:cloud-dive-1": ("dive", .22, .58, .9, 1., "Through the clouds"),
-    "bundled:cloud-dive-2": ("dive", .22, .58, .9, 1., "Into the cloud bank"),
 }
 # (kind, timeOfDay) -> (when, foot, rise, hi, rate)
 SKY_HZ_BLEND = {
@@ -45386,9 +45374,8 @@ def sky_hz_clips() -> list:
             foot, rise, hi, rate = SKY_HZ_AURORA
         if k in SKY_HZ_PICKED:
             when, foot, rise, hi, rate, title = SKY_HZ_PICKED[k]
-        out.append(dict({"i": i, "when": when, "foot": foot, "rise": rise, "hi": hi,
-                         "rate": rate, "k": kind, "t": title},
-                        **({"dive": True} if str(k or "").startswith("bundled:cloud-dive") else {})))
+        out.append({"i": i, "when": when, "foot": foot, "rise": rise, "hi": hi,
+                    "rate": rate, "k": kind, "t": title})
     return out
 
 _sky_lock = threading.Lock()
@@ -55220,6 +55207,7 @@ function cohOn(){return document.documentElement.classList.contains("coh");}   /
   --accent:#8FB3F5;                                                       /* the one accent (status dots, the Ultra fill, focus) */
   --surface-1:#0E0E10; --surface-2:#18181B;                               /* the ground; the raised (menus, popovers) */
   --glass:linear-gradient(180deg,rgba(30,34,42,.5),rgba(14,16,22,.58)); --glass-edge:rgba(255,255,255,.12);
+  --glass-thin:linear-gradient(180deg,rgba(30,34,42,.26),rgba(14,16,22,.4));   /* the sidebar's: more of the sky through it (7.1) */
   --glass-blur:blur(32px) saturate(1.8); --glass-lit:inset 0 1px 0 rgba(255,255,255,.08);
   --glass-day:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.52)); --glass-day-edge:rgba(255,255,255,.6);
   --day-ink-1:#0F1A1E; --day-ink-2:rgba(15,26,30,.62);                  /* ink on the day glass: 16:1 and 4.8:1 */
@@ -62336,8 +62324,8 @@ html.tl:not(.tl-fs).hz.coh #main:not(:where(.home)):not(#_) #chat-scroll:not(.fn
 /* ---- THE SIDEBAR: the composer's glass over the same sky, a hairline at its edge; no slab, no shadow; rows at 13; the
    answering chat's mark a round accent dot */
 @media (min-width:761px){
-  html.hz.coh body #sidebar:not(#_){background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
-    border-right:var(--chat-hw,1px) solid var(--hair);box-shadow:none}
+  html.hz.coh body #sidebar:not(#_){background:var(--glass-thin);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+    border-right:var(--chat-hw,1px) solid var(--glass-edge);box-shadow:var(--glass-lit)}
   html.hz.coh body:not(.hero-on) #sidebar:not(#_){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}   /* in a chat it is the chat's own ground */
   /* the chat's ground one even tone, edge to edge (the dimmer was lighter at the window's sides, so the sidebar over it read as a slab) */
   html.hz.coh body #main:not(:where(.home)):not(#_):not(#_) #hz-scrim{background:var(--surface-1)}
@@ -77114,6 +77102,11 @@ function hzSkyBoot(){
   // so nothing moves behind the text.
   const LV={send:0,sendY:0,land:0,on:false,e:0,eL:0,ph:0,k:0,nFrom:-1,u:[0,0,0,1],ek:0,col:null,colAt:0,u2:[0,0,0,0]};
   let pbAt=0,pbOff=0,pbSign=1,kbT=0,pbDay=false;const PC={on:false,z:1,roll:0,rise:0};
+  // THE DIVE IS THE CAMERA'S (7.1, per Patrick: "we don't have to have necessarily a transition video. Come on, you can do
+  // better"): switching to Ultra the camera plunges into the footage it has (an accelerating push, the near stars most, a
+  // slight bank, the haze rising), the next clip is swapped at the deepest point (hzHeroClip) and the camera eases back out
+  // of it over 2.6 s; no clip of its own, so it is never the same twice. Calm and reduced motion: none
+  let dvAt=0;const DV={IN:620,OUT:2600,Z:[1.5,1.05,.6,.95,.7],ROLL:.05,HAZE:.85};
   const dayK=h=>{const u=Math.max(0,Math.min(1,h<12.25?(h-6)/2.5:(19-h)/2.5));return u*u*(3-2*u);};
   const pullAt=ms=>ms<=0?0:ms<FILM.IN?ss5(ms/FILM.IN):ms<FILM.IN+FILM.HOLD?1:ms<FILM.IN+FILM.HOLD+FILM.OUT?1-ss5((ms-FILM.IN-FILM.HOLD)/FILM.OUT):0;
   const hazeAt=ms=>ms<=0?0:Math.max(0,Math.min(ss5(Math.min(1,ms/520)),1-ss5(Math.min(1,(ms-520)/3000))));
@@ -77157,6 +77150,8 @@ function hzSkyBoot(){
     else if(TR.on&&TR.dir>0&&dm>.5&&FS.hero){const u=TR.p;FS.dP=.7*(1-ss5(u));FS.dR=.16*Math.sin(Math.PI*u);FS.dH=(1+.6*(1-ss5(u)))/1.6;FS.dA=1;}
     FS.vig*=1-.7*FS.hero*dm;FS.grain*=1-.65*FS.hero*dm;   // the day's own clean frame (6b776): a whisper of vignette, a third of the grain, over the shipped aerial
     liveState(nowT,dt,still);
+    if(dvAt){const md=nowT-dvAt;if(still||md>DV.IN+DV.OUT)dvAt=0;else{const q=md<DV.IN?Math.pow(md/DV.IN,3):1-ss5((md-DV.IN)/DV.OUT);
+      FS.zN*=1+DV.Z[0]*q;FS.zM*=1+DV.Z[1]*q;FS.zF*=1+DV.Z[2]*q;FS.zV*=1+DV.Z[3]*q;FS.zA*=1+DV.Z[4]*q;FS.roll+=pbSign*DV.ROLL*q;FS.haze=Math.max(FS.haze,DV.HAZE*q);}}
     PC.z=FS.zN;PC.roll=FS.roll;PC.rise=FS.rise;return FS;}
   function liveState(nowT,dt,still){
     LV.k=still||!fxLive()?0:ultraE*(skyMode==="full"?1:.5)+(1-ultraE)*(skyMode==="full"?.35:0);
@@ -77495,7 +77490,7 @@ function hzSkyBoot(){
     const lit=hzS.moon?hzS.moon.lit:.5,wax=!hzS.moon||hzS.moon.waxing,mR=Math.max(innerWidth,innerHeight)*.9;   // the moonlight: off the corner on the Moon's real side, no disc, no edge
     gl.uniform2f(pS.U.mpos,wax?innerWidth*1.08:-innerWidth*.08,-innerHeight*.12);gl.uniform1f(pS.U.mrad,mR);gl.uniform1f(pS.U.moon,.08+.62*lit);gl.uniform1f(pS.U.dscale,S.W/innerWidth);
     S.footMul+=(S.footTo*(home()?1:.12)-S.footMul)*(1-Math.exp(-dn/.36));   // the footage eases by time, not by frame: the 60 Hz pace at 120 too (6b553); 12 % in a working view (6b621)
-    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))*FS.fvis:0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day at Ultra the aerial comes up (x4.2: it is the hero)
+    gl.uniform1f(pS.U.foot,hasVid&&hzS.clip?hzS.clip.foot*S.footMul*(1+(FS.hero?4:3.2)*FS.dm*(still?0:ultraE))*FS.fvis:0);gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise+Math.max(0,HZ_UBLEED-hzS.clip.rise)*(still?0:ultraE)*FS.fvis:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day at Ultra the aerial comes up (x4.2: it is the hero)
     gl.uniform1f(pS.U.starsOn,hzS.starCv?1:0);gl.uniform1f(pS.U.hmix,hmix);gl.uniform1f(pS.U.lim,feedOn&&!warm?1:0);
     matrixUniforms(nowT,dt);
     const hr=hzHourNow(),G=hzKeyed(HZ_GRADE,hr),SK=hzKeyed(HZ_SKYCOL,hr).map(v=>v/255);gl.uniform1f(pS.U.blim,hzBlueLim(hr)*(1-FS.hero*FS.dm*(still?0:ultraE)));   // the shipped clips keep their cyan: the never-navy fold and the blue cut ease off at Ultra by day
@@ -77524,6 +77519,7 @@ function hzSkyBoot(){
   S.once=function(){if(S.raf||!hzS.mediaOn)return;S.last=0;S.still();};
   // ULTRA's sky (6b555): on (x, y: the knob's x and the composer's top; smash: an arrival, false: back quietly within
   // 1.5 s or a page opening at Ultra) or off (the power-down: everything fades with ultraE in about 900 ms)
+  S.dive=function(){if(!hzS.reduced&&skyMode!=="calm"){dvAt=performance.now();pbSign=Math.random()<.5?-1:1;}};
   S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;pbDay=false;}};   /* no day dive through the clouds any more (7.1, per Patrick: "repetitive and looks tacky"): Ultra changes the footage and the letterbox opens, nothing else */   // by day with a shipped clip: the journey (orbit, the dive, the clouds, the water)   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
   {const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();};}   // the curtain's light before Ultra: the reveal brings the rest. The page no longer steps aside for the day's decks (7.1, per Patrick: "it shouldn't be a full screen animation that takes over. It should be something fluid and exciting in the background"): the dive plays behind the page, which stays put
   // THE LEVEL CHANGE (6b769, per Patrick: "when somebody flips to Ultra, I want a transition between the current background and the new one"): a quiet
@@ -77661,7 +77657,7 @@ function hzClipChoose(clips,bucket,cached,hist,rnd){
 async function hzClipPick(){
   let cached=[],hist=[];
   try{const sc=await(await api("/api/sky/cached")).json();cached=sc.cached||[];hist=sc.hist||[];}catch(e){}
-  return hzClipChoose(HZ_CLIPS.filter(c=>c.i<SKY_N&&!c.dive),hzBucket(hzHourNow()),cached,hist,Math.random);
+  return hzClipChoose(HZ_CLIPS.filter(c=>c.i<SKY_N),hzBucket(hzHourNow()),cached,hist,Math.random);
 }
 function hzMediaOK(){return !(typeof noVideo!=="undefined"&&noVideo);}
 async function hzVideoBoot(){
@@ -77701,27 +77697,23 @@ async function hzHeroProbe(){
   try{const sc=await(await api("/api/sky/cached")).json();hzS.heroCached=HZ_CLIPS.some(x=>(x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above")&&(sc.cached||[]).indexOf(x.i)>=0);}catch(e){hzS.heroCached=false;}
   hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
 }
-const HZ_DIVE_MS=4700;   // the dive's length on screen before the next clip (7.1)
+const HZ_DIVE_MS=560;    // the clip is swapped this long into the camera's dive, at its deepest (7.1)
+const HZ_UBLEED=3;       // at Ultra the footage reaches the top of the window (the shader's rise; a clip's own is .5 to 1.6)
 async function hzHeroClip(){
   // ULTRA CHANGES THE FOOTAGE (7.1, per Patrick: "I like how you switch to the other background, but don't always use the
   // water. Just use a different one."): any clip that is on disk, other than the one playing, the hour's own first; at
-  // any hour, not only by day. THE DIVE (7.1, "bring a dive back", "much more realistic"): real footage through cloud plays
-  // first, behind the page, while the letterbox opens, then the new clip comes in with the usual ease
+  // any hour. The camera dives into the footage it has and comes back out in the new one (S.dive)
   if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK())return;
   let cached=[];try{cached=(await(await api("/api/sky/cached")).json()).cached||[];}catch(e){return;}
   const b=hzBucket(hzHourNow()),cur=hzS.clip?hzS.clip.i:-1;
-  const pool=HZ_CLIPS.filter(x=>x.i<SKY_N&&!x.dive&&x.i!==cur&&cached.indexOf(x.i)>=0);
+  const pool=HZ_CLIPS.filter(x=>x.i<SKY_N&&x.i!==cur&&cached.indexOf(x.i)>=0);
   const fit=pool.filter(x=>String(x.when||"").split(" ").indexOf(b)>=0),from=fit.length?fit:pool;
+  if(hzS.effI!==4)return;
+  clearTimeout(hzS.diveT);
+  if(hzS.sky&&hzS.sky.dive)hzS.sky.dive();
   if(!from.length)return;
   const c=from[Math.floor(Math.random()*from.length)];
-  if(hzS.effI!==4)return;
-  const dives=HZ_CLIPS.filter(x=>x.dive&&x.i<SKY_N&&cached.indexOf(x.i)>=0&&x.i!==hzS.lastDive);
-  clearTimeout(hzS.diveT);
-  if(!dives.length){hzClipLoad(c);return;}
-  const d=dives[Math.floor(Math.random()*dives.length)];hzS.lastDive=d.i;
-  hzClipLoad(d);
-  // the dive is about 5 s: the next clip is asked for as it ends (whatever the level by then, so a dive never loops)
-  hzS.diveT=setTimeout(()=>{if(hzS.clip&&hzS.clip.i===d.i)hzClipLoad(c);},HZ_DIVE_MS);
+  hzS.diveT=setTimeout(()=>{if(hzS.effI===4)hzClipLoad(c);},HZ_DIVE_MS);
 }
 function hzClipLoad(c){
   const v=$("#hz-vid");if(!v)return;

@@ -39620,8 +39620,7 @@ _hzb_by = {c["i"]: c for c in _hzb_clips}
 check("horizon: every Apple aerial (all of SKY_SOURCES) has one catalog entry with its hours and blend; the art director's picks keep his values; underwater spreads faintly with no trails",
       len(_hzb_clips) == len(_hzb["SKY_SOURCES"]) >= 89 and None not in _hzb_keys
       and len(set(_hzb_keys)) == len(_hzb_keys) == len(_hzb["SKY_HZ_TAGS"])
-      and all(set(c["when"].split()) <= {"night", "dawn", "day", "dusk"} and c["when"] for c in _hzb_clips if not c.get("dive"))
-      and [c["when"] for c in _hzb_clips if c.get("dive")] == ["dive", "dive"]          # (7.1) Ultra's dive: no hour picks it
+      and all(set(c["when"].split()) <= {"night", "dawn", "day", "dusk"} and c["when"] for c in _hzb_clips)
       and all(any(b in c["when"].split() for c in _hzb_clips) for b in ("night", "dawn", "day", "dusk"))
       and _hzb_by[3]["when"] == "night" and (_hzb_by[3]["foot"], _hzb_by[3]["rise"], _hzb_by[3]["hi"], _hzb_by[3]["rate"]) == (.3, .56, .36, .7)
       and _hzb_by[38]["when"] == "night dusk" and _hzb_by[57]["when"] == "dawn day dusk" and _hzb_by[85]["when"] == "dawn"
@@ -53516,7 +53515,7 @@ _u734_src = _MILLENAI_SRC; _u734_lic = open("LICENSES/PEXELS.txt").read()
 check("6b731 the shipped day clips (Pexels, Nino Souza's shallows and Mikhail Nilov's surf, graded, slowed, looped, under 25 MB together, left out of the App Store build, licences recorded with the surfer's trim), the day Ultra's swap between them, glitter strong on the shallows and subtle on the foam, the footage uniforms never swallowed by a comment; the mutants are caught",
       _u734_clips(_hz_js, _u734_src, _u734_lic)
       and os.path.getsize("vfx/turquoise-shallows.mp4") + os.path.getsize("vfx/breaking-surf.mp4") < 25e6
-      and not _u734_clips(_hz_js.replace("gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day", "// by day gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day"), _u734_src, _u734_lic)   # the comment eating the uniforms
+      and not _u734_clips(_hz_js.replace("gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise+Math.max(0,HZ_UBLEED-hzS.clip.rise)*(still?0:ultraE)*FS.fvis:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day", "// by day gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day"), _u734_src, _u734_lic)   # the comment eating the uniforms
       and not _u734_clips(_hz_js.replace("x.i!==cur&&cached.indexOf(x.i)>=0", "cached.indexOf(x.i)>=0"), _u734_src, _u734_lic)                 # the one playing again
       and not _u734_clips(_hz_js, _u734_src.replace('os.environ.get("CONCORDE_APPSTORE") == "1"', 'False'), _u734_lic)                                                        # in the store build
       and not _u734_clips(_hz_js, _u734_src, _u734_lic.replace("tiny and unidentifiable", "")), "")                                                                         # no record of the surfer
@@ -58495,14 +58494,14 @@ check("7.1 a model that spills on an empty card in the stream's first line, with
       'if (obj.get("code") in ("gpu_spill", "ram_pressure") and not sent[0]' in _MILLENAI_SRC
       and '_ctx = 0 if getattr(_srv_spill_retry, "on", False) else srv_ctx_for(messages, max_tokens)' in _MILLENAI_SRC
       and 'if _think and not getattr(_srv_spill_retry, "on", False):' in _MILLENAI_SRC)
-check("7.1 Ultra's dive: two real Pexels cloud clips ship in vfx/ (licensed and credited), never a backdrop of their own (\"dive\", left out of the hour's pick and of Ultra's next clip), one plays as Ultra comes on and the next clip follows; no dive in Calm or reduced motion",
-      '"bundled:cloud-dive-1",' in _MILLENAI_SRC and '"bundled:cloud-dive-2",' in _MILLENAI_SRC
-      and os.path.getsize("vfx/cloud-dive-1.mp4") + os.path.getsize("vfx/cloud-dive-2.mp4") < 10e6
-      and "Sosa Films" in open("LICENSES/PEXELS.txt").read() and "Septimiu Lupea" in open("LICENSES/PEXELS.txt").read()
-      and '**({"dive": True} if str(k or "").startswith("bundled:cloud-dive") else {})' in _MILLENAI_SRC
-      and "HZ_CLIPS.filter(c=>c.i<SKY_N&&!c.dive)" in _MILLENAI_SRC and "x.i<SKY_N&&!x.dive&&x.i!==cur" in _MILLENAI_SRC
-      and 'hzS.diveT=setTimeout(()=>{if(hzS.clip&&hzS.clip.i===d.i)hzClipLoad(c);},HZ_DIVE_MS);' in _MILLENAI_SRC
-      and 'if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK())return;' in _MILLENAI_SRC)
+check("7.1 Ultra's dive is the camera's (no transition clip, per Patrick): a push into the footage (the near stars most, a bank, the haze), the next clip swapped at its deepest, 2.6 s back out; at Ultra the footage reaches the top of the window; none in Calm or reduced motion; the sidebar a thinner glass",
+      "let dvAt=0;const DV={IN:620,OUT:2600,Z:[1.5,1.05,.6,.95,.7],ROLL:.05,HAZE:.85};" in _MILLENAI_SRC
+      and 'S.dive=function(){if(!hzS.reduced&&skyMode!=="calm"){dvAt=performance.now();' in _MILLENAI_SRC
+      and "const q=md<DV.IN?Math.pow(md/DV.IN,3):1-ss5((md-DV.IN)/DV.OUT);" in _MILLENAI_SRC
+      and "hzS.diveT=setTimeout(()=>{if(hzS.effI===4)hzClipLoad(c);},HZ_DIVE_MS);" in _MILLENAI_SRC
+      and "hzS.clip.rise+Math.max(0,HZ_UBLEED-hzS.clip.rise)*(still?0:ultraE)*FS.fvis" in _MILLENAI_SRC
+      and "cloud-dive" not in _MILLENAI_SRC and not os.path.exists("vfx/cloud-dive-1.mp4")
+      and "html.hz.coh body #sidebar:not(#_){background:var(--glass-thin);" in _MILLENAI_SRC)
 check("7.1 the sidebar's foot shows this computer's GPU, CPU and memory pressure (not where the day's tokens ran), per Patrick; a file with a server pick goes to that server; a spilled model is asked once more at the gateway's context",
       'function sbHwPaint(gpu,cpu,mem){' in _MILLENAI_SRC and '"cpu_pct": psutil.cpu_percent(interval=None),' in _MILLENAI_SRC
       and "Some through the cloud" not in _MILLENAI_SRC and 'if (js.get("code") in ("gpu_spill", "ram_pressure") and not _spill_once[0]' in _MILLENAI_SRC

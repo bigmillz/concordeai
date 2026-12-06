@@ -29,29 +29,3 @@ vfx/breaking-surf.mp4
   Checked:  watched in full (47 frames at 4 per second and full-size frames): no logos, no watermarks, no faces. A surfer on a board enters, tiny and unidentifiable from above, at about 8.8 s;
             the trim ends at 8.0 s, so no person is in the clip. A few dark specks of floating debris at the top edge remain.
   App Store: left out of that build (CONCORDE_APPSTORE=1) until the store's rules are checked.
-
-
-vfx/cloud-dive-1.mp4
-
-  Source:   https://www.pexels.com/video/flying-above-the-clouds-4070515/
-  File:     https://videos.pexels.com/video-files/4070515/4070515-hd_1920_1080_30fps.mp4  (1920x1080, 29.97 fps, 14.8 s, 8.1 MB), downloaded once on 2026-12-06
-  Title:    Flying Above The Clouds
-  Creator:  Sosa Films (Pexels)
-  Licence:  Pexels License, https://www.pexels.com/license/  (as above; Patrick asked for real cloud-dive footage for Ultra, 2026-12-06)
-  Edit:     trimmed to 0.4-5.6 s, lightly graded (contrast 1.06, saturation 1.05), 1920x1080, 30 fps, H.264 crf 22, no audio, fast-start (2.4 MB).
-            Plays once as Ultra comes on (the dive), behind the page, before the next background; never a background of its own.
-  Checked:  frames at 1.2 per second: cloud and mountain land only; no people, logos or watermarks.
-  App Store: left out of that build (CONCORDE_APPSTORE=1), as the others.
-
-
-vfx/cloud-dive-2.mp4
-
-  Source:   https://www.pexels.com/video/majestic-drone-view-above-rolling-clouds-34659069/
-  File:     https://videos.pexels.com/video-files/34659069/14690764_1920_1080_30fps.mp4  (1920x1080, 29.97 fps, 26.5 s, 5.0 MB), downloaded once on 2026-12-06
-  Title:    Majestic Drone View Above Rolling Clouds
-  Creator:  Septimiu Lupea (Pexels)
-  Licence:  Pexels License, https://www.pexels.com/license/  (as above)
-  Edit:     trimmed to 15.0-22.3 s (the camera sinks into the cloud bank), sped to 1.4x (5.2 s), lightly graded (contrast 1.05, saturation 1.08), 1920x1080, 30 fps,
-            H.264 crf 22, no audio, fast-start (1.2 MB). Plays as cloud-dive-1 does.
-  Checked:  frames at 1.2 per second and the whole original at one every 2 s: cloud only; no people, logos or watermarks.
-  App Store: left out of that build (CONCORDE_APPSTORE=1), as the others.
