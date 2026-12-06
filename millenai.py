@@ -30102,8 +30102,8 @@ atexit.register(_usage_at_exit)
 SRV_LINEUP = {
     "Fast": {"draft": ("gemma4:12b",)},
     "Thinking": {"draft": ("gpt-oss:20b",), "compose": ("gpt-oss:20b",), "think": "low"},
-    "Pro": {"draft": ("gpt-oss:20b", "gemma4:12b"), "compose": ("gemma4:26b-a4b",), "spill": True},
-    "Max": {"compose": ("gemma4:26b-a4b",), "hard": ("qwen3.6:35b-a3b",), "long": ("gpt-oss:120b",), "spill": True},
+    "Pro": {"draft": ("gpt-oss:20b", "gemma4:12b"), "compose": ("gemma4:26b-a4b", "gemma4:26b"), "spill": True},
+    "Max": {"compose": ("gemma4:26b-a4b", "gemma4:26b"), "hard": ("qwen3.6:35b-a3b", "qwen3.6:35b"), "long": ("gpt-oss:120b",), "spill": True},
 }
 # "spill": the mode's writer may run partly in the server's memory ("gpu+ram": the MoE writers, 3-4B active, at a
 # fair pace; 6b783's exception for Max, 6b786's for Pro); every draft, and Thinking's writer, stays on the card
@@ -58786,6 +58786,7 @@ html.hz.hz-nsky,.hz.hz-nsky body,.hz.hz-nsky #hz-sky{background:transparent!impo
 .hz .hz-opt .dies .die{width:7px;height:7px}
 .hz .hz-opt .ms{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px;max-height:0;overflow:hidden;transition:max-height .45s var(--hz-ease-out),margin .45s var(--hz-ease-out)}
 .hz .hz-opt.open .ms{max-height:140px;margin-top:10px}
+.hz .hz-srvopt.open .ms{max-height:230px;overflow-y:auto}   /* a server lists every model it has (7.1) */
 .hz .hz-opt .hz-mdl{height:26px}
 .hz .hz-opt .hz-mdl b{font-size:12px}
 /* a light runs round the composer at Extra, softly, in Full (OVERRIDE 4); Ultra has its own moment
@@ -78287,7 +78288,25 @@ function hzMenuBuild(){
       const b=document.createElement("b");b.textContent=m===base?x.name+" only":tierShown(m);
       const d=document.createElement("span");d.className="d";
       d.textContent=off?"Not answering":(typeof srvAsleep==="function"&&srvAsleep(x))?"Asleep · wakes when you ask":m===base?"Its strongest model":"";
-      o.setAttribute("aria-label",b.textContent+(d.textContent?". "+d.textContent:""));o.append(b,d);menu.appendChild(o);});});
+      o.setAttribute("aria-label",b.textContent+(d.textContent?". "+d.textContent:""));o.append(b,d);
+      // EVERY MODEL OF THE SERVER, ONE AT A TIME (7.1, per Patrick: "why isn't there a pop out for Ollama1 only?
+      // I want to run all models on this"): hovered, the row slides out the server's own models like a mode's;
+      // a click runs that one alone (a hand-picked council of one, srvPickModel)
+      if(m===base&&(x.models||[]).length){const ms=document.createElement("span");ms.className="ms";
+        (x.models||[]).forEach(mm=>{const lab=mm.label||(x.name+SRV_SEP+mm.name);
+          const p=document.createElement("span");p.className="hz-mdl";p.dataset.v=hzVendor(x.gpu&&x.gpu.vendor)||"srv";p.dataset.lab=lab;p.title=lab;p.setAttribute("role","menuitem");p.tabIndex=0;
+          const dx=document.createElement("i");dx.className="die";const nb=document.createElement("b");nb.textContent=mm.name;p.append(dx,nb);ms.appendChild(p);});
+        o.appendChild(ms);}
+      menu.appendChild(o);});});
+}
+function srvPickModel(label){
+  if(!label)return;
+  adv={local:[label],cloud:[],comp:""};advOn=true;tier="";
+  prefSet({adv:adv,advon:true,tier:""});
+  councilManual=false;
+  if(typeof advChip==="function")advChip();
+  if(typeof laneToChat==="function")laneToChat();
+  paintModels();
 }
 // a mode looked at: its models slide out one after another, its machines light up
 function hzMenuHover(o){
@@ -78326,6 +78345,8 @@ function hzMenuWire(){
   menu.addEventListener("focusin",e=>{const o=e.target.closest(".hz-opt");if(o)hzMenuHover(o);});
   menu.addEventListener("click",e=>{const o=e.target.closest(".hz-opt");if(!o)return;e.stopPropagation();
     if(o.classList.contains("off"))return;
+    const mc=e.target.closest(".hz-mdl[data-lab]");
+    if(mc){hzMenuClose(true);srvPickModel(mc.dataset.lab);return;}
     const m=o.dataset.t,nb=o.querySelector(":scope>b");
     hzS.fxFrom=nb?nb.getBoundingClientRect():null;      // the streak starts at the row's name (6b540)
     hzMenuClose(true);

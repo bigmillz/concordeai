@@ -58443,6 +58443,9 @@ def _e786_ok(src):
 
 for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
     check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
+check("7.1 the mode menu's server row slides out every model the server has and a click runs that one alone (a hand-picked council of one), per Patrick; Pro's and Max's writers match the server's plain gemma4:26b and qwen3.6:35b tags",
+      'function srvPickModel(label){' in _MILLENAI_SRC and '.hz-mdl[data-lab]' in _MILLENAI_SRC
+      and '"compose": ("gemma4:26b-a4b", "gemma4:26b")' in _MILLENAI_SRC and '"hard": ("qwen3.6:35b-a3b", "qwen3.6:35b")' in _MILLENAI_SRC)
 check("7.1 a card named without its memory size is asked again (/v1/info), so the modes seat the server's models (Max used 3 local ones beside ten on the server, per Patrick)",
       '(gpu is None or not gpu.get("vram_bytes")) and time.monotonic() < end - 1:' in _MILLENAI_SRC
       and '(gpu is None or not gpu.get("vram_bytes")) and not _asked:' in _MILLENAI_SRC
