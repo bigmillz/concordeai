@@ -77387,7 +77387,7 @@ function hzSkyBoot(){
   S.once=function(){if(S.raf||!hzS.mediaOn)return;S.last=0;S.still();};
   // ULTRA's sky (6b555): on (x, y: the knob's x and the composer's top; smash: an arrival, false: back quietly within
   // 1.5 s or a page opening at Ultra) or off (the power-down: everything fades with ultraE in about 900 ms)
-  S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;pbDay=FS.dm>.5&&hzS.heroCached===true;}};   // by day with a shipped clip: the journey (orbit, the dive, the clouds, the water)   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
+  S.anticipate=function(){if(!hzS.reduced&&skyMode!=="calm"){antAt=performance.now();antD=skyMode==="full"?.2:.16;pbAt=antAt;pbOff=0;pbSign=Math.random()<.5?-1:1;pbDay=false;}};   /* no day dive through the clouds any more (7.1, per Patrick: "repetitive and looks tacky"): Ultra changes the footage and the letterbox opens, nothing else */   // by day with a shipped clip: the journey (orbit, the dive, the clouds, the water)   // the click starts the pull-back (6b730)   // before the sky is told Ultra is on
   {const a0=S.anticipate;S.anticipate=function(){nbAt=neon;a0();};}   // the curtain's light before Ultra: the reveal brings the rest. The page no longer steps aside for the day's decks (7.1, per Patrick: "it shouldn't be a full screen animation that takes over. It should be something fluid and exciting in the background"): the dive plays behind the page, which stays put
   // THE LEVEL CHANGE (6b769, per Patrick: "when somebody flips to Ultra, I want a transition between the current background and the new one"): a quiet
   // move into Ultra (not the arrival, which keeps its own film) freezes the sky as it is (one frame, `snap`: the page's canvas copied, or the native sky's
@@ -77565,11 +77565,16 @@ async function hzHeroProbe(){
   hzS.dayHero=hzS.heroCached===true&&hzBucket(hzHourNow())==="day";
 }
 async function hzHeroClip(){
-  if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK()||hzBucket(hzHourNow())!=="day")return;
-  const heroes=HZ_CLIPS.filter(x=>x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above");if(!heroes.length)return;
-  const cur=hzS.clip?hzS.clip.i:-1,others=heroes.filter(x=>x.i!==cur),c=others.length?others[Math.floor(Math.random()*others.length)]:heroes[0];   // the two alternate: never the one already playing
-  if(!c||c.i===cur)return;
-  try{const sc=await(await api("/api/sky/cached")).json();if((sc.cached||[]).indexOf(c.i)<0)return;}catch(e){return;}
+  // ULTRA CHANGES THE FOOTAGE (7.1, per Patrick: "I like how you switch to the other background, but don't always use the
+  // water. Just use a different one."): any clip that is on disk, other than the one playing, the hour's own first; at
+  // any hour, not only by day
+  if(hzFxLevel()==="calm"||hzS.reduced||!hzMediaOK())return;
+  let cached=[];try{cached=(await(await api("/api/sky/cached")).json()).cached||[];}catch(e){return;}
+  const b=hzBucket(hzHourNow()),cur=hzS.clip?hzS.clip.i:-1;
+  const pool=HZ_CLIPS.filter(x=>x.i<SKY_N&&x.i!==cur&&cached.indexOf(x.i)>=0);
+  const fit=pool.filter(x=>String(x.when||"").split(" ").indexOf(b)>=0),from=fit.length?fit:pool;
+  if(!from.length)return;
+  const c=from[Math.floor(Math.random()*from.length)];
   if(hzS.effI===4)hzClipLoad(c);
 }
 function hzClipLoad(c){

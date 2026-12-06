@@ -53506,8 +53506,8 @@ def _u734_clips(js, src, lic):
             and fl[0].index("gl.uniform1f(pS.U.rise,") < (fl[0].index("//") if "//" in fl[0] else 10**9)                                              # a comment never swallows the uniforms after it (it did once: no footage at all)
             and '"bundled:turquoise-shallows",' in src and '"bundled:breaking-surf",' in src
             and 'return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vfx", SKY_SOURCES[i][8:] + ".mp4")' in src and 'os.environ.get("CONCORDE_APPSTORE") == "1"' in src
-            and 'x.t==="Turquoise shallows from above"||x.t==="Breaking surf from above"' in hero and 'hzBucket(hzHourNow())!=="day"' in hero and 'hzFxLevel()==="calm"||hzS.reduced' in hero
-            and "others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]" in hero                                                    # the two alternate
+            and 'hzFxLevel()==="calm"||hzS.reduced' in hero and "x.i!==cur&&cached.indexOf(x.i)>=0" in hero                                       # (7.1) any clip on disk but the one playing
+            and "from[Math.floor(Math.random()*from.length)]" in hero
             and "hzHeroClip();}" in js and 'Breaking surf from above"?.2:1,still?0:ultraE*FS.fvis);' in sky
             and "Nino Souza" in lic and "Mikhail Nilov" in lic and "Pexels License" in lic and "10727189" in lic and "8336059" in lic
             and "tiny and unidentifiable" in lic and "CONCORDE_APPSTORE=1" in lic)
@@ -53516,7 +53516,7 @@ check("6b731 the shipped day clips (Pexels, Nino Souza's shallows and Mikhail Ni
       _u734_clips(_hz_js, _u734_src, _u734_lic)
       and os.path.getsize("vfx/turquoise-shallows.mp4") + os.path.getsize("vfx/breaking-surf.mp4") < 25e6
       and not _u734_clips(_hz_js.replace("gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day", "// by day gl.uniform1f(pS.U.rise,hzS.clip?hzS.clip.rise:.56);gl.uniform1f(pS.U.hiT,hzS.clip?hzS.clip.hi:.36);   // by day"), _u734_src, _u734_lic)   # the comment eating the uniforms
-      and not _u734_clips(_hz_js.replace("others.length?others[Math.floor(Math.random()*others.length)]:heroes[0]", "heroes[0]"), _u734_src, _u734_lic)                 # always the same clip
+      and not _u734_clips(_hz_js.replace("x.i!==cur&&cached.indexOf(x.i)>=0", "cached.indexOf(x.i)>=0"), _u734_src, _u734_lic)                 # the one playing again
       and not _u734_clips(_hz_js, _u734_src.replace('os.environ.get("CONCORDE_APPSTORE") == "1"', 'False'), _u734_lic)                                                        # in the store build
       and not _u734_clips(_hz_js, _u734_src, _u734_lic.replace("tiny and unidentifiable", "")), "")                                                                         # no record of the surfer
 def _u735_journey(js, msl):
@@ -53526,13 +53526,13 @@ def _u735_journey(js, msl):
     except ValueError:
         return False
     return ("DJ={DIVE:3000,FADE0:1900,FADE:900,CAM0:1900,PUSH:250,OUT:1800}" in sky and "jd=pbDay&&!!pbAt&&dm>.5" in sky
-            and "pbDay=FS.dm>.5&&hzS.heroCached===true;" in sky and "async function hzHeroProbe(){" in js and "hzHeroProbe();" in js           # chosen at the click, only with a shipped clip
+            and "pbDay=false;}};" in sky and "async function hzHeroProbe(){" in js and "hzHeroProbe();" in js           # chosen at the click, only with a shipped clip
             and "e=ss5(Math.max(0,Math.min(1,mj/DJ.DIVE)))" in sky and "FS.sk=ae*dm*(1-fade);" in sky                                # the high sky in with Ultra, gone as the footage comes up
             and "gl.uniform4f(pS.U.orb2,FS.hero*fm.dm*(still?0:ultraE)*FS.fvis,fm.cld,fm.dm*(hasVid&&hzS.clip?0:1),fm.dm);" in sky and "cloudLayer" not in msl and "cloudDensity" not in msl and "FS.cld=.6" not in sky and ",still?0:ultraE*FS.fvis);" in sky                  # still (Calm, reduced motion): no journey
             and True)                                                            # the sun leaves the frame as the camera dives
 check("6b731 the day journey: one camera from a bright sky haze (no globe, not the rejected cloud sheets: Pat rejected both; 6b769's cloud pass is pinned on its own) to the drone shot over the shipped clip (about 3.7 s, the haze in with Ultra's ease, brightening, dissolving into the footage, the pull-back hang after the dive), chosen only by day with a shipped clip, none in Calm or reduced motion; the mutants are caught",
       _u735_journey(_hz_js, _u696_m)
-      and not _u735_journey(_hz_js.replace("pbDay=FS.dm>.5&&hzS.heroCached===true;", "pbDay=true;"), _u696_m)                                       # a journey with no clip to land in
+      and not _u735_journey(_hz_js.replace("pbDay=false;}};", "pbDay=true;}};"), _u696_m)                                       # (7.1) the cloud dive back
       and not _u735_journey(_hz_js, _u696_m + "\nstatic inline float3 cloudLayer(")                                                   # the clouds back (rejected 2026-11-13)
       and not _u735_journey(_hz_js.replace("FS.sk=ae*dm*(1-fade);", "FS.sk=ae*dm;"), _u696_m)                                              # the sky over the sea for good
       and not _u735_journey(_hz_js.replace("DJ={DIVE:3000,FADE0:1900,", "DJ={DIVE:3000,FADE0:600,"), _u696_m)                                  # the footage over the sky at once
