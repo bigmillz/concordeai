@@ -58450,6 +58450,10 @@ def _e786_ok(src):
 
 for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
     check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
+check("7.1 a model that spills on an empty card in the stream's first line, with nothing said yet, is asked once more at the gateway's own context (no fixed 16K, no reasoning extra), per Patrick",
+      'if (obj.get("code") in ("gpu_spill", "ram_pressure") and not sent[0]' in _MILLENAI_SRC
+      and '_ctx = 0 if getattr(_srv_spill_retry, "on", False) else srv_ctx_for(messages, max_tokens)' in _MILLENAI_SRC
+      and 'if _think and not getattr(_srv_spill_retry, "on", False):' in _MILLENAI_SRC)
 check("7.1 Ultra's dive: two real Pexels cloud clips ship in vfx/ (licensed and credited), never a backdrop of their own (\"dive\", left out of the hour's pick and of Ultra's next clip), one plays as Ultra comes on and the next clip follows; no dive in Calm or reduced motion",
       '"bundled:cloud-dive-1",' in _MILLENAI_SRC and '"bundled:cloud-dive-2",' in _MILLENAI_SRC
       and os.path.getsize("vfx/cloud-dive-1.mp4") + os.path.getsize("vfx/cloud-dive-2.mp4") < 10e6

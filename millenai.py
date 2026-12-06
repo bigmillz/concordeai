@@ -31056,6 +31056,9 @@ def srv_ctx_for(messages, max_tokens: int = 0) -> int:
     return min(SRV_CTX_MAX, -(-need // 4096) * 4096)
 
 
+_srv_spill_retry = threading.local()   # (7.1) this thread is asking once more at the gateway's own context
+
+
 def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict:
     """Stream one answer from the thread's profile's server model `label`,
     signed, calling emit(text) as it arrives. Ollama's last line comes
@@ -31071,7 +31074,7 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
         raise ServerError("crypto", SRV_NO_CRYPTO)
     import http.client as _hc
     import socket as _socket
-    _ctx = srv_ctx_for(messages, max_tokens)
+    _ctx = 0 if getattr(_srv_spill_retry, "on", False) else srv_ctx_for(messages, max_tokens)
     _think = getattr(_srv_think, "level", None) or next(
         (m.get("_think") for m in messages or [] if isinstance(m, dict) and m.get("_think")), None)
     if not (_think and SRV_THINK_MODELS.match(str(model or ""))
@@ -31083,8 +31086,8 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
         # gpt-oss for its lowest level and any other model for none (think:
         # false; a server that refuses the field is asked again without it)
         _think = "low" if SRV_THINK_MODELS.match(str(model or "")) else False
-    if _think:
-        # the longer reasoning counts against the context (6b518)
+    if _think and not getattr(_srv_spill_retry, "on", False):
+        # the longer reasoning counts against the context (6b518); not on a spill's retry (7.1), which asks the gateway's own
         _ctx = max(_ctx, min(SRV_CTX_MAX, -(-(srv_ctx_for(messages, max_tokens) or SRV_CTX_DEFAULT)
                                           // 4096) * 4096 + SRV_THINK_EXTRA))
     elif (_think is None and SRV_REASONS_RX.match(str(model or ""))
@@ -31239,6 +31242,24 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
                     continue
                 obj = _srv_js(line)
                 if obj.get("error"):
+                    # SPILLED ON AN EMPTY CARD, NOTHING SAID YET (7.1, per Patrick: "Ollama1 couldn't keep gpt-oss:20b
+                    # in memory" again): the gateway already emptied the card and tried it alone, so it is the
+                    # context (a file or a long chat grew it to 16-32K): asked once more at the gateway's own 8K,
+                    # and that model's fixed context isn't asked again this run
+                    if (obj.get("code") in ("gpu_spill", "ram_pressure") and not sent[0]
+                            and not getattr(_srv_spill_retry, "on", False)
+                            and not re.search(r"\(0% on GPU", str(obj.get("error") or ""))):
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+                        _srv_ctx_refused.add((e.get("id"), model))
+                        _srv_ctx_seen[(e.get("id"), model)] = 0
+                        _srv_spill_retry.on = True
+                        try:
+                            return server_stream(label, messages, emit, max_tokens)
+                        finally:
+                            _srv_spill_retry.on = False
                     # a failure after the 200 is the stream's last line
                     raise _srv_fail(e, 0, obj, model)
                 chunk = str((obj.get("message") or {}).get("content") or "")
