@@ -30442,6 +30442,7 @@ _srv_seen = profile_cache("_srv_seen", {})
 # was listed with (a re-pulled tag of another size is tried again), and
 # such a model counts as not fitting the card until then.
 _srv_nofit = profile_cache("_srv_nofit", {})      # (sid, model) -> (at, size)
+_srv_taken = profile_cache("_srv_taken", {})      # (7.1) sid -> (at, used, total): a card held by something not Ollama
 SRV_NOFIT_S = 7 * 86400
 # per server id: the status check running now (an Event); a second
 # ?refresh=1 waits for it instead of starting its own (review of 6b334)
@@ -30735,6 +30736,7 @@ class ServerError(RuntimeError):
     status = 0           # the HTTP status it came with (0: none, a dropped line or a stream's error line)
     detail = ""          # the gateway's own words, printable, at most 160 characters (6b454)
     js = None            # the refusal's body (the gateway's extras: gpu_pct, loaded_with, need_bytes, budget_bytes)
+    alt = ""             # (7.1) a model of the same server that fits the card as it is, "<server> · <tag>", or ""
 
     def __init__(self, kind: str, text: str, code: str = ""):
         RuntimeError.__init__(self, text)
@@ -30932,6 +30934,47 @@ def srv_note_nofit(e, model: str) -> None:
         pass
 
 
+SRV_TAKEN_S = 20          # one read of the card's usage serves a spill's retries and its message
+
+
+def srv_card_taken(e, model: str):
+    """THE CARD IS SOMEONE ELSE'S (7.1, per Patrick: "Ollama1 couldn't keep gpt-oss:20b in memory" four times in a
+    row, while nvidia-smi showed a .venv python holding 10.5 GB of the 16 GB card and Ollama nothing): the gateway
+    had already emptied the card and loaded the model alone, so a spill then means something outside Ollama holds
+    the card. One short signed read of /v1/usage (kept SRV_TAKEN_S): {used, total, need, alt} when the card's
+    free memory can't take `model` (the gateway's own margin, _srv_fits) and more than a gigabyte of it is in use
+    with nothing of Ollama's loaded; alt is the strongest general model of the server that fits what is free
+    ("" when none). None otherwise: a spill of the model's own making (the context) is retried as before."""
+    try:
+        sid, model = e["id"], str(model or "")
+        if not model:
+            return None
+        now = time.time()
+        hit = _srv_taken.get(sid)
+        if not hit or now - hit[0] > SRV_TAKEN_S:
+            st, js = _srv_json(e, "GET", "/v1/usage", timeout=SRV_USAGE_S)
+            g = _srv_usage_gpu(js) if st == 200 else {}
+            used, total = g.get("vram_used_bytes"), g.get("vram_total_bytes")
+            if not (isinstance(used, int) and isinstance(total, int) and total > 0):
+                return None
+            hit = (now, used, total)
+            _srv_taken[sid] = hit
+        _, used, total = hit
+        rows = [m for m in (_srv_seen.get(sid) or {}).get("models") or [] if isinstance(m, dict)]
+        if any(m.get("loaded") for m in rows) or used < (1 << 30):
+            return None
+        need = next((m.get("size") or 0 for m in rows if m.get("name") == model), 0)
+        free = total - used
+        if not need or need * 1.05 + (5 << 28) <= free:
+            return None
+        fit = [m for m in rows if m.get("name") and m["name"] != model and srv_role_ok(m["name"], "all")
+               and _srv_fits(m, free)]
+        alt = sorted(fit, key=lambda m: (-(_srv_params(m["name"]) or -1.0), -(m.get("size") or 0), m["name"]))
+        return {"used": used, "total": total, "need": need, "alt": alt[0]["name"] if alt else ""}
+    except Exception:
+        return None
+
+
 def srv_is_nofit(sid: str, model: str, size=0) -> bool:
     """Whether server sid's card refused this model lately at this size."""
     v = _srv_nofit.get((sid, model))
@@ -30973,6 +31016,15 @@ def _srv_fail_why(e, status: int, js: dict, model: str = "") -> ServerError:
         # its CPU, 6b339). Partial spills keep the old words below.
         return ServerError("fit", "%s’s card isn’t in use, so the model would have run on CPU. It stopped." % name, code)
     if code in ("gpu_spill", "ram_pressure"):
+        taken = srv_card_taken(e, model)
+        if taken:
+            gb = lambda b: ("%.1f" % (b / 2 ** 30)).rstrip("0").rstrip(".")
+            err = ServerError("fit", "Something else on %s is using %s GB of its %s GB card, so %s (%s GB) can’t load. "
+                                     "Stop it on the server (nvidia-smi names it)%s." % (
+                                         name, gb(taken["used"]), gb(taken["total"]), model or "the model", gb(taken["need"]),
+                                         (", or try %s, which fits what’s free" % taken["alt"]) if taken["alt"] else ""), code)
+            err.alt = (name + SERVER_SEP + taken["alt"]) if taken["alt"] else ""
+            return err
         return ServerError("fit", "%s couldn’t keep %s in memory. It stopped." % (name, model or "the model"), code)
     if status == 404 and model:
         # (6b786) a model deleted on the server since its last check (ministral-3:14b, llama3.2:1b and
@@ -31189,7 +31241,8 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
                 body = _body(_ctx)
                 continue
             if (js.get("code") in ("gpu_spill", "ram_pressure") and not _spill_once[0] and attempt < 3
-                    and not re.search(r"\(0% on GPU\)", str(js.get("error") or ""))):
+                    and not re.search(r"\(0% on GPU\)", str(js.get("error") or ""))
+                    and not srv_card_taken(e, model)):          # (7.1) a card held by something else: said, not retried
                 # SPILLED ONCE IS NOT FULL (7.1, per Patrick: "Ollama1 couldn't keep gpt-oss:20b in memory"): with
                 # models that may use the server's memory beside it (gemma4:26b, qwen3.6:35b), or a context grown
                 # for a long prompt or a file, a model that fits its card alone came up partly off it. Asked once
@@ -31248,7 +31301,8 @@ def server_stream(label: str, messages: list, emit, max_tokens: int = 0) -> dict
                     # and that model's fixed context isn't asked again this run
                     if (obj.get("code") in ("gpu_spill", "ram_pressure") and not sent[0]
                             and not getattr(_srv_spill_retry, "on", False)
-                            and not re.search(r"\(0% on GPU", str(obj.get("error") or ""))):
+                            and not re.search(r"\(0% on GPU", str(obj.get("error") or ""))
+                            and not srv_card_taken(e, model)):
                         try:
                             conn.close()
                         except Exception:
@@ -31331,7 +31385,7 @@ def server_vision(label: str) -> str:
     return ""
 
 
-def server_offer(emit, name: str, asleep: bool = False) -> None:
+def server_offer(emit, name: str, asleep: bool = False, alt: str = "") -> None:
     """NO DEAD ENDS (6b570, per Patrick: "Tests like this should be much more
     fluent instead of hitting a breaking point. Claude wouldn't do that."): a
     server pick that couldn't answer ends with the way on, an OFFER frame the
@@ -31340,7 +31394,8 @@ def server_offer(emit, name: str, asleep: bool = False) -> None:
     "<name> Only" means nothing runs anywhere else unless the person says so."""
     try:
         emit(Ctl(NUL + "OFFER:" + json.dumps(dict({"server": _srv_plain(str(name or ""))[:60]},
-                                                 **({"asleep": 1} if asleep else {}))) + NUL))
+                                                 **({"asleep": 1} if asleep else {}),
+                                                 **({"alt": str(alt)[:120]} if alt else {}))) + NUL))   # (7.1) a model that fits the card as it is
     except (BrokenPipeError, ConnectionResetError):
         raise
     except Exception:
@@ -31415,7 +31470,7 @@ def server_answer(label: str, messages: list, memit, emit, status, step,
     except ServerError as se:
         emit(AppText(("\n\n" if said[0] else "") + "\u26a0\ufe0f " + str(se)))
         if not said[0] and se.kind in ("offline", "busy", "server", "fit", "missing", "gone"):
-            server_offer(emit, name)
+            server_offer(emit, name, alt=getattr(se, "alt", ""))
     except StoreReadError:
         emit(AppText("Couldn’t read your servers. Nothing was sent."))
     except (StaleProfile, BrokenPipeError, ConnectionResetError):
@@ -53589,7 +53644,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             try:
                 emit(AppText("\n\u26a0\ufe0f " + str(exc)))
                 if _srv_only and not _model_said[0]:
-                    server_offer(emit, (_so_c0 or "").split(SERVER_SEP, 1)[0])
+                    server_offer(emit, (_so_c0 or "").split(SERVER_SEP, 1)[0], alt=getattr(exc, "alt", ""))
             except (BrokenPipeError, ConnectionResetError):
                 pass
         except Exception as exc:
@@ -64223,7 +64278,7 @@ let pendingEdit=null,genChat=null;  // genChat: the chat whose answer is being w
 let genLive=null,genSeq=0;          // genLive: the answer on its way, for the queued line, the watchdog and the orphan sweep (6b698)
 // (6b570) a follow-up typed while an answer is on its way is sent when it lands (sendQueued); the
 // "Answer on this Mac" key asks the next send to run here once (hereOnce: the server's name)
-let sendQueued=false,hereOnce=null;
+let sendQueued=false,hereOnce=null,altOnce=null;
 var cqList=[],cqOver=null,cqSeq=0,cqHold=false;   // the queue of follow-ups (6b777): {id, text, chat}; cqOver is the entry send() is sending
 // (M9) the single-model pick in browser storage is "This computer"'s: an
 // account's page neither reads nor writes it (prefs.json holds each
@@ -68033,9 +68088,11 @@ function offerRow(div,o){
   if(o.pull){visOfferRow(div,o);return;}   // the picture model, asked first (6b628)
   const nm=String(o.server||"")||"your server";
   const row=document.createElement("div");row.className="offerrow";
-  row.innerHTML='<button type="button" data-offer="here">Answer on '+(IS_PC?"this PC":"this Mac")+'</button>'
+  const alt=typeof o.alt==="string"&&o.alt.indexOf(SRV_SEP)>0?o.alt:"";   // (7.1) a model of that server that fits its card as it is
+  row.innerHTML=(alt?'<button type="button" data-offer="alt">Try '+esc(alt.slice(alt.indexOf(SRV_SEP)+SRV_SEP.length))+' on '+esc(nm)+'</button>':"")
+    +'<button type="button"'+(alt?' class="sec"':"")+' data-offer="here">Answer on '+(IS_PC?"this PC":"this Mac")+'</button>'
     +'<button type="button" class="sec" data-offer="again">Try '+esc(nm)+' again</button>';
-  row.dataset.server=nm;row.dataset.asleep=o.asleep?"1":"";
+  row.dataset.server=nm;row.dataset.asleep=o.asleep?"1":"";row.dataset.alt=alt;
   div.appendChild(row);
 }
 // THE CALM LINES (6b620): one quiet line under the answer, never a banner. "cut": its stream ended without its
@@ -68069,6 +68126,7 @@ function offerClick(e){
   if(!b||generating)return;
   const row=b.closest(".offerrow");
   hereOnce=b.dataset.offer==="here"?{name:row.dataset.server,asleep:!!row.dataset.asleep}:null;
+  altOnce=b.dataset.offer==="alt"?{name:row.dataset.server,label:row.dataset.alt}:null;   // (7.1) once, that model alone
   row.remove();
   regenerate();
 }
@@ -68860,6 +68918,7 @@ async function send(){
   let robCut=null,robFix=null;   // the answer was cut off; a damaged model (6b627)
   let cutInfo=null,saveInfo=null;   // a cut answer; a save that failed or a low disk (6b620)
   const hereFrom=isSrvMode(tier)?hereOnce:null;hereOnce=null;   // this send runs here once (6b570)
+  const altFrom=altOnce&&altOnce.label?altOnce:null;altOnce=null;   // (7.1) this send asks the server's smaller model once
   inner.querySelectorAll(".offerrow").forEach(x=>x.remove());
   lastModels="";
 
@@ -68917,6 +68976,7 @@ async function send(){
           auto_web:autoWeb,images:sentImages,docs:sentDocs,agent,
           mode_comp:advGhostOnly?"":modeComp(),    // the mode's own compositor, "" for its default (6b442)
           here:hereFrom?true:undefined,            // "Answer on this Mac" (6b570)
+          ...(altFrom?{model:altFrom.label,models:[altFrom.label],tier:"",mode_comp:""}:{}),   // (7.1) "Try <model> on <server>": that model, alone
           // the Remote agent (6b249) carries the autonomy throttle
           autonomy:agent==="Remote"?autonomy:undefined},turn)),
     })]);
@@ -69302,6 +69362,9 @@ async function send(){
   if(hereFrom&&full&&!isErr&&!wasAborted)
     body.insertAdjacentHTML("beforebegin",'<div class="ghostnote here">'+esc(hereFrom.name)
       +(hereFrom.asleep?" was asleep, so ":" didn\u2019t answer, so ")+(IS_PC?"this PC":"this Mac")+" answered.</div>");
+  if(altFrom&&full&&!isErr&&!wasAborted)
+    body.insertAdjacentHTML("beforebegin",'<div class="ghostnote here">'+esc(altFrom.name)+"\u2019s card was taken, so "
+      +esc(altFrom.label.slice(altFrom.label.indexOf(SRV_SEP)+SRV_SEP.length))+" answered.</div>");
   if(full&&!isErr&&!aiDiv.querySelector(".mact"))
     msgActions(aiDiv,"assistant",stripTokens(full));
   if(full&&!isErr&&!wasAborted)proofPaint(aiDiv,{steps:steps.map(s=>({id:s.id,l:s.l,s:"done",d:s.d})),usage:usage.slice(),drafts:drafts,run:runInfo,secs:secs0,

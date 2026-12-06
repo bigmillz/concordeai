@@ -40736,7 +40736,7 @@ _F570_MUT = [
     ("a dead end after a refusal", '            server_offer(emit, name, asleep=("wake" in refuse or " is asleep" in refuse))', "            pass"),
     ("off called asleep", '            server_offer(emit, name, asleep=("wake" in refuse or " is asleep" in refuse))',
      '            server_offer(emit, name, asleep=("wake" in refuse or "asleep" in refuse))'),
-    ("a dead end after a server error", "            server_offer(emit, name)\n    except StoreReadError:", "            pass\n    except StoreReadError:"),
+    ("a dead end after a server error", "            server_offer(emit, name, alt=getattr(se, \"alt\", \"\"))\n    except StoreReadError:", "            pass\n    except StoreReadError:"),
     ("asleep not said", '**({"asleep": 1} if asleep else {}))) + NUL))', '**{})) + NUL))'),
     ("the way on not saved", '        rec["offer"] = got["OFFER"]', "        pass"),
     ("a stop saved as an answer", '        rec["stopped"] = True', "        pass"),
@@ -58450,6 +58450,14 @@ def _e786_ok(src):
 
 for _n786, _o786 in _e786_ok(_MILLENAI_SRC).items():
     check("6b786 engines — " + _n786, _o786, "" if _o786 else "%r" % (_e786_srv(_MILLENAI_SRC),)[:1500])
+check("7.1 a card held by something that isn't Ollama (a .venv python at 10.5 GB of 16, per Patrick): the spill is said as that (what holds how much, the model's own size), nothing is retried, and the way on offers the strongest model of the server that fits what is free (OFFER alt; the page's third key sends that model alone, once, and notes it)",
+      "def srv_card_taken(e, model: str):" in _MILLENAI_SRC and 'if any(m.get("loaded") for m in rows) or used < (1 << 30):' in _MILLENAI_SRC
+      and "Something else on %s is using %s GB of its %s GB card, so %s (%s GB) can’t load. " in _MILLENAI_SRC
+      and _MILLENAI_SRC.count("and not srv_card_taken(e, model)") == 2
+      and 'def server_offer(emit, name: str, asleep: bool = False, alt: str = "") -> None:' in _MILLENAI_SRC
+      and 'server_offer(emit, name, alt=getattr(se, "alt", ""))' in _MILLENAI_SRC
+      and '<button type="button" data-offer="alt">Try ' in _MILLENAI_SRC
+      and '...(altFrom?{model:altFrom.label,models:[altFrom.label],tier:"",mode_comp:""}:{}),' in _MILLENAI_SRC)
 check("7.1 a model that spills on an empty card in the stream's first line, with nothing said yet, is asked once more at the gateway's own context (no fixed 16K, no reasoning extra), per Patrick",
       'if (obj.get("code") in ("gpu_spill", "ram_pressure") and not sent[0]' in _MILLENAI_SRC
       and '_ctx = 0 if getattr(_srv_spill_retry, "on", False) else srv_ctx_for(messages, max_tokens)' in _MILLENAI_SRC
