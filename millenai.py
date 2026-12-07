@@ -61136,7 +61136,7 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn
   text-shadow:0 0 18px rgba(159,192,255,.45),0 0 48px rgba(165,139,255,.22)}
 .hz #about-veil .sx-abhero .sx-abver:empty{display:none}
 #about-veil #sx-love:not(#_){margin:22px 0 4px;text-align:center;font:italic 400 15px/1.4 'Source Serif 4',Georgia,serif;letter-spacing:.01em;color:rgba(255,255,255,.62)}
-html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card #sx-love{font-family:'Source Serif 4',Georgia,serif}   /* past the card's own font:inherit */
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card #sx-love{margin:10px 0 0;font:italic 400 10.5px/1.3 'Source Serif 4',Georgia,serif;color:rgba(255,255,255,.3)}   /* an easter egg under the links, past the card's own font:inherit */
 /* ==== ULTRA AT FULL STRENGTH AND THE WORKING VIEWS' SKY (6b621, per Patrick: "I don't think we have enough VFX going on
    right now. But also, it's very important that the chat page and also obviously the code page and all that looks really
    dialed in"). The demo's Ultra (beta/DESIGN.md "The Ultra moment", "The arrival's hang", "Ultra, pushed further") and
@@ -80999,6 +80999,7 @@ function sxVpn(v,g){
     lk.textContent="Licences";lk.className="sxv-flink";lk.id="sxv-licr";
     lk.onclick=null;lk.addEventListener("click",()=>{lic.hidden=!lic.hidden;lk.setAttribute("aria-expanded",lic.hidden?"false":"true");});
     ft.append(wl,document.createTextNode(" · "),lk);ab.append(lic,ft);
+    {const love=g("#sx-love");if(love)ab.appendChild(love);}   // the dedication, small, under the links
     const s3=g("#p-about .sx3-site");if(s3)s3.classList.add("sx-gone");
     const sh=g("#p-about>.set-h");if(sh)sh.textContent="About";}
   // General: Appearance, then Voice (their own sections go)
