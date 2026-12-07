@@ -61135,6 +61135,8 @@ html.tl:not(.tl-fs).hz #main:not(:where(.home)):not(#_) #chat-scroll.scrolled.fn
 .hz #about-veil .sx-abhero .sx-abver{font:300 54px/1 var(--hz-font-ui);letter-spacing:-.02em;color:#f4f5f8;font-variant-numeric:tabular-nums;
   text-shadow:0 0 18px rgba(159,192,255,.45),0 0 48px rgba(165,139,255,.22)}
 .hz #about-veil .sx-abhero .sx-abver:empty{display:none}
+#about-veil #sx-love:not(#_){margin:22px 0 4px;text-align:center;font:italic 400 15px/1.4 'Source Serif 4',Georgia,serif;letter-spacing:.01em;color:rgba(255,255,255,.62)}
+html.hz #about-veil.sx3.sxv:not(#_):not(#_) #about-card #sx-love{font-family:'Source Serif 4',Georgia,serif}   /* past the card's own font:inherit */
 /* ==== ULTRA AT FULL STRENGTH AND THE WORKING VIEWS' SKY (6b621, per Patrick: "I don't think we have enough VFX going on
    right now. But also, it's very important that the chat page and also obviously the code page and all that looks really
    dialed in"). The demo's Ultra (beta/DESIGN.md "The Ultra moment", "The arrival's hang", "Ultra, pushed further") and
@@ -63508,6 +63510,9 @@ __CODE_ROWS__
       <div class="toggle-row" id="dictclean-toggle" title="Takes out the ums and repeats and fixes the punctuation, on this computer.">
         <div class="switch"></div><span>Clean up dictation</span></div>
       <p id="dictdl-note" class="sx-sub2" hidden></p>
+      <!-- the dedication (per Patrick: "toss us back into the app"): the line
+           at the foot of 7.0.1's settings, kept at the foot of About here -->
+      <p id="sx-love">I love you, Zito and Mom</p>
     </section>
     <!-- ACCOUNT sits directly under About (6b260, per Patrick):
          identity reads as part of the front matter, not a footnote. -->
@@ -80553,6 +80558,7 @@ function sxSetPanes(v,g){
     if(vm&&vm[2]){const tg=document.createElement("div");tg.className="sx-abtag";tg.textContent=vm[2].charAt(0).toUpperCase()+vm[2].slice(1);vb.after(tg);}}
   line.before(hero);
   if(site){site.classList.add("sx-site");ab.appendChild(site);}
+  {const love=g("#sx-love");if(love)ab.appendChild(love);}
   sxAboutLine(v);if(sp&&window.MutationObserver)new MutationObserver(()=>sxAboutLine(v)).observe(sp,{childList:true,characterData:true,subtree:true});
   body.insertBefore(gen,ab);body.insertBefore(look,ab);
   // the rail: General, Appearance, then Models (Local, Cloud, Servers, Usage), You, About last
