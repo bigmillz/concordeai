@@ -117,15 +117,13 @@ WW, GAP, CAP, WORD_W = 1.1951 * WH, 0.4268 * WH, 0.5368 * WH, 6.7982 * WH
 TOP = 40.0
 
 # The family mark (2026-12-23), as the website opens with it: four strokes
-# that fan open as they rise, fading in from nothing, with a trail past
-# each short one. make_icon.py draws the same shape. It stands where the
+# that fan open as they rise, solid, with one light running across all
+# four, dark at the back and white at the front. make_icon.py draws the same shape. It stands where the
 # old wing did, its foot on the same line.
 MARK = [(2, 15, 5, 12), (6.096, 15, 12.134, 9.5),
         (10.408, 15, 20.055, 7), (14.968, 15, 28.902, 4.5)]
-TRAILS = [(5, 12, 12.5, 4.5), (12.134, 9.5, 17.624, 4.5), (20.055, 7, 23.914, 4.5)]
-STREAK = [(0.0, (0xae, 0xb4, 0xbf, 0)), (0.35, (0xb7, 0xbc, 0xc6, 115)),
-          (1.0, (0xff, 0xff, 0xff, 255))]
-TRAIL = [(0.0, (0xb7, 0xbc, 0xc6, 115)), (1.0, (0xb7, 0xbc, 0xc6, 0))]
+LIGHT = [(0.0, (0x7f, 0x86, 0x93)), (0.45, (0xb9, 0xbe, 0xc8)),
+         (1.0, (0xff, 0xff, 0xff))]
 wx, wy = (W - WW) / 2, TOP
 MH = 78.0
 S = MH / 12.5
@@ -141,26 +139,24 @@ def along(t, stops):
 
 gw, gh = int(28.9 * S) + 2, int(MH) + 2
 SS = 4                              # supersample: round caps need the help
-art = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
-for strokes, stops in ((TRAILS, TRAIL), (MARK, STREAK)):
-    for x1, y1, x2, y2 in strokes:
-        ax, ay, bx, by = (x1 - 1) * S, (y1 - 3.5) * S, (x2 - 1) * S, (y2 - 3.5) * S
-        n = math.hypot(bx - ax, by - ay)
-        dx, dy = (bx - ax) / n, (by - ay) / n
-        mask = Image.new("L", (gw * SS, gh * SS), 0)
-        md = ImageDraw.Draw(mask)
-        md.polygon([((x + sx * dy * S) * SS, (y - sx * dx * S) * SS)
-                    for x, y, sx in ((ax, ay, 1), (bx, by, 1), (bx, by, -1), (ax, ay, -1))], fill=255)
-        for cx, cy in ((ax, ay), (bx, by)):
-            md.ellipse([(cx - S) * SS, (cy - S) * SS, (cx + S) * SS, (cy + S) * SS], fill=255)
-        mask = mask.resize((gw, gh), Image.LANCZOS)
-        grad = Image.new("RGBA", (gw, gh))
-        gp, mp = grad.load(), mask.load()
-        for py in range(gh):
-            for px in range(gw):
-                c = along(((px + .5 - ax) * dx + (py + .5 - ay) * dy) / n, stops)
-                gp[px, py] = c[:3] + (c[3] * mp[px, py] // 255,)
-        art = Image.alpha_composite(art, grad)
+mask = Image.new("L", (gw * SS, gh * SS), 0)
+md = ImageDraw.Draw(mask)
+for x1, y1, x2, y2 in MARK:
+    ax, ay, bx, by = (x1 - 1) * S, (y1 - 3.5) * S, (x2 - 1) * S, (y2 - 3.5) * S
+    n = math.hypot(bx - ax, by - ay)
+    dx, dy = (bx - ax) / n, (by - ay) / n
+    md.polygon([((x + sx * dy * S) * SS, (y - sx * dx * S) * SS)
+                for x, y, sx in ((ax, ay, 1), (bx, by, 1), (bx, by, -1), (ax, ay, -1))], fill=255)
+    for cx, cy in ((ax, ay), (bx, by)):
+        md.ellipse([(cx - S) * SS, (cy - S) * SS, (cx + S) * SS, (cy + S) * SS], fill=255)
+# the light runs from (1, 16) to (28.9, 4) in the mark's own numbers
+art = Image.new("RGB", (gw, gh))
+ap = art.load()
+for py in range(gh):
+    for px in range(gw):
+        u, v = (px + .5) / S, (py + .5) / S - 12.5
+        ap[px, py] = along((u * 27.9 - v * 12) / (27.9 ** 2 + 12 ** 2), LIGHT)
+art.putalpha(mask.resize((gw, gh), Image.LANCZOS))
 overlay.alpha_composite(art, (int(round(mx)), int(round(my))))
 
 # The wordmark, in the wordmark's own face (6b287, per Patrick: "fix the

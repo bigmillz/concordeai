@@ -26693,6 +26693,7 @@ The wing of five bars is now four strokes that fan open as they rise (8 degrees 
 the same mark ConcordeVPN, the website and ConcordeGo take. Its numbers are `MARK` in `make_icon.py`; every page copy is
 the same four lines in the box `1 3.5 28.9 12.5`. Two looks, Patrick's choice: **lit tips** (dark foot, white tip,
 `#555a65` / `#a4aab5` / `#fff` along each stroke) wherever it is small: the sidebar, the opening lockup, About, setup,
-the title bar and the icons; and **streaks** (each stroke fades in from nothing, with a trail past the three short ones)
-only where it stands large and alone: the installer window. The app icon crops the mark off its right edge, so it shows
+the title bar and the icons; and, only where it stands large and alone (the installer window), solid strokes under **one
+light** running across all four (`#7f8693` / `#b9bec8` / `#fff`, back to front). The first try there, strokes fading in with
+trails past them, read as balls shot into the sky instead of one shape leaning forward (Patrick, 2026-12-24). The app icon crops the mark off its right edge, so it shows
 three strokes. `make_icon.py` now also writes the shell's icons (`export_shell`).
