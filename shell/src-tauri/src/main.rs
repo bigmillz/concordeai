@@ -462,7 +462,7 @@ html,body{margin:0;height:100%;background:#03040a;color:var(--ink);
   -webkit-user-select:none;user-select:none}
 main{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:360px;max-width:calc(100% - 48px)}
 .mark{display:flex;align-items:center;gap:10px;margin:0 0 40px}
-.mark svg{width:22px;height:19px}
+.mark svg{width:30px;height:13px}
 .mark b{font-weight:500;font-size:15px;letter-spacing:.02em}
 h1{font-size:17px;font-weight:600;margin:0 0 6px;letter-spacing:-.005em}
 p{margin:0;color:var(--soft)}
@@ -482,7 +482,7 @@ body.failed #run{display:none}
 body.failed #fail{display:block}
 </style></head><body data-tauri-drag-region>
 <main>
-<div class="mark"><svg viewBox="2 2.3 19.6 16.4" aria-hidden="true"><g stroke="#d9dce4" stroke-width="2.4" stroke-linecap="round"><line x1="3.2" y1="17.5" x2="20.4" y2="3.5"/><line x1="7.5" y1="17.5" x2="20.4" y2="7"/><line x1="11.8" y1="17.5" x2="20.4" y2="10.5"/><line x1="16.1" y1="17.5" x2="20.4" y2="14"/><line x1="19.3" y1="17.5" x2="20.4" y2="16.6"/></g></svg><b>ConcordeAI</b></div>
+<div class="mark"><svg viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="mk1" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mk2" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mk3" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mk4" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#mk1)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#mk2)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#mk3)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#mk4)"/></g></svg><b>ConcordeAI</b></div>
 <section id="run" role="status" aria-live="polite">
 <h1>Setting up ConcordeAI</h1>
 <p>This takes a few minutes the first time.</p>

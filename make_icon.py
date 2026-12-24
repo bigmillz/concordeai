@@ -3,13 +3,14 @@
 The artwork fills the FULL Apple icon grid — an 824x824 squircle on
 the 1024 canvas (margins 100, corner radius ~185); anything bigger
 gets shrunk by the OS and reads SMALLER in the Dock (learned in 5.2).
-Inside: greyscale 45-degree stripes bleeding through the lower-right
-half on quiet charcoal — identical construction to ConcordeVPN's icon
+Inside: the family mark, four fanned strokes lit at their tips,
+running off the tile on quiet charcoal — identical construction to ConcordeVPN's icon
 (shared brand family; its make_icon.py is this file plus a lock) —
 with an eight-point compass star in the upper-left pocket where the
 VPN wears its padlock, same grey, same pocket (per Patrick). Drawn 2x
 and downsampled because PIL draws without antialiasing.
 """
+import math
 import os
 import subprocess
 
@@ -22,22 +23,8 @@ M0 = 100            # Apple grid margin
 SQ = S - 2 * M0     # 824 squircle
 RAD = 185           # Apple's corner radius at this scale
 
-# 6.1: greyscale — bright silver at the diagonal, steel at the corner
-G_STOPS = [(242, 243, 246), (183, 188, 198), (120, 126, 137)]
-# viewBox-120 geometry straight from the SVG in millenai.py
-BARS = [(18, 62, 14, 40), (39, 44, 14, 58), (60, 30, 14, 72),
-        (81, 52, 14, 50)]
-DOT = (95, 24, 7)          # cx, cy, r
-
-
 def lerp(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
-
-
-def grad_at(t):
-    t = max(0.0, min(1.0, t)) * (len(G_STOPS) - 1)
-    i = min(int(t), len(G_STOPS) - 2)
-    return lerp(G_STOPS[i], G_STOPS[i + 1], t - i)
 
 
 def squircle_mask():
@@ -47,37 +34,66 @@ def squircle_mask():
     return m
 
 
-def bars_layer():
-    """Diagonal bars (5.3.7, per Patrick): four parallel capsules at
-    45 degrees filling the LOWER-RIGHT triangular half of the tile.
-    Centres march down the main diagonal; each bar runs along the
-    anti-diagonal ("/") and shortens toward the corner, so the group
-    reads as a triangle. Purple nearest the centre, teal at the
-    corner — the same sweep as the old upright mark. Drawn 2x
-    (line + end circles = capsule) and LANCZOS-downsampled.
-    """
-    import math
+# The family mark (Patrick, 2026-12-23): four strokes that fan open a little
+# as they rise, each dark at its foot and white at its tip. x, y, x, y in
+# the mark's own units, y down. One shape, copied into every generator that
+# draws it: ConcordeVPN's, ConcordeAI's and ConcordeGo's make_icon(s).py and
+# the website's tools-make-*.py. Change them together.
+MARK = [(2, 15, 5, 12), (6.096, 15, 12.134, 9.5),
+        (10.408, 15, 20.055, 7), (14.968, 15, 28.902, 4.5)]
+TIPS = [(0.0, (85, 90, 101)), (0.5, (164, 170, 181)), (1.0, (255, 255, 255))]
+# On the tile the mark runs off the edge: these are hundredths of the
+# squircle's side. The shortest stroke falls outside it.
+MARK_K, MARK_X, MARK_Y = 5.2, -46.88, 23.0
+
+
+def tip_grad(t):
+    t = max(0.0, min(1.0, t))
+    for (a, ca), (b, cb) in zip(TIPS, TIPS[1:]):
+        if t <= b:
+            return lerp(ca, cb, (t - a) / (b - a))
+    return TIPS[-1][1]
+
+
+def bars_layer(small=False):
+    """The mark over the lower half of the tile, cropped by the squircle at
+    composite time. `small` (32 px and under) thins the strokes, so the
+    gaps between them survive. Drawn 2x and downsampled."""
     X = 2
-    S2 = S * X
-    lay = Image.new("RGBA", (S2, S2), (0, 0, 0, 0))
-    d = ImageDraw.Draw(lay)
-    u = (math.sqrt(.5), -math.sqrt(.5))     # bar axis: up-right "/"
-    v = (math.sqrt(.5), math.sqrt(.5))      # step: toward bottom-right
-    # 6.1, per Patrick: bars TOUCH (step == width) and STRETCH past the
-    # tile — the squircle mask at composite time crops them flush to
-    # the icon edge, so the stripes bleed edge-to-edge with no margin.
-    w = 118 * X
-    n = 6                                    # covers centre -> corner
-    L = int(S * 1.6) * X                     # crosses the whole tile
-    for k in range(n):
-        c = grad_at(k / (n - 1))
-        off = (w / 2 + w * k) / X            # touching: no gap
-        cx = S2 / 2 + v[0] * off * X
-        cy = S2 / 2 + v[1] * off * X
-        x0, y0 = cx - u[0] * L / 2, cy - u[1] * L / 2
-        x1, y1 = cx + u[0] * L / 2, cy + u[1] * L / 2
-        d.line([(x0, y0), (x1, y1)], fill=c + (255,), width=w)
+    u = (S - 2 * M0) / 100.0
+    k = MARK_K * u * X
+    ox, oy = (M0 + MARK_X * u) * X, (M0 + MARK_Y * u) * X
+    r = (1.95 if small else 2.3) * k / 2
+    lay = Image.new("RGBA", (S * X, S * X), (0, 0, 0, 0))
+    for x0, y0, x1, y1 in MARK:
+        ax, ay, bx, by = ox + x0 * k, oy + y0 * k, ox + x1 * k, oy + y1 * k
+        n = math.hypot(bx - ax, by - ay)
+        dx, dy = (bx - ax) / n, (by - ay) / n
+        m = Image.new("L", lay.size, 0)
+        d = ImageDraw.Draw(m)
+        d.polygon([(ax - dy * r, ay + dx * r), (bx - dy * r, by + dx * r),
+                   (bx + dy * r, by - dx * r), (ax + dy * r, ay - dx * r)], fill=255)
+        for cx, cy in ((ax, ay), (bx, by)):
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+        # the colour runs along the stroke: worked out small, then enlarged
+        g = Image.new("RGB", (256, 256))
+        px, q = g.load(), S * X / 256.0
+        for j in range(256):
+            for i in range(256):
+                px[i, j] = tip_grad((((i + .5) * q - ax) * dx + ((j + .5) * q - ay) * dy) / n)
+        lay.paste(g.resize(lay.size, Image.BICUBIC), (0, 0), m)
     return lay.resize((S, S), Image.LANCZOS)
+
+
+def pocket(badge, small=False):
+    """The badge at the size that clears the mark, in the upper-left pocket;
+    a touch larger where the whole icon is small."""
+    f = 0.86 if small else 0.74
+    n = round(S * f)
+    out = Image.new("RGBA", (S, S), (158, 163, 172, 0))
+    cx, cy = (330, 312) if small else (318, 296)
+    out.paste(badge.resize((n, n), Image.LANCZOS), (round(cx - 320 * f), round(cy - 330 * f)))
+    return out
 
 
 def star_layer():
@@ -88,7 +104,6 @@ def star_layer():
     widest ~28% out from the hub; a small four-point twinkle is
     KNOCKED OUT of the hub so the centre reads as a star, not a blob,
     at Dock sizes. Drawn 2x and downsampled like everything else."""
-    import math
 
     from PIL import ImageChops
     X = 2
@@ -125,7 +140,7 @@ def star_layer():
     return lay.resize((S, S), Image.LANCZOS)
 
 
-def build():
+def build(small=False):
     mask = squircle_mask()
 
     # quiet charcoal, faintly darker at the bottom — flat like the app's
@@ -138,12 +153,12 @@ def build():
         for x in range(S):
             px[x, y] = c
 
-    mark = bars_layer()
+    mark = bars_layer(small)
     mw, mh = mark.size
     mx = (S - mw) // 2
     my = (S - mh) // 2
 
-    # a soft violet-teal bloom behind the mark so it sits in light
+    # a soft bloom behind the mark so it sits in light
     glow = Image.new("RGB", (S, S), (0, 0, 0))
     glow.paste(mark.convert("RGB"), (mx, my), mark.split()[3])
     glow = glow.filter(ImageFilter.GaussianBlur(60))
@@ -152,7 +167,7 @@ def build():
 
     art.paste(mark.convert("RGB"), (mx, my), mark.split()[3])
 
-    star = star_layer()
+    star = pocket(star_layer(), small)
     art.paste(star.convert("RGB"), (0, 0), star.split()[3])
 
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -163,7 +178,7 @@ def build():
     return out
 
 
-def export(icon):
+def export(icon, small):
     prev = os.path.join(HERE, "icon_preview.png")
     icon.resize((512, 512), Image.LANCZOS).save(prev)
     iconset = os.path.join(HERE, "MillenAI.iconset")
@@ -173,7 +188,7 @@ def export(icon):
             px = pt * mult
             name = ("icon_%dx%d.png" % (pt, pt) if mult == 1
                     else "icon_%dx%d@2x.png" % (pt, pt))
-            icon.resize((px, px), Image.LANCZOS).save(
+            (small if px <= 32 else icon).resize((px, px), Image.LANCZOS).save(
                 os.path.join(iconset, name))
     icns = os.path.join(HERE, "MillenAI.icns")
     subprocess.run(["iconutil", "-c", "icns", iconset, "-o", icns],
@@ -186,5 +201,24 @@ def export(icon):
     print("ico:", ico, os.path.getsize(ico))
 
 
+def export_shell(icon, small):
+    """shell/src-tauri/icons: the desktop shell's PNGs, the Windows tiles,
+    and copies of the .icns and .ico."""
+    import shutil
+    d = os.path.join(HERE, "shell", "src-tauri", "icons")
+    sizes = {"32x32": 32, "64x64": 64, "128x128": 128, "128x128@2x": 256,
+             "icon": 512, "StoreLogo": 50}
+    for px in (30, 44, 71, 89, 107, 142, 150, 284, 310):
+        sizes["Square%dx%dLogo" % (px, px)] = px
+    for name, px in sizes.items():
+        (small if px <= 32 else icon).resize((px, px), Image.LANCZOS).save(
+            os.path.join(d, name + ".png"))
+    shutil.copyfile(os.path.join(HERE, "MillenAI.icns"), os.path.join(d, "icon.icns"))
+    shutil.copyfile(os.path.join(HERE, "MillenAI.ico"), os.path.join(d, "icon.ico"))
+    print("shell:", d)
+
+
 if __name__ == "__main__":
-    export(build())
+    big, small = build(), build(small=True)
+    export(big, small)
+    export_shell(big, small)

@@ -58,6 +58,7 @@ xcrun stapler validate -q ConcordeAI.app >/dev/null 2>&1 && NOTARIZED=1
 
 # --- background art (1320x800 @144dpi -> 660x400 pts, retina-sharp)
 "$VENV/bin/python3" - "$STAGE/.background/bg.png" "$SHOW_VER" "$NOTARIZED" <<'PYEOF'
+import math
 import random
 import sys
 
@@ -115,51 +116,52 @@ WH = 84.0
 WW, GAP, CAP, WORD_W = 1.1951 * WH, 0.4268 * WH, 0.5368 * WH, 6.7982 * WH
 TOP = 40.0
 
-# the five bars in the SVG's own viewBox units (origin 2, 2.3), round caps
-LINES = [(3.2, 17.5, 20.4, 3.5), (7.5, 17.5, 20.4, 7.0),
-         (11.8, 17.5, 20.4, 10.5), (16.1, 17.5, 20.4, 14.0),
-         (19.3, 17.5, 20.4, 16.6)]
-SW, S = 2.4, WH / 16.4
+# The family mark (2026-12-23), as the website opens with it: four strokes
+# that fan open as they rise, fading in from nothing, with a trail past
+# each short one. make_icon.py draws the same shape. It stands where the
+# old wing did, its foot on the same line.
+MARK = [(2, 15, 5, 12), (6.096, 15, 12.134, 9.5),
+        (10.408, 15, 20.055, 7), (14.968, 15, 28.902, 4.5)]
+TRAILS = [(5, 12, 12.5, 4.5), (12.134, 9.5, 17.624, 4.5), (20.055, 7, 23.914, 4.5)]
+STREAK = [(0.0, (0xae, 0xb4, 0xbf, 0)), (0.35, (0xb7, 0xbc, 0xc6, 115)),
+          (1.0, (0xff, 0xff, 0xff, 255))]
+TRAIL = [(0.0, (0xb7, 0xbc, 0xc6, 115)), (1.0, (0xb7, 0xbc, 0xc6, 0))]
 wx, wy = (W - WW) / 2, TOP
+MH = 78.0
+S = MH / 12.5
+mx, my = (W - 28.9 * S) / 2, wy + WH - MH
 
-SS = 4                          # supersample: the round caps need the help
-mask = Image.new("L", (int(WW * SS) + 8, int(WH * SS) + 8), 0)
-md = ImageDraw.Draw(mask)
-rad = SW * S * SS / 2.0
-for x1, y1, x2, y2 in LINES:
-    p = [((x1 - 2.0) * S * SS + 4, (y1 - 2.3) * S * SS + 4),
-         ((x2 - 2.0) * S * SS + 4, (y2 - 2.3) * S * SS + 4)]
-    md.line([p[0], p[1]], fill=255, width=int(round(rad * 2)))
-    for cx, cy in p:                                  # stroke-linecap:round
-        md.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=255)
-mask = mask.resize((int(WW) + 2, int(WH) + 2), Image.LANCZOS)
-
-# the SVG's own gradient: objectBoundingBox, bottom-left -> top-right over
-# the GEOMETRY box (x 3.2..20.4, y 3.5..17.5), steel -> silver
-STOPS = [(0.0, (0x78, 0x7e, 0x89)), (0.55, (0xb7, 0xbc, 0xc6)),
-         (1.0, (0xf4, 0xf5, 0xf8))]
-
-def ramp(t):
+def along(t, stops):
     t = min(max(t, 0.0), 1.0)
-    for i in range(len(STOPS) - 1):
-        a, ca = STOPS[i]
-        b, cb = STOPS[i + 1]
+    for (a, ca), (b, cb) in zip(stops, stops[1:]):
         if t <= b:
-            f = 0.0 if b == a else (t - a) / (b - a)
+            f = (t - a) / (b - a)
             return tuple(int(u + (v - u) * f) for u, v in zip(ca, cb))
-    return STOPS[-1][1]
+    return stops[-1][1]
 
-gw, gh = mask.size
-grad = Image.new("RGBA", (gw, gh))
-gp = grad.load()
-gx0, gy0 = (3.2 - 2.0) * S, (3.5 - 2.3) * S
-gw_, gh_ = 17.2 * S, 14.0 * S
-for py in range(gh):
-    v = (py - gy0) / gh_
-    for px in range(gw):
-        u = (px - gx0) / gw_
-        gp[px, py] = ramp((u - v + 1) / 2) + (255,)
-overlay.paste(grad, (int(wx), int(wy)), mask)
+gw, gh = int(28.9 * S) + 2, int(MH) + 2
+SS = 4                              # supersample: round caps need the help
+art = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
+for strokes, stops in ((TRAILS, TRAIL), (MARK, STREAK)):
+    for x1, y1, x2, y2 in strokes:
+        ax, ay, bx, by = (x1 - 1) * S, (y1 - 3.5) * S, (x2 - 1) * S, (y2 - 3.5) * S
+        n = math.hypot(bx - ax, by - ay)
+        dx, dy = (bx - ax) / n, (by - ay) / n
+        mask = Image.new("L", (gw * SS, gh * SS), 0)
+        md = ImageDraw.Draw(mask)
+        md.polygon([((x + sx * dy * S) * SS, (y - sx * dx * S) * SS)
+                    for x, y, sx in ((ax, ay, 1), (bx, by, 1), (bx, by, -1), (ax, ay, -1))], fill=255)
+        for cx, cy in ((ax, ay), (bx, by)):
+            md.ellipse([(cx - S) * SS, (cy - S) * SS, (cx + S) * SS, (cy + S) * SS], fill=255)
+        mask = mask.resize((gw, gh), Image.LANCZOS)
+        grad = Image.new("RGBA", (gw, gh))
+        gp, mp = grad.load(), mask.load()
+        for py in range(gh):
+            for px in range(gw):
+                c = along(((px + .5 - ax) * dx + (py + .5 - ay) * dy) / n, stops)
+                gp[px, py] = c[:3] + (c[3] * mp[px, py] // 255,)
+        art = Image.alpha_composite(art, grad)
+overlay.alpha_composite(art, (int(round(mx)), int(round(my))))
 
 # The wordmark, in the wordmark's own face (6b287, per Patrick: "fix the
 # font… to our wordmark"). The bundled Michroma the titlebar registers

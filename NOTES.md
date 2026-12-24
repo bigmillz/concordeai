@@ -26686,3 +26686,13 @@ side, the Claude balance removed (`CK_BAL_IDS` empty), Audio Hijack listed only 
 Developer-ID-signed Mac (6b761: the CI nightlies are ad hoc, so the update would fail at the last step); not changed. Fonts: the greeting Space Grotesk again, answers Inter
 (the serif of 6b690/6b692 is gone from both), the sidebar name Michroma, Settings words Inter with IBM Plex Mono
 capitals for headings. Not covered by the full gauntlet (the run on the first merge was still going).
+
+## The family's new mark (2026-12-23, per Patrick; no version change)
+
+The wing of five bars is now four strokes that fan open as they rise (8 degrees between the shortest and the longest),
+the same mark ConcordeVPN, the website and ConcordeGo take. Its numbers are `MARK` in `make_icon.py`; every page copy is
+the same four lines in the box `1 3.5 28.9 12.5`. Two looks, Patrick's choice: **lit tips** (dark foot, white tip,
+`#555a65` / `#a4aab5` / `#fff` along each stroke) wherever it is small: the sidebar, the opening lockup, About, setup,
+the title bar and the icons; and **streaks** (each stroke fades in from nothing, with a trail past the three short ones)
+only where it stands large and alone: the installer window. The app icon crops the mark off its right edge, so it shows
+three strokes. `make_icon.py` now also writes the shell's icons (`export_shell`).
