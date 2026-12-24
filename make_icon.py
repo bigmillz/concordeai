@@ -35,24 +35,29 @@ def squircle_mask():
 
 
 # The family mark (Patrick, 2026-12-23): four strokes that fan open a little
-# as they rise, each dark at its foot and white at its tip. x, y, x, y in
+# as they rise, under one light. x, y, x, y in
 # the mark's own units, y down. One shape, copied into every generator that
 # draws it: ConcordeVPN's, ConcordeAI's and ConcordeGo's make_icon(s).py and
 # the website's tools-make-*.py. Change them together.
 MARK = [(2, 15, 5, 12), (6.096, 15, 12.134, 9.5),
         (10.408, 15, 20.055, 7), (14.968, 15, 28.902, 4.5)]
-TIPS = [(0.0, (85, 90, 101)), (0.5, (164, 170, 181)), (1.0, (255, 255, 255))]
+# One light across all the strokes (Patrick, 2026-12-24), dark at the back and
+# white at the front: lit each at its own tip, they read as balls in flight
+# instead of one shape leaning forward.
+LIGHT = [(0.0, (127, 134, 147)), (0.45, (185, 190, 200)), (1.0, (255, 255, 255))]
 # On the tile the mark runs off the edge: these are hundredths of the
 # squircle's side. The shortest stroke falls outside it.
 MARK_K, MARK_X, MARK_Y = 5.2, -46.88, 23.0
+# where the light starts and ends, in the mark's units: the part on the tile
+LIGHT_FROM, LIGHT_TO = (9, 17), (28, 5)
 
 
-def tip_grad(t):
+def light(t):
     t = max(0.0, min(1.0, t))
-    for (a, ca), (b, cb) in zip(TIPS, TIPS[1:]):
+    for (a, ca), (b, cb) in zip(LIGHT, LIGHT[1:]):
         if t <= b:
             return lerp(ca, cb, (t - a) / (b - a))
-    return TIPS[-1][1]
+    return LIGHT[-1][1]
 
 
 def bars_layer(small=False):
@@ -64,24 +69,27 @@ def bars_layer(small=False):
     k = MARK_K * u * X
     ox, oy = (M0 + MARK_X * u) * X, (M0 + MARK_Y * u) * X
     r = (1.95 if small else 2.3) * k / 2
-    lay = Image.new("RGBA", (S * X, S * X), (0, 0, 0, 0))
+    m = Image.new("L", (S * X, S * X), 0)
+    d = ImageDraw.Draw(m)
     for x0, y0, x1, y1 in MARK:
         ax, ay, bx, by = ox + x0 * k, oy + y0 * k, ox + x1 * k, oy + y1 * k
         n = math.hypot(bx - ax, by - ay)
         dx, dy = (bx - ax) / n, (by - ay) / n
-        m = Image.new("L", lay.size, 0)
-        d = ImageDraw.Draw(m)
         d.polygon([(ax - dy * r, ay + dx * r), (bx - dy * r, by + dx * r),
                    (bx + dy * r, by - dx * r), (ax + dy * r, ay - dx * r)], fill=255)
         for cx, cy in ((ax, ay), (bx, by)):
             d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
-        # the colour runs along the stroke: worked out small, then enlarged
-        g = Image.new("RGB", (256, 256))
-        px, q = g.load(), S * X / 256.0
-        for j in range(256):
-            for i in range(256):
-                px[i, j] = tip_grad((((i + .5) * q - ax) * dx + ((j + .5) * q - ay) * dy) / n)
-        lay.paste(g.resize(lay.size, Image.BICUBIC), (0, 0), m)
+    # the light: worked out small, then enlarged
+    (fx, fy), (tx, ty) = LIGHT_FROM, LIGHT_TO
+    gx, gy = tx - fx, ty - fy
+    g = Image.new("RGB", (256, 256))
+    px, q = g.load(), S * X / 256.0
+    for j in range(256):
+        for i in range(256):
+            u, v = ((i + .5) * q - ox) / k - fx, ((j + .5) * q - oy) / k - fy
+            px[i, j] = light((u * gx + v * gy) / (gx * gx + gy * gy))
+    lay = Image.new("RGBA", (S * X, S * X), (0, 0, 0, 0))
+    lay.paste(g.resize(lay.size, Image.BICUBIC), (0, 0), m)
     return lay.resize((S, S), Image.LANCZOS)
 
 

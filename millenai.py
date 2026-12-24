@@ -55397,7 +55397,8 @@ body.resizing{cursor:col-resize;user-select:none}
   font-weight:400;-webkit-text-stroke:.12em currentColor;
   font-size:.865em;vertical-align:.06em}
 /* 2026-12-23, per Patrick: the family's new mark, four strokes that fan
-   open as they rise, each dark at its foot and white at its tip. The
+   open as they rise, under one light, dark at the back and white at the
+   front. The
    notes below are the old delta wing's; what still holds is that the mark
    stands BESIDE the C, at cap height, with a real gap. */
 /* 6b241, per Patrick's sketch: the dock icon's diagonal bars become a
@@ -63012,7 +63013,7 @@ html.hz.hz-kb #about-veil.sx3.sxv:not(#_):not(#_) .toggle-row:focus-visible .swi
   <div id="sb-resize"></div>
   <div id="brand-wrap" data-tauri-drag-region>
     <div id="brand-row" data-tauri-drag-region>
-    <span class="vghost" title="Home"><svg id="vmark" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="vmg1" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="vmg2" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="vmg3" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="vmg4" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#vmg1)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#vmg2)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#vmg3)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#vmg4)"/></g></svg><b>Concorde<b>AI</b></b></span>
+    <span class="vghost" title="Home"><svg id="vmark" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="vmg" gradientUnits="userSpaceOnUse" x1="1" y1="16" x2="28.9" y2="4"><stop offset="0" stop-color="#7f8693"/><stop offset=".45" stop-color="#b9bec8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#vmg)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#vmg)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#vmg)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#vmg)"/></g></svg><b>Concorde<b>AI</b></b></span>
 <button id="newchat" title="New chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
            stroke-linecap="round" stroke-linejoin="round">
@@ -63170,7 +63171,7 @@ __CODE_ROWS__
       <button id="hz-sb" type="button" class="hz-ib" aria-label="Show chats" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg>
       </button>
-      <span id="hz-mark" class="vghost" title="Home"><svg id="hz-vmark" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="hz-vmg1" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="hz-vmg2" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="hz-vmg3" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="hz-vmg4" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#hz-vmg1)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#hz-vmg2)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#hz-vmg3)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#hz-vmg4)"/></g></svg><b>Concorde<b>AI</b></b></span>
+      <span id="hz-mark" class="vghost" title="Home"><svg id="hz-vmark" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="hz-vmg" gradientUnits="userSpaceOnUse" x1="1" y1="16" x2="28.9" y2="4"><stop offset="0" stop-color="#7f8693"/><stop offset=".45" stop-color="#b9bec8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#hz-vmg)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#hz-vmg)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#hz-vmg)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#hz-vmg)"/></g></svg><b>Concorde<b>AI</b></b></span>
     </div>
     <span class="hz-sp" data-tauri-drag-region></span>
     <!-- the lanes folded (6b624): under 940 px of header room one compact key names the lane and opens the three -->
@@ -63194,7 +63195,7 @@ __CODE_ROWS__
   </header>
   <!-- the opening's lockup (6b526, 6b534): its wing drawn line by line, its word traced in light;
        then a light streak, one prism glint and a slow prism glow. No tagline (OVERRIDE 3) -->
-  <div id="hz-intro-mark" aria-hidden="true" hidden><span class="vghost"><svg id="hz-vmark2" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="hz-vmg21" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="hz-vmg22" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="hz-vmg23" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="hz-vmg24" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line pathLength="1" x1="2" y1="15" x2="5" y2="12" stroke="url(#hz-vmg21)"/><line pathLength="1" x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#hz-vmg22)"/><line pathLength="1" x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#hz-vmg23)"/><line pathLength="1" x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#hz-vmg24)"/></g></svg><b class="hz-word">Concorde<b>AI</b></b><span class="hz-glint" aria-hidden="true"><span class="gm"><svg viewBox="1 3.5 28.9 12.5" aria-hidden="true"><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12"/><line x1="6.096" y1="15" x2="12.134" y2="9.5"/><line x1="10.408" y1="15" x2="20.055" y2="7"/><line x1="14.968" y1="15" x2="28.902" y2="4.5"/></g></svg><b>Concorde<b>AI</b></b></span></span></span><span class="hz-flare" aria-hidden="true"></span></div>
+  <div id="hz-intro-mark" aria-hidden="true" hidden><span class="vghost"><svg id="hz-vmark2" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="hz-vmg2" gradientUnits="userSpaceOnUse" x1="1" y1="16" x2="28.9" y2="4"><stop offset="0" stop-color="#7f8693"/><stop offset=".45" stop-color="#b9bec8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line pathLength="1" x1="2" y1="15" x2="5" y2="12" stroke="url(#hz-vmg2)"/><line pathLength="1" x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#hz-vmg2)"/><line pathLength="1" x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#hz-vmg2)"/><line pathLength="1" x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#hz-vmg2)"/></g></svg><b class="hz-word">Concorde<b>AI</b></b><span class="hz-glint" aria-hidden="true"><span class="gm"><svg viewBox="1 3.5 28.9 12.5" aria-hidden="true"><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12"/><line x1="6.096" y1="15" x2="12.134" y2="9.5"/><line x1="10.408" y1="15" x2="20.055" y2="7"/><line x1="14.968" y1="15" x2="28.902" y2="4.5"/></g></svg><b>Concorde<b>AI</b></b></span></span></span><span class="hz-flare" aria-hidden="true"></span></div>
   <!-- the mode menu (6b534): fixed over the sky, placed by the picker -->
   <div id="hz-menu" role="menu" aria-label="Mode"></div>
 <div id="palette" hidden>
@@ -63409,7 +63410,7 @@ __CODE_ROWS__
     <nav id="set-rail">
       <p class="sx-slab" id="sx-set-title">Settings</p>
       <div id="set-brand">
-        <svg id="set-wing" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="swg1" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="swg2" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="swg3" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="swg4" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#swg1)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#swg2)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#swg3)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#swg4)"/></g></svg><b>Concorde<b>AI</b></b>
+        <svg id="set-wing" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="swg" gradientUnits="userSpaceOnUse" x1="1" y1="16" x2="28.9" y2="4"><stop offset="0" stop-color="#7f8693"/><stop offset=".45" stop-color="#b9bec8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#swg)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#swg)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#swg)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#swg)"/></g></svg><b>Concorde<b>AI</b></b>
       </div>
       <dl id="set-spec">
         <div><dt>version</dt><dd id="about-ver">__APP_VER_SPEC__</dd></div>
@@ -63875,7 +63876,7 @@ __CODE_ROWS__
 
     <div class="wstep" data-w="1">
       <div id="wiz-brand">
-        <svg id="wiz-wing" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="wwg1" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="wwg2" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="wwg3" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="wwg4" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#wwg1)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#wwg2)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#wwg3)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#wwg4)"/></g></svg>
+        <svg id="wiz-wing" viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="wwg" gradientUnits="userSpaceOnUse" x1="1" y1="16" x2="28.9" y2="4"><stop offset="0" stop-color="#7f8693"/><stop offset=".45" stop-color="#b9bec8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#wwg)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#wwg)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#wwg)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#wwg)"/></g></svg>
         <b>Concorde<b>AI</b></b>
         <span id="wiz-ver">__APP_VER__</span>
       </div>
@@ -80556,7 +80557,7 @@ function sxSetPanes(v,g){
   // THE HERO (7.0, per Patrick: "our about window lost its prettiness"): 6.1's About in this look, the mark and
   // the lockup, the version large under them in the Ultra ice, then the facts line and the site as before
   const hero=document.createElement("div");hero.id="sx-abhero";hero.className="sx-abhero";
-  hero.innerHTML='<span class="vghost sx-ablock"><svg viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="sx-ab-vmg1" gradientUnits="userSpaceOnUse" x1="2" y1="15" x2="5" y2="12"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="sx-ab-vmg2" gradientUnits="userSpaceOnUse" x1="6.096" y1="15" x2="12.134" y2="9.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="sx-ab-vmg3" gradientUnits="userSpaceOnUse" x1="10.408" y1="15" x2="20.055" y2="7"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="sx-ab-vmg4" gradientUnits="userSpaceOnUse" x1="14.968" y1="15" x2="28.902" y2="4.5"><stop offset="0" stop-color="#555a65"/><stop offset=".5" stop-color="#a4aab5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#sx-ab-vmg1)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#sx-ab-vmg2)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#sx-ab-vmg3)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#sx-ab-vmg4)"/></g></svg><b>Concorde<b>AI</b></b></span><div class="sx-abver"></div>';
+  hero.innerHTML='<span class="vghost sx-ablock"><svg viewBox="1 3.5 28.9 12.5" aria-hidden="true"><defs><linearGradient id="sx-ab-vmg" gradientUnits="userSpaceOnUse" x1="1" y1="16" x2="28.9" y2="4"><stop offset="0" stop-color="#7f8693"/><stop offset=".45" stop-color="#b9bec8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><g stroke-width="2" stroke-linecap="round"><line x1="2" y1="15" x2="5" y2="12" stroke="url(#sx-ab-vmg)"/><line x1="6.096" y1="15" x2="12.134" y2="9.5" stroke="url(#sx-ab-vmg)"/><line x1="10.408" y1="15" x2="20.055" y2="7" stroke="url(#sx-ab-vmg)"/><line x1="14.968" y1="15" x2="28.902" y2="4.5" stroke="url(#sx-ab-vmg)"/></g></svg><b>Concorde<b>AI</b></b></span><div class="sx-abver"></div>';
   {const vm=/^(\d+(?:\.\d+)*)\s*(.*)$/.exec(ver||""),vb=hero.querySelector(".sx-abver");
     vb.textContent=vm?vm[1]:(ver||"");   // the number large; "nightly b690ba6" or "beta 2" small under it
     if(vm&&vm[2]){const tg=document.createElement("div");tg.className="sx-abtag";tg.textContent=vm[2].charAt(0).toUpperCase()+vm[2].slice(1);vb.after(tg);}}
@@ -82295,7 +82296,7 @@ if __name__ == "__main__":
                             from Foundation import NSMakePoint as _PT
                             _lit = _NG.alloc().initWithStartingColor_endingColor_(
                                 NSColor.colorWithSRGBRed_green_blue_alpha_(
-                                    0x55 / 255, 0x5a / 255, 0x65 / 255, 1.0),
+                                    0x7f / 255, 0x86 / 255, 0x93 / 255, 1.0),
                                 NSColor.whiteColor())
                             _k = 26 / 28.9
                             for x1, y1, x2, y2 in (
@@ -82305,8 +82306,8 @@ if __name__ == "__main__":
                                     (14.968, 15, 28.902, 4.5)):
                                 a = _PT((x1 - 1) * _k, (16 - y1) * _k)
                                 b = _PT((x2 - 1) * _k, (16 - y2) * _k)
-                                # the stroke as an outline, so it can be filled
-                                # with a gradient along its own length
+                                # the stroke as an outline, so the one light
+                                # across all four can fill it
                                 n = ((b.x - a.x) ** 2 + (b.y - a.y) ** 2) ** .5
                                 ux, uy, r = (b.x - a.x) / n, (b.y - a.y) / n, _k
                                 deg = math.degrees(math.atan2(uy, ux))
@@ -82318,7 +82319,8 @@ if __name__ == "__main__":
                                 p.closePath()
                                 NSGraphicsContext.saveGraphicsState()
                                 p.addClip()
-                                _lit.drawFromPoint_toPoint_options_(a, b, 3)
+                                _lit.drawFromPoint_toPoint_options_(
+                                    _PT(0, 0), _PT(26, 12 * _k), 3)
                                 NSGraphicsContext.restoreGraphicsState()
                             wing.unlockFocus()
                             name, tld = "CONCORDE", "AI"
